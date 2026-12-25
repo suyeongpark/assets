@@ -6,8 +6,9 @@
 |---|---|
 | [`3d/blue-dragon/`](3d/blue-dragon/README.md) | 청룡 모델, 움직이는 웹페이지 |
 | [`3d/landmarks/namsan-tower/`](3d/landmarks/namsan-tower/README.md) | N서울타워(남산타워) 모델, 낮밤이 바뀌는 웹페이지 |
+| [`3d/landmarks/national-assembly/`](3d/landmarks/national-assembly/README.md) | 국회의사당 본관 모델, 낮밤과 계절이 바뀌는 웹페이지 |
 
-다른 툴에서 쓸 때는 `.glb`를, Blender에서 고칠 때는 `.blend`를 사용합니다. 타워 모델은 폴더 안에 있고, 용 모델은 용량이 커서 [Releases](https://github.com/suyeongpark/assets/releases)에 있습니다.
+다른 툴에서 쓸 때는 `.glb`를, Blender에서 고칠 때는 `.blend`를 사용합니다. 랜드마크 모델은 각 폴더 안에 있고, 용 모델은 용량이 커서 [Releases](https://github.com/suyeongpark/assets/releases)에 있습니다.
 
 ## 라이선스
 
@@ -20,4 +21,4 @@
 
 > "Blue Dragon" by suyeongpark (https://github.com/suyeongpark/assets), CC BY 4.0
 
-타워 모델은 "Blue Dragon" 대신 "Namsan Tower"로 적습니다. HTML에 포함된 [three.js](https://github.com/mrdoob/three.js)는 three.js 저작자의 [MIT 라이선스](THIRD-PARTY-NOTICES.md)를 따릅니다.
+다른 모델은 "Blue Dragon" 대신 그 이름(예: "Namsan Tower", "National Assembly Building of Korea")으로 적습니다. HTML에 포함된 [three.js](https://github.com/mrdoob/three.js)는 three.js 저작자의 [MIT 라이선스](THIRD-PARTY-NOTICES.md)를 따릅니다.

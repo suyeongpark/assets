@@ -1,0 +1,6 @@
+*.blend1
+__pycache__/
+frames/
+
+*.mp4
+preview_*.png
