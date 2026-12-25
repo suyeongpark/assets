@@ -62,6 +62,10 @@ web/src/sea.bin.gz are also offered under the ODbL 1.0.
 3d/nature/suncheonman/ uses the river, coastline, paths, bridges, buildings and land use from OpenStreetMap. The
 OpenStreetMap-derived parts of data/suncheonman.npz are also offered under the ODbL 1.0.
 
+3d/nature/baengnokdam/ uses the trails, crater rim, lake, cliffs, forest, coastline, main roads and residential areas
+from OpenStreetMap. The OpenStreetMap-derived parts of data/baengnokdam.npz and web/src/scene.bin.gz are also offered
+under the ODbL 1.0.
+
 © OpenStreetMap contributors. The data is available under the Open Database License (ODbL) 1.0:
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
@@ -75,7 +79,7 @@ https://github.com/notofonts/noto-cjk
 
 ## Copernicus DEM
 
-The terrain in 3d/nature/hangang/ (tiles N37E126 and N37E127), 3d/nature/seongsan-ilchulbong/ (tile N33E126),
+The terrain in 3d/nature/hangang/ (tiles N37E126 and N37E127), 3d/nature/seongsan-ilchulbong/ and 3d/nature/baengnokdam/ (tile N33E126),
 3d/nature/suncheonman/ (tiles N34E127 and N35E127), 3d/landmarks/incheon-bridge/ (tile N37E126), 3d/landmarks/janggyeong-panjeon/ (tile N35E128), and
 3d/landmarks/sungnyemun/ and 3d/landmarks/suwon-hwaseong/ (tiles N37E126 and N37E127) is
 derived from Copernicus DEM GLO-30 (30 m), cropped, resampled and modified: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
