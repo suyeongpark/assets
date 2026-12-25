@@ -6,7 +6,7 @@
 |---|---|
 | `seongsan_ilchulbong.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
 | `seongsan_ilchulbong.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
-| `seongsan_ilchulbong.glb` | three.js, Unity, Godot 등에서 사용 |
+| `seongsan_ilchulbong.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `seongsan_ilchulbong.blend` | Blender 4.5 이상에서 편집 (바다, 마을, 우도, 조명, 카메라 포함) (Releases) |
 | `preview_*.jpg` | 낮, 해돋이, 밤, 분화구, 바다 쪽 절벽 미리보기 |
 

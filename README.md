@@ -14,7 +14,7 @@
 | [`3d/nature/hangang/`](3d/nature/hangang/README.md) | 한강 서울 구간 1:100 모델(다리 30개, 섬, 도심), 노을과 야경, 강을 따라 나는 웹페이지 |
 | [`3d/nature/seongsan-ilchulbong/`](3d/nature/seongsan-ilchulbong/README.md) | 성산일출봉 모델, 실제 방향에서 해가 뜨고 계절과 물때가 바뀌는 웹페이지 |
 
-다른 툴에서 쓸 때는 `.glb`를, Blender에서 고칠 때는 `.blend`를 사용합니다. `.glb`는 각 폴더 안에 있고, 용량이 큰 `.blend`와 `.usdz`는 [Releases](https://github.com/suyeongpark/assets/releases)에 있습니다. 남산타워는 모든 파일이 폴더 안에 있고, 용 모델은 `.glb`도 Releases에 있습니다.
+웹페이지(`.html`)에는 모델이 들어 있어 그 파일만 받으면 열립니다. 다른 툴에서 쓸 때는 `.glb`를, Blender에서 고칠 때는 `.blend`를 사용합니다. `.glb`, `.blend`, `.usdz`는 용량이 커서 모두 [Releases](https://github.com/suyeongpark/assets/releases)에 있습니다.
 
 ## 라이선스
 

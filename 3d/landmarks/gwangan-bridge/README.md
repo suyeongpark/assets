@@ -6,7 +6,7 @@
 |---|---|
 | `gwangan_bridge.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
 | `gwangan_bridge.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
-| `gwangan_bridge.glb` | three.js, Unity, Godot 등에서 사용 |
+| `gwangan_bridge.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `gwangan_bridge.blend` | Blender 4.5 이상에서 편집 (바다, 해안, 도시, 조명, 카메라 포함) (Releases) |
 | `preview_*.jpg` | 낮, 밤, 주탑, 트러스 상판 미리보기 |
 
@@ -20,7 +20,7 @@
 - 시각 막대, 시점 7개, 밤 조명 연출 5개와 색 6개, 불꽃놀이는 화면 아래에서 고릅니다.
 - 주소 끝에 `?t=21&play=0&v=주탑`처럼 붙이면 그 시각과 시점으로 열립니다. `p`(연출 0~4), `c`(색 이름), `fw=1`(불꽃놀이)도 쓸 수 있습니다.
 - 차는 실제처럼 상층은 해운대에서 남천동 쪽으로, 하층은 남천동에서 해운대 쪽으로 달립니다.
-- 소스는 `web/`에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `gwangan_bridge.html`이 갱신됩니다.
+- 소스는 `web/`에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `gwangan_bridge.html`이 갱신됩니다. 이때 `gwangan_bridge.glb`가 없으면 Releases에서 자동으로 받습니다.
 - 해안선, 도로 선형, 봉우리 위치와 높이, 높은 건물 185동의 위치와 높이는 OpenStreetMap 자료입니다. 나머지 건물, 산의 모양, 조명 무늬와 불꽃놀이는 분위기를 위해 만든 것입니다.
 
 ## 치수의 근거

@@ -5,10 +5,12 @@
 | 파일 | 용도 |
 |---|---|
 | `namsan_tower.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
-| `namsan_tower.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 |
-| `namsan_tower.glb` | three.js, Unity, Godot 등에서 사용 |
-| `namsan_tower.blend` | Blender 4.5 이상에서 편집 (주변 산, 조명, 카메라 포함) |
+| `namsan_tower.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
+| `namsan_tower.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
+| `namsan_tower.blend` | Blender 4.5 이상에서 편집 (주변 산, 조명, 카메라 포함) (Releases) |
 | `preview_*.jpg` | 낮, 밤, 전망대, 저층부 미리보기 |
+
+`(Releases)`로 표시한 파일은 용량이 커서 저장소에 없습니다. [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.1)에서 내려받거나 `tower.py`를 실행해 만듭니다.
 
 `.usdz`와 `.glb`에는 타워와 광장만 들어 있습니다. 산과 나무는 `.blend`에만 있습니다.
 
@@ -17,7 +19,7 @@
 - 드래그: 돌려보기, 휠: 확대·축소, 스페이스: 시간 정지·재생
 - 시각 막대, 시점 5개, 밤 조명 색 6개는 화면 아래에서 고릅니다.
 - 주소 끝에 `?t=21&play=0&v=전망대 앞`처럼 붙이면 그 시각과 시점으로 열립니다.
-- 소스는 `web/`에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `namsan_tower.html`이 갱신됩니다.
+- 소스는 `web/`에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `namsan_tower.html`이 갱신됩니다. 이때 `namsan_tower.glb`가 없으면 Releases에서 자동으로 받습니다.
 - 도심, 한강, 산줄기는 분위기를 위해 만든 것으로 실제 서울 지형과 다릅니다.
 
 ## 치수의 근거

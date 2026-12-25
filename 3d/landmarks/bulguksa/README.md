@@ -6,7 +6,7 @@
 |---|---|
 | `bulguksa.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
 | `bulguksa.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
-| `bulguksa.glb` | three.js, Unity, Godot 등에서 사용 |
+| `bulguksa.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `bulguksa.blend` | Blender 4.5 이상에서 편집 (주변 산과 나무, 조명, 카메라 포함) (Releases) |
 | `preview_*.jpg` | 낮, 밤, 다보탑, 마당 미리보기 |
 

@@ -6,7 +6,7 @@
 |---|---|
 | `national_assembly.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
 | `national_assembly.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
-| `national_assembly.glb` | three.js, Unity, Godot 등에서 사용 |
+| `national_assembly.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `national_assembly.blend` | Blender 4.5 이상에서 편집 (주변 나무, 강, 조명, 카메라 포함) (Releases) |
 | `preview_*.jpg` | 낮, 밤, 돔, 기둥 아래 미리보기 |
 
@@ -19,7 +19,7 @@
 - 드래그: 돌려보기, 휠: 확대·축소, 스페이스: 시간 정지·재생
 - 시각 막대, 시점 6개, 계절 3개(벚꽃, 여름, 가을), 밤 조명 색 6개는 화면 아래에서 고릅니다. '실제'는 야경 사진과 비슷한 흰 조명이고, 나머지 색은 상상으로 넣은 것입니다.
 - 주소 끝에 `?t=21&play=0&v=돔 가까이&s=가을&c=파랑`처럼 붙이면 그 시각, 시점, 계절, 조명으로 열립니다.
-- 소스는 `web/`에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `national_assembly.html`이 갱신됩니다.
+- 소스는 `web/`에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `national_assembly.html`이 갱신됩니다. 이때 `national_assembly.glb`가 없으면 Releases에서 자동으로 받습니다.
 - 해는 건물의 실제 방향(정면이 남동쪽)에 맞춰 움직입니다. 경내 건물, 벚꽃길, 한강, 여의도 고층 건물은 실제 방향에 맞춰 두었지만 모양은 단순한 덩어리이고, 한강의 윤곽과 다리는 어림한 것이며, 나머지 시가지와 산줄기는 분위기를 위해 만든 것입니다.
 
 ## 치수의 근거

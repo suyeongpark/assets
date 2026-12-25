@@ -8,7 +8,7 @@
 |---|---|
 | `hangang.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 "한강의 하루" (인터넷 불필요) |
 | `hangang.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
-| `hangang.glb` | three.js, Unity, Godot 등에서 사용 |
+| `hangang.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `hangang.blend` | Blender 4.5 이상에서 편집 (건물 전체, 조명, 카메라 포함) (Releases) |
 | `hangang.py` | 모델을 만드는 스크립트 |
 | `hangang_data.npz`, `prepare_data.py` | 줄인 지도·지형 자료와, 원자료에서 이 파일을 만드는 스크립트 |
@@ -25,7 +25,7 @@
 - 밤 조명은 다리마다 다른 빛깔이 기본이고, 네 가지 색으로 통일할 수도 있습니다. 무지개분수는 저녁 공연 시간에 저절로 켜집니다.
 - 해는 6월 하순 서울의 실제 방향과 시각을 따릅니다. 해 지는 시각은 19시 57분 무렵이고, 방화 쪽 물길 끝으로 집니다.
 - 주소 끝에 `?t=21&play=0&v=반포대교`처럼 붙이면 그 시각과 시점으로 열립니다. `v`에는 시점이나 다리 이름을 씁니다. `s`(비행 위치), `label=0`(이름표 끄기), `fo=1`(분수 켜기), `c`(하양·파랑·보라·금빛)도 쓸 수 있습니다.
-- 소스는 `web/`에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `hangang.html`이 갱신됩니다.
+- 소스는 `web/`에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `hangang.html`이 갱신됩니다. 이때 `hangang.glb`가 없으면 Releases에서 자동으로 받습니다.
 
 ## 치수의 근거
 
