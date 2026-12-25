@@ -1,0 +1,10 @@
+*.blend1
+__pycache__/
+web/node_modules/
+web/dist/
+
+blue_dragon.usdz
+*.mp4
+preview_*.png
+blue_dragon.glb
+blue_dragon.blend

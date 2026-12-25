@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>청룡</title>
+<style>
+:root{--ink:#e9f4fb;--dim:#e9f4fba8;--line:#bfe6ff2e;--panel:#041220b8;--hot:#7fdcff}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#020a14;color:var(--ink);font:500 14px/1.4 "Apple SD Gothic Neo","Pretendard","Noto Sans KR",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#panel{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:10px 22px;flex-wrap:wrap;width:max-content;max-width:calc(100vw - 24px);background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;padding:12px 18px}
+.group{display:flex;gap:8px;align-items:center}
+button{font:inherit;color:var(--ink);background:none;border:1px solid var(--line);border-radius:8px;height:36px;padding:0 14px;cursor:pointer;white-space:nowrap}button:hover{background:#ffffff1a}button[aria-pressed=true]{background:var(--ink);color:#04121f;border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+label{display:flex;align-items:center;gap:10px;color:var(--dim);white-space:nowrap}input[type=range]{width:110px;height:24px;accent-color:var(--hot);cursor:pointer}
+#msg{position:fixed;inset:0;display:grid;place-items:center;background:#020a14;transition:opacity .8s;text-align:center;padding:24px;line-height:1.7}#msg.done{opacity:0;pointer-events:none}#msg a{color:var(--hot)}
+@media(max-width:640px){#panel{bottom:10px;padding:10px 12px;width:calc(100vw - 24px)}input[type=range]{width:88px}button{padding:0 12px}}
+@media(prefers-reduced-motion:reduce){#msg{transition:none}}
+</style></head><body>
+<div id="panel">
+  <div class="group"><button id="fly" aria-pressed="false">비행</button><button id="roar">포효</button><button id="spin" aria-pressed="false">자동 회전</button></div>
+  <div class="group"><label>속도<input id="speed" type="range" min="0" max="2" step="0.05" value="1"></label><label>빛<input id="glow" type="range" min="0" max="2" step="0.05" value="1"></label></div>
+</div>
+<div id="msg" role="status">청룡을 불러오는 중입니다</div>
+<script>
+const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
+addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
+addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason).replace(/</g,'&lt;')));
+if(location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../blue_dragon.html">blue_dragon.html</a>을 열어주세요.');
+</script>
+<script type="module" src="/src/main.js"></script>
+</body></html>
