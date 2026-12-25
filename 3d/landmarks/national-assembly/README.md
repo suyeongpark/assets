@@ -1,5 +1,8 @@
 # 국회의사당 본관 3D 모델
 
+<img src="preview_day.jpg" width="49%" alt="국회의사당 낮">
+<img src="preview_night.jpg" width="49%" alt="국회의사당 밤">
+
 실제 크기(1 단위 = 1m)로 만든 모델입니다. 외부 3D 모델, 텍스처, 사진을 쓰지 않고 `assembly.py`로 만들었습니다.
 
 | 파일 | 용도 |
