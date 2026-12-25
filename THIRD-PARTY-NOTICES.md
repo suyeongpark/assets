@@ -42,6 +42,10 @@ web/src/geo.json, web/src/city.bin and web/src/cover.png are also offered under 
 OpenStreetMap. The OpenStreetMap-derived parts of data/seongsan.npz and web/src/scene.bin.gz are also offered under
 the ODbL 1.0.
 
+3d/landmarks/incheon-bridge/ uses the bridge alignment, coastline, tidal flats, buildings, runways and navigation aids
+from OpenStreetMap. The OpenStreetMap-derived parts of data.json and web/src/geo.json are also offered under the ODbL
+1.0.
+
 © OpenStreetMap contributors. The data is available under the Open Database License (ODbL) 1.0:
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
@@ -54,7 +58,8 @@ https://github.com/notofonts/noto-cjk
 
 ## Copernicus DEM
 
-The terrain in 3d/nature/hangang/ (tiles N37E126 and N37E127) and 3d/nature/seongsan-ilchulbong/ (tile N33E126) is
+The terrain in 3d/nature/hangang/ (tiles N37E126 and N37E127), 3d/nature/seongsan-ilchulbong/ (tile N33E126) and
+3d/landmarks/incheon-bridge/ (tile N37E126) is
 derived from Copernicus DEM GLO-30 (30 m), cropped, resampled and modified: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use

@@ -8,6 +8,7 @@
 | <a href="3d/landmarks/namsan-tower/README.md"><img src="3d/landmarks/namsan-tower/preview_day.jpg" width="110" alt="남산타워"></a> | [`3d/landmarks/namsan-tower/`](3d/landmarks/namsan-tower/README.md) | N서울타워(남산타워) 모델, 낮밤이 바뀌는 웹페이지 |
 | <a href="3d/landmarks/national-assembly/README.md"><img src="3d/landmarks/national-assembly/preview_day.jpg" width="220" alt="국회의사당"></a> | [`3d/landmarks/national-assembly/`](3d/landmarks/national-assembly/README.md) | 국회의사당 본관 모델, 낮밤과 계절이 바뀌는 웹페이지 |
 | <a href="3d/landmarks/gwangan-bridge/README.md"><img src="3d/landmarks/gwangan-bridge/preview_night.jpg" width="220" alt="광안대교"></a> | [`3d/landmarks/gwangan-bridge/`](3d/landmarks/gwangan-bridge/README.md) | 광안대교 모델, 차가 달리고 야간 조명과 불꽃놀이가 나오는 웹페이지 |
+| <a href="3d/landmarks/incheon-bridge/README.md"><img src="3d/landmarks/incheon-bridge/preview_day.jpg" width="220" alt="인천대교"></a> | [`3d/landmarks/incheon-bridge/`](3d/landmarks/incheon-bridge/README.md) | 인천대교 모델, 물때에 따라 갯벌이 드러나고 배와 비행기가 지나는 웹페이지 |
 | <a href="3d/landmarks/gyeongbokgung/README.md"><img src="3d/landmarks/gyeongbokgung/preview_geunjeongjeon.jpg" width="220" alt="경복궁 근정전"></a> | [`3d/landmarks/gyeongbokgung/`](3d/landmarks/gyeongbokgung/README.md) | 경복궁 모델(광화문, 근정전, 경회루 포함), 낮밤이 바뀌는 웹페이지 |
 | <a href="3d/landmarks/cheomseongdae/README.md"><img src="3d/landmarks/cheomseongdae/preview_day.jpg" width="130" alt="첨성대"></a> | [`3d/landmarks/cheomseongdae/`](3d/landmarks/cheomseongdae/README.md) | 첨성대 모델, 실제 별자리가 도는 밤하늘과 계절이 바뀌는 웹페이지 |
 | <a href="3d/landmarks/bulguksa/README.md"><img src="3d/landmarks/bulguksa/preview_day.jpg" width="220" alt="불국사"></a> | [`3d/landmarks/bulguksa/`](3d/landmarks/bulguksa/README.md) | 불국사 모델(다보탑, 석가탑, 청운교·백운교 포함), 낮밤이 바뀌고 연등이 켜지는 웹페이지 |
@@ -28,4 +29,4 @@
 
 > "Blue Dragon" by suyeongpark (https://github.com/suyeongpark/assets), CC BY 4.0
 
-다른 모델은 "Blue Dragon" 대신 그 이름(예: "Namsan Tower", "National Assembly Building of Korea")으로 적습니다. HTML에 포함된 [three.js](https://github.com/mrdoob/three.js)는 three.js 저작자의 [MIT 라이선스](THIRD-PARTY-NOTICES.md)를 따릅니다. 광안대교의 해안선, 도로, 건물 자료와 경복궁, 불국사의 건물 배치, 한강의 물길, 다리, 도로, 건물 자료, 성산일출봉의 해안선, 길, 건물 자료는 OpenStreetMap에서 왔으며 이 자료는 CC BY 4.0이 아니라 [ODbL 1.0](THIRD-PARTY-NOTICES.md)을 따릅니다. 한강과 성산일출봉의 지형은 [Copernicus DEM](THIRD-PARTY-NOTICES.md)으로 만들었습니다.
+다른 모델은 "Blue Dragon" 대신 그 이름(예: "Namsan Tower", "National Assembly Building of Korea")으로 적습니다. HTML에 포함된 [three.js](https://github.com/mrdoob/three.js)는 three.js 저작자의 [MIT 라이선스](THIRD-PARTY-NOTICES.md)를 따릅니다. 광안대교와 인천대교의 해안선, 도로, 건물 자료와 경복궁, 불국사의 건물 배치, 한강의 물길, 다리, 도로, 건물 자료, 성산일출봉의 해안선, 길, 건물 자료는 OpenStreetMap에서 왔으며 이 자료는 CC BY 4.0이 아니라 [ODbL 1.0](THIRD-PARTY-NOTICES.md)을 따릅니다. 한강, 성산일출봉, 인천대교 주변의 지형은 [Copernicus DEM](THIRD-PARTY-NOTICES.md)으로 만들었습니다.
