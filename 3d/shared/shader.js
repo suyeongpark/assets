@@ -41,15 +41,15 @@ export const makePatch = ({ uniforms, head, vary = '', vhead = '', at = {}, wrap
 
 // ── 하늘
 export const skyShader = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }', fragmentShader: 'varying vec3 vD;\n' + fragmentShader });
-// 노을, 해, 달, 별, 흐르는 구름. clouds: 구름의 문턱 둘, wind: 흐르는 빠르기, stars: 별의 밝기, moon: 달의 방향, more: c에 더할 빛
-export const skyMaterial = (uniforms, head, { clouds = ['.47', '.76'], wind = 'uT*.010,uT*.004', stars = '5.', moon, more = '' }) => skyShader(uniforms, head + cloud(...clouds) + `
+// 노을, 해, 달, 별, 흐르는 구름. clouds: 구름의 문턱 둘, wind: 흐르는 빠르기, stars: 별의 밝기, moon: 달의 방향, disc: 해와 달의 가장자리(cos)와 달의 밝기, more: c에 더할 빛, below: 지평선 아래
+export const skyMaterial = (uniforms, head, { clouds = ['.47', '.76'], wind = 'uT*.010,uT*.004', stars = '5.', moon, disc = ['.99972', '.99988', '.99985', '.99990', '1.6'], more = '', below = 'c=mix(c,uHor*.85,smoothstep(0.,-.03,d.y));' }) => skyShader(uniforms, head + cloud(...clouds) + `
   void main(){ vec3 d=normalize(vD); float y=max(d.y,0.), s=max(dot(d,uSun),0.); vec3 c=mix(uHor,uZen,sqrt(y));
     c=mix(c,uGlow,(pow(s,4.)*.5+pow(s,40.)*.4)*(.3+.7*exp(-5.*y)));
     vec2 p=d.xz/(y+.13)+vec2(${wind}); float k=den(p), lit=clamp(k-den(p+normalize(uSun.xz+1e-4)*.13)*.75,0.,1.), a=k*smoothstep(0.,.2,d.y)*.85;
     vec3 g=floor(d*210.), f=fract(d*210.)-.5; float r=h21(g.xy+g.z*17.3); float st=step(.985,r)*smoothstep(.34,.0,length(f))*(.7+.3*sin(uT*2.+r*900.))*pow(h21(g.yz+g.x*3.1),3.); c+=vec3(.9,.95,1.)*st*uNight*smoothstep(.04,.35,y)*${stars}*(1.-a);
     c=mix(c,mix(mix(uZen,uHor,.55),uCloudCol,clamp(lit*1.5+.12,0.,1.)),a);
-    c+=(uGlow+vec3(.3))*9.*smoothstep(.99972,.99988,s)*smoothstep(-.012,.004,d.y)*(1.-a);
-    vec3 mo=normalize(vec3(${moon})); float m=dot(d,mo), q=texture2D(uN,(d.xz+d.y)*7.).r; c+=(vec3(.95,.93,.85)*(.55+q*.6)*smoothstep(.99985,.99990,m)*1.6+vec3(.10,.12,.18)*pow(max(m,0.),900.))*uNight*(1.-a);
-    ${more} c=mix(c,uHor*.85,smoothstep(0.,-.03,d.y)); gl_FragColor=vec4(c,1.); }`);
+    c+=(uGlow+vec3(.3))*9.*smoothstep(${disc[0]},${disc[1]},s)*smoothstep(-.012,.004,d.y)*(1.-a);
+    vec3 mo=normalize(vec3(${moon})); float m=dot(d,mo), q=texture2D(uN,(d.xz+d.y)*7.).r; c+=(vec3(.95,.93,.85)*(.55+q*.6)*smoothstep(${disc[2]},${disc[3]},m)*${disc[4]}+vec3(.10,.12,.18)*pow(max(m,0.),900.))*uNight*(1.-a);
+    ${more} ${below} gl_FragColor=vec4(c,1.); }`);
 // 가까운 것부터 그리려면 order를 크게 준다: 가려질 하늘은 계산하지 않는다
 export const skyMesh = (mat, order = -1, w = 48, h = 32) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, w, h), mat); m.frustumCulled = false; m.renderOrder = order; return m; };
