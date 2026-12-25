@@ -31,6 +31,15 @@ THE SOFTWARE.
 positions and the positions and heights of tall buildings (in bridge.py, web/src/geo.json, gwangan_bridge.html
 and the surroundings in gwangan_bridge.blend).
 
+3d/landmarks/bulguksa/ uses building positions and roof outlines derived from OpenStreetMap (in bulguksa.py and
+the models built from it).
+
 © OpenStreetMap contributors. The data is available under the Open Database License (ODbL) 1.0:
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
+
+## Noto Serif CJK KR
+
+The signboard characters in 3d/landmarks/bulguksa/ are drawn with Noto Serif CJK KR Bold, © Adobe, licensed under
+the SIL Open Font License 1.1 (https://openfontlicense.org). The font file itself is not included.
+https://github.com/notofonts/noto-cjk
