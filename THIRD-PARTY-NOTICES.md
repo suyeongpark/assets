@@ -50,20 +50,25 @@ from OpenStreetMap. The OpenStreetMap-derived parts of data.json and web/src/geo
 and parks from OpenStreetMap. The derived files lotte-tower/web/src/city.json, ddp/data.json, ddp/web/src/site.json and
 the OpenStreetMap-derived parts of sungnyemun/web/src/data.json are also offered under the ODbL 1.0.
 
+3d/landmarks/suwon-hwaseong/ uses the wall alignment, facilities, buildings, roads, water and parks from OpenStreetMap.
+The OpenStreetMap-derived parts of data/hwaseong.npz and web/src/data/ are also offered under the ODbL 1.0.
+
 © OpenStreetMap contributors. The data is available under the Open Database License (ODbL) 1.0:
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 
 ## Noto Serif CJK KR
 
-The signboard characters in 3d/landmarks/bulguksa/ and 3d/landmarks/sungnyemun/ are drawn with Noto Serif CJK KR Bold, © Adobe, licensed under
+The signboard characters in 3d/landmarks/bulguksa/, 3d/landmarks/sungnyemun/ and 3d/landmarks/suwon-hwaseong/ are
+drawn with Noto Serif CJK KR Bold, © Adobe, licensed under
 the SIL Open Font License 1.1 (https://openfontlicense.org). The font file itself is not included.
 https://github.com/notofonts/noto-cjk
 
 ## Copernicus DEM
 
 The terrain in 3d/nature/hangang/ (tiles N37E126 and N37E127), 3d/nature/seongsan-ilchulbong/ (tile N33E126),
-3d/landmarks/incheon-bridge/ (tile N37E126) and 3d/landmarks/sungnyemun/ (tiles N37E126 and N37E127) is
+3d/landmarks/incheon-bridge/ (tile N37E126), and 3d/landmarks/sungnyemun/ and
+3d/landmarks/suwon-hwaseong/ (tiles N37E126 and N37E127) is
 derived from Copernicus DEM GLO-30 (30 m), cropped, resampled and modified: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use

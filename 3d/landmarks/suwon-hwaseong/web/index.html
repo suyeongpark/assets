@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>수원화성 한 바퀴</title>
+<style>/* 공통 모양은 3d/shared/page.css */
+:root{--panel-w:1010px}
+#map{position:fixed;right:20px;top:36px;width:216px;height:auto;cursor:pointer;background:#12151c80;border:1px solid var(--line);border-radius:12px}
+#map text{fill:var(--ink);font-size:78px;paint-order:stroke;stroke:#12151c;stroke-width:16px;pointer-events:none}#map circle{transition:r .15s}#map circle:hover{r:44px}
+#clock,#credit,#keys{text-shadow:0 0 3px #0a0d14d9,0 1px 5px #0a0d14cc,0 0 18px #0a0d1499}#credit{color:#f3efe6e0}
+#clock em{display:block;margin-top:4px;font-style:normal;font-size:15px;color:#ffd9a0;min-height:21px}
+@media(max-width:640px){#map{width:118px;right:12px;top:44px}#map text{font-size:0}}
+</style></head><body class="compact">
+<div id="clock" aria-live="off"><b>15:00</b><span>낮</span><em id="place"></em></div>
+<svg id="map" viewBox="-700 -640 1880 1880" role="img" aria-label="성곽 지도. 점을 누르면 그곳으로 간다"></svg>
+<div id="panel">
+  <div class="row"><button id="play" aria-pressed="true">정지</button><div id="track"><input id="hour" type="range" min="0" max="24" step="0.01" aria-label="시각"><div class="marks"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div></div></div>
+  <div class="row"><div class="group" id="views"><span>시점</span></div></div>
+  <div class="row"><div class="group" id="shows"><span>성곽 조명</span></div><div class="group" id="lift"><span>플라잉수원</span></div></div>
+</div>
+<div id="cut"></div>
+<div id="credit">성곽·건물·길 자료 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자(ODbL) · 땅 Copernicus DEM</div>
+<div id="msg">성벽을 쌓는 중입니다</div>
+<script>
+const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
+addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
+addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason).replace(/</g,'&lt;')));
+if(location.protocol==='file:'&&document.querySelector('script[src^="/src"]')||location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../suwon_hwaseong.html">suwon_hwaseong.html</a>을 열어주세요.');
+</script>
+<script type="module" src="/src/main.js"></script>
+</body></html>
