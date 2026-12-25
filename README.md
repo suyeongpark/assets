@@ -12,6 +12,7 @@
 | [`3d/landmarks/cheomseongdae/`](3d/landmarks/cheomseongdae/README.md) | 첨성대 모델, 실제 별자리가 도는 밤하늘과 계절이 바뀌는 웹페이지 |
 | [`3d/landmarks/bulguksa/`](3d/landmarks/bulguksa/README.md) | 불국사 모델(다보탑, 석가탑, 청운교·백운교 포함), 낮밤이 바뀌고 연등이 켜지는 웹페이지 |
 | [`3d/nature/hangang/`](3d/nature/hangang/README.md) | 한강 서울 구간 1:100 모델(다리 30개, 섬, 도심), 노을과 야경, 강을 따라 나는 웹페이지 |
+| [`3d/nature/seongsan-ilchulbong/`](3d/nature/seongsan-ilchulbong/README.md) | 성산일출봉 모델, 실제 방향에서 해가 뜨고 계절과 물때가 바뀌는 웹페이지 |
 
 다른 툴에서 쓸 때는 `.glb`를, Blender에서 고칠 때는 `.blend`를 사용합니다. 랜드마크와 자연 모델은 각 폴더 안에 있고, 용 모델은 용량이 커서 [Releases](https://github.com/suyeongpark/assets/releases)에 있습니다.
 
@@ -26,4 +27,4 @@
 
 > "Blue Dragon" by suyeongpark (https://github.com/suyeongpark/assets), CC BY 4.0
 
-다른 모델은 "Blue Dragon" 대신 그 이름(예: "Namsan Tower", "National Assembly Building of Korea")으로 적습니다. HTML에 포함된 [three.js](https://github.com/mrdoob/three.js)는 three.js 저작자의 [MIT 라이선스](THIRD-PARTY-NOTICES.md)를 따릅니다. 광안대교의 해안선, 도로, 건물 자료와 경복궁, 불국사의 건물 배치, 한강의 물길, 다리, 도로, 건물 자료는 OpenStreetMap에서 왔으며 이 자료는 CC BY 4.0이 아니라 [ODbL 1.0](THIRD-PARTY-NOTICES.md)을 따릅니다. 한강의 지형은 [Copernicus DEM](THIRD-PARTY-NOTICES.md)으로 만들었습니다.
+다른 모델은 "Blue Dragon" 대신 그 이름(예: "Namsan Tower", "National Assembly Building of Korea")으로 적습니다. HTML에 포함된 [three.js](https://github.com/mrdoob/three.js)는 three.js 저작자의 [MIT 라이선스](THIRD-PARTY-NOTICES.md)를 따릅니다. 광안대교의 해안선, 도로, 건물 자료와 경복궁, 불국사의 건물 배치, 한강의 물길, 다리, 도로, 건물 자료, 성산일출봉의 해안선, 길, 건물 자료는 OpenStreetMap에서 왔으며 이 자료는 CC BY 4.0이 아니라 [ODbL 1.0](THIRD-PARTY-NOTICES.md)을 따릅니다. 한강과 성산일출봉의 지형은 [Copernicus DEM](THIRD-PARTY-NOTICES.md)으로 만들었습니다.

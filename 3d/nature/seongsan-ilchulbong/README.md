@@ -1,0 +1,71 @@
+# 성산일출봉 3D 모델
+
+실제 크기(1 단위 = 1m, 높이 과장 없음, 0 = 평균 해수면)로 만든 모델입니다. 외부 3D 모델을 쓰지 않고 공개 표고 자료와 `seongsan.py`로 만들었습니다.
+
+| 파일 | 용도 |
+|---|---|
+| `seongsan_ilchulbong.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
+| `seongsan_ilchulbong.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 |
+| `seongsan_ilchulbong.glb` | three.js, Unity, Godot 등에서 사용 |
+| `seongsan_ilchulbong.blend` | Blender 4.5 이상에서 편집 (바다, 마을, 우도, 조명, 카메라 포함) |
+| `preview_*.jpg` | 낮, 해돋이, 밤, 분화구, 바다 쪽 절벽 미리보기 |
+
+`.usdz`와 `.glb`에는 일출봉과 바로 옆 물가, 해수면을 나타내는 납작한 판 한 장만 들어 있습니다. 움직이는 바다, 마을, 먼 땅은 `.blend`와 화면에만 있습니다. 파일 크기를 줄이려고 두 파일의 바위, 나무, 덤불은 `.blend`보다 면 수를 줄였습니다.
+`.blend`의 나무와 덤불은 지오메트리 노드로 심었고, 원본은 숨긴 `Sources` 묶음에 있습니다.
+
+## 상호작용 화면
+
+- 드래그: 돌려보기, 휠: 확대·축소, 스페이스: 시간 정지·재생
+- 고른 계절의 해 뜨기 직전에 열립니다. 해와 별은 이곳의 위도·경도와 날짜(4월 5일, 7월 15일, 10월 25일, 1월 12일)로 계산한 실제 방향에 있습니다.
+- 시각 막대, 시점 8개, 계절 4개, 물때(썰물·밀물), 오징어 배는 화면 아래에서 고릅니다. '해돋이' 시점은 계절마다 해가 봉우리 곁에서 뜨도록 자리를 바꿉니다.
+- 주소 끝에 `?t=6.3&play=0&v=광치기 해변`처럼 붙이면 그 시각과 시점으로 열립니다. `s`(계절), `tide`(물때), `squid=0`(오징어 배 끄기)도 쓸 수 있습니다.
+- 소스는 `web/`에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `seongsan_ilchulbong.html`이 갱신됩니다.
+
+## 치수의 근거
+
+공개 수치
+
+- 높이 해발 182m, 둘레 2,927m, 면적 453,030m², 분화구 최대 폭 450m(동서 450 × 남북 350m), 깊이 89m (한국민족문화대백과)
+- 분화구 바닥 해발 약 90m, 바깥으로 최대 45° 기운 응회암층 (위키백과). 모델의 층은 약 30°로 기울였습니다.
+- 능선 지름은 자료에 따라 약 450m와 약 600m로 갈립니다. 모델은 표고 자료와 사진을 따랐습니다.
+
+자료와 사진에서 잰 값
+
+- 땅의 큰 모양: Copernicus GLO-30 표고(격자 30m). 우도, 섭지코지, 오름, 한라산 쪽 먼 땅도 같은 자료입니다.
+- 해안선, 산책로, 도로, 물, 방파제, 건물 자리: OpenStreetMap
+- 능선의 높낮이와 절벽 윤곽: 30m 격자로는 능선이 뭉개지므로 사진 다섯 장의 하늘선에 맞춰 20개 지점을 다듬었습니다. 정상은 모델에서 약 181m입니다.
+- 전망대에서 보이는 바위 봉우리 26개의 자리: 전망대 사진의 화소 위치
+
+추정
+
+- 나머지 바위 봉우리 39개의 자리와 모든 봉우리의 세부 모양. '아흔아홉 봉우리'는 전해 오는 말이고 확인된 목록이나 도면은 찾지 못해 모두 65개만 세웠습니다.
+- 등경돌의 높이(9.5m)와 자리, 산책로 옆 바위 8개. 초관바위, 곰바위, 조개바위는 자리를 확인하지 못해 이름을 붙이지 않았습니다.
+- 절벽의 골, 층의 무늬, 해식동굴, 물가 너덜의 크기와 자리. 북쪽과 동쪽 물가는 표고 자료와 맞추려고 OpenStreetMap 선보다 15~25m 바다 쪽으로 옮겼습니다.
+- 계단의 단 수(공개 수치를 찾지 못해 한 단 약 17cm로 나눔), 난간, 전망대의 모양
+- 광치기 해변 너럭바위의 갈라진 자리, 켜의 높이, 웅덩이(사진의 모양을 본떠 만든 것이고 실제 배치가 아님), 썰물·밀물의 높이(-0.75m, +0.85m)
+- 유채꽃밭과 억새의 자리, 나무와 덤불, 분화구 안의 풀숲(약 2만 포기)과 붉은 마른 풀밭, 전망대 아래의 해송, 건물의 층수와 색, 건물 자료가 없는 곳을 채운 상자 건물 1,868동, 가로등의 자리와 기둥, 창의 불빛, 배, 오징어 배, 사람은 분위기를 위해 만든 것입니다.
+
+## 다시 만들기
+
+    python seongsan.py
+
+`bpy==4.5.18`과 `numpy`가 있는 Python 3.11이면 다른 환경에서도 됩니다(인터넷 불필요). `terrain.py`는 땅의 높이, `mesher.py`는 표면 만들기를 맡습니다. `web/src/scene.bin.gz`도 함께 만들어지므로 그 뒤에 `web/`을 다시 빌드합니다.
+
+`data/seongsan.npz`는 내려받은 원자료를 줄인 것입니다. 원자료부터 다시 만들려면 `python make_data.py <원자료 폴더>`를 실행합니다.
+
+## 자료와 라이선스
+
+- 표고: Copernicus DEM GLO-30, 타일 N33_00_E126_00, 해상도 약 30m, 관측 2010~2015년(TanDEM-X), 2026년 12월에 받음. https://copernicus-dem-30m.s3.amazonaws.com
+  - produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved
+  - The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+  - 원자료를 잘라 내고 다듬은 것이며, 코페르니쿠스 측이 이 모델을 보증하는 것은 아닙니다.
+  - 라이선스: https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf
+- 해안선, 길, 건물, 땅 이용: © OpenStreetMap 기여자, ODbL 1.0, 2026-12-25 자료 (https://www.openstreetmap.org/copyright). `data/seongsan.npz`의 해당 부분도 ODbL 1.0을 따릅니다.
+- 별: Yale Bright Star Catalogue
+
+## 참고 자료
+
+- 한국민족문화대백과, 제주 성산일출봉: https://encykorea.aks.ac.kr/Article/E0047331
+- https://ko.wikipedia.org/wiki/성산일출봉
+- https://en.wikipedia.org/wiki/Seongsan_Ilchulbong
+- 모양을 재고 견준 사진 (Wikimedia Commons, 모델에는 들어 있지 않음): "Seongsan Ilchulbong from the air", "Seongsan Ilchulbong cliff facing the sea", "Seongsan Ilchulbong from the ocean", "성산 일출봉 천연보호구역 (촬영 문화재청) (4)", "Jeju Island 20141127 25", "Jeju Island (53854291811)", "Seongsan Ilchulbong, Jeju Island", "The Volcanic crater of Seongsan Ilchulbong", "제주 성산일출봉 7", "Seongsan Ilchulbong 03", "Dülmen, Buldern, Rapsfeld -- 2026 -- 1042"(유채꽃 모양)

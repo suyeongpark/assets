@@ -38,6 +38,10 @@ OpenStreetMap (in bulguksa.py and palace.py, and the models and pages built from
 from OpenStreetMap, downloaded 2026-12-25 through the Overpass API. The derived data files hangang_data.npz,
 web/src/geo.json, web/src/city.bin and web/src/cover.png are also offered under the ODbL 1.0.
 
+3d/nature/seongsan-ilchulbong/ uses the coastline, paths, roads, land use, piers and building footprints from
+OpenStreetMap. The OpenStreetMap-derived parts of data/seongsan.npz and web/src/scene.bin.gz are also offered under
+the ODbL 1.0.
+
 © OpenStreetMap contributors. The data is available under the Open Database License (ODbL) 1.0:
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
@@ -50,7 +54,9 @@ https://github.com/notofonts/noto-cjk
 
 ## Copernicus DEM
 
-The terrain in 3d/nature/hangang/ is derived from Copernicus DEM GLO-30 (30 m, tiles N37E126 and N37E127), smoothed
-and simplified: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
+The terrain in 3d/nature/hangang/ (tiles N37E126 and N37E127) and 3d/nature/seongsan-ilchulbong/ (tile N33E126) is
+derived from Copernicus DEM GLO-30 (30 m), cropped, resampled and modified: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use
+of the Copernicus WorldDEM-30, and no endorsement by them is implied.
 https://doi.org/10.5270/ESA-c5d3d65
