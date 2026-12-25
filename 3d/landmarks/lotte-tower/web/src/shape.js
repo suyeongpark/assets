@@ -1,0 +1,6 @@
+// 타워의 외형(tower.py와 같은 값). 불꽃을 쏘는 자리, 카메라가 막히는 곳, 전망대의 자리에 쓴다
+const Z = [0, 60, 120, 178, 209, 263, 318, 358, 409, 438, 478, 500, 528, 555], UT = [46.6, 46.9, 46.8, 45.3, 43.4, 39.6, 34.8, 30.8, 25.2, 21.8, 17.4, 15.2, 11.8, 8.8], VT = [41.4, 41.5, 41.5, 40.9, 39.9, 37.4, 33.9, 30.7, 25.9, 22.9, 18.9, 17, 15.3, 14];
+const lerp = (T, z) => { let i = 0; while (i < Z.length - 2 && z > Z[i + 1]) i++; const t = Math.max(0, Math.min(1, (z - Z[i]) / (Z[i + 1] - Z[i]))); return T[i] + (T[i + 1] - T[i]) * t; }, A = -22 * Math.PI / 180, C = Math.cos(A), Sn = Math.sin(A), E = 1.32;
+// 각 f(라디안)에서의 외벽 점과 바깥 방향. three 좌표 [x, z, nx, nz]
+export function wallAt(f, h, off = 0) { const U = lerp(UT, h), V = lerp(VT, h), c = Math.cos(f), s = Math.sin(f), r = Math.pow(Math.pow(Math.abs(c) / U, E) + Math.pow(Math.abs(s) / V, E), -1 / E), u = c * r, v = s * r; let nu = Math.sign(c) * Math.pow(Math.abs(u) / U, E - 1) / U, nv = Math.sign(s) * Math.pow(Math.abs(v) / V, E - 1) / V; const l = Math.hypot(nu, nv); nu /= l; nv /= l; const a = u + nu * off, b = v + nv * off; return [a * C - b * Sn, -(a * Sn + b * C), nu * C - nv * Sn, -(nu * Sn + nv * C)]; }
+export const inTower = (x, y, z, m = 3) => { if (y > 556) return false; const n = -z, u = Math.abs(x * C + n * Sn), v = Math.abs(-x * Sn + n * C); return Math.pow(u / (lerp(UT, y) + m), E) + Math.pow(v / (lerp(VT, y) + m), E) < 1; };

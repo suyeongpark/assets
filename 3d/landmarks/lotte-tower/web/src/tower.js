@@ -1,0 +1,56 @@
+import * as THREE from 'three';
+import glb from '../../lotte_tower.glb?gz';
+import { loadGlb } from '../../../../shared/stage.js';
+import { patch } from './look.js';
+// tower.py로 만든 타워, 몰, 섬에 재질마다 낮의 무늬와 밤의 빛을 입힌다
+const FL = 'float hh=vW.y, fl=hh<43.?hh/5.375:8.+(hh-43.)/4.0278, ff=fract(fl), fw=fwidth(fl), fn=floor(fl);';
+const Q = { vpars: 'varying vec2 vQ;', vert: 'vQ=uv;', pars: 'varying vec2 vQ;' };
+const WARM = 'vec3(1.,.72,.42)';
+// 유리: 층 띠와 창살, 판마다 조금씩 다른 반사, 방마다 켜지는 불, 층 띠의 LED, 글자
+const GLASS = { ...Q, albedo: FL + `float mx=fract(vQ.x*2.), mw=fwidth(vQ.x*2.), cd=distance(vW,cameraPosition); vec2 cell=vec2(floor(vQ.x*2.),fn); float sp=mix(smoothstep(.13+fw,.13-fw,abs(ff-.5+.37)),.24,smoothstep(.35,.9,fw)), mu=mix(smoothstep(.04+mw,.04,min(mx,1.-mx)),.09,smoothstep(.3,.9,mw));
+    float pv=h21(cell+floor(vQ.x/90.)*31.); diffuseColor.rgb*=.86+.24*pv; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.54,.57),max(sp*.55,mu*.6)); float solid=max(sp,mu);`,
+  rough: 'roughnessFactor=mix(roughnessFactor+.05*pv,.42,solid);',
+  bump: '{ vec3 jn=vec3(h21(cell+3.)-.5,h21(cell+9.)-.5,h21(cell+17.)-.5)*.030+vec3(texture2D(uN,vec2(vQ.x*.13,vW.y*.011)).rg-.5,0.)*.035; normal=normalize(normal+jn*exp(-distance(vW,cameraPosition)*.0006)); }',
+  emit: `float zone=step(.55,h21(vec2(fn*1.7,3.))), rm=h21(vec2(floor(vQ.x/2.)+floor(vQ.x/90.)*37.,fn)), rm2=h21(vec2(floor(vQ.x/5.)+floor(vQ.x/90.)*13.,fn+90.)); float late=uCity*(.10+.22*zone); float on=step(rm,late)*step(rm2,.55)+step(rm2,late*.32); float full=step(.955,h21(vec2(fn,71.)))*uCity; on=clamp(on,0.,1.);
+    float inner=step(.18,ff)*(1.-.75*mu); vec3 lc=mix(vec3(1.,.66,.34),vec3(1.,.90,.74),h21(cell+40.)); totalEmissiveRadiance+=lc*mix(on*inner,late*.33,smoothstep(.45,1.1,fw))*(.35+.55*h21(cell+7.))*.95+vec3(1.,.93,.80)*full*inner*.62;
+    float led0=mix(smoothstep(.055+fw,.055,abs(ff-.13)),.11,smoothstep(.35,1.,fw)); float dim=1.-.92*uTxtOn; totalEmissiveRadiance+=led(vW)*led0*uLamp*2.1*dim*smoothstep(43.,48.,hh)*(1.-smoothstep(430.,437.,hh)*.80);
+    if(uTxtOn>.001){ float sx=mod(vQ.x,100.)/40.; vec2 tq=vec2((sx-.17)/.66,(hh-168.)/178.); float in1=step(0.,tq.x)*step(tq.x,1.)*step(0.,tq.y)*step(tq.y,1.); float tx=texture2D(uTxt,clamp(tq,0.,1.)).r*in1; totalEmissiveRadiance+=mix(vec3(1.),uC1,.25)*smoothstep(.35,.65,tx)*uTxtOn*uLamp*(.55+led0*1.6)*1.7; totalEmissiveRadiance+=uC2*led0*uTxtOn*uLamp*.10; }
+    totalEmissiveRadiance+=vec3(1.,.80,.55)*uFlash*.05*uNight;` };
+const LOBBY = { ...Q, albedo: FL + 'float mx=fract(vQ.x), mw=fwidth(vQ.x); float sp=smoothstep(.035+fw,.035,min(ff,1.-ff))*(1.-smoothstep(.4,1.,fw)), pv=h21(vec2(floor(vQ.x),fn)); diffuseColor.rgb=mix(vec3(.30,.33,.33),vec3(.36,.30,.20),step(.42,h21(vec2(floor(vQ.x/9.),2.)))*step(hh,36.))*(.75+.4*pv); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.67,.67),sp);',
+  emit: `float br=h21(vec2(floor(vQ.x/9.)+floor(vQ.x/90.)*7.,2.)), pw=.45+.55*h21(vec2(floor(vQ.x*2.),fn)); vec3 lc=mix(vec3(.42,.46,1.),${WARM},step(.34,br)); totalEmissiveRadiance+=lc*uLamp*pw*(1.-sp*.7)*(.10+.52*exp(-hh*.045))*step(hh,43.);` };
+const EDGE = 'float nr=exp(-distance(vW,cameraPosition)*.004);';
+const EMIT = {
+  Glass: GLASS, LobbyGlass: LOBBY,
+  Fin: { thin: .16, px: .34, albedo: 'diffuseColor.rgb*=mix(.80,1.,vThin);', emit: 'float inT=smoothstep(43.,60.,vW.y); totalEmissiveRadiance+=diffuseColor.rgb*(led(vW)*.16*inT*(1.-.8*uTxtOn)+vec3(1.,.80,.56)*(.05+.60*exp(-vW.y*.028)))*uLamp; totalEmissiveRadiance+=diffuseColor.rgb*mix(led(vW),vec3(1.,.93,.84),.35)*smoothstep(508.,514.,vW.y)*.42*uLamp; totalEmissiveRadiance+=diffuseColor.rgb*uFlash*.10*uNight;' },
+  Diagrid: { emit: 'float bd=smoothstep(.42,.18,abs(fract(vW.y*.8)-.5)); float nr=smoothstep(500.,120.,distance(vW,cameraPosition)); totalEmissiveRadiance+=mix(vec3(1.,.93,.82),led(vW),.45)*uLamp*mix(1.15,.35+bd*1.9,nr);' },
+  SeamLED: { thin: .10, px: .7, emit: 'float bd=smoothstep(.44,.20,abs(fract(vW.y*.5)-.5)); float nr=smoothstep(400.,90.,distance(vW,cameraPosition)); totalEmissiveRadiance+=mix(vec3(1.,.94,.84),led(vW),.30)*uLamp*mix(1.9,.7+bd*2.6,nr)*(.4+.6*vThin);' },
+  Panel: { albedo: 'float pl=step(.985,fract(vW.y/3.9))+.0; diffuseColor.rgb*=(.90+.14*h21(vec2(floor(vW.y/3.9),floor(atan(vW.z,vW.x)*9.))))*(1.-.45*pl*exp(-distance(vW,cameraPosition)*.004));', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*(led(vW)*.10+vec3(1.,.86,.66)*(.05+.35*exp(-vW.y*.05)))*uLamp;' },
+  SeamGlass: { albedo: FL + 'float sp=smoothstep(.05+fw,.05,min(ff,1.-ff)); diffuseColor.rgb=mix(diffuseColor.rgb*(.7+.6*h21(vec2(fn,floor(dot(vW.xz,vec2(.927,.375))/2.6)))),vec3(.35),sp*.6);', emit: 'float r0=h21(vec2(fn,floor(dot(vW.xz,vec2(.375,-.927))/2.6)+5.)); totalEmissiveRadiance+=vec3(1.,.78,.5)*step(r0,uCity*.22)*.6*step(.1,ff);' },
+  PodGlass: { emit: 'totalEmissiveRadiance+=vec3(1.,.90,.74)*uLamp*(.30+.35*smoothstep(478.,482.,vW.y));' },
+  Filigree: { albedo: 'float cc=step(.42,h21(floor(vec2(atan(vW.z,vW.x)*70.,vW.y*.85)))); diffuseColor.rgb*=.72+.28*cc;', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*(mix(uC1,vec3(1.,.90,.76),.35)*(.26+.24*sin(vW.y*.15-uT*.8))+vec3(.05))*uLamp;' },
+  Core: { emit: 'totalEmissiveRadiance+=mix(uC1,vec3(1.,.72,.45),.45)*.42*uLamp*step(500.,vW.y);' }, Deck: { emit: 'totalEmissiveRadiance+=vec3(1.,.80,.55)*.35*uLamp;' }, Roof: { albedo: 'diffuseColor.rgb*=.72+.4*texture2D(uN,vW.xz*.07).r;', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.8,.55)*uLamp*.12;' },
+  Louver: {}, Beacon: { emit: 'totalEmissiveRadiance+=vec3(1.,.05,.02)*uBeacon;' }, Dark: {}, Canopy: { emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.84,.60)*uLamp*(.22+.75*step(vN0.y,-.4));' },
+  ShopGlass: { albedo: 'float al=dot(vW.xz,normalize(vec2(-vN0.z,vN0.x)+1e-4)); diffuseColor.rgb*=.8+.5*h21(vec2(floor(al/3.),2.));', emit: `totalEmissiveRadiance+=mix(${WARM},vec3(1.,.93,.84),h21(vec2(floor(al/6.),9.)))*uLamp*(.45+.7*h21(vec2(floor(al/3.),floor(vW.y/3.2))))*smoothstep(6.9,6.3,min(vW.y,mix(vW.y,0.,step(8.,vW.y))));` },
+  MallWhite: { albedo: 'float al=dot(vW.xz,normalize(vec2(-vN0.z,vN0.x)+1e-4)), wl=step(abs(vN0.y),.5); vec2 pu=vec2(al/3.6,vW.y/2.4), pf=fract(pu); diffuseColor.rgb*=(.88+.16*texture2D(uN,vec2((vW.x+vW.z)*.05,vW.y*.02)).r)*mix(1.,.93+.10*h21(floor(pu)),wl); diffuseColor.rgb*=1.-.30*wl*max(step(pf.x,.018),step(pf.y,.026))*exp(-distance(vW,cameraPosition)*.0035);', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.86,.66)*uLamp*(.05+.30*exp(-vW.y*.10));' },
+  MallRelief: { albedo: 'diffuseColor.rgb*=.86+.14*step(.2,vN0.y+.4);', emit: 'float g0=.5+.5*sin(vW.y*.12+vW.x*.05-uT*.5); totalEmissiveRadiance+=mix(vec3(.50,.40,1.),mix(uC1,vec3(.85,.88,1.),.55),g0)*uLamp*(.10+.55*pow(clamp(1.-abs(vN0.y)*1.3,0.,1.),2.)*smoothstep(-.05,-.35,vN0.y)+.20*smoothstep(.05,.4,vN0.y));' },
+  MallTop: { albedo: 'float al=dot(vW.xz,normalize(vec2(-vN0.z,vN0.x)+1e-4)); vec2 tg=fract(vec2(al/2.1+floor(vW.y/1.5)*.5,vW.y/1.5)); float wl=step(abs(vN0.y),.5); diffuseColor.rgb*=1.-.16*wl*max(step(tg.x,.06),step(tg.y,.08))*exp(-distance(vW,cameraPosition)*.003);', emit: 'totalEmissiveRadiance+=vec3(.95,.96,1.)*uLamp*wl*(.10+.60*exp(-max(0.,vW.y-40.)*.10));' },
+  MallSilver: { albedo: 'float al=dot(vW.xz,normalize(vec2(-vN0.z,vN0.x)+1e-4)); vec2 pc=floor(vec2(al/6.,vW.y/5.2)); diffuseColor.rgb*=.78+.42*h21(pc); float wl=step(abs(vN0.y),.5); vec2 pf=fract(vec2(al/6.,vW.y/5.2)); diffuseColor.rgb*=1.-.3*wl*max(step(pf.x,.02),step(pf.y,.03));', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.84,.62)*uLamp*(.05+.4*exp(-vW.y*.07)); totalEmissiveRadiance+=vec3(1.,.8,.5)*uLamp*wl*step(.94,h21(pc+5.))*.6;' },
+  MallGrey: { emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.84,.62)*uLamp*(.08+.4*exp(-vW.y*.09));' }, MallGold: { emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.80,.5)*uLamp*(.35+.9*exp(-(vW.y-6.)*.09));' },
+  MallTeal: { albedo: 'diffuseColor.rgb*=.75+.5*h21(floor(vec2((vW.x-vW.z)*.35,vW.y/5.)));', emit: 'totalEmissiveRadiance+=mix(vec3(1.,.82,.55),vec3(.8,.9,1.),h21(floor(vec2((vW.x-vW.z)*.12,vW.y/5.))))*uLamp*(.05+.42*step(.66,h21(floor(vec2((vW.x-vW.z)*.35,vW.y/5.)+3.))));' },
+  MallGlass: { emit: 'totalEmissiveRadiance+=vec3(1.,.86,.62)*uLamp*(.02+.34*step(.80,h21(floor(vec2((vW.x-vW.z)*.4,vW.y/7.1)))));' }, Shingle: { albedo: 'float rl=fract(vW.y/1.3+.3*vN0.y); diffuseColor.rgb*=1.-.13*step(rl,.14)*exp(-distance(vW,cameraPosition)*.003);', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.86,.66)*uLamp*(.05+.55*exp(-(vW.y-38.)*.10));' },
+  Skylight: { emit: 'totalEmissiveRadiance+=vec3(1.,.84,.58)*uLamp*.55;' }, Rim: { emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.90,.74)*uLamp*.30;' }, RoofGarden: { albedo: 'float n=texture2D(uN,vW.xz*.09).g; diffuseColor.rgb=mix(vec3(.10,.13,.045),vec3(.24,.19,.11),smoothstep(.48,.62,n));' },
+  IsleGround: { albedo: 'vec2 tl=fract(vW.xz/1.1); diffuseColor.rgb*=(.72+.5*texture2D(uN,vW.xz*.08).r)*(1.-.12*max(step(tl.x,.06),step(tl.y,.06))*exp(-distance(vW,cameraPosition)*.01));', emit: 'totalEmissiveRadiance+=vec3(1.,.62,.36)*uLamp*(.05+.16*pow(texture2D(uN,vW.xz*.02).g,2.));' }, IsleBank: { albedo: 'diffuseColor.rgb*=.5+.9*texture2D(uN,vW.xz*.2+vW.y*.1).g;' },
+  IsleWall: { albedo: 'diffuseColor.rgb*=.86+.2*texture2D(uN,vec2((vW.x+vW.z)*.08,vW.y*.10)).g;', emit: 'float cs=smoothstep(34.,24.,distance(vW.xz,vec2(-298.,424.))); totalEmissiveRadiance+=diffuseColor.rgb*mix(vec3(1.,.66,.36),mix(uC1,vec3(1.,.7,.85),.45),cs)*uLamp*(.22+.62*exp(-vW.y*.10)+cs*.42);' },
+  IsleDark: { emit: 'totalEmissiveRadiance+=vec3(1.,.70,.34)*uLamp*1.05*step(.25,h21(floor(vW.xz*.7+vW.y*.3)));' }, IsleBlue: { albedo: 'diffuseColor.rgb*=.82+.3*step(.5,fract(vW.y/.62));', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(.8,.9,1.)*uLamp*.42;' }, IslePink: { albedo: 'diffuseColor.rgb*=.82+.3*step(.5,fract(vW.y/.62));', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*.36;' }, IsleGreen: { albedo: 'diffuseColor.rgb*=.82+.3*step(.5,fract(vW.y/.62));', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*.40;' },
+  IsleBeam: { emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*.35;' }, IsleYellow: { emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*.55;' }, IsleRail: { emit: 'float bd=step(.5,fract((vW.x+vW.z)*.4)); totalEmissiveRadiance+=mix(vec3(.3,.7,1.),vec3(1.,.4,.7),bd)*uLamp*.75;' }
+};
+const FLAT = /Diagrid|SeamLED|Beacon|IsleDark|Louver/;
+export async function loadTower(scene) {
+  const g = await loadGlb(glb, true), seen = new Set(), names = [];
+  g.scene.traverse(m => {
+    if (!m.isMesh) return; const t = m.material, n = t.name.split('.')[0]; if (n === 'Spandrel') { let q = m, hide = false; while (q) { if (/^Floors/.test(q.name)) hide = true; q = q.parent; } if (hide) { m.visible = false; return; } }
+    m.castShadow = !FLAT.test(n) && n !== 'Fin'; m.receiveShadow = true; m.frustumCulled = false; if (seen.has(t)) return; seen.add(t); if (!EMIT[n] && n !== 'Spandrel') names.push(n); t.emissive.set(0); t.side = THREE.DoubleSide;
+    if (n === 'Glass') { t.roughness = .10; t.metalness = .82; t.color.set(0x8fa3b4); t.envMapIntensity = 1.12; } if (n === 'SeamLED') { t.polygonOffset = true; t.polygonOffsetFactor = -2; t.polygonOffsetUnits = -4; }
+    patch(t, EMIT[n] || {});
+  }); if (import.meta.env.VITE_TEST && names.length) console.log('재질에 밤 조명 없음', names); scene.add(g.scene);
+}

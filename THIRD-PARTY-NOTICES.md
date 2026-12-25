@@ -46,6 +46,10 @@ the ODbL 1.0.
 from OpenStreetMap. The OpenStreetMap-derived parts of data.json and web/src/geo.json are also offered under the ODbL
 1.0.
 
+3d/landmarks/lotte-tower/ and 3d/landmarks/ddp/ use the surrounding roads, buildings, water and parks from
+OpenStreetMap. The derived files lotte-tower/web/src/city.json, ddp/data.json and ddp/web/src/site.json are also offered
+under the ODbL 1.0.
+
 © OpenStreetMap contributors. The data is available under the Open Database License (ODbL) 1.0:
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
