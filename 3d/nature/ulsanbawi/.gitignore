@@ -1,0 +1,6 @@
+*.blend1
+__pycache__/
+look_*.jpg
+/*.blend
+/*.usdz
+/*.glb
