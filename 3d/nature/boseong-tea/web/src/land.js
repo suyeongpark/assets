@@ -1,0 +1,38 @@
+import * as THREE from 'three';
+import nearUrl from './data/near.png';
+import lawnUrl from './data/lawn.png';
+import midUrl from './data/mid.png';
+import { NEAR, MID, FAR, Z0 } from './data.js';
+import { U, HEAD, std } from './look.js';
+// 땅 세 겹(가까이 2.5m, 둘레 20m, 먼 산 200m)과 득량만 바다
+const load = async (u, m) => { const t = await new THREE.TextureLoader().loadAsync(u); t.flipY = false; t.anisotropy = 8; if (m) t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
+[U.uNear, U.uLawn, U.uMid] = (await Promise.all([load(nearUrl, 1), load(lawnUrl, 1), load(midUrl, 1)])).map(value => ({ value }));
+// 먼 숲: 나무 하나하나 대신, 크기와 자리가 고르지 않은 둥근 수관을 땅에 그린다 (장경판전의 land.js에서 가져옴)
+const CROWN = 'float grain(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+1.),f.x),f.y); }\nvec3 crown(vec2 p){ vec2 g=floor(p), f=p-g; float m=9.; vec3 o=vec3(0.); for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 k=vec2(float(i),float(j)), r=vec2(h21(g+k),h21(g+k+57.3)), d=k+r-f; float q=dot(d,d)*(.75+.6*r.x); if(q<m){ m=q; o=vec3(d,fract(r.x*7.3+r.y*3.1)); } } return o; }\n';
+export const FOREST = 'vec3 forest(float a,float b){ vec3 ev=mix(vec3(.018,.038,.014),vec3(.034,.058,.020),b), s=mix(vec3(.060,.115,.022),vec3(.125,.185,.040),b), m=mix(vec3(.026,.062,.013),vec3(.050,.098,.022),b), f=mix(vec3(.190,.085,.022),vec3(.170,.125,.030),b), w=mix(vec3(.105,.085,.066),vec3(.140,.115,.088),b); return mix(s*uSea.x+m*uSea.y+f*uSea.z+w*uSea.w,ev,smoothstep(.50,.62,a)); }\n';
+const GROUND = `{ vec2 p=vec2(vW.x,-vW.z), wp=warp(p); float r=length(vW.xz+vec2(100.,-60.)), a=texture2D(uN,wp*.013).r, b=texture2D(uN,wp*.071).g, c=texture2D(uN,mat2(.8,.6,-.6,.8)*wp*.213).b, d=texture2D(uN,mat2(.5,-.866,.866,.5)*p*.83).r, dist=distance(vW,cameraPosition);
+  vec2 uv=(p-vec2(-480.,-400.))/vec2(900.,800.); vec3 m=vec3(0.); float lawn=0.; if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.)))){ m=texture2D(uNear,uv).rgb; lawn=texture2D(uLawn,uv).r; } else { vec3 q=texture2D(uMid,(p+3000.)/6000.).rgb*step(max(abs(p.x),abs(p.y)),2990.); m=vec3(0.,q.b,q.r); lawn=q.g*.0; float fm=smoothstep(.65,.95,q.g), wt=smoothstep(.35,.45,q.g)*(1.-smoothstep(.55,.65,q.g)); gFarm=vec2(fm,wt); }
+  float fine=smoothstep(60.,6.,dist); { float k=smoothstep(22.,3.,dist); if(k>.01){ d=mix(d,grain(p*7.)*.45+grain(mat2(.6,.8,-.8,.6)*p*19.)*.35+grain(p*47.)*.20,k*.8); fine*=1.+1.1*k; } }
+  vec3 floor_=mix(vec3(.105,.078,.040),vec3(.060,.072,.026),smoothstep(.35,.65,b))*(.55+.9*c)*(1.+(d-.5)*.9*fine); floor_=mix(floor_,vec3(.20,.105,.036)*(.5+c),(uSea.z*.55+uSea.w*.35)*smoothstep(.4,.7,c));
+  float wood=smoothstep(1020.,1230.,r); gTree=vec3(0.); if(wood>0.){ gTree=crown(mat2(.8,.6,-.6,.8)*(p+(texture2D(uN,p*.021).rg-.5)*7.)/7.4); float n0=texture2D(uN,mat2(.96,.28,-.28,.96)*p*.0011).r*.6+texture2D(uN,mat2(.6,-.8,.8,.6)*p*.0047).g*.4, k=smoothstep(4200.,1500.,r); vec3 far=forest(clamp(n0+(gTree.z-.5)*.35*k,0.,1.),mix(b,gTree.z,.6*k))*mix(.92,(1.22-.75*dot(gTree.xy,gTree.xy))*(.55+.9*texture2D(uN,p*.13).r),k); floor_=mix(floor_,far,wood); }
+  // 들판: 논과 밭
+  vec3 paddy=mix(vec3(.12,.19,.04),vec3(.20,.22,.07),smoothstep(.4,.6,texture2D(uN,wp*.004).g)); paddy=mix(paddy,vec3(.34,.27,.08),uSea.z); paddy=mix(paddy,vec3(.20,.17,.10),uSea.w); paddy=mix(paddy,vec3(.15,.16,.10),uSea.x*.5)*(.7+.6*b); floor_=mix(floor_,paddy,gFarm.x); floor_=mix(floor_,uHor*.30+vec3(.01,.03,.03),gFarm.y);
+  // 차밭의 고랑: 붉은 흙, 마른 잎과 짚. 이랑에 가려 어둡다
+  vec3 bed=mix(vec3(.175,.098,.052),vec3(.115,.074,.040),c)*(.62+.7*b)*(1.+(d-.5)*1.1*fine); bed=mix(bed,vec3(.26,.20,.11)*(.6+.8*d),smoothstep(.55,.75,c)*.55); bed=mix(bed,vec3(.07,.10,.03),smoothstep(.62,.8,b)*.6*(uSea.x+uSea.y)); gBed=m.b*(1.-lawn); float seen=rowsSeen(vW,1.); bed=mix(teaMean()*.92,bed*.62,seen); floor_=mix(floor_,bed,gBed);
+  vec3 grass=mix(mix(vec3(.085,.135,.030),vec3(.12,.17,.040),b),vec3(.24,.19,.085),uSea.z*.5+uSea.w)*(.6+.8*c)*(1.+(d-.5)*.7*fine); floor_=mix(floor_,grass,smoothstep(.3,.7,lawn));
+  vec3 dirt=mix(vec3(.30,.175,.092),vec3(.38,.245,.138),a)*(.78+.42*b)*(.90+.2*c)*(1.+(d-.5)*.55*fine); dirt=mix(dirt,vec3(.30,.20,.12),smoothstep(.62,.8,c)*.35); vec3 pave=mix(vec3(.160,.145,.122),vec3(.215,.196,.168),a)*(.84+.3*c)*(1.+(d-.5)*.35*fine); pave=mix(pave,vec3(.085,.087,.092)*(.8+.4*c),smoothstep(228.,250.,p.x)); float e=(c-.5)*.35; gPath=max(smoothstep(.36,.62,m.r+e),smoothstep(.40,.60,m.g+e*.5));
+  dirt=mix(dirt,grass*vec3(.62,.68,.7),smoothstep(.56,.66,b*.55+a*.30+d*.15)*.7*(1.-uSnow)); floor_=mix(floor_,dirt,smoothstep(.36,.62,m.r+e)); floor_=mix(floor_,pave,smoothstep(.40,.60,m.g+e*.5)); diffuseColor.rgb=floor_;
+  float s=uSnow*smoothstep(.45,.8,normalize(vN0).y+(b-.5)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.83,.92)*(.88+.2*c),s*mix(mix(.95,.42,gPath),.40,wood)*(1.-gFarm.y)); }`;
+export const land = new THREE.Group();
+export function terrain(scene) {
+  const mat = std({ roughness: 1 }, { pars: 'uniform sampler2D uNear,uLawn,uMid; vec3 gTree; vec2 gFarm=vec2(0.); float gBed=0., gPath=0.;\n' + FOREST + CROWN, albedo: GROUND, occ: '{ float s=rowsSeen(vW,1.); reflectedLight.indirectDiffuse*=mix(1.,.45,gBed*s*(1.-gPath)); }', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*fest(vW.xz*vec2(1.,-1.))*festAt(vec2(vW.x,-vW.z))*.10*gBed;',
+    bump: '{ vec2 e=vec2(.07,0.), d=gTree.xy*mat2(.8,.6,-.6,.8); float k=smoothstep(70.,10.,distance(vW,cameraPosition)), w=smoothstep(1020.,1230.,length(vW.xz+vec2(100.,-60.))); float h0=texture2D(uN,vW.xz*.41).r, hx=texture2D(uN,(vW.xz+e.xy)*.41).r, hz=texture2D(uN,(vW.xz+e.yx)*.41).r; normal=normalize(normal+mat3(viewMatrix)*(vec3(h0-hx,0.,h0-hz)*1.1*k-vec3(d.x,0.,-d.y)*.55*w*smoothstep(4600.,1500.,length(vW.xz)))); }' });
+  const make = (G, hole, drop, sea) => {
+    const { w, m, s, x0, y0, h } = G, p = new Float32Array(w * m * 3), idx = []; for (let j = 0; j < m; j++) for (let i = 0; i < w; i++) { const k = j * w + i; p.set([x0 + i * s, (sea && h[k] < .6 - Z0 ? -Z0 - 12 : h[k]) - drop, -(y0 + j * s)], k * 3); }
+    for (let j = 0; j < m - 1; j++) for (let i = 0; i < w - 1; i++) { const x = x0 + (i + .5) * s, y = y0 + (j + .5) * s; if (hole && x > hole[0] && x < hole[1] && y > hole[2] && y < hole[3]) continue; const k = j * w + i; idx.push(k, k + 1, k + w + 1, k, k + w + 1, k + w); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals(); const o = new THREE.Mesh(g, mat); o.receiveShadow = true; o.renderOrder = 1000; land.add(o); return o;
+  };
+  make(NEAR, null, 0).castShadow = true; make(MID, [-480, 420, -400, 400], 0); make(FAR, [-2900, 2900, -2900, 2900], 5, true); scene.add(land);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(9e4, 6e4).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: HEAD + `varying vec3 vW; void main(){ vec3 v=normalize(vW-cameraPosition); float d=distance(vW,cameraPosition); vec2 p=vW.xz; float k=smoothstep(60000.,3000.,d); vec3 n=normalize(vec3((texture2D(uN,p*.0021+uT*.002).rg+texture2D(uN,p*.0097-uT*.003).ba-1.)*.10*k,1.).xzy); vec3 r=reflect(v,n); r.y=abs(r.y); float f=.03+.97*pow(1.-max(dot(-v,n),0.),5.); vec3 sky=mix(uHor,uZen,sqrt(r.y)); float s=max(dot(r,uSun),0.); sky+=uGlow*(pow(s,40.)*.5+pow(s,500.)*3.); vec3 deep=vec3(.010,.060,.095)*(uHor.b*.9+.05)*(.9+.35*texture2D(uN,p*.00016).r); gl_FragColor=vec4(hazed(mix(deep,sky,clamp(f,0.,.75)),vW),1.); }` }));
+  sea.position.set(0, -Z0, 8000); sea.renderOrder = 1001; scene.add(sea);
+}
