@@ -1,0 +1,61 @@
+# 광안대교 3D 모델
+
+실제 크기(1 단위 = 1m)로 만든 모델입니다. 외부 3D 모델을 쓰지 않고 `bridge.py`로 만들었습니다.
+
+| 파일 | 용도 |
+|---|---|
+| `gwangan_bridge.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
+| `gwangan_bridge.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 |
+| `gwangan_bridge.glb` | three.js, Unity, Godot 등에서 사용 |
+| `gwangan_bridge.blend` | Blender 4.5 이상에서 편집 (바다, 해안, 도시, 조명, 카메라 포함) |
+| `preview_*.jpg` | 낮, 밤, 주탑, 트러스 상판 미리보기 |
+
+`.usdz`와 `.glb`에는 다리만 들어 있습니다. 바다, 땅, 건물은 `.blend`에만 있습니다.
+
+## 상호작용 화면
+
+- 드래그: 돌려보기, 휠: 확대·축소, 스페이스: 시간 정지·재생. 주행 시점에서는 드래그로 둘러봅니다.
+- 시각 막대, 시점 7개, 밤 조명 연출 5개와 색 6개, 불꽃놀이는 화면 아래에서 고릅니다.
+- 주소 끝에 `?t=21&play=0&v=주탑`처럼 붙이면 그 시각과 시점으로 열립니다. `p`(연출 0~4), `c`(색 이름), `fw=1`(불꽃놀이)도 쓸 수 있습니다.
+- 차는 실제처럼 상층은 해운대에서 남천동 쪽으로, 하층은 남천동에서 해운대 쪽으로 달립니다.
+- 소스는 `web/`에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `gwangan_bridge.html`이 갱신됩니다.
+- 해안선, 도로 선형, 봉우리 위치와 높이, 높은 건물 185동의 위치와 높이는 OpenStreetMap 자료입니다. 나머지 건물, 산의 모양, 조명 무늬와 불꽃놀이는 분위기를 위해 만든 것입니다.
+
+## 치수의 근거
+
+공개 수치
+
+- 현수교 200 + 500 + 200 = 900m, 양쪽 트러스교 120m 3경간씩 720m, 접속교 5,800m, 전체 7.42km
+- 주탑 높이 105m, 기둥 간격 24m, 팔각 기둥 단면 4.0m × 5.0~6.5m, 주탑 받침 윗면 해발 7m
+- 케이블 처짐비 1/8(62.5m), 주케이블 지름 60.7cm, 행어 로프 지름 61mm(한 곳에 네 가닥), 케이블 면 간격 24m
+- 보강 트러스 높이 9.85m, 폭 25m, 수직재가 있는 워런 트러스. 층마다 4차로
+- 접속교 강상자형 경간 60m
+
+사진과 도면에서 잰 값
+
+- 격간 9.46m(가운데 경간 52칸, 옆 경간 20칸씩), 주탑 가로보의 U자·아치 곡선 높이, 주탑 꼭대기 해발 116m
+- 주탑 케이슨 46 × 71m, 앵커블록 케이슨 약 87 × 77m, 앵커블록의 비스듬한 날개 모양
+- 트러스교 지점부의 두꺼워지는 형상, 가로등 간격 약 28m
+
+추정
+
+- 상판의 절대 높이와 솟음(상현재 해발 47~48m, 바다 위 여유 약 37m. 공개된 형하고는 35m), 접속교의 기울기와 끝 높이
+- 부재 단면의 크기, 교각 치수, 난간, 점검 작업차, 표지판 틀(글자는 넣지 않음)
+- 접속교는 일부 구간만 만들었고 양 끝까지 두 층을 겹쳐 두었습니다. 실제로는 상·하층 도로가 갈라집니다.
+- LED의 위치와 연출. 등 수는 공개 자료(2013년 약 1만 6천 개, 2025년 개선으로 7,011개에서 13,465개)를 확인했지만 하나하나 옮기지는 않았습니다.
+
+## 다시 만들기
+
+    python bridge.py
+
+`bpy==4.5.18`과 `numpy`가 있는 Python 3.11이면 다른 환경에서도 됩니다. `web/src/geo.json`도 함께 만들어지므로 그 뒤에 `web/`을 다시 빌드합니다.
+
+## 참고 자료
+
+- 광안대교 현수교의 설계와 시공, 전산구조공학 21(4), 2008: https://koreascience.kr/article/JAKO200814852872803.view
+- 광안대로 건설공사 설계와 시공, 전산구조공학 10(2), 1997: https://koreascience.kr/article/JAKO199711920437224.view
+- https://ko.wikipedia.org/wiki/광안대교
+- https://structurae.net/en/structures/gwangan-bridge
+- 조명: https://busan.breaknews.com/41901
+- 해안선, 도로, 건물, 산 자료: © OpenStreetMap 기여자, ODbL 1.0 (https://www.openstreetmap.org/copyright)
+- 비율 측정에 쓴 사진 (Wikimedia Commons, 모델에는 들어 있지 않음): "크루즈에서 본 광안대교", "Busan Gwangan Bridge pylon at night 01", "Korea-Busan-Gwangan.Bridge-02", "Gwangandaegyo in 2019 - 1", "Gwangan Bridge from Igidae Park", "광안대교위에서 - panoramio", "Marine City and Gwangan Bridge at Early Morning", "2012 Gwangalli Beach"

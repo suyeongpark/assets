@@ -1,4 +1,6 @@
-The built pages 3d/blue-dragon/blue_dragon.html and 3d/landmarks/namsan-tower/namsan_tower.html include three.js
+## three.js
+
+The built HTML pages in this repository (3d/blue-dragon/ and each folder in 3d/landmarks/) include three.js
 (https://github.com/mrdoob/three.js), used under the following license:
 
 The MIT License
@@ -22,3 +24,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+## OpenStreetMap
+
+3d/landmarks/gwangan-bridge/ contains data derived from OpenStreetMap: coastline, road alignment, hill
+positions and the positions and heights of tall buildings (in bridge.py, web/src/geo.json, gwangan_bridge.html
+and the surroundings in gwangan_bridge.blend).
+
+© OpenStreetMap contributors. The data is available under the Open Database License (ODbL) 1.0:
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
