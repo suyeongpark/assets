@@ -1,4 +1,4 @@
-The built pages blue-dragon/blue_dragon.html and namsan-tower/namsan_tower.html include three.js
+The built pages 3d/blue-dragon/blue_dragon.html and 3d/landmarks/namsan-tower/namsan_tower.html include three.js
 (https://github.com/mrdoob/three.js), used under the following license:
 
 The MIT License
