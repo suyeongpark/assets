@@ -1,10 +1,4 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { S, setHour, phase } from './day.js';
 import { G, at, LEN } from './geo.js';
 import { U, patch } from './look.js';
@@ -15,13 +9,15 @@ import { glow, setGlow } from './glow.js';
 import { Traffic, Boats, uSunK } from './traffic.js';
 import { Fireworks } from './fireworks.js';
 import glb from '../../gwangan_bridge.glb?inline';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, loadGlb } from '../../../../shared/stage.js';
+import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
+import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
-const $ = s => document.querySelector(s), q = new URLSearchParams(location.search), still = q.get('play') === '0';
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); document.body.prepend(renderer.domElement);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.autoUpdate = false;
+const still = q.get('play') === '0';
+const renderer = makeRenderer();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 40000); scene.add(sky);
-const envScene = new THREE.Scene(); { const e = skyMat.clone(); e.uniforms = U; e.fragmentShader = e.fragmentShader.replace('gl_FragColor=vec4(c,1.);', 'c=mix(vec3(dot(c,vec3(.3,.5,.2))),c,.55); if(d.y<0.) c*=.62; gl_FragColor=vec4(c,1.);'); const m = new THREE.Mesh(sky.geometry, e); m.frustumCulled = false; envScene.add(m); } const pmrem = new THREE.PMREMGenerator(renderer); let env = null, envH = -99;
+const envMat = skyMat.clone(); envMat.uniforms = U; envMat.fragmentShader = envMat.fragmentShader.replace('gl_FragColor=vec4(c,1.);', 'c=mix(vec3(dot(c,vec3(.3,.5,.2))),c,.55); if(d.y<0.) c*=.62; gl_FragColor=vec4(c,1.);'); const envLight = skyLight(renderer, scene, sky, envMat);
 const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(.52, .44, .62); scene.add(moon); const flash = new THREE.HemisphereLight(0xffffff, 0x223344, 0); flash.position.set(0, 1, 0); scene.add(flash);
 
 // ── 땅과 도시
@@ -48,8 +44,7 @@ const EMIT = {
 };
 const THIN = { Cable: .30, Hanger: .031, Rail: .045, Pole: .085, TrussLED: .24, Truss: .26 };
 async function loadBridge() {
-  const b = atob(glb.slice(glb.indexOf(',') + 1)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
-  const g = await new GLTFLoader().parseAsync(u.buffer, ''), seen = new Set(), bins = new Map(); g.scene.updateMatrixWorld(true);
+  const g = await loadGlb(glb), seen = new Set(), bins = new Map(); g.scene.updateMatrixWorld(true);
   g.scene.traverse(m => { if (!m.isMesh) return; const k = m.geometry.uuid + m.material.uuid; if (!bins.has(k)) bins.set(k, { g: m.geometry, t: m.material, l: [] }); bins.get(k).l.push(m.matrixWorld.clone()); });
   for (const { g, t, l } of bins.values()) {
     const n = t.name.split('.')[0]; if (!seen.has(t)) { seen.add(t); t.emissive.set(0); t.side = THREE.DoubleSide; if (n === 'Marking') { t.polygonOffset = true; t.polygonOffsetFactor = -1; t.polygonOffsetUnits = -8; } const fade = n === 'Hanger' || n === 'Rail' || n === 'Pole'; if (fade) t.transparent = true;
@@ -69,47 +64,41 @@ async function loadBridge() {
 const traffic = new Traffic(scene), boats = new Boats(scene), fire = new Fireworks(scene);
 
 // ── 화면 합성과 조작
-const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .4, .5, .9); comp.addPass(new RenderPass(scene, camera)); comp.addPass(bloom); comp.addPass(new OutputPass());
-const ctl = new OrbitControls(camera, renderer.domElement); Object.assign(ctl, { enableDamping: true, dampingFactor: .06, enablePan: false, minDistance: 30, maxDistance: 3200, autoRotate: false, zoomSpeed: .7, rotateSpeed: .5 });
-let ratio = Math.min(devicePixelRatio, 1.5);
-function size() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = w < h ? 58 : 36; const lift = $('#panel').offsetHeight * .40; camera.setViewOffset(w, h, 0, lift, w, h); camera.updateProjectionMatrix(); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); comp.setPixelRatio(ratio); comp.setSize(w, h); sea.size(w * ratio, h * ratio); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * ratio); } addEventListener('resize', size);
+const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .9);
+const ctl = orbit(camera, renderer, { minDistance: 30, maxDistance: 3200, rotateSpeed: .5 });
+const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 58 : 36, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
 // 시점: 카메라 [x, 높이, y(해변 쪽 +)], 바라볼 곳, 흔들림 폭, 그림자 반경. ride는 차를 타고 달린다
 const VIEWS = {
   '광안리 해변': { p: [-70, 7.4, 1216], t: [20, 40, 0], sway: .10, r: 620 }, '하늘에서': { p: [900, 235, -610], t: [40, 30, 40], sway: .5, r: 640 }, '주탑': { p: [88, 74, -232], t: [246, 56, 0], sway: .8, r: 260 },
   '상층 주행': { ride: -1, s: 640, h: 2.7, lane: 1.75, r: 260 }, '하층 주행': { ride: 1, s: -640, h: 2.4, lane: 1.75, r: 260 }, '다리 밑': { p: [128, 5, 46], t: [250, 34, -6], sway: .30, r: 230 }, '이기대에서': { p: [-1290, 96, -690], t: [130, 58, -20], sway: .12, r: 660 }
 };
-const v3 = a => new THREE.Vector3(a[0], a[1], -a[2]); let fly = null, view = '광안리 해변', auto = true, ride = 0, yaw = 0, pitch = 0, T = 0, shadowR = 620, shH = -9; const shC = new THREE.Vector3(1e9, 0, 0), cut = $('#cut');
-const cutTo = f => { cut.style.transition = 'none'; cut.style.opacity = 1; f(); requestAnimationFrame(() => requestAnimationFrame(() => { cut.style.transition = ''; cut.style.opacity = 0; })); };
+const v3 = a => new THREE.Vector3(a[0], a[1], -a[2]); let fly = null, view = '광안리 해변', auto = true, ride = 0, yaw = 0, pitch = 0, T = 0, shadowR = 620, shH = -9; const shC = new THREE.Vector3(1e9, 0, 0);
 function go(n, instant) {
-  const V = VIEWS[n], was = VIEWS[view]; view = n; keys.stop(); shadowR = V.r; yaw = pitch = 0; document.querySelectorAll('#views button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n));
+  const V = VIEWS[n], was = VIEWS[view]; view = n; keys.stop(); shadowR = V.r; yaw = pitch = 0; markView(n);
   if (V.ride) { ctl.enabled = false; fly = null; const f = () => { ride = q.has('s') && instant ? +q.get('s') : V.s; }; instant ? f() : cutTo(f); return; }
   const p1 = v3(V.p), t1 = v3(V.t); if (camera.aspect < 1) p1.sub(t1).multiplyScalar(V.r > 500 ? 1.0 : 1.25).add(t1); if (instant || was.ride) { const f = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; instant ? f() : cutTo(f); return; }
-  fly = { p0: camera.position.clone(), t0: ctl.target.clone(), p1, t1, u: 0 };
+  fly = flight(camera, ctl.target, p1, t1);
 }
-const btn = (box, label, fn, cls, title) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.onclick = () => fn(b); $(box).append(b); return b; };
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n; const spin = btn('#views', '자동 회전', b => { auto = !auto; b.setAttribute('aria-pressed', auto); }); spin.setAttribute('aria-pressed', true);
+for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n; const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
 // 밤 조명: 연출과 색. '자동'이면 시각에 따라 바뀐다
 const PAT = ['은은하게', '물결', '무지개', '반짝임', '음악 막대'], COL = { 보라: [[.55, .16, 1], [.95, .45, 1]], 파랑: [[.06, .30, 1], [.10, .90, 1]], 초록: [[.05, .95, .40], [.35, 1, .85]], 노랑: [[1, .62, .10], [1, .85, .45]], 빨강: [[1, .07, .05], [1, .30, .45]], 하양: [[1, .86, .68], [.80, .90, 1]] }, names = Object.keys(COL);
-let pat = q.has('p') ? +q.get('p') : null, color = COL[q.get('c')] ? q.get('c') : null, curP = -1; const press = () => { document.querySelectorAll('#colors button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.c || null) === color)); document.querySelectorAll('#shows button[data-p]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.p === '' ? null : +b.dataset.p) === pat)); fb.setAttribute('aria-pressed', fire.on); }, toNight = () => { if (S.lamp < .5) hour = 20.5; };
+let pat = q.has('p') ? +q.get('p') : null, color = COL[q.get('c')] ? q.get('c') : null, curP = -1; const press = () => { markColor(color); mark('#shows button[data-p]', b => (b.dataset.p === '' ? null : +b.dataset.p) === pat); fb.setAttribute('aria-pressed', fire.on); }, toNight = () => { if (S.lamp < .5) hour = 20.5; };
 btn('#shows', '자동', () => { pat = null; press(); }).dataset.p = ''; PAT.forEach((n, i) => { btn('#shows', n, () => { pat = i; press(); toNight(); }).dataset.p = i; }); const fb = btn('#shows', '불꽃놀이', () => { fire.on = !fire.on; press(); if (fire.on) toNight(); }); fire.on = q.get('fw') === '1';
-btn('#colors', '자동', () => { color = null; press(); }); for (const n in COL) { const b = btn('#colors', '', () => { color = n; press(); toNight(); }, 'chip', n); b.dataset.c = n; b.style.setProperty('--c', `rgb(${COL[n][0].map(v => 255 * Math.pow(v, .45)).join(',')})`); } press();
-let hour = q.has('t') ? +q.get('t') : 17.2, playing = !still; const range = $('#hour'), play = $('#play');
-const setPlay = v => { playing = v; play.textContent = v ? '정지' : '재생'; play.setAttribute('aria-pressed', v); }; setPlay(playing); play.onclick = () => setPlay(!playing); range.oninput = () => { hour = +range.value % 24; setPlay(false); };
-addEventListener('keydown', e => { if (e.code === 'Space' && !/BUTTON|INPUT/.test(e.target.tagName)) { e.preventDefault(); setPlay(!playing); } });
+colorChips(COL, n => { color = n; press(); if (n) toNight(); }, { rgb: c => c[0] }); press();
+let hour = q.has('t') ? +q.get('t') : 17.2, playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 let drag = null; renderer.domElement.addEventListener('pointerdown', e => drag = [e.clientX, e.clientY]); addEventListener('pointerup', () => drag = null); addEventListener('pointermove', e => { if (!drag || !VIEWS[view].ride) return; yaw += (e.clientX - drag[0]) * .003; pitch = Math.max(-.5, Math.min(.9, pitch + (e.clientY - drag[1]) * .002)); drag = [e.clientX, e.clientY]; });
 
 const w1 = new THREE.Vector3(), w2 = new THREE.Vector3(); let init = true;
 function apply(dt) {
-  setHour(hour); const n = U.uNight.value = S.night; U.uLamp.value = S.lamp; U.uCity.value = S.city; U.uBeacon.value = S.lamp * (1.5 + 12 * Math.pow(Math.max(0, Math.sin(U.uT.value * 2.2)), 6));
-  U.uCloudCol.value.copy(S.col).multiplyScalar(Math.min(1.05, S.power * .32)).addScaledVector(S.glow, .4).addScaledVector(S.hor, .35).addScalar(.01);
-  sun.color.setRGB(S.col.x, S.col.y, S.col.z, THREE.LinearSRGBColorSpace); sun.intensity = S.power * 1.0; sun.castShadow = S.power > .02; { const l = S.power * Math.max(0, S.sun.y) * S.col.y, a = Math.PI * scene.environmentIntensity * (.35 * S.hor.y + .65 * S.zen.y); uSunK.value = l / Math.max(.001, l + a); } sea.u.uSunC.value.copy(S.col).multiplyScalar(S.power); moon.intensity = .22 * n; const F = U.uFlash.value; flash.intensity = Math.min(1.2, (F.x + F.y + F.z) * .10) * n; flash.color.setRGB(F.x + .01, F.y + .01, F.z + .01).multiplyScalar(1 / Math.max(.01, F.x, F.y, F.z));
+  setHour(hour); follow(U, S, sun); const n = S.night; U.uBeacon.value = S.lamp * (1.5 + 12 * Math.pow(Math.max(0, Math.sin(U.uT.value * 2.2)), 6));
+  sun.intensity = S.power * 1.0; sun.castShadow = S.power > .02; { const l = S.power * Math.max(0, S.sun.y) * S.col.y, a = Math.PI * scene.environmentIntensity * (.35 * S.hor.y + .65 * S.zen.y); uSunK.value = l / Math.max(.001, l + a); } sea.u.uSunC.value.copy(S.col).multiplyScalar(S.power); moon.intensity = .22 * n; const F = U.uFlash.value; flash.intensity = Math.min(1.2, (F.x + F.y + F.z) * .10) * n; flash.color.setRGB(F.x + .01, F.y + .01, F.z + .01).multiplyScalar(1 / Math.max(.01, F.x, F.y, F.z));
   renderer.toneMappingExposure = 1.0 + .12 * n; bloom.strength = .04 + .26 * S.lamp;
-  if (Math.abs(hour - envH) > .25) { const e = pmrem.fromScene(envScene, .02, .1, 10); env?.dispose(); env = e; scene.environment = e.texture; scene.environmentIntensity = .72 + .28 * S.lamp; envH = hour; }
+  envLight(hour, .72 + .28 * S.lamp);
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const c = VIEWS[view].ride ? camera.position : ctl.target, far = c.distanceTo(shC); if (Math.abs(hour - shH) > .02 || far > shadowR * .3 || sun.shadow.camera.right !== shadowR) { shC.copy(c); const r = shadowR; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 3200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0009; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(1600).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   const k = (hour + 6) % 24, ci = COL[color ?? names[Math.floor(k / 1.3) % 6]], pi = pat ?? [0, 1, 4, 0, 2, 3][Math.floor(k / .9) % 6], e = init ? 1 : 1 - Math.exp(-dt * 2.5); U.uC1.value.lerp(w1.set(...ci[0]), e); U.uC2.value.lerp(w1.set(...ci[1]), e);
   if (pi !== curP) { U.uPatA.value = curP < 0 ? pi : curP; U.uPatB.value = curP = pi; U.uPatMix.value = init ? 1 : 0; } U.uPatMix.value = Math.min(1, U.uPatMix.value + dt / 1.5); init = false;
-  range.value = hour; const mm = Math.floor(hour * 60); $('#clock b').textContent = String(Math.floor(mm / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(mm % 60 / 10) * 10).padStart(2, '0'); $('#clock span').textContent = phase(hour);
+  showTime(hour, phase(hour));
 }
 const keys = moveKeys({ camera, ctl, ground: (x, z) => Math.max(1.6, height(x, -z) + 1.8), box: [-2000, 2000, -1700, 1300, 700], walk: 11, max: 160, reach: 300, can: () => !fly && !VIEWS[view].ride, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
 function move(dt) {
@@ -118,19 +107,19 @@ function move(dt) {
     ride += V.ride * dt * 19; if (Math.abs(ride) > (ride * V.ride > 0 ? 1050 : 5000)) cutTo(() => { ride = V.s; }); const lv = V.ride < 0 ? G.road : G.low, put = (s, o, up) => { const p = at(s), l = V.lane * V.ride; return o.set(p.x - Math.sin(p.a) * l, p.z + lv + up, -(p.y + Math.cos(p.a) * l)); };
     put(ride, camera.position, V.h); put(ride + V.ride * 60, w1, V.h + (V.ride < 0 ? 7 : 1.2)); w2.copy(w1).sub(camera.position); w2.applyAxisAngle(camera.up, yaw); w2.y += pitch * 60; if (!drag) { yaw *= Math.exp(-dt * .5); pitch *= Math.exp(-dt * .5); } camera.lookAt(w1.copy(camera.position).add(w2)); ctl.target.copy(w1); camera.near = .3;
   } else {
-    if (fly) { fly.u = Math.min(1, fly.u + dt / 2.6); const k = fly.u * fly.u * (3 - 2 * fly.u); camera.position.lerpVectors(fly.p0, fly.p1, k); camera.position.y += Math.sin(k * Math.PI) * Math.min(140, fly.p0.distanceTo(fly.p1) * .10); ctl.target.lerpVectors(fly.t0, fly.t1, k); if (fly.u >= 1) fly = null; }
+    if (fly) { glide(fly, dt, 2.6, camera, ctl.target, d => Math.min(140, d * .10)); if (fly.u >= 1) fly = null; }
     // 물과 땅속으로 들어가지 않게 내려다보는 각도를 제한한다
-    const p = camera.position, r = p.distanceTo(ctl.target), g = Math.max(1.6, height(p.x, -p.z) + 1.8), lim = fly ? -1e3 : Math.min(g, 400); ctl.maxPolarAngle = Math.acos(Math.max(-.98, Math.min(.98, (lim - ctl.target.y) / r))); ctl.minDistance = V.r < 300 ? 30 : 60;
+    const p = camera.position, g = Math.max(1.6, height(p.x, -p.z) + 1.8), lim = fly ? -1e3 : Math.min(g, 400); ctl.maxPolarAngle = polarAbove(camera, ctl.target, lim); ctl.minDistance = V.r < 300 ? 30 : 60;
     ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = V.sway * Math.cos(T * .16); ctl.enabled = !fly; keys.move(dt); ctl.update(dt); camera.near = Math.max(.5, Math.min(10, (Math.min(Math.abs(p.z) + Math.max(0, Math.abs(p.x) - 1100), 400)) * .02 + .3)); if (keys.free) camera.near = Math.min(camera.near, 2); if (view === '광안리 해변' || p.y < 12) camera.near = Math.min(camera.near, 1.2);
   }
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
-size(); let last = 0, slow = 0, fast = 0, frames = 0;
+size(); let last = 0;
 function draw() { sea.render(renderer, camera); comp.render(); }
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .35) % 24; traffic.update(dt, hour, T); boats.update(dt, T); fire.update(dt, S.lamp); move(dt); apply(dt); draw(); frames++;
-  if (frames > 40 && !document.hidden) { slow = slow * .95 + (dt > .024 ? 1 : 0) * .05; if (slow > .7 && ratio > .75) { ratio = Math.max(.75, ratio - .25); slow = fast = 0; size(); } fast = dt < .0185 ? fast + dt : Math.max(0, fast - dt * 4); if (fast > 8 && ratio < Math.min(devicePixelRatio, 1.5)) { ratio += .25; fast = -30; size(); } }   // 느리면 해상도를 낮추고, 여유가 이어지면 되돌린다
+  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .35) % 24; traffic.update(dt, hour, T); boats.update(dt, T); fire.update(dt, S.lamp); move(dt); apply(dt); draw();
+  px.tick(dt);
   requestAnimationFrame(frame);
 }
 await loadBridge(); go(VIEWS[q.get('v')] ? q.get('v') : '광안리 해변', true); T = U.uT.value = 3; for (let i = 0; i < 90 && fire.on; i++) { setHour(hour); fire.update(.05, S.lamp); } traffic.update(.01, hour, 0); boats.update(.01, 0); move(.016); apply(.016); draw(); renderer.getContext().finish();
-$('#msg').classList.add('done'); requestAnimationFrame(frame); window.__bridge = { get ratio() { return ratio; }, get frames() { return frames; }, get hour() { return hour; }, camera, ctl, renderer, scene };
+ready(); requestAnimationFrame(frame);

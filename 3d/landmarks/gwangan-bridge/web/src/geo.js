@@ -1,5 +1,5 @@
 import geo from './geo.json';
-import { smooth } from './noise.js';
+import { smooth } from '../../../../shared/noise.js';
 // bridge.py가 내보낸 선형, 해안선, 산, 건물 자료. 여기 좌표는 (x, y): x 다리 축, y 광안리 쪽. three에서는 (x, 높이, -y)
 export const G = geo;
 // 모래사장이 있는 구간은 해안선 대신 모래 안쪽 선을 뭍의 경계로 쓴다

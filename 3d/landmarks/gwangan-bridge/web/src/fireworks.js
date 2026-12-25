@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rng } from './noise.js';
+import { rng } from '../../../../shared/noise.js';
 import { U } from './look.js';
 import { G } from './geo.js';
 // 불꽃놀이: 알갱이마다 터진 뒤의 시간을 셰이더에서 풀어 위치를 구한다. 다리 바닥에서 쏟아지는 '나이아가라'도 함께

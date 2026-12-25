@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, HEAD, std } from './look.js';
 import { A, D, rows, height } from './land.js';
-import { rng } from './noise.js';
+import { rng } from '../../../../shared/noise.js';
 import { S } from './day.js';
 // 사람, 배, 등대, 빛점. 자리와 움직임은 분위기를 위해 만든 것이다
 const R = rng(21), box = (w, h, d, x, y, z, c, ry = 0) => { const g = new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y, z), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };

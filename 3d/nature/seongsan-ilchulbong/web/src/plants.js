@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { U, std } from './look.js';
-import { rng } from './noise.js';
+import { rng } from '../../../../shared/noise.js';
 // 유채꽃: 가는 줄기가 갈라져 가지 끝마다 네 잎 꽃이 둥글게 모인다. 가까운 포기는 꽃 하나하나, 먼 포기는 꽃 뭉치로 그린다
 function plant(seed, hi) {
   const R = rng(seed), p = [], n = [], a = []; // a: 높이(흔들림), 종류(0 줄기·잎, 1 꽃), 꽃잎 좌표 둘

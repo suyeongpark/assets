@@ -1,0 +1,58 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+// 그리기 준비와 카메라: 렌더러, 합성, 화면 크기, 간접광, 시점 이동, 모델 읽기
+
+// 그림자는 해나 시점이 움직였을 때만 다시 그린다 (renderer.shadowMap.needsUpdate)
+export function makeRenderer() {
+  const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); document.body.prepend(r.domElement);
+  r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.ACESFilmicToneMapping; return r;
+}
+export const orbit = (camera, renderer, opt) => Object.assign(new OrbitControls(camera, renderer.domElement), { enableDamping: true, dampingFactor: .06, enablePan: false, zoomSpeed: .7 }, opt);
+export function makeComposer(renderer, scene, camera, strength, radius, threshold) {
+  const comp = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), strength, radius, threshold);
+  comp.addPass(new RenderPass(scene, camera)); comp.addPass(bloom); comp.addPass(new OutputPass()); return { comp, bloom };
+}
+
+// 해상도 배율. 느리면 낮추고, 여유가 이어지면 되돌린다. 바뀌면 onChange를 부른다
+export function autoRatio(onChange) {
+  const max = () => Math.min(devicePixelRatio, 1.5); let slow = 0, fast = 0, frames = 0;
+  const px = { ratio: max(), tick(dt) {
+    if (++frames <= 40 || document.hidden) return; slow = slow * .95 + (dt > .024 ? 1 : 0) * .05; if (slow > .7 && px.ratio > .75) { px.ratio = Math.max(.75, px.ratio - .25); slow = fast = 0; onChange(); }
+    fast = dt < .0185 ? fast + dt : Math.max(0, fast - dt * 4); if (fast > 8 && px.ratio < max()) { px.ratio += .25; fast = -30; onChange(); }
+  } }; return px;
+}
+// 창 크기에 맞춘다. fov(세로 화면인지): 화각   lift: 아래 조작판에 가리지 않게 화면을 올리는 정도   after(w, h, 배율): 덧붙일 일
+export function fitWindow({ renderer, comp, camera, fov, lift = .42, after }) {
+  const px = autoRatio(size);
+  function size() {
+    const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = fov(w < h); camera.setViewOffset(w, h, 0, document.getElementById('panel').offsetHeight * lift, w, h); camera.updateProjectionMatrix();
+    renderer.setPixelRatio(px.ratio); renderer.setSize(w, h, false); comp.setPixelRatio(px.ratio); comp.setSize(w, h); after?.(w, h, px.ratio);
+  }
+  addEventListener('resize', size); return { px, size };
+}
+
+// 하늘에서 오는 반사와 간접광. light(시각, 세기)는 시각이 step보다 바뀌었을 때만 다시 굽는다. reset()은 다음 번에 꼭 굽게 한다
+export function skyLight(renderer, scene, sky, mat = sky.material, opt) {
+  const S = new THREE.Scene(), m = new THREE.Mesh(sky.geometry, mat), gen = new THREE.PMREMGenerator(renderer); m.frustumCulled = false; S.add(m); let env = null, at = -99;
+  const light = (hour, intensity, step = .25) => { if (Math.abs(hour - at) <= step) return; const e = gen.fromScene(S, .02, .1, 10, opt); env?.dispose(); env = e; scene.environment = e.texture; scene.environmentIntensity = intensity; at = hour; };
+  light.reset = () => { at = -99; }; return light;
+}
+
+// ── 시점 이동
+export const flight = (camera, target, p1, t1, instant) => ({ p0: camera.position.clone(), t0: target.clone(), p1, t1, u: instant ? 1 : 0 });
+// secs초 동안 부드럽게 옮긴다. hop(거리): 가운데에서 떠오르는 높이. 지금까지 간 정도(0~1)를 돌려준다
+export function glide(f, dt, secs, camera, target, hop) {
+  f.u = Math.min(1, f.u + dt / secs); const k = f.u * f.u * (3 - 2 * f.u); camera.position.lerpVectors(f.p0, f.p1, k); if (hop) camera.position.y += Math.sin(k * Math.PI) * hop(f.p0.distanceTo(f.p1)); target.lerpVectors(f.t0, f.t1, k); return k;
+}
+// 카메라가 높이 g 밑으로 내려가지 않는 가장 큰 내려다보기 각도
+export const polarAbove = (camera, target, g) => Math.acos(Math.max(-.98, Math.min(.98, (g - target.y) / camera.position.distanceTo(target))));
+
+// ── HTML에 base64로 넣은 자료
+export const bytes = s => Uint8Array.from(atob(s.slice(s.indexOf(',') + 1)), c => c.charCodeAt(0));
+export const gunzip = u => new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+export const loadGlb = async (s, zipped) => new GLTFLoader().parseAsync(zipped ? await gunzip(bytes(s)) : bytes(s).buffer, '');

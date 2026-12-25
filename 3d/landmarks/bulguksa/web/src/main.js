@@ -1,19 +1,15 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { fbm, ridged, smooth, noiseTex, rng } from './noise.js';
+import { ridged, smooth, rng } from '../../../../shared/noise.js';
 import { S, setHour, phase } from './day.js';
 import templeGlb from './temple.glb.gz?inline';
 import aroundGlb from './around.glb.gz?inline';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, loadGlb } from '../../../../shared/stage.js';
+import { q, btn, mark, markView, toggle, timeBar, showTime, ready } from '../../../../shared/ui.js';
+import { baseUniforms, follow, H21, haze, makePatch, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
-const $ = s => document.querySelector(s), q = new URLSearchParams(location.search), PI2 = Math.PI * 2;
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); document.body.prepend(renderer.domElement);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const PI2 = Math.PI * 2;
+const renderer = makeRenderer();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, .3, 16000);
 // 모델 좌표(x 동, y 북, z 위) -> 화면 좌표(x, 위, -북)
 const P = (x, y, z) => new THREE.Vector3(x, z, -y);
@@ -47,48 +43,22 @@ const G0 = new THREE.Vector3(-74, -1, -70), GS = new THREE.Vector3(122, 24, 106)
 }
 
 // ── 모든 재질이 함께 쓰는 값. 시각이 바뀌면 이것만 고친다.
-const U = { uN: { value: noiseTex }, uSun: { value: S.sun }, uHor: { value: S.hor }, uZen: { value: S.zen }, uGlow: { value: S.glow }, uCloudCol: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Vector3() }, uNight: { value: 0 }, uLamp: { value: 0 }, uUp: { value: 1 }, uLotus: { value: 0 }, uT: { value: 0 },
+const U = { ...baseUniforms(S), uSunCol: { value: new THREE.Vector3() }, uUp: { value: 1 }, uLotus: { value: 0 },
   uE: { value: gridE }, uD: { value: gridD } };
 const HEAD = `uniform sampler2D uN; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uSunCol; uniform float uNight,uLamp,uUp,uLotus,uT; uniform mediump sampler3D uE,uD;
-float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-vec3 hazed(vec3 c, vec3 w){ vec3 v=w-cameraPosition; float d=length(v), f=1.-exp(-pow(d/3000.,1.2)); float a=max(dot(v/d,uSun),0.); return mix(c,mix(uHor,uGlow,pow(a,5.)*.5)*.82,f); }
+${H21}${haze('3000.', '1.2', '.82')}
 vec3 lamps(vec3 w, vec3 n){ if(uLamp<.01) return vec3(0.); vec3 g=(w+n*.35-vec3(${G0.toArray()}))/vec3(${GS.toArray()}); vec3 s=vec3(0.); if(all(greaterThan(g,vec3(0.)))&&all(lessThan(g,vec3(1.)))){ vec3 e=texture(uE,g).rgb, d=texture(uD,g).rgb*2.-1.; s=e*(max(dot(n,d),0.)*.9+.12); }
   float cy=exp(-pow(length(w.xz-vec2(0.,-14.))/15.,2.))*smoothstep(6.,8.,w.y)*exp(-max(w.y-10.5,0.)*.35); s+=vec3(1.,.42,.24)*cy*uLotus*.5*(.6+.4*max(n.y,-n.y*.3)); return s*uLamp*mix(.16,1.,uUp); }
 `;
-// 기본 재질에 색(albedo)과 발광(emit) 코드를 끼워 넣고 안개를 바꾼다. vW: 월드 위치, vN0: 월드 법선
-function patch(m, { pars = '', vpars = '', vert = '', albedo = '', emit = '', leaf = false }) {
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vN0; varying float vI;\n' + vpars).replace('#include <project_vertex>', `#include <project_vertex>
-      { vec4 w=vec4(transformed,1.); vec3 n=objectNormal; vI=0.;
-      #ifdef USE_INSTANCING
-        w=instanceMatrix*w; n=mat3(instanceMatrix)*n; vI=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);
-      #endif
-      vW=(modelMatrix*w).xyz; vN0=normalize(mat3(modelMatrix)*n); ${vert} }`);
-    let f = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vN0; varying float vI;\n' + HEAD + pars).replace('#include <color_fragment>', '#include <color_fragment>\n' + albedo)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{ vec3 nW=normalize(vN0)${leaf ? '' : '*(gl_FrontFacing?1.:-1.)'}; totalEmissiveRadiance+=diffuseColor.rgb*lamps(vW,nW)*1.25; }\n` + emit).replace('#include <fog_fragment>', 'gl_FragColor.rgb=hazed(clamp(gl_FragColor.rgb,0.,8.),vW);');
-    if (leaf) f = f.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
-    s.fragmentShader = f;
-  }; m.customProgramCacheKey = () => pars + vpars + vert + albedo + emit + leaf; return m;
-}
-const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
+// 등불에 비친 빛은 모든 재질에 더한다. vI: 인스턴스마다 다른 값(0~1), leaf: 앞뒤 구분 없이 같은 법선을 쓰는 잎
+const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vI;', wrap: ({ leaf, emit = '', ...o }) => ({ ...o, pre: 'vI=0.;', inst: 'vI=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);',
+  emit: `{ vec3 nW=normalize(vN0)${leaf ? '' : '*(gl_FrontFacing?1.:-1.)'}; totalEmissiveRadiance+=diffuseColor.rgb*lamps(vW,nW)*1.25; }\n` + emit, edit: leaf && (f => f.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))) }) }), std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
 
 // ── 하늘: 노을, 해, 달, 별, 흐르는 구름
-const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: U, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
-  fragmentShader: `varying vec3 vD;\n${HEAD}
-  float den(vec2 p){ float a=texture2D(uN,p*.055).r,b=texture2D(uN,p*.19+.3).g,c=texture2D(uN,p*.6+.7).b,d=texture2D(uN,p*1.9).r; return smoothstep(.47,.76,a*.55+b*.27+c*.13+d*.07); }
-  void main(){ vec3 d=normalize(vD); float y=max(d.y,0.), s=max(dot(d,uSun),0.); vec3 c=mix(uHor,uZen,sqrt(y));
-    c=mix(c,uGlow,(pow(s,4.)*.5+pow(s,40.)*.4)*(.3+.7*exp(-5.*y)));
-    vec2 p=d.xz/(y+.13)+vec2(uT*.010,uT*.004); float k=den(p), lit=clamp(k-den(p+normalize(uSun.xz+1e-4)*.13)*.75,0.,1.), a=k*smoothstep(0.,.2,d.y)*.85;
-    vec3 g=floor(d*210.), f=fract(d*210.)-.5; float r=h21(g.xy+g.z*17.3); float st=step(.985,r)*smoothstep(.34,.0,length(f))*(.7+.3*sin(uT*2.+r*900.))*pow(h21(g.yz+g.x*3.1),3.); c+=vec3(.9,.95,1.)*st*uNight*smoothstep(.04,.35,y)*5.*(1.-a);
-    c=mix(c,mix(mix(uZen,uHor,.55),uCloudCol,clamp(lit*1.5+.12,0.,1.)),a);
-    c+=(uGlow+vec3(.3))*9.*smoothstep(.99972,.99988,s)*smoothstep(-.012,.004,d.y)*(1.-a);
-    vec3 mo=normalize(vec3(.46,.42,-.62)); float m=dot(d,mo), q=texture2D(uN,(d.xz+d.y)*7.).r; c+=(vec3(.95,.93,.85)*(.55+q*.6)*smoothstep(.99985,.99990,m)*1.6+vec3(.10,.12,.18)*pow(max(m,0.),900.))*uNight*(1.-a);
-    c=mix(c,uHor*.85,smoothstep(0.,-.03,d.y)); gl_FragColor=vec4(c,1.); }` });
-const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), skyMat); sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
-const envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(sky.geometry, skyMat)); envScene.children[0].frustumCulled = false; const pmrem = new THREE.PMREMGenerator(renderer); let env = null, envH = -99;
+const skyMat = skyMaterial(U, HEAD, { moon: '.46,.42,-.62' });
+const sky = skyMesh(skyMat); scene.add(sky); const envLight = skyLight(renderer, scene, sky);
 const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -72, right: 72, top: 62, bottom: -62, near: 60, far: 640 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; sun.target.position.copy(P(-17, 14, 6)); scene.add(sun, sun.target);
-const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.35, .62, .55); scene.add(moon); renderer.shadowMap.autoUpdate = false; let shadowH = -9;
+const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.35, .62, .55); scene.add(moon); let shadowH = -9;
 
 // ── 먼 산줄기와 들판 (분위기를 위해 만든 것)
 {
@@ -118,8 +88,7 @@ function material(src, mesh) {
   return mats[k] = m;
 }
 async function load(data, around) {
-  const b = atob(data.slice(data.indexOf(',') + 1)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
-  const raw = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), g = await new GLTFLoader().parseAsync(raw, ''), bins = new Map(), c = new THREE.Vector3(); g.scene.updateMatrixWorld(true);
+  const g = await loadGlb(data, true), bins = new Map(), c = new THREE.Vector3(); g.scene.updateMatrixWorld(true);
   g.scene.traverse(m => {
     if (!m.isMesh) return; let name = m.name; for (let o = m; o; o = o.parent) if (/^(Far)?(Pine|Maple)|^Bush/.test(o.name)) name = o.name; c.setFromMatrixPosition(m.matrixWorld); const far = /^Far/.test(name), tree = around && /Pine|Maple|Bush/.test(name), near = !around || tree && !far && c.x > -95 && c.x < 55 && c.z > -85 && c.z < 60;
     const k = m.geometry.uuid + (far ? Math.floor((Math.atan2(c.z, c.x) / PI2 + .5) * 8) : near); if (!bins.has(k)) bins.set(k, { g: m.geometry, m: material(m.material, name), l: [], near }); bins.get(k).l.push(m.matrixWorld.clone());
@@ -144,9 +113,9 @@ const lotus = new THREE.Group(); lotus.visible = false; scene.add(lotus);
 }
 
 // ── 화면 합성과 조작
-const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .4, .55, .9); comp.addPass(new RenderPass(scene, camera)); comp.addPass(bloom); comp.addPass(new OutputPass());
-const ctl = new OrbitControls(camera, renderer.domElement); Object.assign(ctl, { enableDamping: true, dampingFactor: .06, enablePan: false, autoRotate: true, zoomSpeed: .7, rotateSpeed: .55 });
-let ratio = Math.min(devicePixelRatio, 1.5); function size() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = w < h ? 58 : 38; const lift = $('#panel').offsetHeight * .42; camera.setViewOffset(w, h, 0, lift, w, h); camera.updateProjectionMatrix(); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); comp.setPixelRatio(ratio); comp.setSize(w, h); } addEventListener('resize', size);
+const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9);
+const ctl = orbit(camera, renderer, { autoRotate: true, rotateSpeed: .55 });
+const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 58 : 38 });
 // 시점: [카메라, 바라볼 곳, 거리 범위, 좌우로 도는 폭(도). 0 이면 한 바퀴 돈다]
 const VIEWS = {
   '석단 앞': [[-13, -42, 5.2], [-3.5, 0, 7.6], [12, 62], 22], '청운교·백운교': [[11.5, -26, 3.4], [.8, -7, 5.4], [9, 40], 40], '하늘에서': [[-58, -66, 66], [-14, 27, 5], [45, 230], 0], '두 탑': [[-24, -10, 21.5], [1.2, 18, 9.2], [12, 60], 20],
@@ -154,42 +123,39 @@ const VIEWS = {
 };
 let fly = null, view = '석단 앞', base = 0, dir = -1;
 const over = n => mode === '연등' && (n === '다보탑' || n === '석가탑');   // 연등에 탑이 가리지 않게 등 위에서 본다
-function go(n, instant) { let [p, t, [a, b]] = VIEWS[n]; if (over(n)) { p = [p[0], 6.6, 17]; t = [t[0], t[1], 11]; } view = n; keys.stop(); ctl.minDistance = 1; ctl.maxDistance = 400; const p1 = P(...p), t1 = P(...t); if (innerWidth < innerHeight && n !== '두 탑') p1.sub(t1).multiplyScalar(n.endsWith('탑') ? 1.12 : 1.35).add(t1); fly = { p0: camera.position.clone(), t0: ctl.target.clone(), p1, t1, u: instant ? 1 : 0, a, b }; base = Math.atan2(p1.x - t1.x, p1.z - t1.z); document.querySelectorAll('#views button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n)); }
-const btn = (box, label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => fn(b); $(box).append(b); return b; };
+function go(n, instant) { let [p, t, [a, b]] = VIEWS[n]; if (over(n)) { p = [p[0], 6.6, 17]; t = [t[0], t[1], 11]; } view = n; keys.stop(); ctl.minDistance = 1; ctl.maxDistance = 400; const p1 = P(...p), t1 = P(...t); if (innerWidth < innerHeight && n !== '두 탑') p1.sub(t1).multiplyScalar(n.endsWith('탑') ? 1.12 : 1.35).add(t1); fly = { ...flight(camera, ctl.target, p1, t1, instant), a, b }; base = Math.atan2(p1.x - t1.x, p1.z - t1.z); markView(n); }
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
-const spin = btn('#views', '자동 회전', b => { ctl.autoRotate = !ctl.autoRotate; b.setAttribute('aria-pressed', ctl.autoRotate); }); spin.setAttribute('aria-pressed', true);
+const spin = toggle('#views', '자동 회전', true, () => ctl.autoRotate = !ctl.autoRotate);
 // 등불: 경관 조명 / 연등 / 달빛만
 const MODES = { '경관 조명': [1, 0], '연등': [.85, 1], '달빛': [0, 0] }; let mode = MODES[q.get('l')] ? q.get('l') : '경관 조명', up = 1, lo = 0;
-const press = () => document.querySelectorAll('#colors button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === mode));
+const press = () => mark('#colors button', b => b.dataset.c === mode);
 for (const n in MODES) btn('#colors', n, () => { const o = over(view); mode = n; press(); if (o !== over(view)) go(view); shadowH = -9; if (S.lamp < .5) hour = 20; }).dataset.c = n; press();
-let hour = q.has('t') ? +q.get('t') : 15.2, playing = q.get('play') !== '0'; const range = $('#hour'), play = $('#play');
-const setPlay = v => { playing = v; play.textContent = v ? '정지' : '재생'; play.setAttribute('aria-pressed', v); }; setPlay(playing); play.onclick = () => setPlay(!playing); range.oninput = () => { hour = +range.value % 24; setPlay(false); };
-addEventListener('keydown', e => { if (e.code === 'Space' && !/BUTTON|INPUT/.test(e.target.tagName)) { e.preventDefault(); setPlay(!playing); } });
+let hour = q.has('t') ? +q.get('t') : 15.2, playing; timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 // 카메라가 건물과 땅 속으로 들어가지 않게 한다: [x0, x1, y0, y1, 아래, 위] (모델 좌표)
 const SOLID = [[-7.6, 7.6, -5.9, 6.1, 6.5, 16.2], [-11.3, 11.3, 24, 43.8, 6.5, 18.6], [-54.5, -37.7, 13.3, 29.8, 4, 14], [-51.6, -40.4, -5.2, 5.4, 3.8, 12.2], [-27.5, -20, -7.2, 8.6, 6.8, 15.2], [21.2, 28.6, -7.2, 8.6, 6.8, 15.2], [-16.8, 16.2, 56, 74, 6.8, 17.5], [-20.5, 21.5, -3.2, 4.1, 0, 12.3], [21.2, 28.6, 8, 67, 0, 12.3], [-27.4, -20, 8, 67, 0, 12.3], [-20, 21.3, 28.4, 35.8, 9.4, 12.3], [-66.6, -27.4, -3.4, 4.1, 0, 9.5], [-66.6, -59.2, 0, 42, 0, 9.5], [-66, -27.4, 34.9, 42.4, 0, 9.5], [-29, 29.2, -8.6, -2, 0, 3.9], [-29, -19, -9.8, -2, 0, 4.2], [-7.6, 7.6, -11.4, -4, 0, 4.4], [-2.8, 2.8, -20.5, -11, 0, 3.4], [-27.6, 29.2, -2.2, 74, 0, 7.5], [-66.6, -27.6, -2.2, 42.6, 0, 4.7]];
 const ground = (x, y) => Math.max(.6 - smooth(-34, -110, y) * 7, y > 110 || x > 40 ? 9 + Math.max(0, y - 100, (x - 40) * .8) * .42 : 0) + .7;
 const blocked = v => { const x = v.x, y = -v.z, z = v.y; if (z < ground(x, y)) return true; for (const b of SOLID) if (x > b[0] && x < b[1] && y > b[2] && y < b[3] && z > b[4] && z < b[5]) return true; return false; };
 
 function apply() {
-  setHour(hour); const n = U.uNight.value = S.night; U.uLamp.value = S.lamp; const [a, b] = MODES[mode]; up += (a - up) * .08; lo += (b - lo) * .08; U.uUp.value = up; U.uLotus.value = lo; lotus.visible = b > 0;
-  U.uCloudCol.value.copy(S.col).multiplyScalar(Math.min(1.05, S.power * .32)).addScaledVector(S.glow, .4).addScaledVector(S.hor, .35).addScalar(.01); U.uSunCol.value.copy(S.col).multiplyScalar(S.power);
-  sun.color.setRGB(S.col.x, S.col.y, S.col.z, THREE.LinearSRGBColorSpace); sun.intensity = S.power * .95; sun.castShadow = S.power > .02; sun.position.copy(S.sun).multiplyScalar(320).add(sun.target.position); moon.intensity = .42 * n; if (Math.abs(hour - shadowH) > .035) { renderer.shadowMap.needsUpdate = true; shadowH = hour; }
+  setHour(hour); follow(U, S, sun); const n = S.night; const [a, b] = MODES[mode]; up += (a - up) * .08; lo += (b - lo) * .08; U.uUp.value = up; U.uLotus.value = lo; lotus.visible = b > 0;
+  U.uSunCol.value.copy(S.col).multiplyScalar(S.power);
+  sun.intensity = S.power * .95; sun.castShadow = S.power > .02; sun.position.copy(S.sun).multiplyScalar(320).add(sun.target.position); moon.intensity = .42 * n; if (Math.abs(hour - shadowH) > .035) { renderer.shadowMap.needsUpdate = true; shadowH = hour; }
   renderer.toneMappingExposure = .98 + .30 * n; bloom.strength = .05 + .20 * S.lamp;
-  if (Math.abs(hour - envH) > .25) { const e = pmrem.fromScene(envScene, .02, .1, 10); env?.dispose(); env = e; scene.environment = e.texture; scene.environmentIntensity = .9; envH = hour; }   // 반사와 간접광
-  range.value = hour; const mm = Math.floor(hour * 60); $('#clock b').textContent = String(Math.floor(mm / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(mm % 60 / 10) * 10).padStart(2, '0'); $('#clock span').textContent = phase(hour);
+  envLight(hour, .9);   // 반사와 간접광
+  showTime(hour, phase(hour));
 }
 const keys = moveKeys({ camera, ctl, ground: (x, z) => ground(x, -z), box: [-120, 70, -120, 120, 90], walk: 1.6, max: 30, reach: 25, can: () => !fly, onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }, solid: blocked });
-size(); let last = 0, slow = 0, fast = 0, frames = 0, reach = 1; const keep = new THREE.Vector3(), v = new THREE.Vector3();
+size(); let last = 0, reach = 1; const keep = new THREE.Vector3(), v = new THREE.Vector3();
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt * (playing ? 3 : 1); if (playing) hour = (hour + dt * .55) % 24; apply();
-  if (fly) { fly.u = Math.min(1, fly.u + dt / 2.4); const k = fly.u * fly.u * (3 - 2 * fly.u); camera.position.lerpVectors(fly.p0, fly.p1, k); camera.position.y += Math.sin(k * Math.PI) * Math.min(24, fly.p0.distanceTo(fly.p1) * .35); ctl.target.lerpVectors(fly.t0, fly.t1, k); if (fly.u >= 1) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } }
+  if (fly) { glide(fly, dt, 2.4, camera, ctl.target, d => Math.min(24, d * .35)); if (fly.u >= 1) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } }
   const arc = VIEWS[view][3]; if (arc) { let d = ctl.getAzimuthalAngle() - base; d = Math.atan2(Math.sin(d), Math.cos(d)); if (d > arc * Math.PI / 180) dir = 1; if (d < -arc * Math.PI / 180) dir = -1; } else dir = -1;
   ctl.autoRotateSpeed = dir * (arc ? .32 : .8); ctl.maxPolarAngle = 1.88; const ar = ctl.autoRotate; if (fly) ctl.autoRotate = false; ctl.enabled = !fly; keys.move(dt); ctl.update(); ctl.autoRotate = ar;
   // 바라볼 곳에서 카메라까지 가다가 막히면 그 앞에 멈춘다
   keep.copy(camera.position); if (!fly && !keys.free && !q.has('cam')) { let ok = 1; for (let i = 14; i <= 60; i++) { v.lerpVectors(ctl.target, keep, i / 60); if (i / 60 * keep.distanceTo(ctl.target) > 3.2 && blocked(v)) { let free = false; for (let j = i + 1; j <= 60 && !free; j++) { v.lerpVectors(ctl.target, keep, j / 60); free = j === 60 && !blocked(v); } if (free) break; ok = (i - 1) / 60; break; } } reach += (ok - reach) * (ok < reach ? .5 : .06); camera.position.lerpVectors(ctl.target, keep, reach); }
-  comp.render(); camera.position.copy(keep); frames++;
-  if (frames > 40 && !document.hidden) { slow = slow * .95 + (dt > .024 ? 1 : 0) * .05; if (slow > .7 && ratio > .75) { ratio = Math.max(.75, ratio - .25); slow = fast = 0; size(); } fast = dt < .0185 ? fast + dt : Math.max(0, fast - dt * 4); if (fast > 8 && ratio < Math.min(devicePixelRatio, 1.5)) { ratio += .25; fast = -30; size(); } }   // 느리면 해상도를 낮추고, 여유가 이어지면 되돌린다
+  comp.render(); camera.position.copy(keep);
+  px.tick(dt);
   requestAnimationFrame(frame);
 }
 await Promise.all([load(templeGlb, false), load(aroundGlb, true)]); go(VIEWS[q.get('v')] ? q.get('v') : '석단 앞', true); camera.position.copy(fly.p1); ctl.target.copy(fly.t1); if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(P(c[0], c[1], c[2])); ctl.target.copy(P(c[3], c[4], c[5])); fly = null; ctl.autoRotate = false; ctl.minDistance = .5; } [up, lo] = MODES[mode]; apply(); comp.render(); renderer.getContext().finish();
-$('#msg').classList.add('done'); requestAnimationFrame(frame); window.__bulguksa = { get ratio() { return ratio; }, get hour() { return hour; }, info: renderer.info, camera, ctl };
+ready(); requestAnimationFrame(frame);

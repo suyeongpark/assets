@@ -3,9 +3,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, HEAD, std } from './look.js';
 import { canola } from './plants.js';
 import raw from './scene.bin.gz?b64';
+import { bytes, gunzip } from '../../../../shared/stage.js';
 // seongsan.py가 만든 자료를 읽어 땅, 바위, 나무, 마을을 세운다. 파이썬 좌표 (x 동, y 북, z 위) -> 화면 (x, z, -y)
 const T = { u1: Uint8Array, i1: Int8Array, u2: Uint16Array, i2: Int16Array, u4: Uint32Array, i4: Int32Array, f4: Float32Array };
-const buf = await (async () => { const u = Uint8Array.from(atob(raw), c => c.charCodeAt(0)); return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); })();
+const buf = await gunzip(bytes(raw));
 const HL = new Uint32Array(buf, 0, 1)[0]; export const D = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, HL)));
 export const A = n => { const [t, o, c] = D[n]; return new T[t](buf, 4 + HL + o, c); }, rows = (n, k) => { const a = A(n), r = []; for (let i = 0; i < a.length; i += k) r.push(a.subarray(i, i + k)); return r; };
 function surf(n) {

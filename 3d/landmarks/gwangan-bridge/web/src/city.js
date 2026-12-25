@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng, noise, fbm, smooth } from './noise.js';
+import { rng, noise, fbm, smooth } from '../../../../shared/noise.js';
 import { G, WEST, EAST, onLand, coastD, lineD, hill, roadD } from './geo.js';
 import { std } from './look.js';
 const o = new THREE.Object3D(), R = rng(21);

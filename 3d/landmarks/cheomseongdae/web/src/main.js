@@ -1,29 +1,28 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng, noise, fbm, noiseTex } from './noise.js';
+import { rng, noise, fbm } from '../../../../shared/noise.js';
 import { S, DATES, setHour, phase, elevation, eqDir } from './day.js';
 import SKY from './stars.json';
 import LAY from './layout.json';
 import glb from '../../cheomseongdae.glb?gz';
 import props from './props.glb?gz';
+import { makeRenderer, orbit, autoRatio, skyLight, flight, glide, polarAbove, loadGlb } from '../../../../shared/stage.js';
+import { $, q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, ready } from '../../../../shared/ui.js';
+import { baseUniforms, follow, H21, haze, cloud, milkyWay, makePatch, skyShader, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
-const $ = s => document.querySelector(s), q = new URLSearchParams(location.search), PI2 = Math.PI * 2, clamp = THREE.MathUtils.clamp;
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); document.body.prepend(renderer.domElement);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const PI2 = Math.PI * 2, clamp = THREE.MathUtils.clamp;
+const renderer = makeRenderer();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, .1, 30000), R = rng(8), o = new THREE.Object3D();
 
 // ── 모든 재질이 함께 쓰는 값. 시각과 계절이 바뀌면 이것만 고친다.
 const lamps = LAY.lamps.map(([x, y]) => new THREE.Vector2(x, -y)), segs = LAY.paths.map(([a, b]) => new THREE.Vector4(a[0], -a[1], b[0], -b[1])), [FX, FY, FW, FH] = LAY.field;
-const U = { uN: { value: noiseTex }, uSun: { value: S.sun }, uHor: { value: S.hor }, uZen: { value: S.zen }, uGlow: { value: S.glow }, uEq: { value: S.eq }, uCloudCol: { value: new THREE.Vector3() }, uNight: { value: 0 }, uLamp: { value: 0 }, uCity: { value: 0 }, uTw: { value: new THREE.Vector3(1, .6, .24) }, uDim: { value: 1 }, uT: { value: 0 },
+const U = { ...baseUniforms(S), uEq: { value: S.eq }, uTw: { value: new THREE.Vector3(1, .6, .24) }, uDim: { value: 1 },
   uLawn: { value: new THREE.Vector3() }, uDry: { value: new THREE.Vector3() }, uLeafA: { value: new THREE.Vector3() }, uLeafB: { value: new THREE.Vector3() }, uLeafN: { value: 1 }, uBloom: { value: new THREE.Vector3() }, uLp: { value: lamps }, uPath: { value: segs }, uField: { value: new THREE.Vector4(FX, -FY, FW, FH) } };
 const HEAD = `uniform sampler2D uN; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uTw,uLawn,uDry,uLeafA,uLeafB,uBloom; uniform float uNight,uLamp,uCity,uT,uDim; uniform mat3 uEq; uniform vec2 uLp[${lamps.length}]; uniform vec4 uPath[${segs.length}]; uniform vec4 uField;
-float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-vec3 hazed(vec3 c, vec3 w){ vec3 v=w-cameraPosition; float d=length(v), f=1.-exp(-pow(d/10500.,1.2)); float a=max(dot(v/d,uSun),0.); return mix(c,mix(uHor,uGlow,pow(a,5.)*.5)*.85,f); }
+${H21}${haze('10500.', '1.2')}
 float pools(vec3 w){ float s=0.; if(uLamp<.001) return s; for(int i=0;i<${lamps.length};i++){ vec2 d=w.xz-uLp[i]; s+=1./(1.+dot(d,d)*.09+pow(w.y-3.9,2.)*.05); } return s; }
 `, POOLV = 'uniform float uLamp; uniform vec2 uLp[' + lamps.length + ']; varying float vP;\n' + HEAD.slice(HEAD.indexOf('float pools'));
 // 투광기 넷은 마당 안(반지름 30m)만 비춘다. 그 밖의 점과 돌의 등진 면에서는 그림자를 찾지 않고, 멀리 있는 재질(far)은 아예 계산을 뺀다.
@@ -33,38 +32,20 @@ const LNEAR = LB.slice(0, SA) + SPOT.replace(LOOP, 'if(dot(vW.xz,vW.xz)<900.){\n
 const GS = 8, gardenAt = (i, j) => [FX + (i + .5 + .5 * (((j % 2) + 2) % 2) + .13 * Math.sin(i * 1.7 + j * 2.3)) * GS, -FY + (j + .5 + .13 * Math.cos(i * 2.9 + j * 1.3)) * GS];
 const GARDEN = `float garden(vec3 w){ vec2 g=(w.xz-uField.xy)/8.; float j=floor(g.y), k=.5*mod(j,2.), i=floor(g.x-k); vec2 d=(g-vec2(i+.5+k+.13*sin(i*1.7+j*2.3),j+.5+.13*cos(i*2.9+j*1.3)))*8.; float q=dot(d,d); return smoothstep(9.6,0.,q)/(1.+q*.22); }
 `;
-// 기본 재질에 색(albedo), 발광(emit), 가려짐(occ) 코드를 끼워 넣고 안개를 바꾼다. vW: 월드 위치, vN0: 월드 법선
-function patch(m, { pars = '', vpars = '', pre = '', vert = '', albedo = '', emit = '', occ = '', far = false }) {
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vN0; uniform float uLeafN,uT;\n' + vpars).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + pre).replace('#include <project_vertex>', `#include <project_vertex>
-      { vec4 w=vec4(transformed,1.); vec3 n=objectNormal;
-      #ifdef USE_INSTANCING
-        w=instanceMatrix*w; n=mat3(instanceMatrix)*n;
-      #endif
-      vW=(modelMatrix*w).xyz; vN0=normalize(mat3(modelMatrix)*n); ${vert} }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vN0;\n' + HEAD + pars).replace('#include <color_fragment>', '#include <color_fragment>\n' + albedo)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + emit).replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + occ).replace('#include <lights_fragment_begin>', far ? LFAR : LNEAR).replace('#include <fog_fragment>', 'gl_FragColor.rgb=hazed(clamp(gl_FragColor.rgb,0.,8.),vW);');
-  }; m.customProgramCacheKey = () => pars + vpars + pre + vert + albedo + emit + occ + far; return m;
-}
-const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
+const patch = makePatch({ uniforms: U, head: HEAD, vhead: 'uniform float uLeafN,uT;', wrap: ({ far, ...o }) => ({ ...o, edit: f => f.replace('#include <lights_fragment_begin>', far ? LFAR : LNEAR) }) }), std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
 
 // ── 하늘: 노을, 해, 구름, 은하수. 별은 아래에서 점으로 그린다.
-const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: U, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
-  fragmentShader: `varying vec3 vD;\n${HEAD}
-  float den(vec2 p){ float a=texture2D(uN,p*.055).r,b=texture2D(uN,p*.19+.3).g,c=texture2D(uN,p*.6+.7).b,d=texture2D(uN,p*1.9).r; return smoothstep(.47,.76,a*.55+b*.27+c*.13+d*.07); }
+const skyMat = skyShader(U, `${HEAD}${cloud('.47', '.76')}
   void main(){ vec3 d=normalize(vD); float y=max(d.y,0.), s=max(dot(d,uSun),0.); vec3 c=mix(uHor,uZen,sqrt(y));
     c=mix(c,uGlow,(pow(s,4.)*.5+pow(s,40.)*.4)*(.3+.7*exp(-5.*y)));
-    if(uNight>.001&&d.y>0.){ vec3 e=d*uEq, gp=vec3(-.8676,-.1981,.4560), gc=vec3(-.0549,-.8734,-.4839), gx=cross(gp,gc); float b=dot(e,gp), l=atan(dot(e,gx),dot(e,gc)), cen=exp(-l*l*.55);          // 은하수: 은하 북극과 은하 중심 방향은 공개된 값
-    vec2 gu=vec2(l,b)*1.05+.13; float m0=texture2D(uN,gu*.5).r, m1=texture2D(uN,gu*1.3+.2).g, m2=texture2D(uN,gu*3.7+.5).b, wid=.10+.09*cen; float band=exp(-pow(abs(b+(m0-.5)*.06)/wid,1.7)); float rift=smoothstep(.10,.0,abs(b-.015-(m1-.5)*.13))*smoothstep(.30,.62,m1*.6+m2*.4)*(.35+.65*smoothstep(1.7,.2,abs(l-.35)));
-    c+=mix(vec3(.50,.60,.86),vec3(.86,.80,.78),cen)*band*(.25+1.3*m1*m2+.6*m2*m2*texture2D(uN,gu*9.).r)*(1.-.85*rift)*(.26+.16*cen)*.20*uNight*smoothstep(.0,.34,y); }
+    if(uNight>.001&&d.y>0.){ ${milkyWay('.20')} }
     float a=0.; if(uNight<.999&&d.y>0.){ vec2 p=d.xz/(y+.13)+vec2(uT*.010,uT*.004); float k=den(p), lit=clamp(k-den(p+normalize(uSun.xz+1e-4)*.13)*.75,0.,1.); a=k*smoothstep(0.,.2,d.y)*.85*(1.-uNight); c=mix(c,mix(mix(uZen,uHor,.55),uCloudCol,clamp(lit*1.5+.12,0.,1.)),a); }
     c+=(uGlow+vec3(.3))*9.*smoothstep(.99972,.99988,s)*smoothstep(-.012,.004,d.y)*(1.-a);
-    c=mix(c,uHor*.85,smoothstep(0.,-.03,d.y)); c+=(h21(gl_FragCoord.xy)-.5)*.0022; gl_FragColor=vec4(max(c,0.),1.); }` });
-const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), skyMat); sky.frustumCulled = false; sky.renderOrder = 4; scene.add(sky);       // 가까운 것부터 그려, 가려질 땅과 하늘은 계산하지 않는다
-const envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(sky.geometry, skyMat)); envScene.children[0].frustumCulled = false; const pmrem = new THREE.PMREMGenerator(renderer); let env = null, envH = -99;
+    c=mix(c,uHor*.85,smoothstep(0.,-.03,d.y)); c+=(h21(gl_FragCoord.xy)-.5)*.0022; gl_FragColor=vec4(max(c,0.),1.); }`);
+const sky = skyMesh(skyMat, 4), envLight = skyLight(renderer, scene, sky, skyMat, { size: 128 }); scene.add(sky);       // 가까운 것부터 그려, 가려질 땅과 하늘은 계산하지 않는다
+
 const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 40, bottom: -40, near: 20, far: 420 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .035; sun.target.position.set(0, 3, 0); scene.add(sun, sun.target);
-const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.52, .7, .42); scene.add(moon); renderer.shadowMap.autoUpdate = false; let shadowH = -9, spotDone = false;
+const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.52, .7, .42); scene.add(moon); let shadowH = -9, spotDone = false;
 
 // ── 별: 예일 밝은 별 목록의 실제 위치, 밝기, 색. 항성시에 맞춰 북극성 둘레를 돈다.
 const dome = new THREE.Group(); dome.matrixAutoUpdate = false; scene.add(dome); const FAR = 9000, starN = SKY.stars.length / 4, starP = i => eqDir(SKY.stars[i * 4] / 100, SKY.stars[i * 4 + 1] / 100), consMat = new THREE.LineBasicMaterial({ color: 0x7fa6e8, transparent: true, opacity: 0, depthWrite: false }), labels = []; let lineK = 0;
@@ -113,7 +94,7 @@ const GRASS = `float g0=texture2D(uN,vW.xz*.021).r, g1=texture2D(uN,vW.xz*.13).g
 }
 
 // ── 모델 읽기
-async function load(b64) { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), a = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); return (await new GLTFLoader().parseAsync(a, '')).scene; }
+const load = async data => (await loadGlb(data, true)).scene;
 const inst = (g, m, list, set, cast) => { const I = new THREE.InstancedMesh(g, m, list.length); list.forEach((v, i) => { set(v); o.updateMatrix(); I.setMatrixAt(i, o.matrix); }); I.castShadow = !!cast; I.receiveShadow = true; I.frustumCulled = false; scene.add(I); return I; };
 const sectors = (g, m, list, set, n = 14, cast = false) => { const b = Array.from({ length: n }, () => []); list.forEach(v => b[Math.floor((Math.atan2(v[1], v[0]) / PI2 + 1) % 1 * n)].push(v)); return b.filter(l => l.length).map(l => { const I = inst(g, m, l, set, cast); I.computeBoundingSphere(); I.frustumCulled = true; I.renderOrder = cast ? 0 : 1; return I; }); };
 const spots = [], floodPos = LAY.floods.map(([x, y]) => new THREE.Vector3(x, .45, -y)), seasonal = [];
@@ -204,58 +185,54 @@ function draw() {
   bloom.separableBlurMaterials.forEach((m, i) => { const h = bloom.renderTargetsHorizontal[i], v = bloom.renderTargetsVertical[i]; m.uniforms.colorTexture.value = src.texture; m.uniforms.direction.value = UnrealBloomPass.BlurDirectionX; pass(m, h); m.uniforms.colorTexture.value = h.texture; m.uniforms.direction.value = UnrealBloomPass.BlurDirectionY; pass(m, v); src = v; });
   const u = bloom.compositeMaterial.uniforms; u.bloomStrength.value = bloom.strength; u.bloomRadius.value = bloom.radius; pass(bloom.compositeMaterial, bloom.renderTargetsHorizontal[0]); pass(outMat, null);
 }
-const ctl = new OrbitControls(camera, renderer.domElement); Object.assign(ctl, { enableDamping: true, dampingFactor: .06, enablePan: false, minDistance: 3, maxDistance: 160, autoRotate: true, autoRotateSpeed: -.6, zoomSpeed: .7, rotateSpeed: .6 });
+const ctl = orbit(camera, renderer, { minDistance: 3, maxDistance: 160, autoRotate: true, autoRotateSpeed: -.6, rotateSpeed: .6 });
 // 시점: [카메라, 바라볼 곳, 화각]. '별 보기'는 제자리에서 고개만 돌린다.
 const NEAR = { '창 앞': 3, '올려다보기': 4, '정자석': 3.4, '고분': 16, '꽃밭': 9, '전체': 5.5 }, VIEWS = { '전체': [[8.6, 1.75, 15.4], [0, 4.45, 0], 43], '창 앞': [[2.35, 3.9, 6.6], [.25, 5.05, 1.0], 36], '올려다보기': [[-2.6, .75, 5.7], [-.1, 6.9, .2], 54], '정자석': [[3.7, 13.1, 5.0], [0, 8.75, 0], 34], '고분': [[15.5, 2.4, -23], [-9.5, 4.7, 3.2], 42], '꽃밭': [[EYE[0], 2.1, -EYE[1]], [0, 6.6, 0], 21], '별 보기': [[4.9, 1.45, 14.2], [1.0, 9.6, 1.2], 68] };
 const STAR = '별 보기'; let consB = null, fly = null, view = '전체', fovNow = 34, zoomF = 1, seen = false;
 // 캔버스 크기는 그대로 두고 장면 버퍼만 ratio에 맞춘다. 캔버스까지 바꾸면 그 순간 화면이 0.1초쯤 멈춘다.
-const PR = Math.min(devicePixelRatio, 1.5); let ratio = PR; function size() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; lens(); if (renderer.domElement.width !== Math.floor(w * PR) || renderer.domElement.height !== Math.floor(h * PR)) { renderer.setPixelRatio(PR); renderer.setSize(w, h, false); } rt.setSize(Math.round(w * ratio), Math.round(h * ratio)); bloom.setSize(w * ratio / 2, h * ratio / 2); dome.userData.px.value = ratio * Math.min(1.25, Math.max(.9, h / 850)); }
+const px = autoRatio(() => size()), PR = px.ratio; function size() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; lens(); if (renderer.domElement.width !== Math.floor(w * PR) || renderer.domElement.height !== Math.floor(h * PR)) { renderer.setPixelRatio(PR); renderer.setSize(w, h, false); } rt.setSize(Math.round(w * px.ratio), Math.round(h * px.ratio)); bloom.setSize(w * px.ratio / 2, h * px.ratio / 2); dome.userData.px.value = px.ratio * Math.min(1.25, Math.max(.9, h / 850)); }
 function lens() { const w = innerWidth, h = innerHeight, t = Math.tan(fovNow * zoomF * Math.PI / 360); camera.fov = 2 * Math.atan(w < h ? Math.min(t * 1.55, 1.1) : t) * 180 / Math.PI; camera.setViewOffset(w, h, 0, $('#panel').offsetHeight * (view === STAR ? .2 : .42), w, h); camera.updateProjectionMatrix(); } addEventListener('resize', size);
 renderer.domElement.addEventListener('wheel', e => { if (view === STAR) { zoomF = clamp(zoomF * Math.exp(e.deltaY * .001), .35, 1.25); lens(); } }, { passive: true });
 function go(n, instant) {
-  const [p, t, f] = VIEWS[n]; view = n; keys.stop(); const st = n === STAR; ctl.enableZoom = !st; ctl.minDistance = st ? .1 : NEAR[n]; ctl.rotateSpeed = st ? -.35 : .6; zoomF = 1; fly = { p0: camera.position.clone(), t0: ctl.target.clone(), f0: fovNow, f1: f, p1: new THREE.Vector3(...p), t1: new THREE.Vector3(...t), u: instant ? 1 : 0 };
-  if (st && !instant && S.night < .6) { hour = 21; setPlay(false); } if (st && !seen && !q.has('c')) { seen = true; cons = true; press(); } document.querySelectorAll('#views button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n));
+  const [p, t, f] = VIEWS[n]; view = n; keys.stop(); const st = n === STAR; ctl.enableZoom = !st; ctl.minDistance = st ? .1 : NEAR[n]; ctl.rotateSpeed = st ? -.35 : .6; zoomF = 1; fly = { ...flight(camera, ctl.target, new THREE.Vector3(...p), new THREE.Vector3(...t), instant), f0: fovNow, f1: f };
+  if (st && !instant && S.night < .6) { hour = 21; setPlay(false); } if (st && !seen && !q.has('c')) { seen = true; cons = true; press(); } markView(n);
 }
-const btn = (box, label, fn, cls, title) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.onclick = () => fn(b); $(box).append(b); return b; };
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
-const spin = btn('#views', '자동 회전', b => { ctl.autoRotate = !ctl.autoRotate; b.setAttribute('aria-pressed', ctl.autoRotate); }); spin.setAttribute('aria-pressed', true);
+const spin = toggle('#views', '자동 회전', true, () => ctl.autoRotate = !ctl.autoRotate);
 const COL = { 호박: [1, .56, .17], 하양: [1, .86, .70], 하늘: [.04, .37, 1], 분홍: [1, .07, .34], 보라: [.58, .16, 1], 빨강: [1, .09, .05] }, names = Object.keys(COL); let color = COL[q.get('l')] ? q.get('l') : null, cons = q.get('c') === '1', season = DATES[q.get('s')] ? q.get('s') : '가을'; const tw = U.uTw.value, want = new THREE.Vector3(...COL.호박);
-const press = () => { document.querySelectorAll('#colors button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.c || null) === color)); document.querySelectorAll('#seasons button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === season)); consB?.setAttribute('aria-pressed', cons); };
-btn('#colors', '자동', () => { color = null; press(); }); for (const n in COL) { const b = btn('#colors', '', () => { color = n; press(); if (S.lamp < .5) hour = 20.5; }, 'chip', n); b.dataset.c = n; b.style.setProperty('--c', `rgb(${COL[n].map(v => 255 * Math.pow(v, .45)).join(',')})`); }
+const press = () => { markColor(color); mark('#seasons button', b => b.dataset.s === season); consB?.setAttribute('aria-pressed', cons); };
+colorChips(COL, n => { color = n; press(); if (n && S.lamp < .5) hour = 20.5; });
 consB = btn('#views', '별자리', () => { cons = !cons; seen = true; press(); if (cons && S.night < .5) hour = 21; });
 // 계절: 잔디, 마른풀, 활엽수 두 색, 잎의 양, 꽃밭 바탕색
 const SEA = { 봄: [[.095, .150, .034], [.215, .215, .075], [.36, .50, .12], [.52, .60, .20], .85, [.62, .47, .04]], 여름: [[.060, .122, .024], [.120, .160, .040], [.19, .33, .07], [.30, .42, .10], 1, [.42, .06, .04]], 가을: [[.115, .130, .034], [.250, .205, .078], [.34, .36, .08], [.78, .30, .06], .9, [.52, .20, .27]], 겨울: [[.215, .170, .080], [.320, .250, .125], [.30, .23, .15], [.36, .28, .18], .16, [.26, .20, .11]] };
-function setSeason(n) { season = n; const s = SEA[n]; ['uLawn', 'uDry', 'uLeafA', 'uLeafB', 'uLeafN', 'uBloom'].forEach((k, i) => typeof s[i] === 'number' ? U[k].value = s[i] : U[k].value.set(...s[i])); seasonal.forEach(m => m.visible = m.userData.season === n); envH = shadowH = -99;
+function setSeason(n) { season = n; const s = SEA[n]; ['uLawn', 'uDry', 'uLeafA', 'uLeafB', 'uLeafN', 'uBloom'].forEach((k, i) => typeof s[i] === 'number' ? U[k].value = s[i] : U[k].value.set(...s[i])); seasonal.forEach(m => m.visible = m.userData.season === n); envLight.reset(); shadowH = -99;
   const G = []; for (let h = 0; h <= 24; h += .5) { const e = elevation(h, n), c = e < -14 ? '#0c1226' : e < -5 ? '#4a3560' : e < 0 ? '#b5546a' : e < 6 ? '#e2a070' : e < 18 ? '#d9c9a8' : '#8fbbe4'; G.push(`${c} ${(h / 24 * 100).toFixed(1)}%`); } $('#hour').style.background = `linear-gradient(90deg,${G.join(',')})`; press(); }
 for (const n in DATES) btn('#seasons', n, () => setSeason(n), '', `${DATES[n][1]}월 ${DATES[n][2]}일의 해와 별`).dataset.s = n;
-let hour = q.has('t') ? +q.get('t') % 24 : 16.6, playing = q.get('play') !== '0'; const range = $('#hour'), play = $('#play');
-const setPlay = v => { playing = v; play.textContent = v ? '정지' : '재생'; play.setAttribute('aria-pressed', v); }; setPlay(playing); play.onclick = () => setPlay(!playing); range.oninput = () => { hour = +range.value % 24; setPlay(false); };
-addEventListener('keydown', e => { if (e.code === 'Space' && !/BUTTON|INPUT/.test(e.target.tagName)) { e.preventDefault(); setPlay(!playing); } });
+let hour = q.has('t') ? +q.get('t') % 24 : 16.6, playing; const setPlay = timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 
 const tmp = new THREE.Vector3();
 function apply(dt) {
-  setHour(hour, season); const n = U.uNight.value = S.night; U.uLamp.value = S.lamp; U.uCity.value = S.city; const ease = 1 - Math.exp(-dt * 3); U.uDim.value += ((view === STAR ? .16 : 1) - U.uDim.value) * ease;
-  U.uCloudCol.value.copy(S.col).multiplyScalar(Math.min(1.05, S.power * .32)).addScaledVector(S.glow, .4).addScaledVector(S.hor, .35).addScalar(.01);
-  sun.color.setRGB(S.col.x, S.col.y, S.col.z, THREE.LinearSRGBColorSpace); sun.intensity = S.power * .95; sun.visible = S.elev >= 0; sun.position.copy(S.sun).multiplyScalar(200).add(sun.target.position); moon.intensity = .11 * n; if (sun.visible ? Math.abs(hour - shadowH) > .03 : !spotDone) { renderer.shadowMap.needsUpdate = true; if (sun.visible) shadowH = hour; else spotDone = true; }      // 투광기 그림자는 움직이지 않으니 한 번만 그린다
+  setHour(hour, season); follow(U, S, sun); const n = S.night; const ease = 1 - Math.exp(-dt * 3); U.uDim.value += ((view === STAR ? .16 : 1) - U.uDim.value) * ease;
+  sun.intensity = S.power * .95; sun.visible = S.elev >= 0; sun.position.copy(S.sun).multiplyScalar(200).add(sun.target.position); moon.intensity = .11 * n; if (sun.visible ? Math.abs(hour - shadowH) > .03 : !spotDone) { renderer.shadowMap.needsUpdate = true; if (sun.visible) shadowH = hour; else spotDone = true; }      // 투광기 그림자는 움직이지 않으니 한 번만 그린다
   renderer.toneMappingExposure = 1.0 + .15 * n; bloom.strength = .05 + .17 * S.lamp;
-  if (Math.abs(hour - envH) > .25) { const e = pmrem.fromScene(envScene, .02, .1, 10, { size: 128 }); env?.dispose(); env = e; scene.environment = e.texture; scene.environmentIntensity = 1; envH = hour; }
+  envLight(hour, 1);
   want.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2) % 6]]); tw.lerp(want, ease); for (const l of spots) { l.visible = S.elev < 0; l.color.setRGB(tw.x, tw.y, tw.z, THREE.LinearSRGBColorSpace); l.intensity = 88 * S.spot * U.uDim.value / (.32 + .68 * (tw.x * .2126 + tw.y * .7152 + tw.z * .0722)); }
   dome.matrix.setFromMatrix3(S.eq); dome.visible = n > .01; lineK += ((cons ? 1 : 0) - lineK) * ease; consMat.opacity = .42 * lineK * n; const fv = camera.fov / 66;
   for (const s of labels) { tmp.copy(s.userData.dir).applyMatrix3(S.eq); s.material.opacity = (s.userData.star ? .85 : .72) * lineK * n * clamp((tmp.y - .05) * 8, 0, 1); s.visible = s.material.opacity > .01; if (s.visible) { s.position.copy(tmp).multiplyScalar(FAR * .9).add(camera.position); const k = .030 * fv * (s.userData.star ? .88 : 1) * (innerHeight > innerWidth ? .72 : 1); s.scale.set(k * s.userData.w, k, 1); } }
   for (const m of seasonal) if (m.visible) { const d = camera.position.distanceTo(m.boundingSphere.center), u = m.userData; m.count = Math.ceil(u.n * clamp(1.5 - d / 52, .22, 1)); m.geometry = u.lite && d > 24 ? u.lite : u.full; }      // 먼 꽃은 성기게 그리고 바탕색에 맡긴다
-  range.value = hour; const mm = Math.floor(hour * 60 + 1e-6); $('#clock b').textContent = String(Math.floor(mm / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(mm % 60 / 10) * 10).padStart(2, '0'); $('#clock span').textContent = `${season} ${phase(hour)}`;
+  showTime(hour, `${season} ${phase(hour)}`);
 }
-let last = 0, slow = 0, fast = 0, frames = 0, drag = false; renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
+let last = 0, drag = false; renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
 const keepOut = p => { const h = Math.hypot(p.x, p.z), m = p.y > 9.6 ? 0 : p.y > 8.2 ? 2.9 : 3.4; if (h < m) { const k = m / Math.max(h, .01); p.x *= k; p.z *= k; } };       // 돌 속으로 들어가지 않게
 const keys = moveKeys({ camera, ctl, ground: (x, z) => GY(x, z) + .9, box: [-70, 70, -70, 70, 50], walk: 1.2, max: 14, reach: 14, can: () => !fly && view !== STAR, onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }, solid: p => Math.hypot(p.x, p.z) < (p.y > 9.6 ? 0 : p.y > 8.2 ? 2.85 : 3.35) });
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt * (playing ? 2 : 1); if (playing) hour = (hour + dt * .4) % 24; apply(dt);
-  if (fly) { fly.u = Math.min(1, fly.u + dt / 2.2); const k = fly.u * fly.u * (3 - 2 * fly.u); camera.position.lerpVectors(fly.p0, fly.p1, k); ctl.target.lerpVectors(fly.t0, fly.t1, k); fovNow = fly.f0 + (fly.f1 - fly.f0) * k; lens(); if (k < 1) keepOut(camera.position); if (fly.u >= 1) fly = null; }
-  const st = view === STAR; if (st) { ctl.maxPolarAngle = Math.PI; } else { const p = camera.position, r = p.distanceTo(ctl.target), g = GY(p.x, p.z) + .55; ctl.maxPolarAngle = Math.acos(clamp((g - ctl.target.y) / r, -.98, .98)); }
+  if (fly) { const k = glide(fly, dt, 2.2, camera, ctl.target); fovNow = fly.f0 + (fly.f1 - fly.f0) * k; lens(); if (k < 1) keepOut(camera.position); if (fly.u >= 1) fly = null; }
+  const st = view === STAR; if (st) { ctl.maxPolarAngle = Math.PI; } else { const p = camera.position, g = GY(p.x, p.z) + .55; ctl.maxPolarAngle = polarAbove(camera, ctl.target, g); }
   const ar = ctl.autoRotate; if (fly || st) ctl.autoRotate = false; ctl.enabled = !fly; keys.move(dt); ctl.update(); ctl.autoRotate = ar;
   if (st && !fly) { const t = ctl.target.clone().sub(camera.position); if (ar && !drag) t.applyAxisAngle(camera.up, -dt * .012); camera.position.set(...VIEWS[STAR][0]); ctl.target.copy(camera.position).add(t); camera.lookAt(ctl.target); } else if (!fly) keepOut(camera.position);
-  draw(); frames++;
-  if (frames > 40 && !document.hidden) { slow = slow * .95 + (dt > .024 ? 1 : 0) * .05; if (slow > .7 && ratio > .75) { ratio = Math.max(.75, ratio - .25); slow = fast = 0; size(); } fast = dt < .0185 ? fast + dt : Math.max(0, fast - dt * 4); if (fast > 8 && ratio < PR) { ratio += .25; fast = -30; size(); } }   // 느리면 해상도를 낮추고, 여유가 이어지면 되돌린다
+  draw();
+  px.tick(dt);
   requestAnimationFrame(frame);
 }
 // 낮과 밤을 실제 화면과 같은 버퍼에 한 번씩 그려, 셰이더와 그림자 버퍼, 모든 계절의 꽃을 미리 준비한다. 해 질 때 끊기지 않게.
@@ -265,5 +242,4 @@ function warm() {
   for (const [m, v, f] of keep) { m.visible = v; m.frustumCulled = f; } both(); setHour(h0, season); shadowH = -9; spotDone = false;
 }
 await build(); setSeason(season); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); fovNow = VIEWS[view][2]; camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); size(); if (view === STAR) U.uDim.value = .16; if (cons) lineK = 1; setHour(hour, season); tw.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2) % 6]]); apply(.016); warm(); apply(.016); renderer.shadowMap.needsUpdate = true; draw(); renderer.getContext().finish();    // 낮과 밤의 셰이더를 미리 만들어 해 질 때 끊기지 않게
-$('#msg').classList.add('done'); requestAnimationFrame(frame); 
-if (import.meta.env.VITE_DEBUG) window.__cheom = { get ratio() { return ratio; }, get hour() { return hour; }, camera, scene, renderer, comp: { render: draw }, spots, sun, rt };
+ready(); requestAnimationFrame(frame);

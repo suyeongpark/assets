@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng } from './noise.js';
+import { rng } from '../../../../shared/noise.js';
 import { G, at, LEN } from './geo.js';
 import { std, patch } from './look.js';
 import { glow, setGlow } from './glow.js';

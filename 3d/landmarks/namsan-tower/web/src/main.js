@@ -1,59 +1,28 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng, noise, fbm, ridged, smooth, noiseTex } from './noise.js';
+import { rng, noise, fbm, ridged, smooth } from '../../../../shared/noise.js';
 import { S, setHour, phase } from './day.js';
 import glb from '../../namsan_tower.glb?inline';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, loadGlb } from '../../../../shared/stage.js';
+import { q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, ready } from '../../../../shared/ui.js';
+import { baseUniforms, follow, H21, haze, makePatch, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
-const $ = s => document.querySelector(s), q = new URLSearchParams(location.search), PI2 = Math.PI * 2;
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); document.body.prepend(renderer.domElement);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const PI2 = Math.PI * 2;
+const renderer = makeRenderer();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 42000);
 
 // ── 모든 재질이 함께 쓰는 값. 시각이 바뀌면 이것만 고친다.
-const U = { uN: { value: noiseTex }, uSun: { value: S.sun }, uHor: { value: S.hor }, uZen: { value: S.zen }, uGlow: { value: S.glow }, uCloudCol: { value: new THREE.Vector3() }, uNight: { value: 0 }, uLamp: { value: 0 }, uCity: { value: 0 }, uTw: { value: new THREE.Vector3(.03, .22, 1) }, uBeacon: { value: 0 }, uT: { value: 0 } };
+const U = { ...baseUniforms(S), uTw: { value: new THREE.Vector3(.03, .22, 1) }, uBeacon: { value: 0 } };
 const HEAD = `uniform sampler2D uN; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uTw; uniform float uNight,uLamp,uCity,uBeacon,uT;
-float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-vec3 hazed(vec3 c, vec3 w){ vec3 v=w-cameraPosition; float d=length(v), f=1.-exp(-pow(d/8200.,1.25)); float a=max(dot(v/d,uSun),0.); return mix(c,mix(uHor,uGlow,pow(a,5.)*.5)*.85,f); }
-`;
-// 기본 재질에 색(albedo)과 발광(emit) 코드를 끼워 넣고 안개를 바꾼다. vW: 월드 위치, vN0: 월드 법선
-function patch(m, { pars = '', vpars = '', vert = '', albedo = '', emit = '' }) {
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vN0;\n' + vpars).replace('#include <project_vertex>', `#include <project_vertex>
-      { vec4 w=vec4(transformed,1.); vec3 n=objectNormal;
-      #ifdef USE_INSTANCING
-        w=instanceMatrix*w; n=mat3(instanceMatrix)*n;
-      #endif
-      vW=(modelMatrix*w).xyz; vN0=normalize(mat3(modelMatrix)*n); ${vert} }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vN0;\n' + HEAD + pars).replace('#include <color_fragment>', '#include <color_fragment>\n' + albedo)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + emit).replace('#include <fog_fragment>', 'gl_FragColor.rgb=hazed(clamp(gl_FragColor.rgb,0.,8.),vW);');
-  }; m.customProgramCacheKey = () => pars + vert + albedo + emit; return m;
-}
-const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
+${H21}${haze('8200.', '1.25')}`;
+const patch = makePatch({ uniforms: U, head: HEAD }), std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
 
 // ── 하늘: 노을, 해, 달, 별, 흐르는 구름
-const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: U, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
-  fragmentShader: `varying vec3 vD;\n${HEAD}
-  float den(vec2 p){ float a=texture2D(uN,p*.055).r,b=texture2D(uN,p*.19+.3).g,c=texture2D(uN,p*.6+.7).b,d=texture2D(uN,p*1.9).r; return smoothstep(.47,.76,a*.55+b*.27+c*.13+d*.07); }
-  void main(){ vec3 d=normalize(vD); float y=max(d.y,0.), s=max(dot(d,uSun),0.); vec3 c=mix(uHor,uZen,sqrt(y));
-    c=mix(c,uGlow,(pow(s,4.)*.5+pow(s,40.)*.4)*(.3+.7*exp(-5.*y)));
-    vec2 p=d.xz/(y+.13)+vec2(uT*.010,uT*.004); float k=den(p), lit=clamp(k-den(p+normalize(uSun.xz+1e-4)*.13)*.75,0.,1.), a=k*smoothstep(0.,.2,d.y)*.85;
-    vec3 g=floor(d*210.), f=fract(d*210.)-.5; float r=h21(g.xy+g.z*17.3); float st=step(.985,r)*smoothstep(.34,.0,length(f))*(.7+.3*sin(uT*2.+r*900.))*pow(h21(g.yz+g.x*3.1),3.); c+=vec3(.9,.95,1.)*st*uNight*smoothstep(.04,.35,y)*5.*(1.-a);
-    c=mix(c,mix(mix(uZen,uHor,.55),uCloudCol,clamp(lit*1.5+.12,0.,1.)),a);
-    c+=(uGlow+vec3(.3))*9.*smoothstep(.99972,.99988,s)*smoothstep(-.012,.004,d.y)*(1.-a);
-    vec3 mo=normalize(vec3(-.52,.50,.42)); float m=dot(d,mo), q=texture2D(uN,(d.xz+d.y)*7.).r; c+=(vec3(.95,.93,.85)*(.55+q*.6)*smoothstep(.99985,.99990,m)*1.6+vec3(.10,.12,.18)*pow(max(m,0.),900.))*uNight*(1.-a);
-    c=mix(c,uHor*.85,smoothstep(0.,-.03,d.y)); gl_FragColor=vec4(c,1.); }` });
-const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), skyMat); sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
-const envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(sky.geometry, skyMat)); envScene.children[0].frustumCulled = false; const pmrem = new THREE.PMREMGenerator(renderer); let env = null, envH = -99;
+const skyMat = skyMaterial(U, HEAD, { moon: '-.52,.50,.42' });
+const sky = skyMesh(skyMat); scene.add(sky); const envLight = skyLight(renderer, scene, sky);
 const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -230, right: 230, top: 190, bottom: -190, near: 100, far: 1500 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .5; sun.target.position.set(0, 90, 0); scene.add(sun, sun.target);
-const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.52, .5, .42); scene.add(moon); renderer.shadowMap.autoUpdate = false; let shadowH = -9;
+const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.52, .5, .42); scene.add(moon); let shadowH = -9;
 
 // ── 땅: 남산(타워 바닥이 0m), 215m 아래 시가지, 멀리 산줄기
 const GY = (x, z) => {
@@ -117,51 +86,45 @@ const EMIT = {
   Red: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.86,.7)*uLamp*.42;', MastWhite: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.86,.7)*uLamp*.20;', Cladding: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.8,.6)*.10+uTw*.5*exp((101.-vW.y)*.35))*uLamp;', White: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.82,.58)*uLamp*.22;', Steel: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.82,.58)*.1+uTw*.25)*uLamp;', Paving: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.70,.40)*uLamp*(.25+.9*smoothstep(8.,0.,abs(length(vW.xz)-27.)));', Frame: ''
 };
 async function loadTower() {
-  const b = atob(glb.slice(glb.indexOf(',') + 1)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
-  const g = await new GLTFLoader().parseAsync(u.buffer, ''), seen = new Set();
+  const g = await loadGlb(glb), seen = new Set();
   g.scene.traverse(m => { if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; const t = m.material; if (!seen.has(t)) { seen.add(t); t.emissive.set(0); t.side = THREE.DoubleSide; const n = t.name.split('.')[0]; if (n === 'Glass') { t.roughness = .06; t.metalness = .6; t.color.set(0x24343c); } patch(t, { emit: EMIT[n] ?? '' }); } }); scene.add(g.scene);
 }
 
 // ── 화면 합성과 조작
-const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .4, .55, .9); comp.addPass(new RenderPass(scene, camera)); comp.addPass(bloom); comp.addPass(new OutputPass());
-const ctl = new OrbitControls(camera, renderer.domElement); Object.assign(ctl, { enableDamping: true, dampingFactor: .06, enablePan: false, minDistance: 48, maxDistance: 1500, autoRotate: true, autoRotateSpeed: -.9, zoomSpeed: .7, rotateSpeed: .6 });
-let ratio = Math.min(devicePixelRatio, 1.5); function size() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = w < h ? 50 : 36; const lift = $('#panel').offsetHeight * .42; camera.setViewOffset(w, h, 0, lift, w, h); camera.updateProjectionMatrix(); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); comp.setPixelRatio(ratio); comp.setSize(w, h); } addEventListener('resize', size);
+const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9);
+const ctl = orbit(camera, renderer, { minDistance: 48, maxDistance: 1500, autoRotate: true, autoRotateSpeed: -.9, rotateSpeed: .6 });
+const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 50 : 36 });
 // 시점: [카메라, 바라볼 곳, 자동 회전]. '전망대'는 창밖을 내다본다.
 const VIEWS = { '전체': [[-235, 52, 385], [0, 108, 0]], '전망대 앞': [[-62, 128, 74], [0, 114, 0]], '올려다보기': [[-19, 2.6, 24.4], [0, 74, 0]], '하늘에서': [[-190, 330, 250], [0, 84, 0]], '전망대에서': [[-12, 121, 13], [-13.4, 120.8, 14.6]] };
 let fly = null, view = '전체';
-function go(n, instant) { const [p, t] = VIEWS[n]; view = n; keys.stop(); const inside = n === '전망대에서'; ctl.enableZoom = !inside; ctl.minDistance = inside ? .1 : 48; ctl.rotateSpeed = inside ? -.35 : .6; fly = { p0: camera.position.clone(), t0: ctl.target.clone(), p1: new THREE.Vector3(...p), t1: new THREE.Vector3(...t), u: instant ? 1 : 0 }; document.querySelectorAll('#views button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n)); }
-const btn = (box, label, fn, cls, title) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.onclick = () => fn(b); $(box).append(b); return b; };
+function go(n, instant) { const [p, t] = VIEWS[n]; view = n; keys.stop(); const inside = n === '전망대에서'; ctl.enableZoom = !inside; ctl.minDistance = inside ? .1 : 48; ctl.rotateSpeed = inside ? -.35 : .6; fly = flight(camera, ctl.target, new THREE.Vector3(...p), new THREE.Vector3(...t), instant); markView(n); }
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
-const spin = btn('#views', '자동 회전', b => { ctl.autoRotate = !ctl.autoRotate; b.setAttribute('aria-pressed', ctl.autoRotate); }); spin.setAttribute('aria-pressed', true);
+const spin = toggle('#views', '자동 회전', true, () => ctl.autoRotate = !ctl.autoRotate);
 const COL = { 파랑: [.03, .22, 1], 초록: [.02, 1, .36], 노랑: [1, .62, .06], 빨강: [1, .05, .03], 보라: [.62, .10, 1], 하양: [1, .84, .66] }, names = Object.keys(COL); let color = null; const tw = U.uTw.value, want = new THREE.Vector3(...COL.파랑);
-const press = () => document.querySelectorAll('#colors button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.c || null) === color));
-btn('#colors', '자동', () => { color = null; press(); }); for (const n in COL) { const b = btn('#colors', '', () => { color = n; press(); if (S.lamp < .5) { hour = 20.5; } }, 'chip', n); b.dataset.c = n; b.style.setProperty('--c', `rgb(${COL[n].map(v => 255 * Math.pow(v, .45)).join(',')})`); } press();
-let hour = q.has('t') ? +q.get('t') : 16.4, playing = q.get('play') !== '0'; const range = $('#hour'), play = $('#play');
-const setPlay = v => { playing = v; play.textContent = v ? '정지' : '재생'; play.setAttribute('aria-pressed', v); }; setPlay(playing); play.onclick = () => setPlay(!playing); range.oninput = () => { hour = +range.value % 24; setPlay(false); };
-addEventListener('keydown', e => { if (e.code === 'Space' && !/BUTTON|INPUT/.test(e.target.tagName)) { e.preventDefault(); setPlay(!playing); } });
+colorChips(COL, n => { color = n; markColor(n); if (n && S.lamp < .5) hour = 20.5; }); markColor(color);
+let hour = q.has('t') ? +q.get('t') : 16.4, playing; timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 
 function apply(dt) {
-  setHour(hour); const n = U.uNight.value = S.night; U.uLamp.value = S.lamp; U.uCity.value = S.city; U.uBeacon.value = S.lamp * (1.5 + 14 * Math.pow(Math.max(0, Math.sin(U.uT.value * 4.2)), 6));
-  U.uCloudCol.value.copy(S.col).multiplyScalar(Math.min(1.05, S.power * .32)).addScaledVector(S.glow, .4).addScaledVector(S.hor, .35).addScalar(.01);
-  sun.color.setRGB(S.col.x, S.col.y, S.col.z, THREE.LinearSRGBColorSpace); sun.intensity = S.power * .95; sun.castShadow = S.power > .02; sun.position.copy(S.sun).multiplyScalar(700).add(sun.target.position); moon.intensity = .16 * n; if (Math.abs(hour - shadowH) > .02) { renderer.shadowMap.needsUpdate = true; shadowH = hour; }
+  setHour(hour); follow(U, S, sun); const n = S.night; U.uBeacon.value = S.lamp * (1.5 + 14 * Math.pow(Math.max(0, Math.sin(U.uT.value * 4.2)), 6));
+  sun.intensity = S.power * .95; sun.castShadow = S.power > .02; sun.position.copy(S.sun).multiplyScalar(700).add(sun.target.position); moon.intensity = .16 * n; if (Math.abs(hour - shadowH) > .02) { renderer.shadowMap.needsUpdate = true; shadowH = hour; }
   renderer.toneMappingExposure = 1.0 + .10 * n; bloom.strength = .06 + .22 * S.lamp;
-  if (Math.abs(hour - envH) > .25) { const e = pmrem.fromScene(envScene, .02, .1, 10); env?.dispose(); env = e; scene.environment = e.texture; scene.environmentIntensity = 1; envH = hour; }   // 반사와 간접광
+  envLight(hour, 1);   // 반사와 간접광
   want.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2.4) % 5]]); tw.lerp(want, 1 - Math.exp(-dt * 3));
-  range.value = hour; const mm = Math.floor(hour * 60); $('#clock b').textContent = String(Math.floor(mm / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(mm % 60 / 10) * 10).padStart(2, '0'); $('#clock span').textContent = phase(hour);
+  showTime(hour, phase(hour));
 }
-size(); let last = 0, slow = 0, fast = 0, frames = 0;
+size(); let last = 0;
 const keys = moveKeys({ camera, ctl, ground: (x, z) => GY(x, z) + (Math.hypot(x, z) < 36 ? 2.6 : 11), box: [-900, 900, -900, 900, 600], walk: 4, max: 120, reach: 150, can: () => !fly && view !== '전망대에서', onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }, solid: p => Math.hypot(p.x, p.z) < (p.y < 20 ? 17 : p.y < 40 ? 13 : p.y < 88 ? 8.5 : p.y < 130 ? 18.5 : p.y < 140 ? 12 : p.y < 200 ? 6.5 : p.y < 236 ? 4 : 0) });
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt * (playing ? 3 : 1); if (playing) hour = (hour + dt * .55) % 24; apply(dt);
-  if (fly) { fly.u = Math.min(1, fly.u + dt / 2.2); const k = fly.u * fly.u * (3 - 2 * fly.u); camera.position.lerpVectors(fly.p0, fly.p1, k); ctl.target.lerpVectors(fly.t0, fly.t1, k); if (view !== '전망대에서') { const h = Math.hypot(camera.position.x, camera.position.z); if (h < 26 && k < 1) { camera.position.x *= 26 / h; camera.position.z *= 26 / h; } } if (fly.u >= 1) fly = null; }
+  if (fly) { const k = glide(fly, dt, 2.2, camera, ctl.target); if (view !== '전망대에서') { const h = Math.hypot(camera.position.x, camera.position.z); if (h < 26 && k < 1) { camera.position.x *= 26 / h; camera.position.z *= 26 / h; } } if (fly.u >= 1) fly = null; }
   // 땅속으로 들어가지 않게 내려다보는 각도를 제한한다
-  if (view !== '전망대에서') { const p = camera.position, r = p.distanceTo(ctl.target), h = Math.hypot(p.x, p.z), g = GY(p.x, p.z) + (h < 36 ? 2.4 : 13); ctl.maxPolarAngle = Math.acos(Math.max(-.98, Math.min(.98, (g - ctl.target.y) / r))); } else ctl.maxPolarAngle = Math.PI;
+  if (view !== '전망대에서') { const p = camera.position, h = Math.hypot(p.x, p.z), g = GY(p.x, p.z) + (h < 36 ? 2.4 : 13); ctl.maxPolarAngle = polarAbove(camera, ctl.target, g); } else ctl.maxPolarAngle = Math.PI;
   const ar = ctl.autoRotate; if (fly) { ctl.autoRotate = false; } if (view === '전망대에서' && !fly) ctl.autoRotate = false; ctl.enabled = !fly; keys.move(dt); ctl.update(); ctl.autoRotate = ar;
   if (view === '전망대에서' && !fly) { if (ar && !drag) { const c = Math.cos(dt * .05), s = Math.sin(dt * .05); for (const v of [camera.position, ctl.target]) v.set(v.x * c - v.z * s, v.y, v.x * s + v.z * c); } const d = ctl.target.clone().sub(camera.position).setY(0).normalize(), t = ctl.target.clone().sub(camera.position); camera.position.set(d.x * 17.4, 121, d.z * 17.4); ctl.target.copy(camera.position).add(t); }
-  comp.render(); frames++;
-  if (frames > 40 && !document.hidden) { slow = slow * .95 + (dt > .024 ? 1 : 0) * .05; if (slow > .7 && ratio > .75) { ratio = Math.max(.75, ratio - .25); slow = fast = 0; size(); } fast = dt < .0185 ? fast + dt : Math.max(0, fast - dt * 4); if (fast > 8 && ratio < Math.min(devicePixelRatio, 1.5)) { ratio += .25; fast = -30; size(); } }   // 느리면 해상도를 낮추고, 여유가 이어지면 되돌린다
+  comp.render();
+  px.tick(dt);
   requestAnimationFrame(frame);
 }
 let drag = false; renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
 await loadTower(); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); apply(.016); comp.render(); renderer.getContext().finish();
-$('#msg').classList.add('done'); requestAnimationFrame(frame); window.__tower = { get ratio() { return ratio; }, get frames() { return frames; }, get hour() { return hour; }, camera };
+ready(); requestAnimationFrame(frame);

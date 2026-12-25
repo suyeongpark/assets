@@ -1,3 +1,4 @@
+import './page.css';
 // 키보드로 카메라를 옮긴다. 랜드마크와 자연 모델의 웹페이지가 함께 쓴다.
 //   W A S D, 방향키: 앞뒤와 좌우   Q / E: 아래 / 위   Shift: 세 배 빠르게
 // 키를 누르면 '자유 이동'이 되어 드래그는 제자리에서 둘러보기, 휠은 앞뒤 이동으로 바뀐다. 시점 버튼을 누르면 stop()으로 원래 조작에 돌아간다.
@@ -46,8 +47,7 @@ export function moveKeys({ camera, ctl, ground, box, look = box, walk, max, reac
   });
   addEventListener('keyup', e => { fast = e.shiftKey; held.delete(e.code); }); addEventListener('blur', () => { held.clear(); fast = false; });
 
-  const css = document.createElement('style'), tip = document.createElement('div'); tip.id = 'keys'; tip.textContent = 'W A S D 이동 · Q E 높이 · Shift 빠르게';
-  css.textContent = '#keys{margin-top:8px;font-size:12px;color:var(--ink);text-shadow:0 0 4px #000b,0 1px 10px #000a}@media(max-width:640px),(hover:none){#keys{display:none}}'; document.head.append(css); document.getElementById('clock').append(tip);
+  const tip = document.createElement('div'); tip.id = 'keys'; tip.textContent = 'W A S D 이동 · Q E 높이 · Shift 빠르게'; document.getElementById('clock').append(tip);
   if (import.meta.env.VITE_TEST) window.__keys = { camera, ctl, ground, solid, get free() { return free; } };
   return { move, stop, get free() { return free; } };
 }
