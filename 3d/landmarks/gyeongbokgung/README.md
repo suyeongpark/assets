@@ -1,7 +1,6 @@
 # 경복궁 3D 모델
 
-<img src="preview_day.jpg" width="49%" alt="광화문 낮">
-<img src="preview_night.jpg" width="49%" alt="경회루 밤">
+<p><img src="preview_day.jpg" width="49%" alt="광화문 낮"> <img src="preview_night.jpg" width="49%" alt="경회루 밤"></p>
 
 경복궁 전체를 실제 크기(1 단위 = 1m)로 만든 모델입니다. 광화문에서 근정전까지의 중심축과 경회루는 자세히, 나머지 전각은 자리와 크기를 맞춘 단순한 모양으로 만들었습니다. 외부 3D 모델, 텍스처, 사진, 글꼴을 쓰지 않고 `palace.py`로 만들었습니다. 단청, 창살, 기와, 돌 무늬도 스크립트가 그립니다.
 

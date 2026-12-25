@@ -1,7 +1,6 @@
 # 경주 불국사 3D 모델
 
-<img src="preview_day.jpg" width="49%" alt="불국사 낮">
-<img src="preview_night.jpg" width="49%" alt="불국사 밤">
+<p><img src="preview_day.jpg" width="49%" alt="불국사 낮"> <img src="preview_night.jpg" width="49%" alt="불국사 밤"></p>
 
 실제 크기(1 단위 = 1m)로 만든 대웅전 영역과 극락전 영역입니다. 외부 3D 모델, 사진, 그림을 쓰지 않고 `bulguksa.py`로 만들었습니다. 단청, 문살, 현판, 기와, 돌결 그림도 이 스크립트가 그립니다.
 

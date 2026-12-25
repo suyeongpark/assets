@@ -1,7 +1,6 @@
 # 첨성대 3D 모델
 
-<img src="preview_day.jpg" width="40%" alt="첨성대 낮">
-<img src="preview_night.jpg" width="40%" alt="첨성대 밤">
+<p><img src="preview_day.jpg" width="40%" alt="첨성대 낮"> <img src="preview_night.jpg" width="40%" alt="첨성대 밤"></p>
 
 경주 첨성대를 실제 크기(1 단위 = 1m)로 만든 모델입니다. 외부 3D 모델, 사진, 텍스처를 쓰지 않고 `cheomseongdae.py`로 만들었습니다. 원통부의 돌 365개를 하나씩 따로 만들었고, 단마다의 돌 개수가 실측표와 같습니다.
 

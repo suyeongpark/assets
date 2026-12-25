@@ -1,7 +1,6 @@
 # N서울타워(남산타워) 3D 모델
 
-<img src="preview_day.jpg" width="32%" alt="남산타워 낮">
-<img src="preview_night.jpg" width="32%" alt="남산타워 밤">
+<p><img src="preview_day.jpg" width="32%" alt="남산타워 낮"> <img src="preview_night.jpg" width="32%" alt="남산타워 밤"></p>
 
 실제 크기(1 단위 = 1m)로 만든 모델입니다. 외부 3D 모델을 쓰지 않고 `tower.py`로 만들었습니다.
 

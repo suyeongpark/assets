@@ -1,7 +1,6 @@
 # 성산일출봉 3D 모델
 
-<img src="preview_sunrise.jpg" width="49%" alt="성산일출봉 해돋이">
-<img src="preview_day.jpg" width="49%" alt="성산일출봉 낮">
+<p><img src="preview_sunrise.jpg" width="49%" alt="성산일출봉 해돋이"> <img src="preview_day.jpg" width="49%" alt="성산일출봉 낮"></p>
 
 실제 크기(1 단위 = 1m, 높이 과장 없음, 0 = 평균 해수면)로 만든 모델입니다. 외부 3D 모델을 쓰지 않고 공개 표고 자료와 `seongsan.py`로 만들었습니다.
 
