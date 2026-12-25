@@ -9,6 +9,7 @@
 | [`3d/landmarks/national-assembly/`](3d/landmarks/national-assembly/README.md) | 국회의사당 본관 모델, 낮밤과 계절이 바뀌는 웹페이지 |
 | [`3d/landmarks/gwangan-bridge/`](3d/landmarks/gwangan-bridge/README.md) | 광안대교 모델, 차가 달리고 야간 조명과 불꽃놀이가 나오는 웹페이지 |
 | [`3d/landmarks/gyeongbokgung/`](3d/landmarks/gyeongbokgung/README.md) | 경복궁 모델(광화문, 근정전, 경회루 포함), 낮밤이 바뀌는 웹페이지 |
+| [`3d/landmarks/cheomseongdae/`](3d/landmarks/cheomseongdae/README.md) | 첨성대 모델, 실제 별자리가 도는 밤하늘과 계절이 바뀌는 웹페이지 |
 | [`3d/landmarks/bulguksa/`](3d/landmarks/bulguksa/README.md) | 불국사 모델(다보탑, 석가탑, 청운교·백운교 포함), 낮밤이 바뀌고 연등이 켜지는 웹페이지 |
 
 다른 툴에서 쓸 때는 `.glb`를, Blender에서 고칠 때는 `.blend`를 사용합니다. 랜드마크 모델은 각 폴더 안에 있고, 용 모델은 용량이 커서 [Releases](https://github.com/suyeongpark/assets/releases)에 있습니다.

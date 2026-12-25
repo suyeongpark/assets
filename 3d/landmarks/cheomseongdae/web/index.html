@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>첨성대의 하루</title>
+<style>
+:root{--ink:#f3efe6;--dim:#f3efe6a8;--line:#ffffff24;--panel:#12151cb8}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#12151c;color:var(--ink);font:500 14px/1.4 "Apple SD Gothic Neo","Pretendard","Noto Sans KR",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#clock{position:fixed;left:28px;top:22px;pointer-events:none;text-shadow:0 1px 14px #0008}
+#clock b{display:block;font-size:52px;font-weight:300;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}#clock span{display:block;margin-top:8px;font-size:15px}
+#panel{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:min(860px,calc(100vw - 24px));background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;padding:14px 18px 14px}
+.row{display:flex;align-items:center;gap:14px}.row+.row{margin-top:10px;flex-wrap:wrap;gap:8px 14px;justify-content:space-between}
+button{font:inherit;font-size:13px;color:var(--ink);background:none;border:1px solid var(--line);border-radius:8px;height:32px;padding:0 10px;cursor:pointer;white-space:nowrap}button:hover{background:#ffffff1a}button[aria-pressed=true]{background:var(--ink);color:#12151c;border-color:var(--ink)}
+:focus-visible{outline:2px solid #ffd27a;outline-offset:2px}
+#play{width:64px;flex:none}
+#track{position:relative;flex:1}#track .marks{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-top:3px;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:12px;margin:4px 0 0;border-radius:6px;cursor:pointer;background:linear-gradient(90deg,#0c1226 0 20%,#c8705a 25%,#e9c79a 29%,#8fbbe4 38% 64%,#e9b27a 71%,#b5546a 75%,#0c1226 81%)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--ink);border:3px solid #12151c;box-shadow:0 0 0 1px var(--ink)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--ink);border:3px solid #12151c}
+.group{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.group>span{color:var(--dim);margin-right:4px}
+.chip{width:28px;height:28px;padding:0;border-radius:50%;background:var(--c);border:2px solid #0006}.chip:hover{background:var(--c);filter:brightness(1.2)}.chip[aria-pressed=true]{background:var(--c);border-color:var(--ink);box-shadow:0 0 0 2px #12151c inset}
+#msg{position:fixed;inset:0;display:grid;place-items:center;background:#12151c;transition:opacity .6s;text-align:center;padding:24px;line-height:1.7}#msg.done{opacity:0;pointer-events:none}#msg a{color:#ffd27a}
+@media(max-width:640px){.group>span{display:none}.group{gap:5px}.chip{width:26px;height:26px}#clock{left:18px;top:14px}#clock b{font-size:38px}#panel{bottom:10px;padding:12px}.row{gap:10px}button{padding:0 9px}}
+@media(prefers-reduced-motion:reduce){#msg{transition:none}}
+</style></head><body>
+<div id="clock" aria-live="off"><b>15:00</b><span>낮</span></div>
+<div id="panel">
+  <div class="row"><button id="play" aria-pressed="true">정지</button><div id="track"><input id="hour" type="range" min="0" max="24" step="0.01" aria-label="시각"><div class="marks"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div></div></div>
+  <div class="row"><div class="group" id="views"><span>시점</span></div></div>
+  <div class="row"><div class="group" id="seasons"><span>계절</span></div><div class="group" id="colors"><span>밤 조명</span></div></div>
+</div>
+<div id="msg">돌을 쌓는 중입니다</div>
+<script>
+const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
+addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
+addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason).replace(/</g,'&lt;')));
+if(location.protocol==='file:'&&document.querySelector('script[src^="/src"]')||location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../cheomseongdae.html">cheomseongdae.html</a>을 열어주세요.');
+</script>
+<script type="module" src="/src/main.js"></script>
+</body></html>
