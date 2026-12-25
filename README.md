@@ -20,6 +20,7 @@
 | <a href="3d/nature/hangang/README.md"><img src="3d/nature/hangang/preview_banpo.jpg" width="220" alt="한강 반포대교"></a> | [`3d/nature/hangang/`](3d/nature/hangang/README.md) | 한강 서울 구간 1:100 모델(다리 30개, 섬, 도심), 다리마다 자동차가 달리고 노을과 야경이 나오며 강을 따라 나는 웹페이지 |
 | <a href="3d/nature/seongsan-ilchulbong/README.md"><img src="3d/nature/seongsan-ilchulbong/preview_sunrise.jpg" width="220" alt="성산일출봉"></a> | [`3d/nature/seongsan-ilchulbong/`](3d/nature/seongsan-ilchulbong/README.md) | 성산일출봉 모델, 실제 방향에서 해가 뜨고 계절과 물때가 바뀌는 웹페이지 |
 | <a href="3d/nature/dokdo/README.md"><img src="3d/nature/dokdo/preview_day.jpg" width="220" alt="독도"></a> | [`3d/nature/dokdo/`](3d/nature/dokdo/README.md) | 독도 모델(동도, 서도, 둘레 바위와 바닷속), 유람선을 타고 돌거나 천장굴과 물속을 볼 수 있는 웹페이지 |
+| <a href="3d/nature/suncheonman/README.md"><img src="3d/nature/suncheonman/preview_day.jpg" width="220" alt="순천만 습지"></a> | [`3d/nature/suncheonman/`](3d/nature/suncheonman/README.md) | 순천만 습지 모델, 물때에 따라 갯벌이 드러나고 갈대밭을 걷거나 탐조선을 타는 웹페이지 |
 | | [`3d/shared/`](3d/shared/) | 랜드마크와 자연 모델 웹페이지가 함께 쓰는 코드 |
 
 웹페이지(`.html`)에는 모델이 들어 있어 그 파일만 받으면 열립니다. 다른 툴에서 쓸 때는 `.glb`를, Blender에서 고칠 때는 `.blend`를 사용합니다. `.glb`, `.blend`, `.usdz`는 용량이 커서 모두 [Releases](https://github.com/suyeongpark/assets/releases)에 있습니다.
@@ -35,4 +36,4 @@
 
 > "Blue Dragon" by suyeongpark (https://github.com/suyeongpark/assets), CC BY 4.0
 
-다른 모델은 "Blue Dragon" 대신 그 이름(예: "Namsan Tower", "National Assembly Building of Korea")으로 적습니다. HTML에 포함된 [three.js](https://github.com/mrdoob/three.js)는 three.js 저작자의 [MIT 라이선스](THIRD-PARTY-NOTICES.md)를 따릅니다. 광안대교와 인천대교의 해안선, 도로, 건물 자료, 롯데월드타워, DDP, 숭례문 둘레의 도로와 건물 자료, 경복궁, 불국사, 장경판전의 건물 배치, 수원화성의 노선과 둘레의 건물, 길, 물길 자료, 한강의 물길, 다리, 도로, 건물 자료, 성산일출봉과 독도의 해안선, 길, 건물 자료는 OpenStreetMap에서 왔으며 이 자료는 CC BY 4.0이 아니라 [ODbL 1.0](THIRD-PARTY-NOTICES.md)을 따릅니다. 한강과 성산일출봉, 인천대교, 숭례문, 수원화성, 장경판전 주변의 지형은 [Copernicus DEM](THIRD-PARTY-NOTICES.md)으로 만들었습니다.
+다른 모델은 "Blue Dragon" 대신 그 이름(예: "Namsan Tower", "National Assembly Building of Korea")으로 적습니다. HTML에 포함된 [three.js](https://github.com/mrdoob/three.js)는 three.js 저작자의 [MIT 라이선스](THIRD-PARTY-NOTICES.md)를 따릅니다. 광안대교와 인천대교의 해안선, 도로, 건물 자료, 롯데월드타워, DDP, 숭례문 둘레의 도로와 건물 자료, 경복궁, 불국사, 장경판전의 건물 배치, 수원화성의 노선과 둘레의 건물, 길, 물길 자료, 한강의 물길, 다리, 도로, 건물 자료, 성산일출봉과 독도의 해안선, 길, 건물 자료, 순천만의 물길, 길, 건물 자료는 OpenStreetMap에서 왔으며 이 자료는 CC BY 4.0이 아니라 [ODbL 1.0](THIRD-PARTY-NOTICES.md)을 따릅니다. 한강과 성산일출봉, 순천만, 인천대교, 숭례문, 수원화성, 장경판전 주변의 지형은 [Copernicus DEM](THIRD-PARTY-NOTICES.md)으로 만들었습니다. 순천만의 갯벌과 갈대밭에는 Copernicus Sentinel-2 위성 사진과 한국항공우주연구원의 아리랑 2호 사진(공공누리 제1유형)도 참고했습니다.

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>순천만 습지의 하루</title>
+<style>/* 공통 모양은 3d/shared/page.css */
+:root{--panel-w:1010px}
+#clock{padding:8px 14px 10px;margin:-8px -14px;border-radius:10px;width:fit-content;background:#0d11186b;text-shadow:0 0 3px #000b,0 1px 14px #000a}
+#credit{max-width:300px;text-align:right;line-height:1.4;font-size:10px;color:#fffc;background:#0d1118a8;border-radius:8px;padding:6px 9px}
+#tide{background:linear-gradient(90deg,#8b7a63 0 18%,#7d8a80 45%,#5e93a0 75%,#3f7f9c)}
+.tide{flex:1;min-width:230px;gap:8px;flex-wrap:nowrap}.tide input{flex:1;min-width:90px;margin:0}.tide output{font-size:12px;color:var(--dim);width:74px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tide>#flow{display:flex!important;flex:none}
+@media(max-width:640px){#credit{max-width:172px;font-size:8.5px;line-height:1.3;padding:5px 7px}.compact #credit{max-width:172px;font-size:8.5px}.tide{min-width:0;flex-basis:100%}}
+</style></head><body class="compact">
+<div id="clock" aria-live="off"><b>16:00</b><span>낮</span></div>
+<div id="panel">
+  <div class="row"><button id="play" aria-pressed="true">정지</button><div id="track"><input id="hour" type="range" min="0" max="24" step="0.01" aria-label="시각"><div class="marks"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div></div></div>
+  <div class="row"><div class="group" id="views"><span>시점</span></div></div>
+  <div class="row"><div class="group" id="seasons"><span>계절</span></div><div class="group tide"><span>물때</span><input id="tide" type="range" min="-1.6" max="1.7" step="0.01" aria-label="물 높이"><output id="level"></output><span id="flow" class="group"></span></div></div>
+</div>
+<div id="cut"></div>
+<div id="credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자(ODbL) · Copernicus DEM·Sentinel · 아리랑 2호 한국항공우주연구원(공공누리 1유형)</div>
+<div id="msg">갈대밭에 바람이 불기를 기다리는 중입니다</div>
+<script>
+const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
+addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
+addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason).replace(/</g,'&lt;')));
+if(location.protocol==='file:'&&document.querySelector('script[src^="/src"]')||location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../suncheonman.html">suncheonman.html</a>을 열어주세요.');
+</script>
+<script type="module" src="/src/main.js"></script>
+</body></html>

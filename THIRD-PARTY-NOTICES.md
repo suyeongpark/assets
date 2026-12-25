@@ -59,6 +59,9 @@ of data/haeinsa.npz, web/src/data/halls.json and web/src/data/yard.png are also 
 3d/nature/dokdo/ uses the coastline, paths, buildings and spot heights from OpenStreetMap. data/osm.json and
 web/src/sea.bin.gz are also offered under the ODbL 1.0.
 
+3d/nature/suncheonman/ uses the river, coastline, paths, bridges, buildings and land use from OpenStreetMap. The
+OpenStreetMap-derived parts of data/suncheonman.npz are also offered under the ODbL 1.0.
+
 © OpenStreetMap contributors. The data is available under the Open Database License (ODbL) 1.0:
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
@@ -73,10 +76,21 @@ https://github.com/notofonts/noto-cjk
 ## Copernicus DEM
 
 The terrain in 3d/nature/hangang/ (tiles N37E126 and N37E127), 3d/nature/seongsan-ilchulbong/ (tile N33E126),
-3d/landmarks/incheon-bridge/ (tile N37E126), 3d/landmarks/janggyeong-panjeon/ (tile N35E128), and
+3d/nature/suncheonman/ (tiles N34E127 and N35E127), 3d/landmarks/incheon-bridge/ (tile N37E126), 3d/landmarks/janggyeong-panjeon/ (tile N35E128), and
 3d/landmarks/sungnyemun/ and 3d/landmarks/suwon-hwaseong/ (tiles N37E126 and N37E127) is
 derived from Copernicus DEM GLO-30 (30 m), cropped, resampled and modified: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use
 of the Copernicus WorldDEM-30, and no endorsement by them is implied.
 https://doi.org/10.5270/ESA-c5d3d65
+
+## Copernicus Sentinel-2
+
+The reed beds and tidal flats in 3d/nature/suncheonman/ are derived from Sentinel-2 L2A images:
+Contains modified Copernicus Sentinel data 2023-2026.
+
+## KOMPSAT-2 (Arirang 2) image
+
+The tidal creeks and reed positions in 3d/nature/suncheonman/ were traced from the KOMPSAT-2 image "순천만 습지" by the
+Korea Aerospace Research Institute (한국항공우주연구원), Korea Open Government License Type 1 (공공누리 제1유형, attribution).
+The image itself is not included. https://www.kogl.or.kr/info/licenseType1.do
