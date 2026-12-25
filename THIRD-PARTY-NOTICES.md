@@ -56,6 +56,9 @@ The OpenStreetMap-derived parts of data/hwaseong.npz and web/src/data/ are also 
 3d/landmarks/janggyeong-panjeon/ uses building outlines and paths from OpenStreetMap. The OpenStreetMap-derived parts
 of data/haeinsa.npz, web/src/data/halls.json and web/src/data/yard.png are also offered under the ODbL 1.0.
 
+3d/nature/dokdo/ uses the coastline, paths, buildings and spot heights from OpenStreetMap. data/osm.json and
+web/src/sea.bin.gz are also offered under the ODbL 1.0.
+
 © OpenStreetMap contributors. The data is available under the Open Database License (ODbL) 1.0:
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
