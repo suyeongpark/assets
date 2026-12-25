@@ -499,4 +499,6 @@ def shot(n):
     dark, p, t, lens, w_, h = SHOTS[n]; mood(dark); t0 = time.time(); cam.location = p; cam.rotation_euler = (Vector(t)-Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; r.resolution_x, r.resolution_y = w_, h; r.resolution_percentage = 70 if FAST else 100
     r.image_settings.file_format = 'JPEG'; r.image_settings.quality = 82; r.filepath = f'{OUT}/preview_{n}.jpg'; bpy.ops.render.render(write_still=True); print(n, round(time.time()-t0, 1), flush=True)
 [shot(n) for n in (ONLY or ('night', 'dome', 'portico', 'day'))]
+bpy.context.scene.render.filepath = '//'   # 내 컴퓨터의 경로를 파일에 남기지 않는다
+for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'
 if not FAST: bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=OUT+'/national_assembly.blend', compress=True)
