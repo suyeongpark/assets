@@ -1,12 +1,14 @@
 # 첨성대 3D 모델
 
+<p><img src="preview_day.jpg" width="40%" alt="첨성대 낮"> <img src="preview_night.jpg" width="40%" alt="첨성대 밤"></p>
+
 경주 첨성대를 실제 크기(1 단위 = 1m)로 만든 모델입니다. 외부 3D 모델, 사진, 텍스처를 쓰지 않고 `cheomseongdae.py`로 만들었습니다. 원통부의 돌 365개를 하나씩 따로 만들었고, 단마다의 돌 개수가 실측표와 같습니다.
 
 | 파일 | 용도 |
 |---|---|
 | `cheomseongdae.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
 | `cheomseongdae.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
-| `cheomseongdae.glb` | three.js, Unity, Godot 등에서 사용 |
+| `cheomseongdae.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `cheomseongdae.blend` | Blender 4.5 이상에서 편집 (고분, 나무, 산, 조명, 카메라 포함) (Releases) |
 | `preview_*.jpg` | 낮, 밤, 창, 꼭대기 정자석 미리보기 |
 
@@ -22,7 +24,7 @@
 - '별 보기'는 제자리에서 고개만 돌리는 시점입니다. 드래그로 둘러보고 휠로 당겨 봅니다.
 - 별 3,249개(5.6등급까지)는 실제 목록의 위치, 밝기, 색입니다. 경주(북위 35.83도, 동경 129.22도)의 항성시에 맞춰 돕니다. 계절을 바꾸면 해의 길과 별자리도 바뀝니다(4월 12일, 6월 3일, 10월 18일, 1월 12일 기준). 달과 행성은 넣지 않았습니다. 별자리는 오늘날 쓰는 서양 별자리이고 신라 때의 별자리가 아닙니다.
 - 주소 끝에 `?t=21&play=0&v=별 보기&s=겨울&l=호박&c=1`처럼 붙이면 시각(t), 시점(v), 계절(s), 조명(l), 별자리 선(c)을 정해 열립니다.
-- 소스는 `web/`에 있습니다. 하늘과 빛, 조작판, 키보드 이동처럼 다른 페이지와 같은 부분은 [`3d/shared/`](../../shared/)에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `cheomseongdae.html`이 갱신됩니다.
+- 소스는 `web/`에 있습니다. 하늘과 빛, 조작판, 키보드 이동처럼 다른 페이지와 같은 부분은 [`3d/shared/`](../../shared/)에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `cheomseongdae.html`이 갱신됩니다. 이때 `cheomseongdae.glb`가 없으면 Releases에서 자동으로 받습니다.
 - 고분, 계림, 월성, 산줄기, 한옥은 방향과 대략의 크기만 실제를 따른 것이고 정확한 지형이 아닙니다.
 
 ## 치수의 근거

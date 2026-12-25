@@ -11,5 +11,6 @@
 | [`move-keys.js`](move-keys.js) | 키보드로 카메라 옮기기 |
 | [`noise.js`](noise.js) | 난수, 노이즈, 물결 텍스처 |
 | [`vite.js`](vite.js) | 빌드 설정 |
+| [`get-model.js`](get-model.js) | 폴더에 모델이 없으면 Releases에서 내려받기 |
 
 페이지마다 다른 값(위도, 색, 안개의 거리, 화각 등)은 각 페이지에서 옵션으로 넘깁니다.

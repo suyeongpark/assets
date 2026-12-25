@@ -1,5 +1,7 @@
 # 청룡 3D 모델
 
+<p><img src="preview_full.jpg" width="49%" alt="청룡 전체"> <img src="preview_back.jpg" width="49%" alt="청룡 뒷모습"></p>
+
 Blue Dragons 로고의 용머리를 바탕으로 만든 동양 용입니다. 외부 3D 모델 없이 `dragon.py`로 만들었습니다.
 
 | 파일 | 용도 |
