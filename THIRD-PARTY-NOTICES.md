@@ -1,6 +1,6 @@
 ## three.js
 
-The built HTML pages in this repository (3d/blue-dragon/ and each folder in 3d/landmarks/) include three.js
+The built HTML pages in this repository (3d/blue-dragon/ and each folder in 3d/landmarks/ and 3d/nature/) include three.js
 (https://github.com/mrdoob/three.js), used under the following license:
 
 The MIT License
@@ -34,6 +34,10 @@ and the surroundings in gwangan_bridge.blend).
 3d/landmarks/bulguksa/ and 3d/landmarks/gyeongbokgung/ use building positions and outlines derived from
 OpenStreetMap (in bulguksa.py and palace.py, and the models and pages built from them).
 
+3d/nature/hangang/ uses the river, islands, weirs, bridges, roads, parks, land use, buildings, piers and ferry route
+from OpenStreetMap, downloaded 2026-12-25 through the Overpass API. The derived data files hangang_data.npz,
+web/src/geo.json, web/src/city.bin and web/src/cover.png are also offered under the ODbL 1.0.
+
 © OpenStreetMap contributors. The data is available under the Open Database License (ODbL) 1.0:
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
@@ -43,3 +47,10 @@ https://opendatacommons.org/licenses/odbl/1-0/
 The signboard characters in 3d/landmarks/bulguksa/ are drawn with Noto Serif CJK KR Bold, © Adobe, licensed under
 the SIL Open Font License 1.1 (https://openfontlicense.org). The font file itself is not included.
 https://github.com/notofonts/noto-cjk
+
+## Copernicus DEM
+
+The terrain in 3d/nature/hangang/ is derived from Copernicus DEM GLO-30 (30 m, tiles N37E126 and N37E127), smoothed
+and simplified: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
+2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+https://doi.org/10.5270/ESA-c5d3d65

@@ -1,0 +1,190 @@
+"""내려받은 원자료를 모델에 쓰는 작은 자료 파일(hangang_data.npz)로 줄인다. 모델을 다시 만들 때는 필요 없고, 자료를 새로 받을 때만 쓴다.
+  python prepare_data.py <원자료 폴더>
+원자료: Copernicus GLO-30 DEM 타일 두 장(N37E126, N37E127)과 OpenStreetMap Overpass 결과(water, line, bridges, roads, parks, b??.json).
+좌표: 원점 북위 37.54도, 동경 126.985도. x 동쪽, y 북쪽, 1 단위 = 100m. z=0은 잠실수중보 아래 한강 수면(해발 약 3m로 봄).
+자료: © OpenStreetMap contributors (ODbL 1.0); Copernicus DEM GLO-30 © DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018."""
+import json, sys, os, glob, math, numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+Image.MAX_IMAGE_PIXELS = None
+RAW, OUT = sys.argv[1], os.path.dirname(os.path.abspath(__file__))
+LAT0, LON0 = 37.54, 126.985; KX, KY = 111.320*math.cos(math.radians(LAT0))*10, 110.990*10    # 도 -> 100m
+X0, X1, Y0, Y1 = -200., 205., -115., 145.                                                      # 만드는 범위
+xy = lambda g: np.array([((p['lon']-LON0)*KX, (p['lat']-LAT0)*KY) for p in g if p])
+def load(n):
+    E = json.load(open(f'{RAW}/{n}.json'))['elements']; return list({(e['type'], e['id']): e for e in E}.values())
+def simp(P, tol):
+    """더글러스-포이커 단순화"""
+    P = np.asarray(P, float)
+    if len(P) < 3: return P
+    keep = np.zeros(len(P), bool); keep[[0, -1]] = True; st = [(0, len(P)-1)]
+    if np.allclose(P[0], P[-1]): k = int(np.argmax(np.hypot(*(P-P[0]).T))); keep[k] = True; st = [(0, k), (k, len(P)-1)]
+    while st:
+        a, b = st.pop()
+        if b-a < 2: continue
+        d = P[b]-P[a]; L = np.hypot(*d) or 1e-9; q = P[a+1:b]-P[a]; e = abs(q[:, 0]*d[1]-q[:, 1]*d[0])/L; k = int(np.argmax(e))
+        if e[k] > tol: k += a+1; keep[k] = True; st += [(a, k), (k, b)]
+    return P[keep]
+def rings(ways):
+    """끝점이 맞닿는 선들을 이어 고리로 만든다"""
+    W = [np.asarray(w) for w in ways if len(w) > 1]; R = []
+    while W:
+        c = W.pop()
+        while not np.allclose(c[0], c[-1], atol=1e-7):
+            for i, w in enumerate(W):
+                if np.allclose(w[0], c[-1], atol=1e-7): c = np.concatenate([c, w[1:]]); break
+                if np.allclose(w[-1], c[-1], atol=1e-7): c = np.concatenate([c, w[::-1][1:]]); break
+            else: break
+            W.pop(i)
+        R.append(c)
+    return R
+def poly(e):
+    """요소 하나의 바깥 고리와 안쪽 고리"""
+    if e['type'] == 'way': return ([xy(e['geometry'])], []) if len(e.get('geometry', [])) > 2 else ([], [])
+    m = e.get('members', []); f = lambda r: rings([xy(k['geometry']) for k in m if k.get('role') == r and k.get('geometry')]); return f('outer'), f('inner')
+area = lambda P: abs(np.dot(P[:, 0], np.roll(P[:, 1], 1))-np.dot(P[:, 1], np.roll(P[:, 0], 1)))/2
+inbox = lambda P, m=0: P[:, 0].max() > X0-m and P[:, 0].min() < X1+m and P[:, 1].max() > Y0-m and P[:, 1].min() < Y1+m
+D = {}
+def put(name, L, dt=np.float32): D[name] = np.concatenate(L).astype(dt) if L else np.zeros((0, 2), dt); D[name+'_n'] = np.array([len(p) for p in L], np.int32)
+
+# ── 물: 한강과 지류, 섬 ─────────────────────────────────────
+W = load('water'); han, st, isl = [], [], []; HAN = {152336, 3769500}
+for e in W:
+    t = e.get('tags', {})
+    if t.get('water') == 'river' or t.get('waterway') == 'riverbank':
+        o, i = poly(e); main = e['id'] in HAN
+        for P in o:
+            if inbox(P) and (main or area(P) > .4): (han if main else st).append(simp(P, .035 if main else .05))
+        for P in i:
+            if inbox(P) and area(P) > .02: (isl if main else st).append(simp(P, .03))
+put('han', han); put('isl', isl); put('stream', st)
+L = load('line'); put('axis', [simp(xy(e['geometry']), .05) for e in L if e.get('tags', {}).get('name') == '한강' and e['tags'].get('waterway') == 'river'])
+bus = [simp(xy(e['geometry']), .03) for e in L if e.get('tags', {}).get('route') == 'ferry' and '급행' in e['tags'].get('name', '')]; put('bus', bus)
+pier = [(e['tags']['name'].split()[-1].replace('선착장', ''), xy(e['geometry']).mean(0) if e['type'] == 'way' else xy([e])[0]) for e in L if '선착장' in e.get('tags', {}).get('name', '')]; D['pier'] = np.array([p[1] for p in pier], np.float32); D['pier_name'] = np.array([p[0] for p in pier])
+WE = {1081745498: '잠실수중보', 1219244406: '신곡수중보'}; we = [(WE[e['id']], xy(e['geometry'])) for e in W if e['id'] in WE]; D['weir'] = np.array([p[1] for p in we], np.float32); D['weir_name'] = np.array([p[0] for p in we])
+
+# ── 다리: 상판 외곽선에서 가운데 선과 너비를 잰다 ───────────────────
+B = load('bridges'); NAMES = '미사대교 강동대교 고덕토평대교 구리암사대교 광진교 천호대교 올림픽대교 잠실철교 잠실대교 청담대교 영동대교 성수대교 동호대교 한남대교 반포대교 잠수교 동작대교 한강대교 한강철교 원효대교 마포대교 서강대교 당산철교 양화대교 성산대교 월드컵대교 가양대교 마곡대교 방화대교 행주대교 김포대교'.split()
+def axis_of(R, n=33):
+    P = np.concatenate(R); d = np.linalg.norm(P[:, None]-P[None], axis=2); a, b = np.unravel_index(np.argmax(d), d.shape); a, b = P[a], P[b]
+    if a[1] < b[1]: a, b = b, a                                                            # 북쪽 끝에서 남쪽 끝으로
+    u = (b-a)/np.linalg.norm(b-a); v = np.array([-u[1], u[0]]); T = np.linalg.norm(b-a); S = [(np.stack([(r-a)@u, (r-a)@v], 1)) for r in R]; out = []
+    for t in np.linspace(.004, .996, n)*T:
+        x = []
+        for q in S:
+            p, r = q, np.roll(q, -1, 0); k = (p[:, 0] > t) != (r[:, 0] > t); x += list(p[k, 1]+(t-p[k, 0])*(r[k, 1]-p[k, 1])/(r[k, 0]-p[k, 0]))
+        if len(x) > 1: c = (min(x)+max(x))/2; out.append((*(a+u*t+v*c), max(x)-min(x)))
+    out = np.array(out); s = np.r_[0, np.cumsum(np.hypot(*np.diff(out[:, :2], axis=0).T))]; q = np.linspace(0, s[-1], n); return np.stack([np.interp(q, s, out[:, k]) for k in range(3)], 1)
+br = []
+for n in NAMES:
+    e = [e for e in B if e.get('tags', {}).get('man_made') == 'bridge' and e['tags'].get('name') == n]; o, _ = poly(e[0]); A = axis_of(o); br.append(A); print(n, 'len', round(float(np.hypot(*np.diff(A[:, :2], axis=0).T).sum()*100)), 'width med', round(float(np.median(A[:, 2])*100), 1))
+D['bridge'] = np.array(br, np.float32); D['bridge_name'] = np.array(NAMES)
+
+# ── 도로: 같은 이름, 같은 등급의 선을 이어 붙인다 ────────────────────
+def chains(ways):
+    W = [w for w in ways if len(w) > 1]; key = lambda p: (round(p[0], 4), round(p[1], 4)); S, E = {}, {}
+    for i, w in enumerate(W): S.setdefault(key(w[0]), []).append(i); E.setdefault(key(w[-1]), []).append(i)
+    used, R = set(), []
+    for i in range(len(W)):
+        if i in used: continue
+        used.add(i); c = [W[i]]
+        while True:
+            k = [j for j in S.get(key(c[-1][-1]), []) if j not in used]
+            if not k: break
+            used.add(k[0]); c.append(W[k[0]][1:])
+        while True:
+            k = [j for j in E.get(key(c[0][0]), []) if j not in used]
+            if not k: break
+            used.add(k[0]); c.insert(0, W[k[0]][:-1])
+        R.append(np.concatenate(c))
+    return R
+R = load('roads'); ex, pr = {}, {}
+for e in R:
+    t = e['tags']; P = xy(e['geometry'])
+    if not inbox(P) or t.get('tunnel') == 'yes': continue
+    n = t.get('name', '?'); (ex if t['highway'] in ('motorway', 'trunk') else pr).setdefault(n, []).append(P)
+RV = ('강변북로', '올림픽대로'); clen = lambda P: np.hypot(*np.diff(P, axis=0).T).sum()
+river = [simp(c, .02) for n in RV for c in chains(ex.get(n, [])+pr.get(n, [])) if clen(c) > 4]; exw = [simp(c, .04) for n in ex if n not in RV for c in chains(ex[n]) if clen(c) > 6]; prm = [simp(c, .05) for n in pr if n not in RV for c in chains(pr[n]) if clen(c) > 6]
+put('riverside', river); put('express', exw); put('primary', prm); print('roads', [(len(a), sum(map(len, a)), round(sum(map(clen, a)))) for a in (river, exw, prm)])
+
+# ── 높이: 30m DSM에서 건물과 다리를 걷어내고, 산은 그대로 둔다 ────────────
+a = [np.array(Image.open(f'{RAW}/Copernicus_DSM_COG_10_N37_00_E{k}_00_DEM.tif')) for k in (126, 127)]; dem = np.concatenate(a, 1)
+STEP = .6; gx, gy = np.arange(X0, X1+.01, STEP), np.arange(Y0, Y1+.01, STEP)
+r0, r1 = int((38-(LAT0+(Y1+3)/KY))*3600), int((38-(LAT0+(Y0-3)/KY))*3600)+1; c0, c1 = int((LON0+(X0-3)/KX-126)*3600), int((LON0+(X1+3)/KX-126)*3600)+1
+Z = dem[r0:r1, c0:c1].copy()
+def filt(A, n, f):
+    r = n//2; p = np.pad(A, r, mode='edge'); s = np.stack([p[r:-r or None, i:i+A.shape[1]] for i in range(n)]); A2 = f(s, 0); p = np.pad(A2, ((r, r), (0, 0)), mode='edge'); return f(np.stack([p[i:i+A.shape[0]] for i in range(n)]), 0)
+low = filt(filt(filt(Z, 9, np.min), 9, np.max), 9, np.mean); rel = filt(filt(Z, 31, np.mean), 15, np.mean); rough = filt(low, 21, np.max)-filt(low, 21, np.min)
+m = np.clip((rough-28)/45, 0, 1); m = filt(m*m*(3-2*m), 9, np.mean); Z = low*(1-m)+filt(Z, 3, np.mean)*m
+def sample(A, X, Y):
+    c, r = (LON0+X/KX-126)*3600-c0, (38-(LAT0+Y/KY))*3600-r0; i, j = np.clip(r.astype(int), 0, A.shape[0]-2), np.clip(c.astype(int), 0, A.shape[1]-2); u, v = r-i, c-j; return (A[i, j]*(1-v)+A[i, j+1]*v)*(1-u)+(A[i+1, j]*(1-v)+A[i+1, j+1]*v)*u
+GX, GY = np.meshgrid(gx, gy); H = sample(Z, GX, GY)-3; D['dem'] = np.round(H*4).astype(np.int16); D['dem_meta'] = np.array([X0, Y0, STEP]); print('dem', H.shape, H.min(), H.max(), 'bukhansan', H[GY > 125].max())
+
+# ── 땅의 쓰임: 건물 밀도, 풀밭과 공원, 숲 (한 칸 16m) ───────────────────
+PX = .16; w, h = int((X1-X0)/PX), int((Y1-Y0)/PX); tp = lambda P: [((x-X0)/PX, (Y1-y)/PX) for x, y in P]
+gr, fo = Image.new('L', (w, h)), Image.new('L', (w, h)); dg, df = ImageDraw.Draw(gr), ImageDraw.Draw(fo); inner = []
+for e in load('parks'):
+    t = e['tags']; k = t.get('leisure') or t.get('natural') or t.get('landuse')
+    if k in ('sand', 'pitch', 'dog_park', 'water_park', 'tree_row'): continue
+    o, i = poly(e)
+    o = [P for P in o if len(P) > 2 and inbox(P)]
+    if not o: continue
+    big = k in ('forest', 'wood'); T = Image.new('L', (w, h)) if i else None; d = ImageDraw.Draw(T) if i else df if big else dg   # 구멍이 있는 것은 따로 그려서 합친다
+    for P in o: d.polygon(tp(P), fill=255)
+    if i:
+        for P in i: d.polygon(tp(P), fill=0)
+        (fo if big else gr).paste(255, (0, 0), T)
+for e in W:   # 밤섬은 버드나무 숲, 선유도와 노들섬은 공원
+    if e.get('tags', {}).get('name') in ('밤섬', '선유도', '노들섬'):
+        for P in poly(e)[0]: (df if e['tags']['name'] == '밤섬' else dg).polygon(tp(P), fill=255)
+us = Image.new('L', (w, h)); du = ImageDraw.Draw(us)   # 시가지로 표시된 땅: 건물 자료를 받지 않은 바깥쪽까지 도시임을 나타낸다
+for e in (load('use') if os.path.exists(RAW+'/use.json') else []):
+    for P in poly(e)[0]:
+        if len(P) > 2 and inbox(P): du.polygon(tp(P), fill=255)
+# ── 건물 ───────────────────────────────────────────────
+import re
+num = lambda s: float(re.match(r'[\d.]+', s.strip()).group()) if s and re.match(r'[\d.]+', s.strip()) else None
+hm = Image.new('L', (w, h)); 
+for i, P in enumerate(han): ImageDraw.Draw(hm).polygon(tp(P), fill=255)
+for P in isl: ImageDraw.Draw(hm).polygon(tp(P), fill=0)
+near = np.array(hm.resize((w//4, h//4)).filter(ImageFilter.GaussianBlur(1))) > 60; DD = np.where(near, 0., 1e9)
+for _ in range(200):   # 강까지의 거리(근사)
+    n = DD.copy()
+    for ax in (0, 1):
+        for s in (1, -1): q = np.roll(DD, s, ax)+PX*4; n = np.minimum(n, q)
+    if (n == DD).all(): break
+    DD = n
+bd = Image.new('L', (w, h)); db = ImageDraw.Draw(bd); BL, seen, cnt = [], set(), [0, 0, 0]
+def rect(P):
+    """넓이가 가장 작은 둘레 직사각형"""
+    best = None
+    for d in np.diff(P, axis=0):
+        L = np.hypot(*d)
+        if L < .03: continue
+        u = d/L; a, b = P@u, P@np.array([-u[1], u[0]]); s = (np.ptp(a), np.ptp(b)); k = s[0]*s[1]
+        if best is None or k < best[0]: ca, cb = (a.max()+a.min())/2, (b.max()+b.min())/2; best = (k, ca*u[0]-cb*u[1], ca*u[1]+cb*u[0], *s, math.atan2(u[1], u[0]))
+    return best
+for f in sorted(glob.glob(f'{RAW}/b[0-9][0-9].json')):
+    try: E = json.load(open(f))['elements']
+    except ValueError: print('받다 만 타일', f); continue
+    for e in E:
+        if e['id'] in seen or len(e.get('geometry', [])) < 4: continue
+        seen.add(e['id']); t = e.get('tags', {}); P = xy(e['geometry'])
+        if not inbox(P): continue
+        A = area(P)*1e4; db.polygon(tp(P), fill=255); c = P.mean(0); d = DD[min(h//4-1, max(0, int((Y1-c[1])/PX/4))), min(w//4-1, max(0, int((c[0]-X0)/PX/4)))]
+        H_, lv, k = num(t.get('height')), num(t.get('building:levels')), t.get('building'); src = 0 if H_ else 1 if lv else 2
+        if not H_: H_ = lv*(2.9 if k == 'apartments' else 3.6)+2 if lv else 0
+        r = rect(P)
+        if r is None: continue
+        ln, wd = max(r[3], r[4])*100, min(r[3], r[4])*100
+        if not H_:   # 높이 자료가 없는 건물: 용도와 크기로 짐작한다
+            q = (e['id']*2654435761 % 2**32)/2**32
+            H_ = (38+16*q if (wd < 24 and ln > 34) else 22+30*q) if k == 'apartments' and A > 330 else 8+7*q if A < 260 else 11+12*q if A < 900 else 14+16*q
+        keep = H_ > 42 or A > 1300 or (A > 420 and d < 70) or (A > 170 and d < 32) or (A > 70 and d < 17)
+        if keep: cnt[src] += 1; BL.append((r[1], r[2], r[3]*100, r[4]*100, r[5] % math.pi, min(H_, 560), A/(ln*wd+1e-6), 1 if k == 'apartments' else 0))
+BL = np.array(BL); print('buildings', len(seen), 'kept', len(BL), 'height tag/levels/guess', cnt, 'tall', (BL[:, 5] > 100).sum())
+f = np.clip(BL[:, 6], .45, 1)**.5; q = np.zeros((len(BL), 8), np.uint8); xx = np.round((BL[:, 0]-X0)/(X1-X0)*65535).astype(np.uint16); yy = np.round((BL[:, 1]-Y0)/(Y1-Y0)*65535).astype(np.uint16)
+D['bxy'] = np.stack([xx, yy], 1); D['bdim'] = np.stack([np.clip(BL[:, 2]*f/1.0, 5, 255), np.clip(BL[:, 3]*f/1.0, 5, 255), BL[:, 4]/math.pi*255, np.clip(BL[:, 5]/2.4, 3, 255), BL[:, 7]], 1).round().astype(np.uint8)
+ub = np.array(us.filter(ImageFilter.GaussianBlur(1.5))).astype(int); D['cover'] = np.stack([(np.maximum(np.array(bd.filter(ImageFilter.GaussianBlur(.6))).astype(int), ub*72//255)//8*8).astype(np.uint8), np.array(gr.filter(ImageFilter.GaussianBlur(.7)))//16*16, np.array(fo.filter(ImageFilter.GaussianBlur(1.2)))//16*16], -1)
+D['box'] = np.array([X0, X1, Y0, Y1])
+np.savez_compressed(OUT+'/hangang_data.npz', **D); print('size', os.path.getsize(OUT+'/hangang_data.npz')//1024, 'KB', {k: v.nbytes//1024 for k, v in D.items() if v.nbytes > 30000})
+Image.fromarray(D['cover']).save(RAW+'/../cover.png')
