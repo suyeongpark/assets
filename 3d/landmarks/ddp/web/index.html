@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DDP의 하루</title>
+<style>/* 공통 모양은 3d/shared/page.css */
+:root{--panel-w:1040px}
+#clock,#keys,#credit{text-shadow:0 0 3px #000c,0 1px 5px #000b,0 0 18px #0009}#clock span{font-weight:600}#credit{color:#f2efe8}
+</style></head><body class="compact">
+<div id="clock" aria-live="off"><b>15:00</b><span>낮</span></div>
+<div id="panel">
+  <div class="row"><button id="play" aria-pressed="true">정지</button><div id="track"><input id="hour" type="range" min="0" max="24" step="0.01" aria-label="시각"><div class="marks"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div></div></div>
+  <div class="row"><div class="group" id="views"><span>시점</span></div></div>
+  <div class="row"><div class="group" id="shows"><span>외벽 영상</span></div><div class="group" id="colors"><span>색</span></div></div>
+</div>
+<div id="cut"></div>
+<div id="credit">건물·도로 자료 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자</div>
+<div id="msg">DDP의 외피를 입히는 중입니다</div>
+<script>
+const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
+addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
+addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason).replace(/</g,'&lt;')));
+if(location.protocol==='file:'&&document.querySelector('script[src^="/src"]')||location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../ddp.html">ddp.html</a>을 열어주세요.');
+</script>
+<script type="module" src="/src/main.js"></script>
+</body></html>
