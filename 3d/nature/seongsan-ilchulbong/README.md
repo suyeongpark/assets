@@ -5,10 +5,12 @@
 | 파일 | 용도 |
 |---|---|
 | `seongsan_ilchulbong.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
-| `seongsan_ilchulbong.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 |
+| `seongsan_ilchulbong.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
 | `seongsan_ilchulbong.glb` | three.js, Unity, Godot 등에서 사용 |
-| `seongsan_ilchulbong.blend` | Blender 4.5 이상에서 편집 (바다, 마을, 우도, 조명, 카메라 포함) |
+| `seongsan_ilchulbong.blend` | Blender 4.5 이상에서 편집 (바다, 마을, 우도, 조명, 카메라 포함) (Releases) |
 | `preview_*.jpg` | 낮, 해돋이, 밤, 분화구, 바다 쪽 절벽 미리보기 |
+
+`(Releases)`로 표시한 파일은 용량이 커서 저장소에 없습니다. [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.1)에서 내려받거나 `seongsan.py`를 실행해 만듭니다.
 
 `.usdz`와 `.glb`에는 일출봉과 바로 옆 물가, 해수면을 나타내는 납작한 판 한 장만 들어 있습니다. 움직이는 바다, 마을, 먼 땅은 `.blend`와 화면에만 있습니다. 파일 크기를 줄이려고 두 파일의 바위, 나무, 덤불은 `.blend`보다 면 수를 줄였습니다.
 `.blend`의 나무와 덤불은 지오메트리 노드로 심었고, 원본은 숨긴 `Sources` 묶음에 있습니다.

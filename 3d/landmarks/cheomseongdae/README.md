@@ -5,10 +5,12 @@
 | 파일 | 용도 |
 |---|---|
 | `cheomseongdae.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
-| `cheomseongdae.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 |
+| `cheomseongdae.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
 | `cheomseongdae.glb` | three.js, Unity, Godot 등에서 사용 |
-| `cheomseongdae.blend` | Blender 4.5 이상에서 편집 (고분, 나무, 산, 조명, 카메라 포함) |
+| `cheomseongdae.blend` | Blender 4.5 이상에서 편집 (고분, 나무, 산, 조명, 카메라 포함) (Releases) |
 | `preview_*.jpg` | 낮, 밤, 창, 꼭대기 정자석 미리보기 |
+
+`(Releases)`로 표시한 파일은 용량이 커서 저장소에 없습니다. [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.1)에서 내려받거나 `cheomseongdae.py`를 실행해 만듭니다.
 
 `.usdz`와 `.glb`에는 첨성대와 바로 둘레의 마당(반지름 8m)만 들어 있습니다. 울타리, 고분, 나무, 산은 `.blend`와 화면에만 있습니다.
 

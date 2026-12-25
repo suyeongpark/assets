@@ -7,12 +7,14 @@
 | 파일 | 용도 |
 |---|---|
 | `hangang.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 "한강의 하루" (인터넷 불필요) |
-| `hangang.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 |
+| `hangang.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
 | `hangang.glb` | three.js, Unity, Godot 등에서 사용 |
-| `hangang.blend` | Blender 4.5 이상에서 편집 (건물 전체, 조명, 카메라 포함) |
+| `hangang.blend` | Blender 4.5 이상에서 편집 (건물 전체, 조명, 카메라 포함) (Releases) |
 | `hangang.py` | 모델을 만드는 스크립트 |
 | `hangang_data.npz`, `prepare_data.py` | 줄인 지도·지형 자료와, 원자료에서 이 파일을 만드는 스크립트 |
 | `preview_*.jpg` | 전체(낮), 여의도(밤), 반포대교 분수, 잠실 미리보기 |
+
+`(Releases)`로 표시한 파일은 용량이 커서 저장소에 없습니다. [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.1)에서 내려받거나 `hangang.py`를 실행해 만듭니다.
 
 `.usdz`와 `.glb`에는 땅, 물길, 다리, 수중보, 선착장, 랜드마크, 강변도로와 높은 건물 약 1천 동만 들어 있습니다. 나머지 건물 6만 6천여 동은 `.blend`와 화면에만 있습니다.
 

@@ -5,10 +5,12 @@
 | 파일 | 용도 |
 |---|---|
 | `gyeongbokgung.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
-| `gyeongbokgung.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 |
+| `gyeongbokgung.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
 | `gyeongbokgung.glb` | three.js, Unity, Godot 등에서 사용 |
-| `gyeongbokgung.blend` | Blender 4.5 이상에서 편집 (주변 산, 나무, 조명, 카메라 포함) |
+| `gyeongbokgung.blend` | Blender 4.5 이상에서 편집 (주변 산, 나무, 조명, 카메라 포함) (Releases) |
 | `preview_*.jpg` | 광화문 낮, 경회루 밤, 근정전, 광화문 처마 미리보기 |
+
+`(Releases)`로 표시한 파일은 용량이 커서 저장소에 없습니다. [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.1)에서 내려받거나 `palace.py`를 실행해 만듭니다.
 
 `.usdz`와 `.glb`에는 궁궐 담 안쪽과 동십자각, 월대 앞마당까지만 들어 있습니다. 산, 나무, 도로, 시가지는 `.blend`와 화면에만 있습니다.
 원점은 광화문 중심, x는 동쪽, y는 궁궐 축의 북쪽, 궁궐 안마당이 z=0입니다.

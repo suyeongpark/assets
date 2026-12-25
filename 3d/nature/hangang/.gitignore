@@ -4,3 +4,5 @@ frames/
 
 *.mp4
 preview_*.png
+*.blend
+*.usdz

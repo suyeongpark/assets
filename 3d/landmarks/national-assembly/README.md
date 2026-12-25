@@ -5,10 +5,12 @@
 | 파일 | 용도 |
 |---|---|
 | `national_assembly.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
-| `national_assembly.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 |
+| `national_assembly.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
 | `national_assembly.glb` | three.js, Unity, Godot 등에서 사용 |
-| `national_assembly.blend` | Blender 4.5 이상에서 편집 (주변 나무, 강, 조명, 카메라 포함) |
+| `national_assembly.blend` | Blender 4.5 이상에서 편집 (주변 나무, 강, 조명, 카메라 포함) (Releases) |
 | `preview_*.jpg` | 낮, 밤, 돔, 기둥 아래 미리보기 |
+
+`(Releases)`로 표시한 파일은 용량이 커서 저장소에 없습니다. [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.1)에서 내려받거나 `assembly.py`를 실행해 만듭니다.
 
 `.usdz`와 `.glb`에는 본관, 기단, 앞마당(잔디, 분수, 해태, 깃대, 가로등)만 들어 있습니다. 나무와 주변 건물, 한강은 `.blend`와 화면에만 있습니다.
 

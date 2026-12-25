@@ -5,10 +5,12 @@
 | 파일 | 용도 |
 |---|---|
 | `bulguksa.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
-| `bulguksa.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 |
+| `bulguksa.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
 | `bulguksa.glb` | three.js, Unity, Godot 등에서 사용 |
-| `bulguksa.blend` | Blender 4.5 이상에서 편집 (주변 산과 나무, 조명, 카메라 포함) |
+| `bulguksa.blend` | Blender 4.5 이상에서 편집 (주변 산과 나무, 조명, 카메라 포함) (Releases) |
 | `preview_*.jpg` | 낮, 밤, 다보탑, 마당 미리보기 |
+
+`(Releases)`로 표시한 파일은 용량이 커서 저장소에 없습니다. [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.1)에서 내려받거나 `bulguksa.py`를 실행해 만듭니다.
 
 `.usdz`와 `.glb`에는 절 건물, 석단, 탑과 앞마당 울타리만 들어 있습니다. 토함산 자락, 나무, 비로전과 관음전은 `.blend`와 화면에만 있습니다. 같은 형상(회랑 한 칸, 공포, 막돌 벽)은 메시 하나를 여러 번 놓은 것이라, 게임 엔진에서는 인스턴싱으로 묶으면 빠릅니다.
 
