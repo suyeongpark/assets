@@ -8,3 +8,16 @@
 | [`namsan-tower/`](namsan-tower/README.md) | N서울타워(남산타워) 모델, 낮밤이 바뀌는 웹페이지 |
 
 다른 툴에서 쓸 때는 `.glb`를, Blender에서 고칠 때는 `.blend`를 사용합니다. 타워 모델은 폴더 안에 있고, 용 모델은 용량이 커서 [Releases](https://github.com/suyeongpark/assets/releases)에 있습니다.
+
+## 라이선스
+
+| 대상 | 라이선스 |
+|---|---|
+| 코드 (`.py`, `.js`, `web/`의 소스와 설정, HTML에 들어 있는 코드) | [MIT](LICENSE) |
+| 3D 모델과 이미지 (`.glb`, `.blend`, `.usdz`, `dragon.bin.gz`, `.png`, `.jpg`, HTML에 들어 있는 모델, Releases의 모델 파일) | [CC BY 4.0](LICENSE-MODELS) |
+
+모델과 이미지는 출처를 표시하면 상업적 용도를 포함해 자유롭게 쓰고 고칠 수 있습니다. 고쳤다면 고쳤다고 적어 주세요. 표시 예:
+
+> "Blue Dragon" by suyeongpark (https://github.com/suyeongpark/assets), CC BY 4.0
+
+타워 모델은 "Blue Dragon" 대신 "Namsan Tower"로 적습니다. HTML에 포함된 [three.js](https://github.com/mrdoob/three.js)는 three.js 저작자의 [MIT 라이선스](THIRD-PARTY-NOTICES.md)를 따릅니다.
