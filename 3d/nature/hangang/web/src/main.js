@@ -10,7 +10,10 @@ import { U, patch } from './look.js';
 import { sky, skyMat } from './sky.js';
 import { Water } from './water.js';
 import { landMat, coverTex, buildTrees, buildRoads, bridgeRibbons, buildCity, height } from './land.js';
-import { lamps, Traffic, Trains, Boats, fountain, Path } from './life.js';
+import { lamps, Trains, Boats, fountain } from './life.js';
+import { Traffic } from './traffic.js';
+import { Path } from './path.js';
+import { PATH, buildDecks, deckLOD, inDeck } from './bridge.js';
 import { Labels } from './labels.js';
 import { rng } from './noise.js';
 import G from './geo.json';
@@ -28,7 +31,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096
 const unzip = async s => { const u = Uint8Array.from(atob(s), c => c.charCodeAt(0)); return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
 
 // ── 모형 읽기: 다리와 랜드마크는 꼭짓점에 적힌 밤 조명 색(_light)으로 빛난다
-const THIN = { Cable: .0024, Red: .005, Orange: .006, Green: .0045, Amber: .0045, Sky: .005, White: .006, Dark: .002, Grey: .005 }, hidden = [];
+const THIN = { Cable: .0010, Red: .0045, Orange: .0045, Green: .004, Amber: .004, Sky: .0045, White: .006, Dark: .0011, Grey: .0045 }, FADE = { Cable: 1, Dark: 1 }, hidden = [];
 const LIT = 'totalEmissiveRadiance+=lightOf(vL)*(.55*diffuseColor.rgb+.26)*uLamp*1.25+diffuseColor.rgb*(vec3(.5,.55,.8)*.14)*uNight;';
 let water;
 async function build() {
@@ -37,19 +40,19 @@ async function build() {
   for (const m of L) {
     const t = m.material.name.split('.')[0]; if (t === 'Building' || t === 'Road') continue; m.receiveShadow = true; m.castShadow = !/Asphalt|Land|Bank/.test(t); scene.attach(m);
     if (t === 'Land') { m.material = land; m.castShadow = true; continue; } if (t === 'Water' || t === 'Stream') { water.add(m); continue; }
-    if (!seen.has(t)) { const a = new THREE.MeshStandardMaterial({ color: m.material.color, roughness: m.material.roughness, metalness: m.material.metalness, side: THREE.DoubleSide }); seen.set(t, a);
-      const al = t === 'Bank' ? 'diffuseColor.rgb*=.7+.5*texture2D(uN,vec2((vW.x+vW.z)*.9,vW.y*3.)).r;' : t === 'Asphalt' ? 'diffuseColor.rgb*=.85+.3*texture2D(uN,vW.xz*2.).r;' : t === 'Glass' ? 'float gy=fract(vW.y/.05), gx=fract((vW.x+vW.z)/.035); diffuseColor.rgb*=mix(1.,.72+.5*step(.25,gy)*step(.2,gx),smoothstep(26.,9.,distance(vW,cameraPosition)));' : '';
+    if (!seen.has(t)) { const a = new THREE.MeshStandardMaterial({ color: m.material.color, roughness: m.material.roughness, metalness: m.material.metalness, side: THREE.DoubleSide, transparent: !!FADE[t] }); seen.set(t, a);
+      const al = t === 'Bank' ? 'diffuseColor.rgb*=.7+.5*texture2D(uN,vec2((vW.x+vW.z)*.9,vW.y*3.)).r;' : t === 'Glass' ? 'float gy=fract(vW.y/.05), gx=fract((vW.x+vW.z)/.035); diffuseColor.rgb*=mix(1.,.72+.5*step(.25,gy)*step(.2,gx),smoothstep(26.,9.,distance(vW,cameraPosition)));' : '';
       const em = t === 'Glass' ? LIT.replace('*1.25', '*.42*(.55+.45*step(.3,fract(vW.y/.12)))') + 'if(abs(vN0.y)<.5){ float o=step(h21(floor(vec2((vW.x+vW.z)/.035,vW.y/.05))),.42); totalEmissiveRadiance+=vec3(1.,.82,.55)*uCity*mix(.24,o*.75,smoothstep(26.,9.,distance(vW,cameraPosition))); }' : LIT;
-      patch(a, { vpars: 'attribute vec3 _light; varying vec3 vL;', vert: 'vL=_light;', pars: 'varying vec3 vL;', albedo: al, emit: em, thin: THIN[t] || 0 }); }
+      patch(a, { vpars: 'attribute vec3 _light; varying vec3 vL;', vert: 'vL=_light;', pars: 'varying vec3 vL;', albedo: al, emit: em, thin: THIN[t] || 0, fade: FADE[t] || 0 }); }
     m.material = seen.get(t);
   }
-  buildRoads(scene); bridgeRibbons(scene); const city = buildCity(scene, cb); hidden.push(...city.low, buildTrees(scene, tex, rng(4))); scene.add(lamps()); return city;
+  buildRoads(scene); bridgeRibbons(scene); buildDecks(scene, hidden); const city = buildCity(scene, cb); hidden.push(...city.low, buildTrees(scene, tex, rng(4))); scene.add(lamps()); return city;
 }
-const city = await build(), traffic = new Traffic(scene), trains = new Trains(scene), boats = new Boats(scene), fount = fountain(scene);
+const city = await build(), traffic = new Traffic(scene, hidden), trains = new Trains(scene), boats = new Boats(scene), fount = fountain(scene);
 
 // ── 화면 합성과 조작
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .4, .5, .9); comp.addPass(new RenderPass(scene, camera)); comp.addPass(bloom); comp.addPass(new OutputPass());
-const ctl = new OrbitControls(camera, renderer.domElement); Object.assign(ctl, { enableDamping: true, dampingFactor: .06, enablePan: true, screenSpacePanning: false, minDistance: 3, maxDistance: 480, zoomSpeed: .8, rotateSpeed: .5, panSpeed: .8 });
+const ctl = new OrbitControls(camera, renderer.domElement); Object.assign(ctl, { enableDamping: true, dampingFactor: .06, enablePan: true, screenSpacePanning: false, minDistance: 1.2, maxDistance: 480, zoomSpeed: .8, rotateSpeed: .5, panSpeed: .8 });
 let ratio = Math.min(devicePixelRatio, 1.5);
 function size() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = w < h ? 54 : 36; camera.setViewOffset(w, h, 0, $('#panel').offsetHeight * .38, w, h); camera.updateProjectionMatrix(); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); comp.setPixelRatio(ratio); comp.setSize(w, h); water.size(w * ratio, h * ratio); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * ratio); } addEventListener('resize', size);
 // 시점: 카메라 [x, y, 높이], 바라볼 곳, 그림자 반경. fly는 물길을 따라 동쪽에서 서쪽으로 난다
@@ -61,7 +64,7 @@ const v3 = a => new THREE.Vector3(a[0], a[2], -a[1]); let fly = null, view = '�
 const cutTo = f => { cut.style.transition = 'none'; cut.style.opacity = 1; f(); requestAnimationFrame(() => requestAnimationFrame(() => { cut.style.transition = ''; cut.style.opacity = 0; })); };
 // 비행 경로: 지도에 그려진 한강 중심선을 부드럽게 다듬었다
 const route = (() => { let p = G.axis.map(a => [...a]); if (p[0][0] < p.at(-1)[0]) p.reverse(); p = p.filter(a => a[0] < 186 && a[0] > -176); const f = new Path(p.map(a => [...a, 0]), 1.5), o = {}, k = Array.from({ length: f.n }, (_, i) => { f.at(i * f.st, o); return [o.x, o.y, 0]; }); for (let r = 0; r < 26; r++) for (let i = 1; i < k.length - 1; i++) for (let c = 0; c < 2; c++) k[i][c] = (k[i - 1][c] + k[i][c] * 2 + k[i + 1][c]) / 4; return new Path(k, .5); })();
-const BR = G.bridges.filter(b => b.n !== '잠수교').map(b => { const p = new Path(b.p), o = p.at((b.a + b.b) / 2, {}); return { ...b, path: p, x: o.x, y: o.y, z: o.z, dx: o.dx, dy: o.dy }; });
+const BR = G.bridges.filter(b => b.n !== '잠수교').map(b => { const p = PATH[b.n], o = p.at((b.a + b.b) / 2 - b.s0, {}); return { ...b, path: p, x: o.x, y: o.y, z: o.z, dx: o.dx, dy: o.dy }; });
 const goTo = (nv, instant) => {
   const was = V.fly; V = nv; keys.stop(); shadowR = V.r; yaw = pitch = 0; if (V.hour !== undefined && !(instant && q.has('t'))) hour = V.hour;
   if (V.fly) { ctl.enabled = false; fly = null; const f = () => { ride = q.has('s') && instant ? +q.get('s') : 6; }; instant ? f() : cutTo(f); return; }
@@ -94,11 +97,11 @@ function apply(dt) {
   if (Math.abs(hour - envH) > .25) { const e = pmrem.fromScene(envScene, .02, .1, 10); env?.dispose(); env = e; scene.environment = e.texture; scene.environmentIntensity = .80 - .22 * S.night; envH = hour; }
   // 분수는 실제 저녁 공연 시간(19:30~21:50 무렵)에 저절로 켜진다
   const show = fo || (hour > 19.5 && hour < 21.84) || (hour > 12 && hour < 12.34); foK += ((show ? 1 : 0) - foK) * (dt ? 1 - Math.exp(-dt * 1.2) : 1); U.uFo.value = foK; fount.visible = foK > .01;
-  const c = V.fly ? w1.copy(camera.position).setY(0).addScaledVector(w2.set(-camera.matrixWorld.elements[8], 0, -camera.matrixWorld.elements[10]).normalize(), 30) : ctl.target, far = Math.hypot(c.x - shC.x, c.z - shC.z), R = V.fly ? V.r : clamp(camera.position.distanceTo(ctl.target) * 1.15, 14, 205), rr = Math.abs(R / shadowR - 1) > .25 ? R : shadowR;
+  const c = V.fly ? w1.copy(camera.position).setY(0).addScaledVector(w2.set(-camera.matrixWorld.elements[8], 0, -camera.matrixWorld.elements[10]).normalize(), 30) : ctl.target, far = Math.hypot(c.x - shC.x, c.z - shC.z), R = V.fly ? V.r : clamp(camera.position.distanceTo(ctl.target) * 1.15, 8, 205), rr = Math.abs(R / shadowR - 1) > .25 ? R : shadowR;
   if (S.power > .01 && (Math.abs(hour - shH) > .05 || far > rr * .25 || sun.shadow.camera.right !== rr)) { shadowR = rr; shC.copy(c).setY(0); const cam = sun.shadow.camera; Object.assign(cam, { left: -rr, right: rr, top: rr, bottom: -rr, near: 10, far: 1000 }); cam.updateProjectionMatrix(); sun.shadow.normalBias = rr * .0010; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(500).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   range.value = hour; const mm = Math.floor(hour * 60); $('#clock b').textContent = String(Math.floor(mm / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(mm % 60 / 10) * 10).padStart(2, '0'); $('#clock span').textContent = phase(hour);
 }
-const keys = moveKeys({ camera, ctl, ground: (x, z) => Math.max(.35, height(x, -z) + .45), box: [-185, 190, -130, 240, 240], look: [-185, 190, -130, 100], walk: .45, max: 45, reach: 30, can: () => !fly && !V.fly, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
+const keys = moveKeys({ camera, ctl, ground: (x, z) => { const h = height(x, -z); return Math.max(.075, h + .06 + .39 * clamp((h - .10) / .3, 0, 1)); }, solid: inDeck, box: [-185, 190, -130, 240, 240], look: [-185, 190, -130, 100], walk: .45, max: 45, reach: 30, can: () => !fly && !V.fly, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
 function move(dt) {
   if (V.fly) {
     ride += dt * 3.1; if (ride > route.L - 14) cutTo(() => { ride = 6; }); route.at(ride, o1); camera.position.set(o1.x, 2.25 + .35 * Math.sin(ride * .035), -o1.y); route.at(Math.min(route.L, ride + 13), o2); w1.set(o2.x, .75, -o2.y);
@@ -108,13 +111,13 @@ function move(dt) {
     if (fly) { fly.u = Math.min(1, fly.u + dt / 2.8); const k = fly.u * fly.u * (3 - 2 * fly.u); camera.position.lerpVectors(fly.p0, fly.p1, k); camera.position.y += Math.sin(k * Math.PI) * Math.min(40, fly.p0.distanceTo(fly.p1) * .16); ctl.target.lerpVectors(fly.t0, fly.t1, k); if (fly.u >= 1) fly = null; }
     // 땅속으로 들어가지 않게 내려다보는 각도를 제한하고, 바라보는 곳은 모형 안에 둔다
     const t = ctl.target, p = camera.position; if (!keys.free) { t.x = clamp(t.x, -185, 190); t.z = clamp(t.z, -130, 100); t.y = clamp(t.y, 0, 12); } const r = p.distanceTo(t), g = Math.max(.35, height(p.x, -p.z) + .45); ctl.maxPolarAngle = fly ? Math.PI : Math.min(1.54, Math.acos(clamp((g - t.y) / r, -.98, .98)));
-    ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = V.sway * Math.cos(T * .16); ctl.enabled = !fly; keys.move(dt); ctl.update(dt); camera.near = clamp(Math.min(p.y, r) * .05, .06, 4);
+    ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = V.sway * Math.cos(T * .16); ctl.enabled = !fly; keys.move(dt); ctl.update(dt); camera.near = clamp(Math.min(p.y, r) * .05, keys.free && p.y < 1.2 ? .03 : .06, 4);
   }
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 size(); let last = 0, slow = 0, fast = 0, frames = 0;
-function draw() { water.render(renderer, camera); comp.render(); }
-function life(dt) { traffic.update(dt, hour); trains.update(dt); boats.update(dt); }
+function draw() { deckLOD(camera); water.render(renderer, camera); comp.render(); }
+function life(dt) { traffic.update(dt, hour, camera.position, Math.min(1, S.power / 1.5)); trains.update(dt); boats.update(dt); }
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .16) % 24; life(dt); move(dt); apply(dt); draw(); if (frames++ % 6 === 0) labels.layout(camera, V, $('#panel').getBoundingClientRect().top); labels.place(camera);
   if (frames > 40 && !document.hidden) { slow = slow * .95 + (dt > .024 ? 1 : 0) * .05; if (slow > .7 && ratio > .75) { ratio = Math.max(.75, ratio - .25); slow = fast = 0; size(); } fast = dt < .0185 ? fast + dt : Math.max(0, fast - dt * 4); if (fast > 8 && ratio < Math.min(devicePixelRatio, 1.5)) { ratio += .25; fast = -30; size(); } }   // 느리면 해상도를 낮추고, 여유가 이어지면 되돌린다

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { U, HEAD, std } from './look.js';
+import { U, HEAD, LINES, std } from './look.js';
+import { underDeck } from './bridge.js';
 import G from './geo.json';
 // 땅, 도로, 건물. 자료는 hangang.py가 만든 geo.json, city.bin, cover.png에서 읽는다
 const [X0, X1, Y0, Y1] = G.box; let DEM, NX, NY, STEP;
@@ -28,22 +29,23 @@ export function landMat(tex) {
     emit: `float lit=step(.45,h21(floor(vW.xz/.13)+9.))*(.35+1.4*h21(floor(vW.xz/.13))); lit=mix(lit,.62,smoothstep(25.,110.,cd)); vec3 lc=mix(vec3(1.,.56,.24),vec3(.85,.90,1.),step(.72,h21(floor(vW.xz/.9)+3.))*.8); totalEmissiveRadiance+=lc*uCity*town01*(.05+.50*smoothstep(.08,.5,c0.r))*lit*.26*(.45+n0); totalEmissiveRadiance+=diffuseColor.rgb*vec3(.55,.62,.9)*uNight*.13;` });
 }
 // ── 도로: 폭을 지키되 멀어도 한 화소보다 가늘어지지 않게 셰이더에서 넓힌다
-const strip = (paths, w) => { let n = 0; paths.forEach(p => n += p.length); const pos = new Float32Array(n * 6), nor = new Float32Array(n * 6), sd = new Float32Array(n * 4), ix = []; let k = 0;
-  for (const p of paths) { p.forEach((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)]; let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; for (const s of [-1, 1]) { pos.set([q[0], q[2], -q[1]], k * 3); nor.set([-dy * s, 0, -dx * s], k * 3); sd.set([s, q[3] ?? w], k * 2); k++; } if (i) ix.push(k - 4, k - 2, k - 3, k - 3, k - 2, k - 1); }); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aO', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aS', new THREE.BufferAttribute(sd, 2)); g.setIndex(ix); return g; };
-const ribbonMat = (min, fade, day, night, k, extra = '') => new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  vertexShader: `attribute vec3 aO; attribute vec2 aS; varying vec3 vW; varying float vS,vA; ${HEAD}
-    void main(){ vec3 p=position; float d=distance(p,cameraPosition), h=aS.y*.5, m=max(h,${min.toFixed(2)}*uPx*d); vA=mix(1.,h/m,${fade.toFixed(2)}); ${extra} p+=aO*m; vS=aS.x; vW=p; p+=(cameraPosition-p)*min(.004+d*.00002,.02); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-  fragmentShader: `varying vec3 vW; varying float vS,vA; ${HEAD}
-    void main(){ float sunl=uSunC.g*max(uSun.y,0.)*.30+uHor.g*.55+uZen.g*.3; vec3 c=${day}*sunl; float e=1.-abs(vS); c+=${night}*uLamp*${k}*(.55+.45*smoothstep(0.,.8,e)); gl_FragColor=vec4(hazed(c,vW),vA*smoothstep(0.,.25,e)); }` });
+const strip = (paths, w) => { let n = 0; paths.forEach(p => n += p.length); const pos = new Float32Array(n * 6), nor = new Float32Array(n * 6), sd = new Float32Array(n * 8), ix = []; let k = 0;
+  for (const p of paths) { let S = 0; p.forEach((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)]; let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; if (i) S += Math.hypot(q[0] - a[0], q[1] - a[1]); for (const s of [-1, 1]) { pos.set([q[0], q[2], -q[1]], k * 3); nor.set([-dy * s, 0, -dx * s], k * 3); sd.set([s, q[3] ?? w, S, p.one ?? 1], k * 4); k++; } if (i) ix.push(k - 4, k - 2, k - 3, k - 3, k - 2, k - 1); }); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aO', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aS', new THREE.BufferAttribute(sd, 4)); g.setIndex(ix); return g; };
+// lanes: 가까이서 보이는 차로 수. 한 방향 길이라 왼쪽 끝은 노랑, 오른쪽 끝은 흰 선이다
+const ribbonMat = (min, fade, day, night, k, extra = '', lanes = 0) => new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  vertexShader: `attribute vec3 aO; attribute vec4 aS; varying vec3 vW; varying vec3 vM; varying float vS,vA; ${HEAD}
+    void main(){ vec3 p=position; float d=distance(p,cameraPosition), h=aS.y*.5, m=max(h,${min.toFixed(2)}*uPx*d); vA=mix(1.,h/m,${fade.toFixed(2)}); ${extra} p+=aO*m; vS=aS.x; vM=vec3(aS.z*100.,-aS.x*m*100.,aS.w); vW=p; p+=(cameraPosition-p)*min(.004+d*.00002,.02); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+  fragmentShader: `varying vec3 vW; varying vec3 vM; varying float vS,vA; ${HEAD} ${LINES}
+    void main(){ float sunl=uSunC.g*max(uSun.y,0.)*.30+uHor.g*.55+uZen.g*.3; vec3 c=${day}*sunl; float e=1.-abs(vS); ${lanes ? `{ float cd=distance(vW,cameraPosition), n=${lanes.toFixed(1)}, fs=max(fwidth(vM.x),1e-5), fy=max(fwidth(vM.y),1e-5), y=vM.y, k=floor(y/3.4+n*.5+.5), t=smoothstep(26.,10.,cd); c*=mix(1.,.42+.12*texture2D(uN,vM.xy*.02).r,t); float two=1.-step(.5,vM.z), mid=two*step(abs(k-n*.5),.1), w=(1.-mid)*step(.5,k)*step(k,n-.5)*lineA(y,(k-n*.5)*3.4,.15,fy)*dashA(vM.x,20.,.4,fs); float le=lineA(y,-n*1.7-.1,.15,fy), l=mix(le,lineA(abs(y),.18,.13,fy),two); w=max(w,max(lineA(y,n*1.7+.1,.15,fy),le*two)); c=mix(c,mix(vec3(.72),vec3(.78,.46,.04),l)*sunl,max(w,l)*t); }` : ''} c+=${night}*uLamp*${k}*(.55+.45*smoothstep(0.,.8,e)); gl_FragColor=vec4(hazed(c,vW),vA*clamp(e/max(fwidth(e),.02),0.,1.)); }` });
 export function buildRoads(scene) {
   const add = (g, m, o) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = o; scene.add(q); return q; };
-  add(strip(G.primary, .20), ribbonMat(.55, .9, 'vec3(.24,.24,.24)', 'vec3(1.,.48,.16)', '.20'), 1); add(strip(G.express, .20), ribbonMat(.9, .5, 'vec3(.30,.295,.285)', 'vec3(1.,.46,.14)', '.28'), 2); return add(strip(G.river, .17), ribbonMat(1.0, .35, 'vec3(.33,.32,.305)', 'vec3(1.,.48,.15)', '.32'), 3);
+  const pts = n => G[n].map(([one, p]) => { const q = one && n === 'primary' ? p.map(v => [...v, .15]) : [...p]; q.one = one; return q; }); add(strip(pts('primary'), .20), ribbonMat(.55, .9, 'vec3(.19,.19,.19)', 'vec3(1.,.48,.16)', '.20', '', 4), 1); add(strip(pts('express'), .20), ribbonMat(.9, .5, 'vec3(.22,.217,.21)', 'vec3(1.,.46,.14)', '.28', '', 4), 2); return add(strip(pts('river'), .17), ribbonMat(1.0, .35, 'vec3(.24,.235,.225)', 'vec3(1.,.48,.15)', '.32', '', 4), 3);
 }
 // 멀리서 본 다리: 실제 폭이 두 화소보다 좁아지면 이 띠가 대신 보인다
 export function bridgeRibbons(scene) {
   const g = strip(G.bridges.map(b => b.p.map(q => [q[0], q[1], q[2] + .01, b.w])), .3), n = g.attributes.position.count, c = new Float32Array(n * 3); let k = 0; for (const b of G.bridges) { const l = (b.lit || (b.rail ? [.25, .35, .3] : b.lamp) || [1, .7, .4]).map((v, i) => v ** 1.6 * .85 + (b.lamp?.[i] ?? .2) * .08); for (let i = 0; i < b.p.length * 2; i++) c.set(l, k++ * 3); }
-  g.setAttribute('aC', new THREE.BufferAttribute(c, 3)); const m = ribbonMat(1.15, 0, 'vec3(.66,.65,.62)', 'lightOf(vC)', '1.1', 'if(h>m*.98) m=0.; vC=aC;'); m.vertexShader = m.vertexShader.replace('attribute vec2 aS;', 'attribute vec2 aS; attribute vec3 aC; varying vec3 vC;'); m.fragmentShader = m.fragmentShader.replace('varying float vS', 'varying vec3 vC; varying float vS'); const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = 4; scene.add(q);
+  g.setAttribute('aC', new THREE.BufferAttribute(c, 3)); const m = ribbonMat(1.15, 0, 'vec3(.66,.65,.62)', 'lightOf(vC)', '1.1', 'if(h>m*.98) m=0.; vC=aC;'); m.vertexShader = m.vertexShader.replace('attribute vec4 aS;', 'attribute vec4 aS; attribute vec3 aC; varying vec3 vC;'); m.fragmentShader = m.fragmentShader.replace('varying vec3 vM;', 'varying vec3 vC; varying vec3 vM;'); const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = 4; scene.add(q);
 }
 // ── 건물: 구역별로 묶어 화면 밖은 그리지 않는다. 창문은 셰이더로 그린다
 export function buildCity(scene, buf) {
@@ -71,7 +73,7 @@ export function buildCity(scene, buf) {
 // 강변공원과 산기슭의 나무. 숲 그림에서 자리를 뽑는다
 export function buildTrees(scene, tex, r) {
   const im = tex.image, c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data, ax = G.axis, near = (px, py) => { let m = 1e9; for (const a of ax) m = Math.min(m, (a[0] - px) ** 2 + (a[1] - py) ** 2); return Math.sqrt(m); }, L = [];
-  for (let i = 0; i < 400000 && L.length < 24000; i++) { const px = -150 + r() * 320, py = -60 + r() * 130, k = (Math.floor((Y1 - py) / (Y1 - Y0) * c.height) * c.width + Math.floor((px - X0) / (X1 - X0) * c.width)) * 4; if (d[k] > 60 || (d[k + 1] < 140 && d[k + 2] < 140)) continue; const h = height(px, py), n = near(px, py); if (n > 34 || h < .045 || r() > (n < 14 ? .85 : .35)) continue; L.push([px, h - .01, py, .032 + r() * .03]); }
+  for (let i = 0; i < 400000 && L.length < 24000; i++) { const px = -150 + r() * 320, py = -60 + r() * 130, k = (Math.floor((Y1 - py) / (Y1 - Y0) * c.height) * c.width + Math.floor((px - X0) / (X1 - X0) * c.width)) * 4; if (d[k] > 60 || (d[k + 1] < 140 && d[k + 2] < 140)) continue; const h = height(px, py), n = near(px, py); if (n > 34 || h < .045 || r() > (n < 14 ? .85 : .35) || underDeck(px, py)) continue; L.push([px, h - .01, py, .032 + r() * .03]); }
   const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), e = p.getZ(i), q = .82 + .3 * Math.abs(Math.sin(a * 5 + b * 3) * Math.cos(e * 4)); p.setXYZ(i, a * q, b * q * .95 + .75, e * q); } { const u = g.attributes.normal; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i) - .75, e = p.getZ(i), l = Math.hypot(a, b, e); u.setXYZ(i, a / l, b / l, e / l); } } g.deleteAttribute('uv');   // 둥근 나무갓
   const m = new THREE.InstancedMesh(g, std({ roughness: 1, envMapIntensity: .8 }, { albedo: 'float t=h21(floor(vW.xz*4.)); diffuseColor.rgb=mix(vec3(.055,.105,.028),vec3(.115,.165,.045),t)*(.60+.5*clamp(vN0.y*.5+.5,0.,1.))*(.75+.5*texture2D(uN,vW.xz*3.+vW.y*4.).r);', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(.5,.55,.8)*.14*uNight+vec3(1.,.6,.3)*uLamp*.25);' }), L.length), o = new THREE.Object3D(); L.forEach(([a, h, b, s], i) => { o.position.set(a, h, -b); o.rotation.y = i; o.scale.set(s, s * (.9 + (i % 5) * .08), s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m;
 }

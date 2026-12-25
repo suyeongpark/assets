@@ -7,7 +7,7 @@ export class Water {
     this.mat = new THREE.ShaderMaterial({ uniforms: Object.assign(U, { uM: { value: this.rt.texture }, uTM: { value: this.tm } }), vertexShader: 'uniform mat4 uTM; varying vec4 vS; varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vS=uTM*vec4(w.x,0.,w.z,1.); gl_Position=projectionMatrix*viewMatrix*w; }',
       fragmentShader: `varying vec4 vS; varying vec3 vW; uniform sampler2D uM;\n${HEAD}
       vec2 slope(vec2 p, float d){ vec2 a=texture2D(uWN,p*.05+vec2(uT*.004,uT*.002)).xy-.5, b=texture2D(uWN,p.yx*.23+vec2(-uT*.011,uT*.008)).yx-.5, c=texture2D(uWN,p*1.1+vec2(uT*.03,-uT*.02)).xy-.5, e=texture2D(uWN,p.yx*4.1+vec2(uT*.07,uT*.05)).yx-.5; return a*.30*exp(-d*.004)+b*.60*exp(-d*.010)+c*.60*exp(-d*.040)+e*.5*exp(-d*.16); }
-      void main(){ vec3 V=cameraPosition-vW; float d=length(V); V/=d; vec2 s=slope(vW.xz,d); vec3 n=normalize(vec3(s.x*.30,1.,s.y*.30)); float c=max(dot(n,V),0.), F=.03+.90*pow(1.-c,4.2);
+      void main(){ vec3 V=cameraPosition-vW; float d=length(V); V/=d; vec2 s=slope(vW.xz,d); vec3 n=normalize(vec3(s.x*.30,1.,s.y*.30)); float c=max(dot(n,V),0.), F=.03+.90*pow(max(1.-c,0.),4.2);
         vec2 uv=vS.xy/vS.w, to=normalize(vW.xz-cameraPosition.xz); float along=dot(s,to), side=dot(s,vec2(-to.y,to.x)), far=smoothstep(10.,160.,d); vec3 R=vec3(0.); float w=0., jit=h21(floor(gl_FragCoord.xy))-.5;
         for(int i=0;i<9;i++){ float k=(float(i)-4.+jit*.9)/4.; vec2 o=vec2(side*.030*(1.-.6*far),along*.16*(1.-.6*far)+k*(.012+.030*far)*(1.-V.y)); float g=exp(-k*k*1.6); vec2 q=clamp(uv+o,.002,.998); R+=min(textureLod(uM,q,.5+far*.8).rgb,vec3(5.))*g; w+=g; } R/=w;
         // 한강의 물빛: 낮에는 푸르스름한 회녹색, 넓은 띠 모양의 바람결이 보인다

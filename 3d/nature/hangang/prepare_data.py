@@ -104,7 +104,55 @@ for e in R:
     n = t.get('name', '?'); (ex if t['highway'] in ('motorway', 'trunk') else pr).setdefault(n, []).append(P)
 RV = ('강변북로', '올림픽대로'); clen = lambda P: np.hypot(*np.diff(P, axis=0).T).sum()
 river = [simp(c, .02) for n in RV for c in chains(ex.get(n, [])+pr.get(n, [])) if clen(c) > 4]; exw = [simp(c, .04) for n in ex if n not in RV for c in chains(ex[n]) if clen(c) > 6]; prm = [simp(c, .05) for n in pr if n not in RV for c in chains(pr[n]) if clen(c) > 6]
-put('riverside', river); put('express', exw); put('primary', prm); print('roads', [(len(a), sum(map(len, a)), round(sum(map(clen, a)))) for a in (river, exw, prm)])
+put('riverside', river); put('express', exw); put('primary', prm); ONE = {tuple(np.round(p, 3)) for e in R if e['tags'].get('oneway') == 'yes' or e['tags'].get('highway') == 'motorway' for p in xy(e['geometry'])}
+for n, L_ in (('riverside', river), ('express', exw), ('primary', prm)): D[n+'_one'] = np.array([np.mean([tuple(np.round(p, 3)) in ONE for p in c]) > .6 for c in L_])   # 일방통행이면 선의 방향이 차가 가는 방향이다
+print('roads', [(len(a), sum(map(len, a)), round(sum(map(clen, a)))) for a in (river, exw, prm)])
+
+# ── 다리 위 찻길: 상·하행 찻길(철교는 두 선로)의 한가운데를 다리의 가운데 선으로 삼고, 양 끝은 이어지는 길을 따라 300m 더 뺀다 ───────
+WAY = {e['id']: e for e in R+[e for e in B if e['type'] == 'way'] if e['tags'].get('highway') or e['tags'].get('railway')}; GEO = {i: xy(e['geometry']) for i, e in WAY.items()}
+SKIP = {453494431, 623373664, 453494428, 204257221, 204257222, 1144245461, 204021438, 841577051, 919393794, 931397909}; PICK = {'반포대교': (1091571409, 674432572, 1091571410, 37928409), '잠수교': (1091571409, 674432572, 1091571410, 37928409)}
+def resamp(P, st=.12): s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; q = np.linspace(0, s[-1], max(2, int(round(s[-1]/st))+1)); return np.stack([np.interp(q, s, P[:, k]) for k in (0, 1)], 1)
+def gauss(P, r):
+    k = np.exp(-(np.arange(-3*r, 3*r+1)/r)**2/2); k /= k.sum(); n = 3*r; E = np.concatenate([2*P[0]-P[n:0:-1], P, 2*P[-1]-P[-2:-n-2:-1]]); return np.stack([np.convolve(E[:, c], k, 'valid') for c in (0, 1)], 1)
+def follow(P, L, rail):   # 선의 끝에서 가장 곧게 이어지는 길을 따라간다
+    P = [*P]; got = 0
+    while got < L:
+        d = P[-1]-P[-2]; d /= np.linalg.norm(d); best = None
+        for i, g in GEO.items():
+            if ('railway' in WAY[i]['tags']) != rail or '_link' in WAY[i]['tags'].get('highway', ''): continue
+            for q in (g, g[::-1]) if WAY[i]['tags'].get('oneway') != 'yes' else ((g,) if FW else (g[::-1],)):
+                m = np.hypot(*(q-P[-1]).T); k = int(m.argmin())
+                if m[k] < .004 and k < len(q)-1: v = q[k+1]-q[k]; c = v@d/np.linalg.norm(v); best = max(best or (.8, None), (c, q[k+1:].tolist()), key=lambda t: t[0])
+        if not best or not best[1]: break
+        for p in best[1]:
+            got += np.hypot(*(np.array(p)-P[-1])); P.append(np.array(p))
+            if got > L: break
+    return np.array(P)
+road, rs, rsep = [], [], []
+for n, A in zip(NAMES, br):
+    rail = n.endswith('철교') or n == '마곡대교'; C = resamp(A[:, :2], .1); T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; W_ = max(.35, float(np.median(A[:, 2]))*.8); go = {1: [], -1: []}
+    for i, g in GEO.items():
+        t = WAY[i]['tags']
+        if i in SKIP or (n in PICK and i not in PICK[n]) or not (t.get('railway') in ('rail', 'subway') if rail else t.get('highway') in ('motorway', 'trunk', 'primary', 'secondary')): continue
+        q = resamp(g, .3); d = np.hypot(q[:, None, 0]-C[None, :, 0], q[:, None, 1]-C[None, :, 1]); j = d.argmin(1); v = q[-1]-q[0]; L_ = np.linalg.norm(v)
+        if (n not in PICK and (d.min(1) < W_).mean() < .5) or clen(g) < .8: continue
+        al = (v/L_)@(C[-1]-C[0])/np.linalg.norm(C[-1]-C[0])
+        if abs(al) < .75: continue
+        k = 1 if al > 0 else -1; go[k].append(g if k > 0 else g[::-1])
+        if t.get('oneway') != 'yes': go[-k].append(g if k > 0 else g[::-1])
+    u = (C[-1]-C[0])/np.linalg.norm(C[-1]-C[0]); E_ = {}
+    for k, L_ in go.items():   # 북쪽에서 남쪽으로 차례로 잇는다
+        L_.sort(key=lambda g: (g[0]-C[0])@u); P = [L_[0]]
+        for g in L_[1:]:
+            e = (P[-1][-1]-C[0])@u; g = g[(g-C[0])@u > e+.02]
+            if len(g) > 1: P.append(g)
+        FW = k > 0; P = follow(np.concatenate(P), 3.6, rail); FW = k < 0; E_[k] = resamp(follow(P[::-1], 3.6, rail)[::-1], .06)
+    F, G_ = E_[1], E_[-1]; d = np.hypot(F[:, None, 0]-G_[None, :, 0], F[:, None, 1]-G_[None, :, 1]); j = d.argmin(1); m = d.min(1); ok = (m < .62) & (j > 0) & (j < len(G_)-1); i0, i1 = np.flatnonzero(ok)[[0, -1]]; M_ = (F+G_[j])/2; k = np.arange(len(F)); off = np.stack([np.interp(k, k[ok], (M_-F)[ok, c]) for c in (0, 1)], 1); M_ = gauss(resamp((F+off)[i0:i1+1]), 4)
+    # 이 선 위에서 다리가 시작하고 끝나는 자리
+    a = (M_-C[0])@u; at = [int(np.hypot(*(M_-A[i, :2]).T).argmin()) for i in (0, -1)]
+    if n == '반포대교': at = [int(np.hypot(*(M_-GEO[1091571409][0]).T).argmin()), int(np.hypot(*(M_-GEO[674432572][-1]).T).argmin())]
+    lo, hi = max(0, at[0]-25), min(len(M_), at[1]+26); road.append(M_[lo:hi]); rs.append((at[0]-lo, at[1]-lo)); rsep.append(float(np.median(m[ok]))); t = np.degrees(np.unwrap(np.arctan2(*np.diff(road[-1], axis=0).T[::-1]))); print(n, 'L', round((at[1]-at[0])*.12, 1), 'ext', at[0]-lo, hi-1-at[1], 'sep', round(rsep[-1], 3), 'maxturn/12m', round(float(abs(np.diff(t)).max()), 2))
+put('road', road); D['road_at'] = np.array(rs, np.int32); D['road_sep'] = np.array(rsep, np.float32)
 
 # ── 높이: 30m DSM에서 건물과 다리를 걷어내고, 산은 그대로 둔다 ────────────
 a = [np.array(Image.open(f'{RAW}/Copernicus_DSM_COG_10_N37_00_E{k}_00_DEM.tif')) for k in (126, 127)]; dem = np.concatenate(a, 1)
