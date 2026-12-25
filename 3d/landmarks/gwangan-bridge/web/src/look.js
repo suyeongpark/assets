@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { waterNormals } from '../../../../shared/noise.js';
 import { S } from './day.js';
-import { baseUniforms, H21, haze, makePatch } from '../../../../shared/shader.js';
+import { baseUniforms, H21, haze, thicken, makePatch } from '../../../../shared/shader.js';
 // 모든 재질이 함께 쓰는 값. 시각이 바뀌면 이것만 고친다.
 const v3 = () => new THREE.Vector3();
 export const U = { ...baseUniforms(S), uWN: { value: waterNormals }, uBeacon: { value: 0 }, uPx: { value: .001 },
@@ -21,9 +21,5 @@ vec3 led(vec3 w){ vec3 b=ledP(uPatB,w); return uPatMix<.999?mix(ledP(uPatA,w),b,
 float ztop(float x){ float d=abs(x), m=min(d,450.)/250.; return 48.1-.9*m*m-.01296*max(0.,min(d,900.)-450.); }
 `;
 // thin: 부재 반지름. 멀리서 한 화소보다 가늘어지면 법선 쪽으로 부풀리고 그만큼 옅게(vThin) 해서 깜박임을 막는다
-export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx;', wrap: ({ thin = 0, px = .62, ...o }) => ({ ...o, pre: 'vThin=1.;' + (thin ? `{ vec4 q=vec4(transformed,1.);
-    #ifdef USE_INSTANCING
-      q=instanceMatrix*q;
-    #endif
-    float e=max(0.,${px.toFixed(2)}*uPx*distance((modelMatrix*q).xyz,cameraPosition)-${thin.toFixed(3)}); transformed+=normal*e; vThin=${thin.toFixed(3)}/(${thin.toFixed(3)}+e); }` : '') }) });
+export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx;', wrap: ({ thin = 0, px = .62, ...o }) => ({ ...o, pre: thicken(thin, px) }) });
 export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);

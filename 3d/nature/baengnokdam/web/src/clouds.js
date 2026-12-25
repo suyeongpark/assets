@@ -1,18 +1,12 @@
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { U, HEAD } from './look.js';
-import { rng } from '../../../../shared/noise.js';
+import { volume, SCREEN, RAY } from '../../../../shared/volume.js';
 // 구름바다와 분화구를 넘는 안개. 화면의 0.4배 크기로 빛줄기를 따라가며 구름의 짙기를 더하고, 장면의 깊이를 읽어 산과 나무 뒤로 스며들게 한다
-function volume(n = 64) {      // 이음매 없는 3차원 뭉게 무늬: 점까지의 거리로 만든 덩어리를 세 겹 겹친다
-  const R = rng(91), d = new Uint8Array(n * n * n), F = new Float32Array(n * n * n); let lo = 9, hi = -9;
-  for (const [c, a] of [[4, .58], [8, .28], [16, .14]]) { const P = new Float32Array(c * c * c * 3).map(() => R()), s = n / c; for (let z = 0, i = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) { const X = Math.floor(x / s), Y = Math.floor(y / s), Z = Math.floor(z / s); let m = 9; for (let k = -1; k < 2; k++) for (let j = -1; j < 2; j++) for (let q = -1; q < 2; q++) { const e = (((Z + k + c) % c) * c + (Y + j + c) % c) * c + (X + q + c) % c, u = X + q + P[e * 3] - x / s, v = Y + j + P[e * 3 + 1] - y / s, w = Z + k + P[e * 3 + 2] - z / s, r = u * u + v * v + w * w; if (r < m) m = r; } F[i] += a * (1 - Math.min(1, Math.sqrt(m))); } }
-  for (const v of F) { lo = Math.min(lo, v); hi = Math.max(hi, v); } for (let i = 0; i < F.length; i++) d[i] = 255 * (F[i] - lo) / (hi - lo);
-  const t = new THREE.Data3DTexture(d, n, n, n); t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t;
-}
 export class Vapor extends Pass {
   constructor(camera) {
     super(); this.camera = camera; this.sea = 0; this.fog = 0; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
-    const u = { ...U, tDepth: { value: null }, uV: { value: volume() }, uPI: { value: new THREE.Matrix4() }, uCW: { value: new THREE.Matrix4() }, uS: { value: 0 }, uF: { value: 0 }, tC: { value: null }, tV: { value: this.rt.texture }, uR: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() } }; this.u = u; const vs = 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,1.,1.); }', RAY = `varying vec2 vU; uniform sampler2D tDepth; uniform mat4 uPI,uCW; float ray(vec2 uv, out vec3 rd){ float z=texture2D(tDepth,uv).r; vec4 p=uPI*vec4(uv*2.-1.,min(z,.9999999)*2.-1.,1.); p/=p.w; float L=length(p.xyz); rd=normalize(mat3(uCW)*p.xyz); return z>.9999999?2e5:L; }\n`;
+    const u = { ...U, tDepth: { value: null }, uV: { value: volume() }, uPI: { value: new THREE.Matrix4() }, uCW: { value: new THREE.Matrix4() }, uS: { value: 0 }, uF: { value: 0 }, tC: { value: null }, tV: { value: this.rt.texture }, uR: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() } }; this.u = u; const vs = SCREEN;
     this.march = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: vs, fragmentShader: `precision highp sampler3D; uniform sampler3D uV; uniform float uS,uF; uniform vec3 uCam;\n${RAY}${HEAD}
       float sea(vec3 p, bool fine){ if(p.y<820.||p.y>1700.) return 0.; vec2 w=p.xz+uT*vec2(9.,-4.); float b=texture2D(uN,w*5.3e-5).r, b2=texture2D(uN,w*1.9e-4+.3).g; float cv=b*.55+b2*.45, top=mix(1160.,1680.,smoothstep(.25,.75,cv)); float e=(top-p.y)/260.; if(e<-.6) return 0.; vec3 q=vec3(w.x,p.y*1.5,w.y); float n=texture(uV,q/2300.).r*.62+(fine?texture(uV,q/690.+.37).r:.5)*.38; return clamp((min(e,1.)+n*1.35-1.02)*2.2,0.,1.)*smoothstep(820.,960.,p.y)*smoothstep(2400.,3900.,length(p.xz))*smoothstep(.20,.31,cv); }
       // 안개: 남서쪽에서 밀려와 능선을 넘고 분화구 안으로 가라앉는다

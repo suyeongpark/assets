@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { U, HEAD } from './look.js';
+import { Mirror } from '../../../../shared/mirror.js';
 // 바다(성산일출봉 화면의 것을 고쳐 썼다): 장면을 수면에 뒤집어 그린 뒤 물결 기울기만큼 번지게 읽는다.
 // 얕은 물은 깊이와 해조류에 따라 색이 다르고, 물가의 거품, 부서지는 물마루, 배가 지나간 자국을 얹는다. 물속에서는 아래에서 올려다본 수면이 된다.
-export class Sea {
+export class Sea extends Mirror {
   constructor(scene, hidden, isl) {
-    this.scene = scene; this.hidden = [...hidden, ...isl.solid]; this.mirror = isl.mirror; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.cam = new THREE.PerspectiveCamera(); this.mat = new THREE.Matrix4();
-    this.boats = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)); const uniforms = { ...U, uM: { value: this.rt.texture }, uTM: { value: this.mat }, uB: { value: this.boats }, uAt: { value: new THREE.Vector2() } };
+    super(scene, [...hidden, ...isl.solid]); this.mirror = isl.mirror;
+    this.boats = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)); const uniforms = { ...U, ...this.uniforms, uB: { value: this.boats }, uAt: { value: new THREE.Vector2() } };
     // 카메라 둘레에서 촘촘하고 멀수록 성긴 동심원 그물
     const A = 288, R = 250, p = new Float32Array((A * R + 1) * 3), ix = []; for (let r = 0; r < R; r++) for (let a = 0; a < A; a++) { const q = 1.2 * (Math.pow(1.0447, r) - 1) * 1.02 + .6 + r * .35, t = (a + (r % 2) * .5) / A * Math.PI * 2, i = (r * A + a) * 3; p[i] = Math.cos(t) * q; p[i + 2] = Math.sin(t) * q; }
     for (let r = 0; r < R - 1; r++) for (let a = 0; a < A; a++) { const b = (a + 1) % A, i = r * A + a, j = r * A + b; ix.push(i, j, i + A, j, j + A, i + A); } for (let a = 0; a < A; a++) ix.push(A * R, (a + 1) % A, a);
@@ -41,14 +42,8 @@ export class Sea {
         col=mix(col,lit*1.35,aer*.55); float foam=clamp(max(max(edge,brk+wash)*mix(.55,1.,far2)+cap,wk),0.,1.)*step(-14.,sd); vec3 fc=vec3(.80,.86,.88)*(uHor*.55+uZen*.75+uSunC*(.20*dl+.045)+vec3(.010,.014,.024)*uNight*2.); col=mix(col,fc,foam*.88); col+=vec3(1.,.66,.34)*uLamp*.05*exp(-pow(distance(vW.xz,vec2(-104.,84.))/34.,2.));
         gl_FragColor=vec4(hazed(clamp(col,0.,8.),vW),1.); }` })); this.at = uniforms.uAt.value; this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; scene.add(this.mesh);
   }
-  size(w, h) { this.rt.setSize(Math.max(4, w >> 1), Math.max(4, h >> 1)); }
   render(renderer, cam) {
     this.at.set(cam.position.x, cam.position.z); if (U.uUnder.value > .5) return;
-    const v = this.cam, p = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld), rot = new THREE.Matrix4().extractRotation(cam.matrixWorld), look = new THREE.Vector3(0, 0, -1).applyMatrix4(rot), up = new THREE.Vector3(0, 1, 0).applyMatrix4(rot);
-    v.position.set(p.x, -p.y, p.z); v.up.set(up.x, -up.y, up.z); v.lookAt(p.x + look.x, -p.y - look.y, p.z + look.z); v.near = cam.near; v.far = cam.far; v.updateMatrixWorld(); v.projectionMatrix.copy(cam.projectionMatrix);
-    this.mat.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
-    const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -.05).applyMatrix4(v.matrixWorldInverse), c = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = v.projectionMatrix.elements, Q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); c.multiplyScalar(2 / c.dot(Q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w; v.projectionMatrixInverse.copy(v.projectionMatrix).invert();
-    const vis = this.hidden.map(o => o.visible), nu = renderer.shadowMap.needsUpdate; this.hidden.forEach(o => o.visible = false); this.mirror.forEach(o => o.visible = true); this.mesh.visible = false; const old = renderer.getRenderTarget(); renderer.shadowMap.needsUpdate = false;
-    U.uMir.value = 1; renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(this.scene, v); renderer.setRenderTarget(old); U.uMir.value = 0; renderer.shadowMap.needsUpdate = nu; this.hidden.forEach((o, i) => o.visible = vis[i]); this.mirror.forEach(o => o.visible = false); this.mesh.visible = true;
+    this.aim(cam); this.mirror.forEach(o => o.visible = true); U.uMir.value = 1; this.draw(renderer, { shadow: 'keep' }); U.uMir.value = 0; this.mirror.forEach(o => o.visible = false);
   }
 }

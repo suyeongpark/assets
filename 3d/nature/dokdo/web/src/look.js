@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { waterNormals } from '../../../../shared/noise.js';
 import { S } from './day.js';
-import { baseUniforms, H21, makePatch } from '../../../../shared/shader.js';
+import { baseUniforms, H21, air, relief, makePatch } from '../../../../shared/shader.js';
 import { seaTex, D } from './data.js';
 // 모든 재질이 함께 쓰는 값. 시각, 파도, 물속인지가 바뀌면 이것만 고친다.
 const v3 = (...a) => new THREE.Vector3(...a);
@@ -14,8 +14,7 @@ const WV = [[.94, .34, 74, .40, 0], [.80, .60, 47, .27, 1.7], [.99, -.12, 29, .1
 export const waveAt = (x, z) => { let h = 0; const X = x + 16 * Math.sin(z * .013 + .3), Z = z + 16 * Math.sin(x * .011 + 1.1); for (const [a, b, w, m, p] of WV) h += m * (2 * Math.pow(.5 + .5 * Math.sin(X * a + Z * b - w * U.uT.value + p), 1.7) - .84); const sd = D.sd(x, z), t = Math.min(1, Math.max(0, (sd - 1) / 60)); return h * U.uWave.value * (.22 + .78 * t * t * (3 - 2 * t)); };
 const G = v => (+v).toFixed(5);
 export const HEAD = `uniform sampler2D uN,uWN,uSea; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uSunC; uniform float uNight,uLamp,uCity,uLow,uT,uPx,uWave,uStorm,uUnder,uMir; uniform mat3 uEq; uniform vec4 uPool[4],uBeam;
-${H21}vec3 airCol(vec3 v){ vec2 sh=normalize(uSun.xz+1e-5), vh=normalize(v.xz+1e-5); float a=max(dot(vh,sh),0.); return mix(uHor,uGlow,(pow(a,5.)*.34+pow(a,40.)*.22)*(.35+.65*uLow)*(1.-.8*uStorm))*.90; }
-// 물속의 빛깔: 위를 볼수록 밝고 해 쪽이 환하다
+${H21}${air('*(1.-.8*uStorm)')}// 물속의 빛깔: 위를 볼수록 밝고 해 쪽이 환하다
 vec3 waterCol(vec3 v){ vec3 L=uZen*1.1+uHor*.75+uSunC*(.26*max(uSun.y,0.)+.02)+vec3(.004,.008,.012); float u=smoothstep(-.75,.85,v.y); return mix(vec3(.004,.036,.050),vec3(.046,.290,.285),u*u)*L*(1.+1.6*pow(max(dot(v,normalize(uSun*vec3(.75,1.,.75)+vec3(0.,.4,0.))),0.),7.)*smoothstep(0.,.3,uSun.y)); }
 vec3 hazed(vec3 c, vec3 w){ vec3 v=w-cameraPosition; float d=length(v); v/=d; if(uUnder>.5) return mix(c*exp(-d*vec3(.085,.022,.018)),waterCol(v),1.-exp(-pow(d/30.,1.25))); float f=1.-exp(-pow(d/mix(34000.-14000.*uLow,2600.,uStorm*uStorm),1.15)-pow(d/13000.,1.6)); return mix(c,airCol(v),f); }
 vec4 seaAt(vec2 p){ vec2 a=vec2((p.x+768.)/1536.,(p.y+896.)/1536.); return a.x>.002&&a.x<.998&&a.y>.002&&a.y<.998?texture2D(uSea,a):vec4(0.,1.,0.,0.); }
@@ -31,5 +30,5 @@ vec3 pools(vec3 w, vec3 n){ vec3 s=vec3(0.); for(int i=0;i<4;i++){ vec3 l=uPool[
 `;
 const NIGHT = 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(.10,.13,.22)*uNight*.62+pools(vW,normalize(vN0))*1.1);', WET = 'if(uUnder>.5||vW.y<-.6) totalEmissiveRadiance+=diffuseColor.rgb*uSunC*caustic(vW)*smoothstep(-.4,-1.6,vW.y)*exp(vW.y*.07)*smoothstep(-.1,.7,vN0.y)*.55*smoothstep(0.,.3,uSun.y);';
 // bump: 높이 hg를 계산하는 코드. 그 기울기로 법선을 흔든다   nrm: 법선 normal을 바로 고치는 코드
-export const patch = makePatch({ uniforms: U, head: HEAD, vhead: 'uniform float uT,uWave,uStorm;', wrap: ({ bump, nrm = '', emit = '', ...o }) => ({ ...o, emit: emit + NIGHT + WET, bump: bump ? `{ float hg=0.; ${bump} vec3 dpx=dFdx(-vViewPosition), dpy=dFdy(-vViewPosition); float fp=max(length(dpx),length(dpy)); vec2 dh=clamp(vec2(dFdx(hg),dFdy(hg)),-fp*1.3,fp*1.3)/(1.+fp*2.2); vec3 r1=cross(dpy,normal), r2=cross(normal,dpx); float dt=dot(dpx,r1); vec3 gr=sign(dt)*(dh.x*r1+dh.y*r2); normal=normalize(abs(dt)*normal-gr*(gl_FrontFacing?1.:-1.)+1e-9*normal); }` : nrm }) });
+export const patch = makePatch({ uniforms: U, head: HEAD, vhead: 'uniform float uT,uWave,uStorm;', wrap: ({ bump, nrm = '', emit = '', ...o }) => ({ ...o, emit: emit + NIGHT + WET, bump: bump ? relief(bump, 'float fp=max(length(dpx),length(dpy)); vec2 dh=clamp(dg,-fp*1.3,fp*1.3)/(1.+fp*2.2);') : nrm }) });
 export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);

@@ -3,12 +3,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, HEAD, std } from './look.js';
 import { canola } from './plants.js';
 import raw from './scene.bin.gz?b64';
-import { bytes, gunzip } from '../../../../shared/stage.js';
+import { readPack } from '../../../../shared/stage.js';
 // seongsan.py가 만든 자료를 읽어 땅, 바위, 나무, 마을을 세운다. 파이썬 좌표 (x 동, y 북, z 위) -> 화면 (x, z, -y)
-const T = { u1: Uint8Array, i1: Int8Array, u2: Uint16Array, i2: Int16Array, u4: Uint32Array, i4: Int32Array, f4: Float32Array };
-const buf = await gunzip(bytes(raw));
-const HL = new Uint32Array(buf, 0, 1)[0]; export const D = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, HL)));
-export const A = n => { const [t, o, c] = D[n]; return new T[t](buf, 4 + HL + o, c); }, rows = (n, k) => { const a = A(n), r = []; for (let i = 0; i < a.length; i += k) r.push(a.subarray(i, i + k)); return r; };
+export const { D, A, rows } = await readPack(raw);
 function surf(n) {
   const { o, s, nv } = D[n], P = [0, 1, 2].map(k => { const d = A(`${n}.p${k}`), r = new Float32Array(nv); let q = 0; for (let i = 0; i < nv; i++) { q = (q + d[i]) & 65535; r[i] = q * s[k] + o[k]; } return r; }), p = new Float32Array(nv * 3), N = A(n + '.n'), m = new Int8Array(nv * 4), di = A(n + '.i'), I = new Uint32Array(di.length); let q = 0;
   for (let i = 0; i < I.length; i++) { q += di[i]; I[i] = q; } for (let i = 0; i < nv; i++) { p[i * 3] = P[0][i]; p[i * 3 + 1] = P[2][i]; p[i * 3 + 2] = -P[1][i]; m[i * 4] = N[i * 3]; m[i * 4 + 1] = N[i * 3 + 2]; m[i * 4 + 2] = -N[i * 3 + 1]; }

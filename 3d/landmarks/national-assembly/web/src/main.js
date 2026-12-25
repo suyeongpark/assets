@@ -5,7 +5,7 @@ import { S, setHour, phase, geo } from './day.js';
 import glb from '../../national_assembly.glb?inline';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, loadGlb } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, ready } from '../../../../shared/ui.js';
-import { baseUniforms, follow, H21, haze, makePatch, skyMaterial, skyMesh } from '../../../../shared/shader.js';
+import { baseUniforms, follow, H21, haze, makePatch, skyMaterial, skyMesh, FACES } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
 const PI2 = Math.PI * 2;
@@ -88,7 +88,7 @@ const ground = std({ roughness: .95 }, { pars: POOL, albedo: `float n0=texture2D
 }
 // ── 건물: 상자마다 창문 격자를 셰이더로 그린다. aS: 폭, 높이, 깊이, 난수(정수부 = 모양)
 const cityMat = std({ roughness: .65 }, {
-  vpars: 'attribute vec4 aS; varying vec3 vB; varying float vR;', vert: 'vB=vec3(abs(normal.x)>.5?(position.z+.5)*aS.z:(position.x+.5)*aS.x,(position.y+.5)*aS.y,abs(normal.y)); vR=aS.w;', pars: 'varying vec3 vB; varying float vR;',
+  ...FACES,
   albedo: `float ty=floor(vR), rr=fract(vR); vec2 cs=ty<1.?vec2(3.6,3.4):ty<2.?vec2(1.5,3.9):vec2(3.3,4.0); vec2 gu=vB.xy/cs, gf=fract(gu); float wall=1.-step(.5,vB.z), cd=distance(vW,cameraPosition), fd=smoothstep(900.,2600.,cd);
     float win=ty>=3.?0.:ty<1.?step(.2,gf.x)*step(gf.x,.86)*step(.26,gf.y)*step(gf.y,.82):ty<2.?step(.08,gf.x)*step(.22,gf.y):step(.34,gf.x)*step(gf.x,.92)*step(.16,gf.y); win*=wall; float avg=ty>=3.?0.:ty<1.?.37:ty<2.?.72:.49;
     vec3 body=ty<1.?mix(vec3(.24,.23,.21),vec3(.56,.54,.50),fract(rr*13.7)):ty<2.?(rr>.9?vec3(.42,.27,.10):mix(vec3(.12,.17,.20),vec3(.22,.28,.31),rr)):vec3(.50,.47,.42); vec3 gl=ty<2.&&ty>=1.?(rr>.9?vec3(.32,.19,.06):vec3(.05,.09,.12)):vec3(.05,.065,.08);

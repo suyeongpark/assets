@@ -10,8 +10,15 @@ export function follow(U, S, sun, glow = .4) {
 
 // ── GLSL 조각. 숫자는 셰이더에 그대로 들어가므로 '.85'처럼 문자열로 넘긴다
 export const H21 = 'float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }\n';
+// 먼 공기의 빛깔: 해 쪽일수록 노을빛이 돈다. uLow는 해가 낮은 정도. dim: 노을빛에 곱할 값
+export const air = (dim = '') => `vec3 airCol(vec3 v){ vec2 sh=normalize(uSun.xz+1e-5), vh=normalize(v.xz+1e-5); float a=max(dot(vh,sh),0.); return mix(uHor,uGlow,(pow(a,5.)*.34+pow(a,40.)*.22)*(.35+.65*uLow)${dim})*.90; }\n`;
 // 거리[단위]에 따라 하늘빛에 묻히는 안개
 export const haze = (range, pow, dim = '.85') => `vec3 hazed(vec3 c, vec3 w){ vec3 v=w-cameraPosition; float d=length(v), f=1.-exp(-pow(d/${range},${pow})); float a=max(dot(v/d,uSun),0.); return mix(c,mix(uHor,uGlow,pow(a,5.)*.5)*${dim},f); }\n`;
+// 넓이가 없는 면에서 나온 잘못된 값이 빛 번짐을 타고 화면 전체로 퍼지지 않게 막는다
+export const FINITE = 'vec3 finite(vec3 c){ return c.r>=0.&&c.g>=0.&&c.b>=0.&&c.r<1e4&&c.g<1e4&&c.b<1e4?min(c,8.):vec3(.04); }\n', useFinite = f => f.replace('clamp(gl_FragColor.rgb,0.,8.)', 'finite(gl_FragColor.rgb)');
+// 요철: 높이 hg를 계산하는 code의 기울기로 법선을 흔든다. hs로 세기를 줄일 수도 있다. patch의 bump에 넣는다
+//   limit: 두 방향의 기울기 dh(vec2)를 정하는 코드. dg는 hg의 기울기, dpx와 dpy는 이웃한 화소까지의 거리다   flip: 뒷면에서 뒤집을지
+export const relief = (code, limit = 'vec2 dh=clamp(dg,-1.5,1.5);', flip = true) => code ? `{ float hg=0., hs=1.; ${code} vec3 dpx=dFdx(-vViewPosition), dpy=dFdy(-vViewPosition); vec2 dg=vec2(dFdx(hg),dFdy(hg)); ${limit} vec3 r1=cross(dpy,normal), r2=cross(normal,dpx); float dt=dot(dpx,r1); vec3 gr=sign(dt)*(dh.x*r1+dh.y*r2); normal=normalize(abs(dt)*normal-gr${flip ? '*(gl_FrontFacing?1.:-1.)' : ''}+1e-9*normal); }` : '';
 // 뭉게구름의 짙기
 export const cloud = (lo, hi) => `float den(vec2 p){ float a=texture2D(uN,p*.055).r,b=texture2D(uN,p*.19+.3).g,c=texture2D(uN,p*.6+.7).b,d=texture2D(uN,p*1.9).r; return smoothstep(${lo},${hi},a*.55+b*.27+c*.13+d*.07); }\n`;
 // 은하수: c에 더한다. 은하 북극과 은하 중심 방향은 공개된 값
@@ -38,6 +45,15 @@ export const makePatch = ({ uniforms, head, vary = '', vhead = '', at = {}, wrap
     }; m.customProgramCacheKey = () => JSON.stringify(opt); return m;
   };
 };
+// 멀리서 한 화소보다 가늘어지는 부재를 법선 쪽으로 부풀려 깜박임을 막는다. pre에 넣고 vary에 'varying float vThin;', vhead에 uPx를 둔다. 재질에서는 부풀린 만큼(vThin) 옅게 한다
+//   thin: 부재 반지름, px: 지킬 굵기 [화소], most: 가장 굵게 부풀릴 반지름
+export const thicken = (thin, px, most) => 'vThin=1.;' + (thin ? `{ vec4 q=vec4(transformed,1.);
+    #ifdef USE_INSTANCING
+      q=instanceMatrix*q;
+    #endif
+    float w=${px.toFixed(2)}*uPx*distance((modelMatrix*q).xyz,cameraPosition), e=max(0.,${most ? `min(w,${most.toFixed(4)})` : 'w'}-${thin.toFixed(4)}); transformed+=normal*e; vThin=${thin.toFixed(4)}/(${thin.toFixed(4)}+e); }` : '');
+// 크기를 바꿔 가며 그린 상자(건물)의 면. aS = 가로, 높이, 세로, 난수 -> vB = 면 위의 자리(가로, 높이)와 윗면인지, vR = 난수
+export const FACES = { vpars: 'attribute vec4 aS; varying vec3 vB; varying float vR;', vert: 'vB=vec3(abs(normal.x)>.5?(position.z+.5)*aS.z:(position.x+.5)*aS.x,(position.y+.5)*aS.y,abs(normal.y)); vR=aS.w;', pars: 'varying vec3 vB; varying float vR;' };
 
 // ── 하늘
 export const skyShader = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms, vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }', fragmentShader: 'varying vec3 vD;\n' + fragmentShader });

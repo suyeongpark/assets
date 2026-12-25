@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { waterNormals } from '../../../../shared/noise.js';
 import { S } from './day.js';
-import { baseUniforms, H21, makePatch } from '../../../../shared/shader.js';
+import { baseUniforms, H21, air, relief, makePatch } from '../../../../shared/shader.js';
 // 모든 재질이 함께 쓰는 값. 시각과 파도가 바뀌면 이것만 고친다. (성산일출봉의 look.js를 고친 것)
 const v3 = () => new THREE.Vector3(), one = v => { const t = new THREE.DataTexture(new Uint8Array([v]), 1, 1, THREE.RedFormat); t.needsUpdate = true; return t; };
 export const U = { ...baseUniforms(S), uWN: { value: waterNormals }, uEq: { value: S.eq }, uSunC: { value: v3() }, uLow: { value: 0 }, uPx: { value: .001 }, uWave: { value: 0 }, uSea: { value: 0 }, uHex: { value: 0 }, uForm: { value: 9 }, uHM: { value: one(0) }, uSN: { value: one(128) }, uSF: { value: one(128) } };
@@ -21,11 +21,10 @@ float swell(vec2 p){ return swellD(p,shoreD(p)); }
 float after(vec2 p){ return fract(phase(p))*${PERIOD}; }
 `;
 export const HEAD = `uniform sampler2D uN,uWN; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uSunC; uniform float uNight,uLamp,uCity,uLow,uT,uPx,uWave,uSea,uHex,uForm; uniform mat3 uEq;
-${H21}vec3 airCol(vec3 v){ vec2 sh=normalize(uSun.xz+1e-5), vh=normalize(v.xz+1e-5); float a=max(dot(vh,sh),0.); return mix(uHor,uGlow,(pow(a,5.)*.34+pow(a,40.)*.22)*(.35+.65*uLow))*.90; }
-vec3 hazed(vec3 c, vec3 w){ vec3 v=w-cameraPosition; float d=length(v), f=1.-exp(-pow(d/(27000.-11000.*uLow),1.15)); return mix(c,airCol(v/d),f); }
+${H21}${air()}vec3 hazed(vec3 c, vec3 w){ vec3 v=w-cameraPosition; float d=length(v), f=1.-exp(-pow(d/(27000.-11000.*uLow),1.15)); return mix(c,airCol(v/d),f); }
 `;
 export const HEADW = HEAD + WAVE;
 // bump: 높이 hg를 계산하는 코드. 그 기울기로 법선을 흔든다
-export const patch = makePatch({ uniforms: U, head: HEADW, vhead: 'uniform float uT,uWave,uForm;', wrap: ({ bump, ...o }) => ({ ...o, bump: bump ? `{ float hg=0.; ${bump} vec3 dpx=dFdx(-vViewPosition), dpy=dFdy(-vViewPosition); vec2 dh=clamp(vec2(dFdx(hg),dFdy(hg)),-.9,.9); vec3 r1=cross(dpy,normal), r2=cross(normal,dpx); float dt=dot(dpx,r1); vec3 gr=sign(dt)*(dh.x*r1+dh.y*r2); normal=normalize(abs(dt)*normal-gr*(gl_FrontFacing?1.:-1.)+1e-9*normal); }` : '' }) });
+export const patch = makePatch({ uniforms: U, head: HEADW, vhead: 'uniform float uT,uWave,uForm;', wrap: ({ bump, ...o }) => ({ ...o, bump: relief(bump, 'vec2 dh=clamp(dg,-.9,.9);') }) });
 export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
 export const MOON = `totalEmissiveRadiance+=diffuseColor.rgb*vec3(.10,.13,.22)*uNight*.62;`;

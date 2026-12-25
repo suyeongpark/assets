@@ -1,9 +1,8 @@
 import { makeDay, almanac } from '../../../../shared/day.js';
-export { eqDir } from '../../../../shared/day.js';
 // x 동쪽, -z 북쪽. 순천만. S.low: 해가 낮은 정도. 해가 지는 때의 하늘빛을 더 잘게 나눈다(성산일출봉 페이지에서 가져와 고침)
 export const DATES = { 여름: [2027, 8, 10], 가을: [2027, 10, 28], 겨울: [2027, 1, 16] };
-export const { S, setHour, phase, elevation } = makeDay({ sun: almanac({ lat: 34.875, lon: 127.513, dates: DATES, refract: true }), power: [-.35, .9], night: [-6, -14], lamp: [1, -3.5], more: (S, e, ss) => { S.low = ss(17, 3, e) * ss(-13, -5, e); }, names: { noon: 12.4, high: 14, low: -.6, rise: '해돋이', set: '노을' }, keys: [
+export const { S, setHour, phase, elevation, hourAt } = makeDay({ sun: almanac({ lat: 34.875, lon: 127.513, dates: DATES, refract: true }), power: [-.35, .9], night: [-6, -14], lamp: [1, -3.5], more: (S, e, ss) => { S.low = ss(17, 3, e) * ss(-13, -5, e); }, names: { noon: 12.4, high: 14, low: -.6, rise: '해돋이', set: '노을' }, keys: [
   [-60, [.034, .042, .070], [.0042, .0075, .024], [0, 0, 0], [0, 0, 0], 0], [-17, [.040, .048, .080], [.0048, .0088, .029], [.02, .01, .02], [0, 0, 0], 0], [-11, [.090, .072, .115], [.009, .018, .060], [.32, .085, .035], [0, 0, 0], 0], [-6, [.22, .13, .18], [.019, .040, .125], [.90, .22, .055], [0, 0, 0], 0],
   [-2, [.40, .21, .20], [.036, .072, .200], [1.35, .38, .080], [1, .30, .10], .1], [.8, [.48, .27, .21], [.052, .100, .245], [1.55, .50, .11], [1, .37, .11], 1.4], [4, [.56, .41, .32], [.076, .155, .34], [1.55, .72, .24], [1, .52, .23], 2.8], [12, [.42, .55, .72], [.055, .170, .47], [1.2, .92, .62], [1, .79, .55], 3.9], [32, [.33, .53, .82], [.036, .140, .46], [.7, .7, .66], [1, .93, .83], 4.6]
 ] });
-export const sunsetHour = (date, el = 0) => { let a = 14, b = 21; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; elevation(m, date) > el ? a = m : b = m; } return a; };
+export const sunsetHour = (date, el) => hourAt(date, el, -1);

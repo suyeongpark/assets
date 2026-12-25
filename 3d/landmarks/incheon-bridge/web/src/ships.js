@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../../../../shared/noise.js';
-import { std, U } from './look.js';
+import { std } from './look.js';
 import { boxMat } from './land.js';
-import { paint, box } from './traffic.js';
 import { glow, setGlow } from './glow.js';
+import { glowChanged } from '../../../../shared/glow.js';
+import { paint, box, PAINTED } from '../../../../shared/cars.js';
 // 배: 다리 밑 항로를 지나는 컨테이너선과 여객선, 고깃배와 예인선, 항로 부표. 앞은 +x, 원점은 물에 닿는 선
 const W = [.80, .80, .77], K = [.03, .03, .035], WIN = [1, .82, .55];
 // 옆에서 본 선(st: [x, 뱃전의 반폭, 갑판 높이])을 이어 뱃머리가 벌어진 선체를 만든다. 물에 잠기는 부분은 붉은 칠
@@ -32,7 +33,7 @@ const wake = (l, w0, w1) => { const g = new THREE.BufferGeometry(), n = 24, p = 
 export const LANE = new THREE.CatmullRomCurve3([[-2600, -9500], [-1500, -5600], [-450, -2300], [0, -700], [0, 700], [-420, 2300], [-1500, 5200], [-2150, 8600]].map(p => new THREE.Vector3(p[0], 0, -p[1])), false, 'centripetal'), LEN = LANE.getLength();
 export class Ships {
   constructor(scene, hidden) {
-    const mat = std({ roughness: .5, side: THREE.DoubleSide }, { vpars: 'attribute vec4 aP; varying vec4 vP;', vert: 'vP=aP;', pars: 'varying vec4 vP;', albedo: 'diffuseColor.rgb=vP.w>2.5?vec3(.035,.045,.055):vP.rgb*(.88+.22*texture2D(uN,vec2((vW.x+vW.z)*.03,vW.y*.09)).r);', emit: 'if(vP.w>2.5) totalEmissiveRadiance+=vP.rgb*uLamp*1.3*(.35+.65*step(.45,h21(floor(vec2((vW.x+vW.z)*.4,vW.y*.35))))); else totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.78,.5)*uLamp*.16;' });
+    const mat = std({ roughness: .5, side: THREE.DoubleSide }, { ...PAINTED, albedo: 'diffuseColor.rgb=vP.w>2.5?vec3(.035,.045,.055):vP.rgb*(.88+.22*texture2D(uN,vec2((vW.x+vW.z)*.03,vW.y*.09)).r);', emit: 'if(vP.w>2.5) totalEmissiveRadiance+=vP.rgb*uLamp*1.3*(.35+.65*step(.45,h21(floor(vec2((vW.x+vW.z)*.4,vW.y*.35))))); else totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.78,.5)*uLamp*.16;' });
     const wm = std({ transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }, { vpars: 'varying vec2 vB;', vert: 'vB=uv;', pars: 'varying vec2 vB;', albedo: 'float e=abs(vB.y-.5)*2., n=texture2D(uN,vW.xz*.06+vec2(0.,uT*.004)).r, n2=texture2D(uN,vW.xz*.31).g; diffuseColor=vec4(vec3(.62,.67,.65),(smoothstep(.62,.92,e)*smoothstep(1.,.93,e)*.55+smoothstep(.42,.0,e)*.75*smoothstep(.30,1.,vB.x))*smoothstep(.0,.7,vB.x)*smoothstep(.22,.62,n*.6+n2*.4));' });
     const add = (geo, w) => { const q = new THREE.Group(); q.add(new THREE.Mesh(geo, mat)); const k = new THREE.Mesh(wake(...w), wm); k.renderOrder = 3; k.position.set(w[3] ?? 0, .05, 0); q.add(k); hidden.push(k); scene.add(q); return q; };
     this.big = add(container(), [900, 13, 95, -40]); { const L = cargo(), g = new THREE.BoxGeometry(1, 1, 1), at = new Float32Array(L.length * 4), m = new THREE.InstancedMesh(g, boxMat(), L.length), o = new THREE.Object3D(); L.forEach(([x, y, z, l, h, w, r], i) => { o.position.set(x, y + h / 2, z); o.scale.set(l, h, w); o.updateMatrix(); m.setMatrixAt(i, o.matrix); at.set([l, h, w, r], i * 4); }); g.setAttribute('aS', new THREE.InstancedBufferAttribute(at, 4)); m.frustumCulled = false; this.big.add(m); }
@@ -53,6 +54,6 @@ export class Ships {
     }
     this.small.forEach((b, i) => { b.t += dt * b.v / Math.max(b.a, b.b); const x = b.x + Math.cos(b.t) * b.a, y = b.y + Math.sin(b.t) * b.b, h = Math.atan2(Math.cos(b.t) * b.b, -Math.sin(b.t) * b.a); b.q.position.set(x, tide + Math.sin(time * .9 + i) * .14, -y); b.q.rotation.set(Math.sin(time * .7 + i * 2) * .035, h, Math.sin(time * .8 + i) * .02, 'YXZ'); G(x, tide + (b.big ? 17.4 : 10.4), -y, [1.4, 1.2, .8], .7); G(x + Math.cos(h) * 3, tide + 4.6, -y - Math.sin(h) * 3, [1, .75, .4], .6); });
     this.buoy.forEach(([m, k], i) => { m.position.y = tide + Math.sin(time * 1.1 + i) * .2; m.rotation.set(Math.sin(time * .8 + i) * .06, 0, Math.sin(time * .9 + i * 2) * .06); const on = Math.sin(time * 1.6 + i * 1.9) > .3 ? 2.2 : .03; G(m.position.x, m.position.y + 6.6, m.position.z, k < 0 ? [.05 * on, on, .3 * on] : [on, .06 * on, .04 * on], .9); });
-    for (const k in this.g.geometry.attributes) this.g.geometry.attributes[k].needsUpdate = true;
+    glowChanged(this.g);
   }
 }

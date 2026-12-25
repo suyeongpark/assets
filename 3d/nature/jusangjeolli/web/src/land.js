@@ -2,10 +2,9 @@ import * as THREE from 'three';
 import raw from './scene.bin.gz?b64';
 import glb from '../../jusangjeolli.glb?gz';
 import { U, std, MOON } from './look.js';
-import { bytes, gunzip, loadGlb } from '../../../../shared/stage.js';
+import { readPack, loadGlb } from '../../../../shared/stage.js';
 // 모델(jusangjeolli.glb)과 jusangjeolli.py가 만든 자료(scene.bin.gz)로 바위, 땅, 나무, 건물을 세운다. 파이썬 좌표 (x 동, y 북, z 위) -> 화면 (x, z, -y)
-const T = { u1: Uint8Array, i1: Int8Array, u2: Uint16Array, i2: Int16Array, u4: Uint32Array, i4: Int32Array, f4: Float32Array }, buf = await gunzip(bytes(raw)), HL = new Uint32Array(buf, 0, 1)[0];
-export const D = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, HL))), A = n => { const [t, o, c] = D[n]; return new T[t](buf, 4 + HL + o, c); }, rows = (n, k) => { const a = A(n), r = []; for (let i = 0; i < a.length; i += k) r.push(a.subarray(i, i + k)); return r; };
+export const { D, A, rows } = await readPack(raw);
 for (const [k, u, w, h, f] of [['hm', 'uHM', 800, 560], ['sdn', 'uSN', 800, 560], ['sdf', 'uSF', 276, 251]]) { const t = new THREE.DataTexture(A(k), w, h, THREE.RedFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; U[u].value = t; }
 // 땅의 높이: 물가는 0.5m 지도, 그 밖은 10m 격자
 const HM = A('hm'), HG = A('height'), HW = 221, lerp2 = (f, u, v, w, h) => { u = Math.min(w - 1.001, Math.max(0, u)); v = Math.min(h - 1.001, Math.max(0, v)); const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j; return (f(i, j) * (1 - a) + f(i + 1, j) * a) * (1 - b) + (f(i, j + 1) * (1 - a) + f(i + 1, j + 1) * a) * b; };

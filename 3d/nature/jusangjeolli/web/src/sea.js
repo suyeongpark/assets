@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { U, HEADW } from './look.js';
+import { Mirror } from '../../../../shared/mirror.js';
 // 바다 (성산일출봉의 sea.js를 고친 것): 물가에서는 너울을 따라 실제로 오르내리는 그물이고, 멀리서는 물결 무늬만 남는다.
 // 장면을 수면에 뒤집어 그린 뒤 물결 기울기만큼 번지게 읽고, 바위 높이 지도로 얕은 곳의 물빛과 거품을 정한다.
 function net() {          // 물가(기둥 앞바다)는 1.25m, 멀어질수록 성긴 격자
@@ -15,10 +16,10 @@ function coarse(g, k) {
   for (let j = 0; j < Z.length - 1; j++) for (let i = 0; i < X.length - 1; i++) { const a = Z[j] * n + X[i], b = Z[j] * n + X[i + 1], c = Z[j + 1] * n + X[i], d = Z[j + 1] * n + X[i + 1]; I.push(a, c, b, b, c, d); }
   const q = new THREE.BufferGeometry(); q.setAttribute('position', P); q.setIndex(I); return q;
 }
-export class Sea {
+export class Sea extends Mirror {
   constructor(scene, hidden) {
-    this.scene = scene; this.hidden = hidden; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.cam = new THREE.PerspectiveCamera(); this.mat = new THREE.Matrix4();
-    const uniforms = { ...U, uM: { value: this.rt.texture }, uTM: { value: this.mat }, uJet: { value: new THREE.Vector4(0, 0, 1, 0) } }; this.jet = uniforms.uJet.value;
+    super(scene, hidden);
+    const uniforms = { ...U, ...this.uniforms, uJet: { value: new THREE.Vector4(0, 0, 1, 0) } }; this.jet = uniforms.uJet.value;
     this.mesh = new THREE.Mesh(net(), new THREE.ShaderMaterial({ uniforms, vertexShader: `uniform mat4 uTM; varying vec4 vS; varying vec3 vW; varying vec2 vG;\n${HEADW}
       void main(){ vec3 w=position; vec2 p=vec2(w.x,-w.z); float d=length(w.xz-cameraPosition.xz), k=smoothstep(2600.,900.,d); float h=0.; vec2 g=vec2(0.); float sd=k>0.?shoreD(p):-99.; if(sd>-30.){ h=swellD(p,sd); float e=1.1+d*.006; g=vec2(swellD(p+vec2(e,0.),sd)-h,swellD(p+vec2(0.,e),sd)-h)/e; } w.y=mix(uSea,h,k); vG=g*k; vW=w; vS=uTM*vec4(w.x,uSea,w.z,1.); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
       fragmentShader: `varying vec4 vS; varying vec3 vW; varying vec2 vG; uniform sampler2D uM; uniform vec4 uJet;\n${HEADW}
@@ -51,14 +52,7 @@ export class Sea {
         gl_FragColor=vec4(hazed(clamp(col,0.,8.),vW),1.); }` })); this.nets = [this.mesh.geometry, coarse(this.mesh.geometry, 2)]; this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; scene.add(this.mesh);
   }
   lod(y) { const c = this.mesh.geometry === this.nets[1]; this.mesh.geometry = this.nets[y > (c ? 48 : 54) ? 1 : 0]; }
-  size(w, h) { this.rt.setSize(Math.max(4, w >> 1), Math.max(4, h >> 1)); }
   render(renderer, cam) {
-    const y0 = U.uSea.value, v = this.cam, p = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld), rot = new THREE.Matrix4().extractRotation(cam.matrixWorld), look = new THREE.Vector3(0, 0, -1).applyMatrix4(rot), up = new THREE.Vector3(0, 1, 0).applyMatrix4(rot), py = 2 * y0 - p.y;
-    v.position.set(p.x, py, p.z); v.up.set(up.x, -up.y, up.z); v.lookAt(p.x + look.x, py - look.y, p.z + look.z); v.near = cam.near; v.far = cam.far; v.updateMatrixWorld(); v.projectionMatrix.copy(cam.projectionMatrix);
-    this.mat.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
-    const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y0 + .1).applyMatrix4(v.matrixWorldInverse), c = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = v.projectionMatrix.elements, Q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); c.multiplyScalar(2 / c.dot(Q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w; v.projectionMatrixInverse.copy(v.projectionMatrix).invert();
-    const vis = this.hidden.map(o => o.visible); this.hidden.forEach(o => o.visible = false); this.mesh.visible = false; const old = renderer.getRenderTarget(), sh = renderer.shadowMap.needsUpdate;
-    renderer.shadowMap.needsUpdate = false; renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(this.scene, v); renderer.setRenderTarget(old); renderer.shadowMap.needsUpdate = sh;
-    this.hidden.forEach((o, i) => o.visible = vis[i]); this.mesh.visible = true;
+    this.aim(cam, U.uSea.value, -.1); this.draw(renderer, { shadow: 'keep' });
   }
 }

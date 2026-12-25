@@ -4,9 +4,15 @@
 
 | 파일 | 내용 |
 |---|---|
-| [`day.js`](day.js) | 시각에 따른 해의 자리와 하늘빛, '낮'이나 '노을' 같은 때의 이름 |
-| [`shader.js`](shader.js) | 재질에 셰이더 코드를 끼워 넣는 함수, 하늘, 구름, 안개, 은하수 |
-| [`stage.js`](stage.js) | 렌더러, 화면 합성, 해상도 조절, 간접광, 시점 이동, 모델 읽기 |
+| [`day.js`](day.js) | 시각에 따른 해의 자리와 하늘빛, '낮'이나 '노을' 같은 때의 이름, 해가 뜨고 지는 시각 |
+| [`shader.js`](shader.js) | 재질에 셰이더 코드를 끼워 넣는 함수, 하늘, 구름, 안개, 은하수, 바위의 요철, 멀리서 가늘어지는 부재의 깜박임 막기 |
+| [`sky.js`](sky.js), [`stars.json`](stars.json) | 바다와 산의 하늘, 실제 자리의 별 |
+| [`mirror.js`](mirror.js) | 물에 비친 모습 |
+| [`glow.js`](glow.js) | 등불과 먼 불빛 |
+| [`volume.js`](volume.js) | 부피가 있는 구름과 안개 |
+| [`cars.js`](cars.js) | 자동차의 모양, 그림자, 전조등 |
+| [`flock.js`](flock.js) | 걷는 사람과 나는 새 |
+| [`stage.js`](stage.js) | 렌더러, 화면 합성, 해상도 조절, 간접광, 시점 이동, 모델과 묶음 자료 읽기 |
 | [`ui.js`](ui.js), [`page.css`](page.css) | 조작판, 시계, 단추와 그 모양 |
 | [`move-keys.js`](move-keys.js) | 키보드로 카메라 옮기기 |
 | [`noise.js`](noise.js) | 난수, 노이즈, 물결 텍스처 |

@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { U, HEAD } from './look.js';
+import { Mirror, SURFACE } from '../../../../shared/mirror.js';
 // 물: 장면을 수면에 뒤집어 그린 뒤 물결 기울기만큼 번지게 읽는다(성산일출봉 페이지의 바다를 가져와 고침).
 // 잔잔한 하구라 물결이 작고, 흙탕물이라 바닥이 비치지 않는다. 물이 닿는 자리는 땅과 같은 높이 자료로 화소마다 정한다.
 export const WAKE = 4;
-export class Water {
+export class Water extends Mirror {
   constructor(scene, hidden) {
-    this.scene = scene; this.hidden = hidden; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.cam = new THREE.PerspectiveCamera(); this.mat = new THREE.Matrix4(); this.wakes = Array.from({ length: WAKE }, () => new THREE.Vector4(0, 0, 0, 0));
-    const uniforms = { ...U, uM: { value: this.rt.texture }, uTM: { value: this.mat }, uBoat: { value: this.wakes } };
-    this.mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 96).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms, vertexShader: 'uniform mat4 uTM; varying vec4 vS; varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vS=uTM*w; gl_Position=projectionMatrix*viewMatrix*w; }',
+    super(scene, hidden); this.wakes = Array.from({ length: WAKE }, () => new THREE.Vector4(0, 0, 0, 0));
+    const uniforms = { ...U, ...this.uniforms, uBoat: { value: this.wakes } };
+    this.mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 96).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms, vertexShader: SURFACE,
       fragmentShader: `varying vec4 vS; varying vec3 vW; uniform sampler2D uM; uniform vec4 uBoat[${WAKE}];\n${HEAD}
       vec2 slope(vec2 p, float d){ vec2 a=texture2D(uWN,p*.0091+vec2(uT*.0028,uT*.0011)).xy-.5, b=texture2D(uWN,p.yx*.033+vec2(-uT*.0066,uT*.0043)).yx-.5, c=texture2D(uWN,p*.137+vec2(uT*.018,-uT*.012)).xy-.5, e=texture2D(uWN,p.yx*.53+vec2(uT*.041,uT*.033)).yx-.5, f=texture2D(uWN,p*1.9+vec2(-uT*.08,uT*.06)).xy-.5;
         return a*.18+b*.30+c*.34*exp(-d*.0022)+e*.30*exp(-d*.010)+f*.20*exp(-d*.05); }
@@ -25,16 +26,8 @@ export class Water {
         float lap=smoothstep(.10,.02,dp)*smoothstep(.45,.7,texture2D(uN,p*.37+uT*.01).r)*smoothstep(500.,60.,d)*.16; col=mix(col,vec3(.62,.62,.57)*(uHor*.55+uZen*.75+uSunC*(.20*dl+.045)+vec3(.010,.014,.024)*uNight*2.),clamp(foam+lap,0.,.85));
         gl_FragColor=vec4(hazed(clamp(col,0.,8.),vW),1.); }` })); this.mesh.scale.setScalar(60000); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; scene.add(this.mesh);
   }
-  size(w, h) { this.rt.setSize(Math.max(4, w >> 1), Math.max(4, h >> 1)); }
   render(renderer, cam) {
-    this.k = (this.k || 0) + 1; this.mesh.position.set(cam.position.x, U.uTide.value, cam.position.z); if (this.k % 2 === 0 && !this.now) return;      // 비친 모습은 한 장 걸러 그린다
-    const y0 = U.uTide.value; this.mesh.position.set(cam.position.x, y0, cam.position.z); this.mesh.updateMatrixWorld();
-    const v = this.cam, p = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld), rot = new THREE.Matrix4().extractRotation(cam.matrixWorld), look = new THREE.Vector3(0, 0, -1).applyMatrix4(rot), up = new THREE.Vector3(0, 1, 0).applyMatrix4(rot), py = 2 * y0 - p.y;
-    v.position.set(p.x, py, p.z); v.up.set(up.x, -up.y, up.z); v.lookAt(p.x + look.x, py - look.y, p.z + look.z); v.near = cam.near; v.far = cam.far; v.updateMatrixWorld(); v.projectionMatrix.copy(cam.projectionMatrix);
-    this.mat.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
-    const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y0 - .02).applyMatrix4(v.matrixWorldInverse), c = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = v.projectionMatrix.elements, Q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); c.multiplyScalar(2 / c.dot(Q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w; v.projectionMatrixInverse.copy(v.projectionMatrix).invert();
-    const vis = this.hidden.map(o => o.visible); this.hidden.forEach(o => o.visible = false); this.mesh.visible = false; const old = renderer.getRenderTarget(); U.uMir.value = 1;
-    renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(this.scene, v); renderer.setRenderTarget(old); renderer.shadowMap.needsUpdate = false; U.uMir.value = 0;
-    this.hidden.forEach((o, i) => o.visible = vis[i]); this.mesh.visible = true;
+    const y = U.uTide.value; this.k = (this.k || 0) + 1; this.mesh.position.set(cam.position.x, y, cam.position.z); if (this.k % 2 === 0 && !this.now) return;      // 비친 모습은 한 장 걸러 그린다
+    this.mesh.updateMatrixWorld(); this.aim(cam, y, .02); U.uMir.value = 1; this.draw(renderer); U.uMir.value = 0;
   }
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { S } from './day.js';
 import { baseUniforms, H21, haze, makePatch, skyMaterial, skyMesh } from '../../../../shared/shader.js';
+import { glow as points, setGlow as put } from '../../../../shared/glow.js';
 // 모든 재질이 함께 쓰는 값. uLM: 땅에 떨어지는 등빛 그림(R 성곽등, G 가로등), uShow: 성곽 조명 연출(0 은은하게, 1 물결, 2 미디어아트)
 export const U = { ...baseUniforms(S), uPx: { value: .001 }, uLM: { value: null }, uMap: { value: new THREE.Vector4() }, uShow: { value: new THREE.Vector2(0, 0) }, uDay: { value: 0 } };
 export const HEAD = `uniform sampler2D uN,uLM; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol; uniform vec4 uMap; uniform vec2 uShow; uniform float uNight,uLamp,uCity,uT,uPx,uDay;
@@ -23,11 +24,5 @@ export const skyMat = skyMaterial(U, HEAD, { clouds: ['(.50+.07*uDay)', '(.80+.0
 export const envMat = skyMat.clone(); envMat.uniforms = U; envMat.fragmentShader = envMat.fragmentShader.replace('gl_FragColor=vec4(c,1.);', 'float eg=dot(c,vec3(.3,.5,.2)); c=mix(c,mix(vec3(eg),c,.30)*vec3(1.02,1.,.97),uDay); c=mix(c,dot(uHor,vec3(.3,.5,.2))*vec3(.66,.60,.50),uDay*smoothstep(.02,-.10,d.y)); gl_FragColor=vec4(c,1.);');
 export const sky = skyMesh(skyMat, 1000);      // 가려지지 않은 곳에만 그린다
 // 빛점: 멀어도 최소 크기를 지키고 대신 어두워진다 (gwangan-bridge/web/src/glow.js에서 가져와 고쳤다)
-export function glow(n, dynamic) {
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aC', new THREE.BufferAttribute(new Float32Array(n * 4), 4)); if (dynamic) for (const k in g.attributes) g.attributes[k].setUsage(THREE.DynamicDrawUsage);
-  const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `attribute vec4 aC; varying vec3 vC; ${HEAD}
-    void main(){ vec4 v=viewMatrix*modelMatrix*vec4(position,1.); float d=length(v.xyz), s=aC.w/(uPx*d), p=max(s,2.4); vC=(aC.r<0.?wl(-aC.r)*aC.g:aC.rgb)*min(1.,s*s/(p*p)+.20*smoothstep(0.,2.4,s))*uLamp*exp(-pow(d/6000.,1.4)); gl_Position=projectionMatrix*v; gl_PointSize=min(p*2.,70.); }`,
-    fragmentShader: 'varying vec3 vC; void main(){ float r=length(gl_PointCoord-.5)*2.; float a=max(0.,1.-r); gl_FragColor=vec4(vC*(a*a*a*.9+smoothstep(.34,.10,r)*1.6),1.); }' });
-  const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 1005; p.layers.set(1); return p;
-}
-export function setGlow(p, i, x, y, z, r, g, b, R) { const a = p.geometry.attributes; a.position.setXYZ(i, x, y, z); a.aC.setXYZW(i, r, g, b, R); }
+export function glow(n, dynamic) { const p = points(n, { uniforms: U, head: HEAD, dynamic, size: 'aC.w', min: '2.4', max: '70.', dim: '.20', fade: ['6000.', '1.4'], order: 1005, light: 'vec3 c=(aC.r<0.?wl(-aC.r)*aC.g:aC.rgb)*uLamp;' }); p.layers.set(1); return p; }
+export const setGlow = (p, i, x, y, z, r, g, b, R) => put(p, i, x, y, z, r, g, b, 0, R);

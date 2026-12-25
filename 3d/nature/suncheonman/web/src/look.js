@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { waterNormals, noiseTex } from '../../../../shared/noise.js';
 import { S } from './day.js';
-import { baseUniforms, H21, makePatch } from '../../../../shared/shader.js';
+import { baseUniforms, H21, air, makePatch } from '../../../../shared/shader.js';
 // 모든 재질이 함께 쓰는 값. 시각, 계절, 물때가 바뀌면 이것만 고친다.
 const N2 = noiseTex.clone(); N2.anisotropy = 2; N2.needsUpdate = true;      // 비스듬히 볼 때의 읽기를 줄여 가볍게 한다
 const v3 = () => ({ value: new THREE.Vector3() }), tex = () => ({ value: null });
@@ -10,8 +10,7 @@ export const U = { ...baseUniforms(S), uN: { value: N2 }, tL: tex(), uWN: { valu
 // 땅의 자료를 읽는 함수들. p는 화면의 (x, z)
 //   tH 가까운 땅의 높이, tM 넓은 땅(높이, 숲), tF 먼 땅   tA 갈대, 칠면초, 길, 논둑까지의 거리   tB 논의 상태, 논마다 다른 난수, 물이 드는 곳(+갈대의 짙기), 숲
 export const HEAD = `precision highp sampler2D; uniform sampler2D uN,uWN,tL,tH,tM,tF,tA,tB; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uSunC,uRd,uRt,uSua,uPa,uPb,uGrs,uWood,uEye; uniform vec2 uFwd; uniform float uNight,uLamp,uCity,uLow,uT,uPx,uTide,uWind,uMir,uPlume,uRice,uFall,uHour; uniform mat3 uEq;
-${H21}vec3 airCol(vec3 v){ vec2 sh=normalize(uSun.xz+1e-5), vh=normalize(v.xz+1e-5); float a=max(dot(vh,sh),0.); return mix(uHor,uGlow,(pow(a,5.)*.34+pow(a,40.)*.22)*(.35+.65*uLow))*.90; }
-vec3 hazed(vec3 c, vec3 w){ vec3 v=w-cameraPosition; float d=length(v), f=1.-exp(-pow(d/(30000.-11000.*uLow),1.12)); return mix(c,airCol(v/d),f); }
+${H21}${air()}vec3 hazed(vec3 c, vec3 w){ vec3 v=w-cameraPosition; float d=length(v), f=1.-exp(-pow(d/(30000.-11000.*uLow),1.12)); return mix(c,airCol(v/d),f); }
 vec2 nuv(vec2 p){ return vec2(p.x+2900.,3100.-p.y)/4608.; }
 float nearW(vec2 p){ vec2 q=abs(p-vec2(-596.,796.)); return smoothstep(2290.,2150.,max(q.x,q.y)); }
 float wideH(vec2 p,float lod){ vec2 a=vec2(p.x+18000.,24000.-p.y)/36000., q=abs(a-.5); float w=smoothstep(.497,.47,max(q.x,q.y)), h=0.; if(w>0.) h=textureLod(tM,a,max(0.,lod-4.)).r*w; if(w<1.) h+=textureLod(tF,vec2(p.x+46000.,62000.-p.y)/90000.,max(0.,lod-6.)).r*(1.-w); return h; }

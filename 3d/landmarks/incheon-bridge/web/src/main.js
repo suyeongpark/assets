@@ -6,7 +6,7 @@ import { sky, skyMat } from './sky.js';
 import { Sea } from './sea.js';
 import { buildLand, buildCity, buildPort, buildAirport, lighthouse } from './land.js';
 import { glow, setGlow } from './glow.js';
-import { Traffic, uSunK, LANES } from './traffic.js';
+import { Traffic, LANES } from './traffic.js';
 import { Ships } from './ships.js';
 import { Planes } from './planes.js';
 import glb from '../../incheon_bridge.glb?gz';
@@ -14,6 +14,7 @@ import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, 
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
+import { uSunK } from '../../../../shared/cars.js';
 
 const TEST = import.meta.env.VITE_TEST;
 const still = q.get('play') === '0';

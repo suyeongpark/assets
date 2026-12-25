@@ -1,4 +1,4 @@
-"""별 자료 만들기: 예일 밝은 별 목록(BSC5)에서 5.6등급까지 뽑아 src/stars.json 으로 저장한다.
+"""별 자료 만들기: 예일 밝은 별 목록(BSC5)에서 5.6등급까지 뽑아 3d/shared/stars.json 으로 저장한다.
   python stars.py bsc5.dat.gz      (http://tdc-www.harvard.edu/catalogs/bsc5.html)
 stars: [적경(도)*100, 적위(도)*100, 등급*100, B-V*100] 을 이어 붙인 정수, lines: 별자리 [이름, 별 번호 쌍...]"""
 import gzip, json, os, re, sys
@@ -58,4 +58,4 @@ for row in C.split('\n'):
     L.append([name]+p)
 NAMES = {'Alp CMa': '시리우스', 'Alp UMi': '북극성', 'Alp Boo': '아르크투루스', 'Alp Lyr': '직녀성(베가)', 'Alp Aql': '견우성(알타이르)', 'Alp Cyg': '데네브', 'Alp Aur': '카펠라', 'Bet Ori': '리겔', 'Alp Ori': '베텔게우스', 'Alp CMi': '프로키온', 'Alp Tau': '알데바란', 'Alp Vir': '스피카', 'Alp Sco': '안타레스', 'Bet Gem': '폴룩스', 'Alp Leo': '레굴루스', 'Alp PsA': '포말하우트', 'Alp Car': '노인성(카노푸스)'}
 print(len(S), 'stars', len(L), 'constellations, missing', miss)
-json.dump(dict(stars=[round(v*100) for s in S for v in s], lines=L, names=[[ID[k], v] for k, v in NAMES.items()]), open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'src/stars.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+json.dump(dict(stars=[round(v*100) for s in S for v in s], lines=L, names=[[ID[k], v] for k, v in NAMES.items()]), open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../shared/stars.json'), 'w'), ensure_ascii=False, separators=(',', ':'))

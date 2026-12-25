@@ -3,8 +3,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise, fbm } from '../../../../shared/noise.js';
-import { S, DATES, setHour, phase, elevation, eqDir } from './day.js';
-import SKY from './stars.json';
+import { S, DATES, setHour, phase, elevation } from './day.js';
 import LAY from './layout.json';
 import glb from '../../cheomseongdae.glb?gz';
 import props from './props.glb?gz';
@@ -12,6 +11,7 @@ import { makeRenderer, orbit, autoRatio, skyLight, flight, glide, polarAbove, lo
 import { $, q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, ready } from '../../../../shared/ui.js';
 import { baseUniforms, follow, H21, haze, cloud, milkyWay, makePatch, skyShader, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
+import { STARS, starAt, starDome } from '../../../../shared/sky.js';
 
 const PI2 = Math.PI * 2, clamp = THREE.MathUtils.clamp;
 const renderer = makeRenderer();
@@ -48,23 +48,15 @@ const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.
 const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.52, .7, .42); scene.add(moon); let shadowH = -9, spotDone = false;
 
 // ── 별: 예일 밝은 별 목록의 실제 위치, 밝기, 색. 항성시에 맞춰 북극성 둘레를 돈다.
-const dome = new THREE.Group(); dome.matrixAutoUpdate = false; scene.add(dome); const FAR = 9000, starN = SKY.stars.length / 4, starP = i => eqDir(SKY.stars[i * 4] / 100, SKY.stars[i * 4 + 1] / 100), consMat = new THREE.LineBasicMaterial({ color: 0x7fa6e8, transparent: true, opacity: 0, depthWrite: false }), labels = []; let lineK = 0;
+const FAR = 9000, { dome, starPx, turn } = starDome(U, S, { ext: ['-.01', '.30'], far: FAR }), starP = starAt, consMat = new THREE.LineBasicMaterial({ color: 0x7fa6e8, transparent: true, opacity: 0, depthWrite: false }), labels = []; let lineK = 0;
 {
-  const p = [], a = []; for (let i = 0; i < starN; i++) { p.push(...starP(i).multiplyScalar(FAR)); a.push(SKY.stars[i * 4 + 2] / 100, SKY.stars[i * 4 + 3] / 100); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aM', new THREE.Float32BufferAttribute(a, 2));
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U, uPx: { value: 1 } }, vertexShader: `attribute vec2 aM; uniform float uPx,uNight,uT; varying vec3 vC; varying float vA;
-    void main(){ vec3 w=normalize(mat3(modelMatrix)*position); vec4 c=projectionMatrix*mat4(mat3(viewMatrix))*vec4(w*${FAR}.,1.); gl_Position=c.xyww; float m=aM.x, b=clamp(aM.y,-.3,1.8);
-      float ext=smoothstep(-.01,.30,w.y); float tw=1.+(.30*(1.-ext)+.07)*sin(uT*(5.+fract(position.x*.37)*5.)+position.y); float L=pow(10.,-.4*(m-1.6))*tw*(.25+.75*ext);
-      gl_PointSize=uPx*clamp(2.2+2.3*pow(L,.40),2.4,10.); vA=clamp(3.0*pow(L,.58),.24,9.)*uNight*ext;
-      vC=mix(vec3(.62,.75,1.),vec3(1.,.97,.92),smoothstep(-.3,.45,b)); vC=mix(vC,vec3(1.,.62,.34),smoothstep(.5,1.8,b)); }`,
-    fragmentShader: 'varying vec3 vC; varying float vA; void main(){ float r=length(gl_PointCoord-.5)*2.; float k=smoothstep(1.,.15,r); gl_FragColor=vec4(vC*vA*k*k,1.); }' });
-  const pts = new THREE.Points(g, m); pts.frustumCulled = false; dome.add(pts); dome.userData.px = m.uniforms.uPx;
+  scene.add(dome);
   const L = []; const tag = (text, dir, star) => {
     const c = document.createElement('canvas'), x = c.getContext('2d'), f = `500 ${star ? 30 : 34}px "Apple SD Gothic Neo","Noto Sans KR",sans-serif`; x.font = f; const w = Math.ceil(x.measureText(text).width) + 16; c.width = w; c.height = 48; x.font = f; x.fillStyle = star ? '#ffe2b0' : '#a9c6ff'; x.textBaseline = 'middle'; x.fillText(text, 8, 24);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, opacity: 0, depthWrite: false, sizeAttenuation: false })); s.userData = { dir, w: w / 48, star }; if (star) s.center.set(-.06, .5); s.frustumCulled = false; scene.add(s); labels.push(s);
   };
-  for (const [name, ...id] of SKY.lines) { const c = new THREE.Vector3(); for (let i = 0; i < id.length; i += 2) { const a = starP(id[i]), b = starP(id[i + 1]), d = b.clone().sub(a).normalize().multiplyScalar(Math.min(.012, a.distanceTo(b) * .2)); L.push(...a.clone().add(d).multiplyScalar(FAR), ...b.clone().sub(d).multiplyScalar(FAR)); c.add(a).add(b); } tag(name, c.normalize(), false); }
-  for (const [i, name] of SKY.names) tag(name, starP(i), true);
+  for (const [name, ...id] of STARS.lines) { const c = new THREE.Vector3(); for (let i = 0; i < id.length; i += 2) { const a = starP(id[i]), b = starP(id[i + 1]), d = b.clone().sub(a).normalize().multiplyScalar(Math.min(.012, a.distanceTo(b) * .2)); L.push(...a.clone().add(d).multiplyScalar(FAR), ...b.clone().sub(d).multiplyScalar(FAR)); c.add(a).add(b); } tag(name, c.normalize(), false); }
+  for (const [i, name] of STARS.names) tag(name, starP(i), true);
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(L, 3)); const ln = new THREE.LineSegments(lg, consMat); ln.frustumCulled = false; dome.add(ln);
 }
 
@@ -190,7 +182,7 @@ const ctl = orbit(camera, renderer, { minDistance: 3, maxDistance: 160, autoRota
 const NEAR = { '창 앞': 3, '올려다보기': 4, '정자석': 3.4, '고분': 16, '꽃밭': 9, '전체': 5.5 }, VIEWS = { '전체': [[8.6, 1.75, 15.4], [0, 4.45, 0], 43], '창 앞': [[2.35, 3.9, 6.6], [.25, 5.05, 1.0], 36], '올려다보기': [[-2.6, .75, 5.7], [-.1, 6.9, .2], 54], '정자석': [[3.7, 13.1, 5.0], [0, 8.75, 0], 34], '고분': [[15.5, 2.4, -23], [-9.5, 4.7, 3.2], 42], '꽃밭': [[EYE[0], 2.1, -EYE[1]], [0, 6.6, 0], 21], '별 보기': [[4.9, 1.45, 14.2], [1.0, 9.6, 1.2], 68] };
 const STAR = '별 보기'; let consB = null, fly = null, view = '전체', fovNow = 34, zoomF = 1, seen = false;
 // 캔버스 크기는 그대로 두고 장면 버퍼만 ratio에 맞춘다. 캔버스까지 바꾸면 그 순간 화면이 0.1초쯤 멈춘다.
-const px = autoRatio(() => size()), PR = px.ratio; function size() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; lens(); if (renderer.domElement.width !== Math.floor(w * PR) || renderer.domElement.height !== Math.floor(h * PR)) { renderer.setPixelRatio(PR); renderer.setSize(w, h, false); } rt.setSize(Math.round(w * px.ratio), Math.round(h * px.ratio)); bloom.setSize(w * px.ratio / 2, h * px.ratio / 2); dome.userData.px.value = px.ratio * Math.min(1.25, Math.max(.9, h / 850)); }
+const px = autoRatio(() => size()), PR = px.ratio; function size() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; lens(); if (renderer.domElement.width !== Math.floor(w * PR) || renderer.domElement.height !== Math.floor(h * PR)) { renderer.setPixelRatio(PR); renderer.setSize(w, h, false); } rt.setSize(Math.round(w * px.ratio), Math.round(h * px.ratio)); bloom.setSize(w * px.ratio / 2, h * px.ratio / 2); starPx.value = px.ratio * Math.min(1.25, Math.max(.9, h / 850)); }
 function lens() { const w = innerWidth, h = innerHeight, t = Math.tan(fovNow * zoomF * Math.PI / 360); camera.fov = 2 * Math.atan(w < h ? Math.min(t * 1.55, 1.1) : t) * 180 / Math.PI; camera.setViewOffset(w, h, 0, $('#panel').offsetHeight * (view === STAR ? .2 : .42), w, h); camera.updateProjectionMatrix(); } addEventListener('resize', size);
 renderer.domElement.addEventListener('wheel', e => { if (view === STAR) { zoomF = clamp(zoomF * Math.exp(e.deltaY * .001), .35, 1.25); lens(); } }, { passive: true });
 function go(n, instant) {
@@ -217,7 +209,7 @@ function apply(dt) {
   renderer.toneMappingExposure = 1.0 + .15 * n; bloom.strength = .05 + .17 * S.lamp;
   envLight(hour, 1);
   want.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2) % 6]]); tw.lerp(want, ease); for (const l of spots) { l.visible = S.elev < 0; l.color.setRGB(tw.x, tw.y, tw.z, THREE.LinearSRGBColorSpace); l.intensity = 88 * S.spot * U.uDim.value / (.32 + .68 * (tw.x * .2126 + tw.y * .7152 + tw.z * .0722)); }
-  dome.matrix.setFromMatrix3(S.eq); dome.visible = n > .01; lineK += ((cons ? 1 : 0) - lineK) * ease; consMat.opacity = .42 * lineK * n; const fv = camera.fov / 66;
+  turn(n > .01); lineK += ((cons ? 1 : 0) - lineK) * ease; consMat.opacity = .42 * lineK * n; const fv = camera.fov / 66;
   for (const s of labels) { tmp.copy(s.userData.dir).applyMatrix3(S.eq); s.material.opacity = (s.userData.star ? .85 : .72) * lineK * n * clamp((tmp.y - .05) * 8, 0, 1); s.visible = s.material.opacity > .01; if (s.visible) { s.position.copy(tmp).multiplyScalar(FAR * .9).add(camera.position); const k = .030 * fv * (s.userData.star ? .88 : 1) * (innerHeight > innerWidth ? .72 : 1); s.scale.set(k * s.userData.w, k, 1); } }
   for (const m of seasonal) if (m.visible) { const d = camera.position.distanceTo(m.boundingSphere.center), u = m.userData; m.count = Math.ceil(u.n * clamp(1.5 - d / 52, .22, 1)); m.geometry = u.lite && d > 24 ? u.lite : u.full; }      // 먼 꽃은 성기게 그리고 바탕색에 맡긴다
   showTime(hour, `${season} ${phase(hour)}`);

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, HEAD, std, waveAt } from './look.js';
 import { D } from './data.js';
 import { rng } from '../../../../shared/noise.js';
+import { glow as points } from '../../../../shared/glow.js';
 // 갈매기, 배, 사람, 등대 불빛, 파도의 물보라. 자리와 움직임은 분위기를 위해 만든 것이다
 const clamp01 = v => Math.min(1, Math.max(0, v));
 const R = rng(21), paint = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
@@ -21,14 +22,8 @@ function ferryGeo() {
 const fisher = () => mergeGeometries([hull(18, 4.6, 2.7, W, B), box(4.6, 2.6, 3, -3.4, 3.1, 0, W), box(4.7, .8, 3.1, -3.4, 3.6, 0, K), cyl(.08, .1, 6.4, .3, 4.6, 0, K), cyl(.07, .09, 5, 5.4, 4, 0, K), box(12, .1, .1, 1, 6.2, 0, K), box(12, .1, .1, 1, 5.6, 1.4, K), box(12, .1, .1, 1, 5.6, -1.4, K), box(1.2, .7, 1, 3, 1.9, .6, O), box(1.2, .5, 1, 3, 1.8, -.9, [.05, .2, .32])]);
 // 태극기 천: 배 뒤에 단다
 function flagTex() { const c = document.createElement('canvas'); c.width = 384; c.height = 256; const g = c.getContext('2d'), u = 256; g.fillStyle = '#f4f3f0'; g.fillRect(0, 0, 384, 256); g.translate(192, 128); g.save(); g.rotate(Math.atan2(2, 3)); const r = u / 4; g.fillStyle = '#cd2e3a'; g.beginPath(); g.arc(0, 0, r, Math.PI, 0); g.fill(); g.fillStyle = '#0047a0'; g.beginPath(); g.arc(0, 0, r, 0, Math.PI); g.fill(); g.fillStyle = '#cd2e3a'; g.beginPath(); g.arc(-r / 2, 0, r / 2, 0, 7); g.fill(); g.fillStyle = '#0047a0'; g.beginPath(); g.arc(r / 2, 0, r / 2, 0, 7); g.fill(); g.restore(); g.fillStyle = '#111'; for (const [sx, sy, code] of [[-1, -1, [1, 1, 1]], [1, -1, [0, 1, 0]], [-1, 1, [1, 0, 1]], [1, 1, [0, 0, 0]]]) { g.save(); g.rotate(Math.atan2(sy * 2, sx * 3)); code.forEach((f, k) => { const x = u * (.25 + .125 + 1 / 12 + (k - 1) / 16 - 1 / 48), w = u / 24; if (f) g.fillRect(x, -u / 8, w, u / 4); else { g.fillRect(x, -u / 8, w, u / 8 - u / 96); g.fillRect(x, u / 96, w, u / 8 - u / 96); } }); g.restore(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
-export function glow(n) {
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aC', new THREE.BufferAttribute(new Float32Array(n * 4), 4)); g.setAttribute('aR', new THREE.BufferAttribute(new Float32Array(n), 1));
-  // aC.w: 1이면 등대. 빛줄기가 이쪽을 볼 때만 번쩍인다
-  const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `attribute vec4 aC; attribute float aR; varying vec3 vC; ${HEAD}
-    void main(){ vec4 v=viewMatrix*modelMatrix*vec4(position,1.); float d=length(v.xyz), s=aR/(uPx*d), p=max(s,2.4); float k=1.; if(aC.w>.5){ vec2 q=normalize(cameraPosition.xz-position.xz); k=.10+2.6*pow(max(dot(q,uBeam.xy),0.),160.)+.35*pow(max(dot(q,uBeam.xy),0.),12.); p*=.45+.55*min(k,1.6); } vC=aC.rgb*k*min(1.,s*s/(p*p)+.26*smoothstep(0.,2.4,s))*uLamp*exp(-pow(d/19000.,1.3))*(1.-uUnder); gl_Position=projectionMatrix*v; gl_PointSize=min(p*2.,150.); }`,
-    fragmentShader: 'varying vec3 vC; void main(){ float r=length(gl_PointCoord-.5)*2.; float a=max(0.,1.-r); gl_FragColor=vec4(vC*(a*a*a*.9+smoothstep(.34,.10,r)*1.6),1.); }' });
-  const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 6; return p;
-}
+// aC.w: 1이면 등대. 빛줄기가 이쪽을 볼 때만 번쩍인다
+const glow = n => points(n, { uniforms: U, head: HEAD, min: '2.4', max: '150.', dim: '.26', fade: ['19000.', '1.3'], order: 6, more: '*(1.-uUnder)', light: 'float k=1.; if(aC.w>.5){ vec2 q=normalize(cameraPosition.xz-position.xz); k=.10+2.6*pow(max(dot(q,uBeam.xy),0.),160.)+.35*pow(max(dot(q,uBeam.xy),0.),12.); p*=.45+.55*min(k,1.6); } vec3 c=aC.rgb*k*uLamp;' });
 // 괭이갈매기: 잿빛 등, 검은 날개 끝, 흰 꼬리의 검은 띠, 노란 부리. 앞은 +x
 function gullGeo() {
   const L = [ball(.085, 0, 0, 0, [.78, .78, .77], [2.7, 1, 1]), ball(.062, .235, .035, 0, [.80, .80, .79], [1.15, 1, .95]), paint(new THREE.ConeGeometry(.018, .085, 5).rotateZ(-Math.PI / 2).translate(.335, .028, 0), [.72, .50, .06]), paint(new THREE.BoxGeometry(.02, .02, .02).translate(.366, .024, 0), [.6, .05, .03])];

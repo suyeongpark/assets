@@ -7,7 +7,7 @@ import { YW, blocked, inWater, block } from './geo.js';
 import { buildGround, lightPools } from './ground.js';
 import { buildCity, buildTrees } from './city.js';
 import { glow, setGlow } from './glow.js';
-import { Traffic, uSunK } from './traffic.js';
+import { Traffic } from './traffic.js';
 import { Life } from './life.js';
 import { Fireworks, Letters } from './fireworks.js';
 import { loadTower } from './tower.js';
@@ -16,6 +16,7 @@ import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, 
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
+import { uSunK } from '../../../../shared/cars.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 30000); scene.add(sky);
 // 반사와 간접광용 하늘: 지평선 아래는 도시의 빛깔

@@ -6,13 +6,14 @@ import { sky, skyMat } from './sky.js';
 import { Sea } from './sea.js';
 import { buildLand, buildCity, buildProps, height } from './city.js';
 import { glow, setGlow } from './glow.js';
-import { Traffic, Boats, uSunK } from './traffic.js';
+import { Traffic, Boats } from './traffic.js';
 import { Fireworks } from './fireworks.js';
 import glb from '../../gwangan_bridge.glb?inline';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, loadGlb } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
+import { uSunK } from '../../../../shared/cars.js';
 
 const still = q.get('play') === '0';
 const renderer = makeRenderer();

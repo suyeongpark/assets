@@ -1,20 +1,18 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng } from '../../../../shared/noise.js';
 import { U, HEAD, std } from './look.js';
 import G from './geo.json';
 import { Path } from './path.js';
 import { PATH, lampSpots } from './bridge.js';
+import { glow as points } from '../../../../shared/glow.js';
+import { paint, PAINTED } from '../../../../shared/cars.js';
 // 움직이는 것들: 전철, 배, 분수. 그리고 가로등 빛점. 차는 traffic.js
 // 빛점. 멀어도 최소 크기를 지키고 대신 어두워진다
 export function lamps() {
   const P = [], C = [], add = (x, y, z, c, k) => { P.push(x, z, -y); C.push(c[0] * k, c[1] * k, c[2] * k); }, o = {};
   for (const l of lampSpots()) add(l.x + l.ix * .0215, l.y + l.iy * .0215, l.z + .098, l.c, .85);
   for (const [, r] of G.river) { const p = new Path(r); for (let s = .2, i = 0; s < p.L; s += .55, i++) { p.at(s, o); const w = .1 * (i % 2 ? 1 : -1); add(o.x + o.dy * w, o.y - o.dx * w, o.z + .09, [1, .58, .24], .62); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(C, 3));
-  const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `attribute vec3 aC; varying vec3 vC; ${HEAD}
-    void main(){ vec4 v=viewMatrix*vec4(position,1.); float d=length(v.xyz), s=.055/(uPx*d), p=max(s,1.5); vC=aC*min(1.,s*s/(p*p)+.30*smoothstep(0.,.8,s))*uLamp*exp(-pow(d/(uHz*1.2),1.4))*rim(position.xz); gl_Position=projectionMatrix*v; gl_PointSize=min(p*2.,60.); }`, fragmentShader: 'varying vec3 vC; void main(){ float r=length(gl_PointCoord-.5)*2., a=max(0.,1.-r); gl_FragColor=vec4(vC*(a*a*a*.8+smoothstep(.40,.10,r)*1.5),1.); }' });
-  const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 8; return p;
+  const g = points(P.length / 3, { uniforms: U, head: HEAD, wide: false, size: '.055', min: '1.5', max: '60.', dim: '.30', ramp: '.8', fade: ['(uHz*1.2)', '1.4'], more: '*rim(position.xz)', core: ['a*a*a', '.8', '.40', '1.5'], order: 8 }), a = g.geometry.attributes; a.position.array.set(P); a.aC.array.set(C); return g;
 }
 // 전철: 노선 색 띠를 두른 객차가 철교를 건넌다. 선로가 놓인 상판(dk)의 줄을 그대로 따라간다(청담대교는 아래층)
 const RAIL = [['당산철교', [.05, .55, .28], 10, .021], ['잠실철교', [.05, .55, .28], 10, .021], ['동호대교', [.95, .42, .05], 10, .021], ['동작대교', [.0, .42, .75], 10, .021], ['청담대교', [.40, .42, .08], 8, .020], ['마곡대교', [.0, .40, .70], 8, .021], ['한강철교', [.05, .20, .55], 10, .30, 1], ['한강철교', [.05, .20, .55], 10, .06, 1], ['한강철교', [.12, .15, .35], 18, -.17, 1], ['한강철교', [.62, .10, .12], 8, -.33, 1]];
@@ -28,9 +26,9 @@ export class Trains {
 // 배: 한강버스는 실제 항로(마곡~잠실)를 오가고, 유람선과 요트는 여의도와 반포 앞을 돈다
 export class Boats {
   constructor(scene) {
-    const paint = (g, c, k) => { const n = g.attributes.position.count, a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set([...c, k], i * 4); g.setAttribute('aP', new THREE.BufferAttribute(a, 4)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; }, box = (x0, x1, y0, y1, z) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z * 2).translate((x0 + x1) / 2, (y0 + y1) / 2, 0), hull = (l, w, h, c) => { const s = new THREE.Shape([[-l, -w], [l * .45, -w], [l, 0], [l * .45, w], [-l, w]].map(p => new THREE.Vector2(...p))); return paint(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -.008, 0), c, 0); };
+    const box = (x0, x1, y0, y1, z) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z * 2).translate((x0 + x1) / 2, (y0 + y1) / 2, 0), hull = (l, w, h, c) => { const s = new THREE.Shape([[-l, -w], [l * .45, -w], [l, 0], [l * .45, w], [-l, w]].map(p => new THREE.Vector2(...p))); return paint(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -.008, 0), c, 0); };
     const W = [.86, .87, .88], bus = mergeGeometries([hull(.175, .047, .030, W), paint(box(-.15, .10, .02, .048, .040), W, 0), paint(box(-.145, .095, .028, .042, .0405), [1, .86, .62], 3), paint(box(.0, .06, .048, .062, .025), [.10, .30, .55], 0)]), yacht = mergeGeometries([hull(.06, .017, .014, W), paint(box(.0, .003, .006, .15, .0015), [.7, .7, .7], 0), paint((() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([.002, .02, 0, -.05, .022, .006, 0, .145, 0, .008, .14, 0, .055, .014, 0, .01, .02, .008], 3)); g.computeVertexNormals(); return g; })(), [.95, .95, .93], 0)]);
-    const mat = std({ roughness: .5, side: THREE.DoubleSide }, { vpars: 'attribute vec4 aP; varying vec4 vP;', vert: 'vP=aP;', pars: 'varying vec4 vP;', albedo: 'diffuseColor.rgb=vP.w>2.?vec3(.05,.06,.07):vP.rgb;', emit: 'totalEmissiveRadiance+=vP.w>2.?vP.rgb*uLamp*1.7:vP.rgb*uLamp*.16;' });
+    const mat = std({ roughness: .5, side: THREE.DoubleSide }, { ...PAINTED, albedo: 'diffuseColor.rgb=vP.w>2.?vec3(.05,.06,.07):vP.rgb;', emit: 'totalEmissiveRadiance+=vP.w>2.?vP.rgb*uLamp*1.7:vP.rgb*uLamp*.16;' });
     const wm = std({ transparent: true, depthWrite: false, roughness: 1 }, { vpars: 'varying vec2 vB;', vert: 'vB=uv;', pars: 'varying vec2 vB;', albedo: 'float e=abs(vB.y-.5)*2., n=texture2D(uN,vW.xz*2.1).r; diffuseColor=vec4(vec3(.75,.82,.84),(smoothstep(.6,.95,e)*smoothstep(1.,.95,e)*.5+smoothstep(.35,.0,e)*.5*smoothstep(.45,1.,vB.x))*smoothstep(.0,.9,vB.x)*smoothstep(.2,.6,n)*(1.-uNight*.65));' }), wake = (l, a, b) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-l, 0, -b, -l, 0, b, 0, 0, -a, 0, 0, a], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 0, 1, 1, 0, 1, 1], 2)); g.setIndex([0, 1, 2, 2, 1, 3]); g.computeVertexNormals(); return g; };
     const P = this.P = new Path(G.bus.map(p => [p[0], p[1], 0])), mk = (g, big) => { const q = new THREE.Group(); q.add(new THREE.Mesh(g, mat)); const w = new THREE.Mesh(big ? wake(2.4, .04, .34) : wake(.5, .015, .06), wm); w.position.y = .005; w.renderOrder = 2; q.add(w); scene.add(q); return q; };
     this.bus = Array.from({ length: 12 }, (_, i) => ({ q: mk(bus, 1), s: P.L * (i + .3) / 12 * 2 })); this.y = [[-57.5, 2.6, 1.9, .9], [-52.5, .6, 1.7, .7], [9.6, -24.6, 1.6, 1.0], [13.4, -30.2, 1.3, .8], [80, -16.4, 2, .8], [-42.8, -5.6, 1.3, .7], [60, -7.6, 2, .7]].map(([x, y, a, b], i) => ({ q: mk(i % 3 ? yacht : bus, i % 3 === 0), x, y, a, b, t: i * 1.7 })); this.o = {};

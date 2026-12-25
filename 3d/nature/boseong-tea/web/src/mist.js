@@ -1,18 +1,12 @@
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { U, HEAD } from './look.js';
-import { rng } from '../../../../shared/noise.js';
+import { volume, SCREEN, RAY } from '../../../../shared/volume.js';
 // 새벽 물안개. 화면의 5분의 2 크기로 빛줄기를 따라가며 안개의 짙기를 더하고, 장면의 깊이를 읽어 이랑과 나무 뒤로 스며들게 한다. (백록담의 clouds.js에서 가져와 고침)
-function volume(n = 48) {      // 이음매 없는 3차원 뭉게 무늬
-  const R = rng(91), d = new Uint8Array(n * n * n), F = new Float32Array(n * n * n); let lo = 9, hi = -9;
-  for (const [c, a] of [[3, .58], [6, .28], [12, .14]]) { const P = new Float32Array(c * c * c * 3).map(() => R()), s = n / c; for (let z = 0, i = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) { const X = Math.floor(x / s), Y = Math.floor(y / s), Z = Math.floor(z / s); let m = 9; for (let k = -1; k < 2; k++) for (let j = -1; j < 2; j++) for (let q = -1; q < 2; q++) { const e = (((Z + k + c) % c) * c + (Y + j + c) % c) * c + (X + q + c) % c, u = X + q + P[e * 3] - x / s, v = Y + j + P[e * 3 + 1] - y / s, w = Z + k + P[e * 3 + 2] - z / s, r = u * u + v * v + w * w; if (r < m) m = r; } F[i] += a * (1 - Math.min(1, Math.sqrt(m))); } }
-  for (const v of F) { lo = Math.min(lo, v); hi = Math.max(hi, v); } for (let i = 0; i < F.length; i++) d[i] = 255 * (F[i] - lo) / (hi - lo);
-  const t = new THREE.Data3DTexture(d, n, n, n); t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t;
-}
 export class Mist extends Pass {
   constructor(camera) {
     super(); this.camera = camera; this.enabled = false; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }); this.rt2 = this.rt.clone(); this.plain = this.rt.clone(); this.direct = false;
-    const u = this.u = { ...U, tDepth: { value: null }, uV: { value: volume() }, uPI: { value: new THREE.Matrix4() }, uCW: { value: new THREE.Matrix4() }, tC: { value: null }, tV: { value: null }, uR: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() } }, vs = 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,1.,1.); }', RAY = 'varying vec2 vU; uniform sampler2D tDepth; uniform mat4 uPI,uCW; float ray(vec2 uv, out vec3 rd){ float z=texture2D(tDepth,uv).r; vec4 p=uPI*vec4(uv*2.-1.,min(z,.9999999)*2.-1.,1.); p/=p.w; float L=length(p.xyz); rd=normalize(mat3(uCW)*p.xyz); return z>.9999999?2e5:L; }\n';
+    const u = this.u = { ...U, tDepth: { value: null }, uV: { value: volume(48, [3, 6, 12]) }, uPI: { value: new THREE.Matrix4() }, uCW: { value: new THREE.Matrix4() }, tC: { value: null }, tV: { value: null }, uR: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() } }, vs = SCREEN;
     this.march = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: vs, fragmentShader: `precision highp sampler3D; uniform sampler3D uV; uniform vec3 uCam;\n${RAY}${HEAD}
       float mist(vec3 p, bool fine){ vec2 w=p.xz+uT*vec2(1.5,.7); float b=texture2D(uN,w*.00115).r, b2=texture2D(uN,w*.0041+.3).g; float top=uMistTop+(b-.5)*44.+(b2-.5)*20.; float h=(top-p.y)/16.; if(h<-.35) return 0.; vec3 q=vec3(w.x,p.y*1.7-uT*.5,w.y); float n=texture(uV,q/150.).r*.62+(fine?texture(uV,q/47.+.37).r:.5)*.38; float far=smoothstep(5200.,1800.,length(p.xz)); return clamp(min(h,1.)*1.25+n*1.15-.86,0.,1.)*far; }
       void main(){ vec3 rd; float L=ray(vU,rd); vec3 ro=uCam; float jit=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))), ry=abs(rd.y)<1e-4?1e-4:rd.y; float hi=uMistTop+36., a=(hi-ro.y)/ry, b=(-250.-ro.y)/ry, t0=max(min(a,b),0.), t1=min(min(max(a,b),L),6000.); vec4 A=vec4(0.);

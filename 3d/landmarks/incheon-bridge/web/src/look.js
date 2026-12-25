@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { waterNormals } from '../../../../shared/noise.js';
 import { S } from './day.js';
 import { BED, bedTex } from './geo.js';
-import { baseUniforms, H21, makePatch } from '../../../../shared/shader.js';
+import { baseUniforms, H21, relief, thicken, makePatch } from '../../../../shared/shader.js';
 // 모든 재질이 함께 쓰는 값. 시각, 물때, 안개가 바뀌면 이것만 고친다.
 const v3 = (...a) => new THREE.Vector3(...a);
 export const U = { ...baseUniforms(S), uWN: { value: waterNormals }, uBeacon: { value: 0 }, uPx: { value: .001 }, uSunC: { value: v3() }, uTide: { value: 0 }, uFog: { value: 0 }, uClear: { value: 0 }, uBed: { value: bedTex }, uC1: { value: v3(.1, 1, .5) }, uC2: { value: v3(.8, .92, 1) } };
@@ -29,10 +29,6 @@ float zroad(float x){ float d=abs(x), m=min(d,500.); return 83.3-3.05e-5*m*m-.03
 float fan(vec3 w){ float d=abs(abs(w.x)-400.); return .80+.20*sin(d*.035-uT*.8+w.y*.02); }
 `;
 // thin: 부재 반지름. 멀리서 한 화소보다 가늘어지면 법선 쪽으로 부풀리고 그만큼 옅게(vThin) 해서 깜박임을 막는다. bump: 높이 hg의 기울기로 법선을 흔든다
-export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx,uTide,uT;', wrap: ({ thin = 0, px = .62, bump, ...o }) => ({ ...o, pre: 'vThin=1.;' + (thin ? `{ vec4 q=vec4(transformed,1.);
-    #ifdef USE_INSTANCING
-      q=instanceMatrix*q;
-    #endif
-    float e=max(0.,${px.toFixed(2)}*uPx*distance((modelMatrix*q).xyz,cameraPosition)-${thin.toFixed(3)}); transformed+=normal*e; vThin=${thin.toFixed(3)}/(${thin.toFixed(3)}+e); }` : ''),
-  bump: bump ? `{ float hg=0.; ${bump} vec3 dpx=dFdx(-vViewPosition), dpy=dFdy(-vViewPosition); vec2 dh=clamp(vec2(dFdx(hg),dFdy(hg)),-1.5,1.5); vec3 r1=cross(dpy,normal), r2=cross(normal,dpx); float dt=dot(dpx,r1); vec3 gr=sign(dt)*(dh.x*r1+dh.y*r2); normal=normalize(abs(dt)*normal-gr+1e-9*normal); }` : '' }) });
+export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx,uTide,uT;', wrap: ({ thin = 0, px = .62, bump, ...o }) => ({ ...o, pre: thicken(thin, px),
+  bump: relief(bump, undefined, false) }) });
 export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);

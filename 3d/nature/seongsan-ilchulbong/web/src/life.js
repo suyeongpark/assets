@@ -1,22 +1,16 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, HEAD, std } from './look.js';
-import { A, D, rows, height } from './land.js';
+import { D, rows } from './land.js';
 import { rng } from '../../../../shared/noise.js';
-import { S } from './day.js';
+import { glow as points } from '../../../../shared/glow.js';
 // 사람, 배, 등대, 빛점. 자리와 움직임은 분위기를 위해 만든 것이다
 const R = rng(21), box = (w, h, d, x, y, z, c, ry = 0) => { const g = new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y, z), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
 const tint = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; }, limb = (r1, r0, h, x, y, c, sz = 1) => tint(new THREE.CylinderGeometry(r1, r0, h, 7).scale(1, 1, sz).translate(x, y, 0), c), ball = (r, y, c) => tint(new THREE.SphereGeometry(r, 7, 5).translate(0, y, 0), c);
 const hull = (L, W, H, c) => { const g = new THREE.BoxGeometry(L, H, W, 8, 2, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getX(i) / L + .5, y = p.getY(i) / H + .5, k = t > .55 ? 1 - Math.pow((t - .55) / .45, 2) * .96 : 1; p.setZ(i, p.getZ(i) * k * (.72 + .28 * y)); p.setY(i, p.getY(i) + (t > .5 ? Math.pow((t - .5) * 2, 2) * H * .5 * y : 0)); p.setX(i, p.getX(i) - (1 - y) * (t > .7 ? (t - .7) * L * .45 : 0)); } g.translate(0, H * .28, 0); const n = p.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
 const W = [.62, .63, .62], B = [.03, .08, .20], D0 = [.03, .035, .04], O = [.55, .13, .03], paint = () => std({ vertexColors: true, roughness: .55 }, { emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.80,.56)*uLamp*.42;' });
-export function glow(n) {
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aC', new THREE.BufferAttribute(new Float32Array(n * 4), 4)); g.setAttribute('aR', new THREE.BufferAttribute(new Float32Array(n), 1));
-  // aC.w: 0 보통, 1 오징어 배, 2 이상은 깜박이는 등대(주기 6초)
-  const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `attribute vec4 aC; attribute float aR; varying vec3 vC; ${HEAD}
-    void main(){ vec4 v=viewMatrix*modelMatrix*vec4(position,1.); float d=length(v.xyz), s=aR/(uPx*d), p=max(s,2.4); float k=aC.w>1.5?pow(max(0.,sin(uT*1.047+aC.w)),18.)*1.6+.05:aC.w>.5?uSquid:1.; vC=aC.rgb*k*min(1.,s*s/(p*p)+.26*smoothstep(0.,2.4,s))*uLamp*exp(-pow(d/19000.,1.3)); gl_Position=projectionMatrix*v; gl_PointSize=min(p*2.,110.); }`,
-    fragmentShader: 'varying vec3 vC; void main(){ float r=length(gl_PointCoord-.5)*2.; float a=max(0.,1.-r); gl_FragColor=vec4(vC*(a*a*a*.9+smoothstep(.34,.10,r)*1.6),1.); }' });
-  const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 5; return p;
-}
+// aC.w: 0 보통, 1 오징어 배, 2 이상은 깜박이는 등대(주기 6초)
+const glow = n => points(n, { uniforms: U, head: HEAD, min: '2.4', max: '110.', dim: '.26', fade: ['19000.', '1.3'], light: 'vec3 c=aC.rgb*uLamp*(aC.w>1.5?pow(max(0.,sin(uT*1.047+aC.w)),18.)*1.6+.05:aC.w>.5?uSquid:1.);' });
 export class Life {
   constructor(scene) {
     this.scene = scene; this.o = new THREE.Object3D();

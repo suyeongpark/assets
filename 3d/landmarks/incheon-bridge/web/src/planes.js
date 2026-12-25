@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, LAND } from './geo.js';
 import { std } from './look.js';
-import { paint, box } from './traffic.js';
 import { glow, setGlow } from './glow.js';
+import { glowChanged } from '../../../../shared/glow.js';
+import { paint, box, PAINTED } from '../../../../shared/cars.js';
 // 비행기: 인천공항에 남동쪽 바다에서 내리고, 남동쪽으로 떠서 다리 위로 돈다. 활주로 자리와 방향은 지도 자료, 뜬 뒤의 길은 추정. 앞은 +x, 길이 64m 쌍발 여객기
 function plane(c, gear) {
   const W = [.86, .87, .86], g = [], ring = (x, r, z = 0) => [x, r, z], body = [ring(32, .15, -.9), ring(31, 1.0, -.7), ring(29, 1.95, -.35), ring(26, 2.6, -.08), ring(22.5, 2.82), ring(-12, 2.82), ring(-20, 2.3, .45), ring(-27, 1.25, 1.35), ring(-31.5, .35, 2.0)], n = 22;
@@ -18,7 +19,7 @@ function plane(c, gear) {
 const V = (x, y, z) => new THREE.Vector3(x, z, -y), G0 = LAND + 6.4;       // 바퀴가 활주로에 닿는 높이
 export class Planes {
   constructor(scene) {
-    const mat = std({ roughness: .35, metalness: .1 }, { vpars: 'attribute vec4 aP; varying vec4 vP;', vert: 'vP=aP;', pars: 'varying vec4 vP;', albedo: 'diffuseColor.rgb=vP.rgb;', emit: 'if(vP.w>2.5) totalEmissiveRadiance+=vec3(1.,.9,.7)*uLamp*1.1*step(.4,fract(vW.x*.9)); else totalEmissiveRadiance+=diffuseColor.rgb*uLamp*.10;' }), [r1, r2, r3] = D.runway;
+    const mat = std({ roughness: .35, metalness: .1 }, { ...PAINTED, albedo: 'diffuseColor.rgb=vP.rgb;', emit: 'if(vP.w>2.5) totalEmissiveRadiance+=vec3(1.,.9,.7)*uLamp*1.1*step(.4,fract(vW.x*.9)); else totalEmissiveRadiance+=diffuseColor.rgb*uLamp*.10;' }), [r1, r2, r3] = D.runway;
     // 내리는 길: 3도로 곧게. u는 활주로 남동쪽 끝에서 바다 쪽으로 잰 거리
     const land = r => { const [x0, y0, x1, y1] = r, l = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / l, uy = (y1 - y0) / l; return { L: 17500, v: 76, f: (s, o) => { const u = 15200 - s, z = u > -350 ? (u + 350) * Math.tan(3 * Math.PI / 180) : 0, fl = Math.max(0, Math.min(1, (z - 2) / 40)); o.p.set(x1 + ux * u, G0 + z, -(y1 + uy * u)); o.d.set(-ux, -Math.tan(3 * Math.PI / 180) * fl, uy).normalize(); o.pitch = .045 + .035 * (1 - fl) * (u > -900 ? 1 : 0); o.bank = 0; } }; };
     // 뜨는 길: 활주로를 달려 떠오른 뒤 왼쪽으로 돌며 다리 위를 지난다
@@ -34,6 +35,6 @@ export class Planes {
     const { e, r, b } = this; this.list.forEach((q, i) => {
       q.t = (q.t + dt * q.P.v / q.P.L) % 1; q.P.f(q.t * q.P.L, q.o); const { p, d, pitch, bank } = q.o; r.crossVectors(d, this.up).normalize(); e.crossVectors(r, d); b.makeBasis(d, e, r); q.m.quaternion.setFromRotationMatrix(b); q.m.rotateZ(pitch); q.m.rotateX(bank); q.m.position.copy(p); q.m.updateMatrixWorld();
       const L = (k, x, y, z, c, R, day) => { e.set(x, y, z).applyMatrix4(q.m.matrixWorld); setGlow(this.g, i * 5 + k, e.x, e.y, e.z, ...c, day, R); }, s = Math.sin(time * 5.2 + i * 2) > .93 ? 3 : 0; L(0, 4, -1.6, 0, q.P === this.off ? [1, 1, .9] : [3.4, 3.2, 2.7], q.P === this.off ? .8 : 2.6, .55); L(1, -12, 3.9, 31.2, [.05, 1.6, .4], .8, 0); L(2, -12, 3.9, -31.2, [1.6, .06, .04], .8, 0); L(3, -33, 2, 0, [s, s, s], 1.5, .4); L(4, 0, 3, 0, [s * .8 + .05, .03, .02], 1.1, .2);
-    }); for (const k in this.g.geometry.attributes) this.g.geometry.attributes[k].needsUpdate = true;
+    }); glowChanged(this.g);
   }
 }

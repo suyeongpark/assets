@@ -5,7 +5,7 @@ import { S, setHour, phase } from './day.js';
 import glb from '../../namsan_tower.glb?inline';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, loadGlb } from '../../../../shared/stage.js';
 import { q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, ready } from '../../../../shared/ui.js';
-import { baseUniforms, follow, H21, haze, makePatch, skyMaterial, skyMesh } from '../../../../shared/shader.js';
+import { baseUniforms, follow, H21, haze, makePatch, skyMaterial, skyMesh, FACES } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
 const PI2 = Math.PI * 2;
@@ -56,7 +56,7 @@ const riverZ = x => 3300 - 420 * Math.sin(x * .00055 + .8), R = rng(8), o = new 
     list.push([x, y, z, w, h, 10 + R() * 15, Math.round(noise(x * .0012, z * .0012 + 50) * 5) * .32, R()]);
   }
   const g = new THREE.BoxGeometry(1, 1, 1), at = new Float32Array(list.length * 4), m = new THREE.InstancedMesh(g, std({ roughness: .7 }, {
-    vpars: 'attribute vec4 aS; varying vec3 vB; varying float vR;', vert: 'vB=vec3(abs(normal.x)>.5?(position.z+.5)*aS.z:(position.x+.5)*aS.x,(position.y+.5)*aS.y,abs(normal.y)); vR=aS.w;', pars: 'varying vec3 vB; varying float vR;',
+    ...FACES,
     albedo: `vec2 gu=vB.xy/vec2(3.6,3.4), gf=fract(gu); float wall=1.-step(.5,vB.z), cd=distance(vW,cameraPosition), fd=smoothstep(1300.,3200.,cd); float win=step(.2,gf.x)*step(gf.x,.86)*step(.26,gf.y)*step(gf.y,.82)*wall;
       diffuseColor.rgb=mix(mix(vec3(.20,.19,.18),vec3(.58,.56,.52),fract(vR*13.7)),vec3(.05,.065,.08),mix(win*.75,wall*.26,fd));`,
     emit: `float amt=uCity*(.10+.45*pow(fract(vR*7.3),1.6)); float on=step(h21(floor(gu)+floor(vR*977.)),amt); totalEmissiveRadiance+=mix(vec3(1.,.60,.28),vec3(.78,.88,1.),step(.62,fract(vR*31.7)))*mix(win*on*1.7,wall*amt*.30*(.3+1.4*h21(floor(gu/3.)+vR*91.)),fd); totalEmissiveRadiance+=vec3(1.,.5,.2)*uCity*.22*exp(-max(vB.y,0.)*.16)*wall;` }), list.length);

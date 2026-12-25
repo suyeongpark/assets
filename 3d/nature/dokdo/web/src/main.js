@@ -1,14 +1,13 @@
 import * as THREE from 'three';
 import { S, DAY, setHour, phase, elevation } from './day.js';
-import { U, waveAt } from './look.js';
+import { U } from './look.js';
 import { sky, envMat, dome, starPx, turn } from './sky.js';
 import { Sea } from './sea.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { D } from './data.js';
 import { buildIsland } from './island.js';
 import { Life } from './life.js';
 import { Under } from './under.js';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, cleanPass } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -22,7 +21,7 @@ const REEF = [58, -34], isl = await buildIsland(scene), life = new Life(scene, i
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .92);
 // 셰이더의 나눗셈이 어쩌다 만든 '숫자가 아닌 값' 하나가 번짐 효과를 타고 화면 전체를 검게 만들지 않도록 지운다
-comp.insertPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vU; void main(){ vec4 c=texture2D(tDiffuse,vU); uvec3 b=floatBitsToUint(c.rgb)&0x7f800000u; if(b.x==0x7f800000u||b.y==0x7f800000u||b.z==0x7f800000u) c=vec4(0.,0.,0.,1.); gl_FragColor=vec4(clamp(c.rgb,0.,60.),1.); }' }), 1);
+comp.insertPass(cleanPass(), 1);
 { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => f(w / 2, h / 2); }       // 번짐은 흐린 빛이라 절반 크기로 셈한다
 comp.renderTarget1.samples = 0;       // 장면은 renderTarget2에 그린다. 뒤의 효과만 쓰는 쪽은 여러 점을 재지 않아도 된다
 const ctl = orbit(camera, renderer, { minDistance: 14, maxDistance: 2600, rotateSpeed: .5 }); let tall = false, H = 800, ratio = 1;

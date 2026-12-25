@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise, fbm, smooth } from '../../../../shared/noise.js';
 import { G, WEST, EAST, onLand, coastD, lineD, hill, roadD } from './geo.js';
 import { std } from './look.js';
+import { FACES } from '../../../../shared/shader.js';
 const o = new THREE.Object3D(), R = rng(21);
 const strip = (rows, uvY) => { const n = rows[0].length, p = [], u = [], x = []; rows.forEach((r, k) => r.forEach((q, i) => { p.push(...q); u.push(i, uvY[k]); })); for (let k = 0; k < rows.length - 1; k++) for (let i = 0; i < n - 1; i++) { const a = k * n + i; x.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(x); g.computeVertexNormals(); return g; };
 const resample = (L, n) => { const D = [0]; for (let i = 1; i < L.length; i++) D.push(D[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])); return Array.from({ length: n }, (_, k) => { const d = D.at(-1) * k / (n - 1); let i = 1; while (i < D.length - 1 && D[i] < d) i++; const t = (d - D[i - 1]) / (D[i] - D[i - 1]); return [L[i - 1][0] + (L[i][0] - L[i - 1][0]) * t, L[i - 1][1] + (L[i][1] - L[i - 1][1]) * t]; }); };
@@ -57,7 +58,7 @@ export function buildCity(scene) {
     const d = noise(x * .0019 + 31, y * .0019 + 4); let h = 9 - Math.log(R() * R() + 1e-5) * 6 * (.4 + 1.9 * d * d) + (R() < .07 && d > .42 ? 40 + R() * 70 : 0); const w = 12 + R() * 18 + (h > 70 ? 10 : 0); add(x, y, w, 10 + R() * 13, h, Math.round(noise(x * .0014, y * .0014 + 50) * 5) * .32, R(), Math.max(2, hh - 18));
   }
   const g = new THREE.BoxGeometry(1, 1, 1), at = new Float32Array(L.length * 4), m = new THREE.InstancedMesh(g, std({ roughness: .62, envMapIntensity: 1.45 }, {
-    vpars: 'attribute vec4 aS; varying vec3 vB; varying float vR;', vert: 'vB=vec3(abs(normal.x)>.5?(position.z+.5)*aS.z:(position.x+.5)*aS.x,(position.y+.5)*aS.y,abs(normal.y)); vR=aS.w;', pars: 'varying vec3 vB; varying float vR;',
+    ...FACES,
     albedo: `vec2 cz=vR>=2.&&vR<3.?vec2(2.2,3.6):vec2(3.6,3.1); vec2 gu=vB.xy/cz, gf=fract(gu); float kd=floor(vR), q=fract(vR), wall=1.-step(.5,vB.z), cd=distance(vW,cameraPosition), fw=max(fwidth(gu.x),fwidth(gu.y)), fd=smoothstep(.45,1.1,fw); float win=step(.18,gf.x)*step(gf.x,.86)*step(.26,gf.y)*step(gf.y,.82)*wall;
       vec3 cw=mix(vec3(.26,.25,.24),vec3(.56,.54,.50),fract(q*13.7)); if(kd==2.) cw=vec3(.10,.17,.24); if(kd==1.) cw=vec3(.36,.40,.44); float glass=kd==2.?.9:.75; diffuseColor.rgb=mix(cw,kd==2.?vec3(.035,.075,.12):vec3(.05,.065,.08),mix(win*glass,wall*(kd==2.?.6:.26),fd));`,
     emit: `float amt=uCity*(kd==2.?.24:.10+.42*pow(fract(q*7.3),1.6)); float on=step(h21(floor(gu)+floor(q*977.)),amt); totalEmissiveRadiance+=mix(vec3(1.,.62,.30),vec3(.80,.88,1.),step(.62,fract(q*31.7)))*mix(win*on*1.5,wall*amt*.34*(.3+1.4*h21(floor(gu/3.)+q*91.)),fd); totalEmissiveRadiance+=vec3(1.,.5,.2)*uCity*.16*exp(-max(vB.y,0.)*.16)*wall;

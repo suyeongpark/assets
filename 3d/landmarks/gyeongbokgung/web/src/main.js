@@ -6,7 +6,7 @@ import { S, setHour, phase } from './day.js';
 import glb from '../../gyeongbokgung.glb?inline';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, loadGlb } from '../../../../shared/stage.js';
 import { q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, ready } from '../../../../shared/ui.js';
-import { baseUniforms, follow, H21, haze, makePatch, skyMaterial, skyMesh } from '../../../../shared/shader.js';
+import { baseUniforms, follow, H21, haze, makePatch, skyMaterial, skyMesh, FACES } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
 // x 동쪽, -z 북쪽. 광화문 중심이 원점이고 궁궐 바닥이 0m.
@@ -80,7 +80,7 @@ const parts = [], R = rng(8), o = new THREE.Object3D(), far1 = m => { m.layers.s
     put(x, z, w, h, 8 + R() * 13, Math.round(noise(x * .0012, z * .0012 + 50) * 5) * .32);
   }
   const g = new THREE.BoxGeometry(1, 1, 1), at = new Float32Array(list.length * 4), m = new THREE.InstancedMesh(g, std({ roughness: .7 }, {
-    vpars: 'attribute vec4 aS; varying vec3 vB; varying float vR;', vert: 'vB=vec3(abs(normal.x)>.5?(position.z+.5)*aS.z:(position.x+.5)*aS.x,(position.y+.5)*aS.y,abs(normal.y)); vR=aS.w;', pars: 'varying vec3 vB; varying float vR;',
+    ...FACES,
     albedo: `vec2 gu=vB.xy/vec2(3.6,3.4), gf=fract(gu); float wall=1.-step(.5,vB.z), cd=distance(vW,cameraPosition), fd=smoothstep(900.,2600.,cd); float win=step(.2,gf.x)*step(gf.x,.86)*step(.26,gf.y)*step(gf.y,.82)*wall;
       diffuseColor.rgb=mix(mix(vec3(.17,.16,.15),vec3(.46,.44,.40),fract(vR*13.7)),vec3(.05,.065,.08),mix(win*.75,wall*.26,fd));`,
     emit: `float amt=uCity*(.08+.38*pow(fract(vR*7.3),1.6)); float on=step(h21(floor(gu)+floor(vR*977.)),amt); totalEmissiveRadiance+=mix(vec3(1.,.60,.28),vec3(.78,.88,1.),step(.62,fract(vR*31.7)))*mix(win*on*1.1,wall*amt*.26*(.3+1.4*h21(floor(gu/3.)+vR*91.)),fd); totalEmissiveRadiance+=vec3(1.,.5,.2)*uCity*.12*exp(-max(vB.y,0.)*.16)*wall;` }), list.length);

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { waterNormals } from '../../../../shared/noise.js';
 import { S } from './day.js';
 import { $, q } from '../../../../shared/ui.js';
-import { baseUniforms, H21, makePatch } from '../../../../shared/shader.js';
+import { baseUniforms, H21, thicken, makePatch } from '../../../../shared/shader.js';
 // 모든 재질이 함께 쓰는 값. 시각이 바뀌면 이것만 고친다. 길이 단위는 100m
 const v3 = () => new THREE.Vector3();
 export const U = { ...baseUniforms(S), uWN: { value: waterNormals }, uSunC: { value: v3() }, uBeacon: { value: 0 }, uPx: { value: .001 }, uHz: { value: 300 }, uBr: { value: 1 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) } };
@@ -20,9 +20,5 @@ float dashI(float x,float d){ return floor(x)*d+min(fract(x),d); }
 float dashA(float s,float p,float d,float f){ f/=p; s/=p; return clamp((dashI(s+f*.5,d)-dashI(s-f*.5,d))/f,0.,1.); }
 `;
 // thin: 부재 반지름. 멀리서 한 화소보다 가늘어지면 법선 쪽으로 부풀려 깜박임을 막는다. fade: 부풀린 만큼 옅게 한다
-export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx;', wrap: ({ thin = 0, px = .5, fade = 0, albedo = '', ...o }) => ({ ...o, albedo: albedo + (fade ? 'diffuseColor.a*=clamp(vThin*1.15,0.,1.);' : ''), pre: 'vThin=1.;' + (thin ? `{ vec4 q=vec4(transformed,1.);
-    #ifdef USE_INSTANCING
-      q=instanceMatrix*q;
-    #endif
-    float e=max(0.,min(${px.toFixed(2)}*uPx*distance((modelMatrix*q).xyz,cameraPosition),${(thin * 9).toFixed(4)})-${thin.toFixed(4)}); transformed+=normal*e; vThin=${thin.toFixed(4)}/(${thin.toFixed(4)}+e); }` : '') }) });
+export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx;', wrap: ({ thin = 0, px = .5, fade = 0, albedo = '', ...o }) => ({ ...o, albedo: albedo + (fade ? 'diffuseColor.a*=clamp(vThin*1.15,0.,1.);' : ''), pre: thicken(thin, px, thin * 9) }) });
 export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);

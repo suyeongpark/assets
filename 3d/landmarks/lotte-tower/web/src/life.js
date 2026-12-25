@@ -3,10 +3,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../../../../shared/noise.js';
 import { G, W, YW, pts, walk, inPoly } from './geo.js';
 import { std } from './look.js';
-import { glow, setGlow } from './glow.js';
+import { PAINTED } from '../../../../shared/cars.js';
 // 호숫가의 삶: 산책하는 사람, 달 모양 배와 오리배, 분수, 오르내리는 놀이기구
 const o = new THREE.Object3D(), tint = (g, c, k = 0) => { const n = g.attributes.position.count, a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set([...c, k], i * 4); g.setAttribute('aP', new THREE.BufferAttribute(a, 4)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
-const PAINT = { vpars: 'attribute vec4 aP; varying vec4 vP;', vert: 'vP=aP;', pars: 'varying vec4 vP;', albedo: 'diffuseColor.rgb=mix(vP.rgb,diffuseColor.rgb,step(.5,vP.w)*step(vP.w,1.5));', emit: 'totalEmissiveRadiance+=vP.w>1.5?vP.rgb*uLamp*1.7:diffuseColor.rgb*vec3(1.,.75,.48)*uLamp*.22;' };
+const PAINT = { ...PAINTED, albedo: 'diffuseColor.rgb=mix(vP.rgb,diffuseColor.rgb,step(.5,vP.w)*step(vP.w,1.5));', emit: 'totalEmissiveRadiance+=vP.w>1.5?vP.rgb*uLamp*1.7:diffuseColor.rgb*vec3(1.,.75,.48)*uLamp*.22;' };
 export class Life {
   constructor(scene, lamps) {
     const r = rng(9); this.r = r;

@@ -3,17 +3,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, HEADW, std } from './look.js';
 import { D, height } from './land.js';
 import { rng } from '../../../../shared/noise.js';
+import { glow as points } from '../../../../shared/glow.js';
 // 사람, 배, 갈매기, 빛점 (성산일출봉의 life.js를 고친 것). 자리와 움직임은 분위기를 위해 만든 것이다
 const R = rng(21), tint = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; }, box = (w, h, d, x, y, z, c, ry = 0) => tint(new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y, z), c), limb = (r1, r0, h, x, y, c, sz = 1, z = 0) => tint(new THREE.CylinderGeometry(r1, r0, h, 7).scale(1, 1, sz).translate(x, y, z), c), ball = (r, y, c, z = 0) => tint(new THREE.SphereGeometry(r, 8, 6).translate(0, y, z), c);
 const hull = (L, W, H, c) => { const g = new THREE.BoxGeometry(L, H, W, 8, 2, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getX(i) / L + .5, y = p.getY(i) / H + .5, k = t > .55 ? 1 - Math.pow((t - .55) / .45, 2) * .96 : 1; p.setZ(i, p.getZ(i) * k * (.72 + .28 * y)); p.setY(i, p.getY(i) + (t > .5 ? Math.pow((t - .5) * 2, 2) * H * .5 * y : 0)); p.setX(i, p.getX(i) - (1 - y) * (t > .7 ? (t - .7) * L * .45 : 0)); } g.computeVertexNormals(); return tint(g.translate(0, H * .28, 0), c); };
 const W = [.62, .63, .62], B = [.03, .08, .20], D0 = [.03, .035, .04], O = [.60, .10, .03], Y = [.75, .52, .05];
-function glow(n) {
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aC', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aR', new THREE.BufferAttribute(new Float32Array(n), 1));
-  const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `attribute vec3 aC; attribute float aR; varying vec3 vC; ${HEADW}
-    void main(){ vec4 v=viewMatrix*vec4(position,1.); float d=length(v.xyz), s=aR/(uPx*d), p=max(s,2.4); vC=aC*min(1.,s*s/(p*p)+.26*smoothstep(0.,2.4,s))*uLamp*exp(-pow(d/19000.,1.3)); gl_Position=projectionMatrix*v; gl_PointSize=min(p*2.,110.); }`,
-    fragmentShader: 'varying vec3 vC; void main(){ float r=length(gl_PointCoord-.5)*2.; float a=max(0.,1.-r); gl_FragColor=vec4(vC*(a*a*a*.9+smoothstep(.34,.10,r)*1.6),1.); }' });
-  const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 5; return p;
-}
+const glow = n => points(n, { uniforms: U, head: HEADW, wide: false, min: '2.4', max: '110.', dim: '.26', fade: ['19000.', '1.3'] });
 export class Life {
   constructor(scene, sea) {
     this.sea = sea; this.o = new THREE.Object3D(); const paint = std({ vertexColors: true, roughness: .55 }, { emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.80,.56)*uLamp*.30;' });

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { U, HEAD } from './look.js';
-import { D } from './data.js';
+import { Mirror, SURFACE } from '../../../../shared/mirror.js';
 // 호수: 장면을 수면에 뒤집어 그린 뒤 잔물결만큼 번지게 읽는다. 바닥 높이를 알고 있어 물 높이를 바꾸면 물가가 저절로 옮겨 간다. (성산일출봉의 sea.js를 고쳐 씀)
-export class Lake {
+export class Lake extends Mirror {
   constructor(scene, hidden) {
-    this.n = 0; this.scene = scene; this.hidden = hidden; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.cam = new THREE.PerspectiveCamera(); this.mat = new THREE.Matrix4(); this.box = new THREE.Box3(new THREE.Vector3(-125, 1836, -145), new THREE.Vector3(105, 1843, 125)); this.fr = new THREE.Frustum();
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(230, 270).rotateX(-Math.PI / 2).translate(-10, 0, -10), new THREE.ShaderMaterial({ uniforms: { ...U, uM: { value: this.rt.texture }, uTM: { value: this.mat } }, polygonOffset: true, polygonOffsetFactor: -1, vertexShader: 'uniform mat4 uTM; varying vec4 vS; varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vS=uTM*w; gl_Position=projectionMatrix*viewMatrix*w; }',
+    super(scene, hidden); this.n = 0; this.box = new THREE.Box3(new THREE.Vector3(-125, 1836, -145), new THREE.Vector3(105, 1843, 125)); this.fr = new THREE.Frustum();
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(230, 270).rotateX(-Math.PI / 2).translate(-10, 0, -10), new THREE.ShaderMaterial({ uniforms: { ...U, ...this.uniforms }, polygonOffset: true, polygonOffsetFactor: -1, vertexShader: SURFACE,
       fragmentShader: `varying vec4 vS; varying vec3 vW; uniform sampler2D uM;\n${HEAD}
       void main(){ vec2 b=vec2((vW.x+130.)/240.,(-vW.z+130.)/280.); if(b.x<0.||b.x>1.||b.y<0.||b.y>1.) discard; float bed=1835.+texture2D(uBed,b).r*12.75+(texture2D(uN,vW.xz*.09).r-.5)*.16, dep=uLevel-bed; if(dep<0.||bed>1843.) discard;
         vec3 V=cameraPosition-vW; float d=length(V); V/=d; float gust=texture2D(uN,vW.xz*.0065+uT*.006).r; vec2 s=(texture2D(uWN,vW.xz*.031+uT*vec2(.008,.005)).xy-.5)*.55+(texture2D(uWN,vW.zx*.11-uT*vec2(.017,.012)).yx-.5)*.42*exp(-d*.006)+(texture2D(uWN,vW.xz*.43+uT*vec2(.05,.03)).xy-.5)*.25*exp(-d*.03); s*=(.10+.9*smoothstep(.35,.65,gust))*smoothstep(0.,.5,dep)*(1.-uSnow);
@@ -17,13 +17,9 @@ export class Lake {
         if(uSnow>.01){ float q=texture2D(uN,vW.xz*vec2(.013,.021)).r*.6+texture2D(uN,vW.xz*.071).g*.4, k=smoothstep(.36,.47,q); vec3 ice=mix(vec3(.16,.21,.25)*li*1.6+R*.25,vec3(.80,.85,.92)*(uZen*1.1+uHor*.75+uSunC*.30*dl+vec3(.012,.016,.028)*uNight),k); float cr=smoothstep(.485,.5,texture2D(uN,vW.xz*.017+.3).b)*smoothstep(.515,.5,texture2D(uN,vW.xz*.017+.3).b); ice=mix(ice,vec3(.7)*li,cr*(1.-k)*.6); col=mix(col,ice,uSnow); }
         gl_FragColor=vec4(hazed(clamp(col,0.,8.),vW),1.); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; scene.add(this.mesh);
   }
-  size(w, h) { this.rt.setSize(Math.max(4, w >> 1), Math.max(4, h >> 1)); }
   render(renderer, cam) {
     const y0 = U.uLevel.value, p = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld); this.mesh.position.y = y0; this.mesh.updateMatrixWorld(); const seen = this.fr.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).intersectsBox(this.box) && p.length() < 9000 && p.y > y0; this.mesh.visible = seen; if (!seen || U.uSnow.value > .98 && p.distanceTo(this.mesh.position) > 2500) return;
     if (++this.n % (p.distanceTo(this.mesh.position) > 320 ? 4 : 2) && this.n > 4) return;      // 비친 모습은 몇 장에 한 번만 새로 그린다. 읽는 자리도 그때 것을 쓰므로 어긋나 보이지 않는다
-    const v = this.cam, rot = new THREE.Matrix4().extractRotation(cam.matrixWorld), look = new THREE.Vector3(0, 0, -1).applyMatrix4(rot), up = new THREE.Vector3(0, 1, 0).applyMatrix4(rot), py = 2 * y0 - p.y; v.position.set(p.x, py, p.z); v.up.set(up.x, -up.y, up.z); v.lookAt(p.x + look.x, py - look.y, p.z + look.z); v.near = cam.near; v.far = cam.far; v.updateMatrixWorld(); v.projectionMatrix.copy(cam.projectionMatrix);
-    this.mat.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
-    const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y0 + .1).applyMatrix4(v.matrixWorldInverse), c = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = v.projectionMatrix.elements, Q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); c.multiplyScalar(2 / c.dot(Q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w; v.projectionMatrixInverse.copy(v.projectionMatrix).invert();
-    const vis = this.hidden.map(o => o.visible); this.hidden.forEach(o => o.visible = false); this.mesh.visible = false; const old = renderer.getRenderTarget(); renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(this.scene, v); renderer.setRenderTarget(old); renderer.shadowMap.needsUpdate = false; this.hidden.forEach((o, i) => o.visible = vis[i]); this.mesh.visible = true;
+    this.aim(cam, y0, -.1); this.draw(renderer);
   }
 }

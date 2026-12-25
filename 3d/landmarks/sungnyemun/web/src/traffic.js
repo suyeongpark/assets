@@ -3,39 +3,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../../../../shared/noise.js';
 import { U, std, patch } from './look.js';
 import { GY, roads, lenOf } from './ground.js';
+import { fineCar, carShadow, carBeam, shadowPlate, PAINTED, uSunK } from '../../../../shared/cars.js';
 // 차. 모형과 그림자는 한강 페이지(3d/nature/hangang/web/src/traffic.js)의 것을 가져와 단위를 1m로 고쳤다.
 // 지도의 길을 이은 노선을 따라 오른쪽으로 다니고, 앞차와 신호를 보고 서고 간다
 const FINE = 60, SH = 170;      // 바퀴까지 그리는 거리, 그림자를 그리는 거리
-const paint = (g, c, k) => { const n = g.attributes.position.count, a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set([...c, k], i * 4); g.setAttribute('aP', new THREE.BufferAttribute(a, 4)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
-const slab = (pts, w0, w1, y1 = 1) => { const s = new THREE.Shape(pts.map(p => new THREE.Vector2(...p))), g = new THREE.ExtrudeGeometry(s, { depth: 2, bevelEnabled: false }).translate(0, 0, -1), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) * (p.getY(i) > y1 ? w1 : w0)); g.computeVertexNormals(); return g; };
-const box = (x0, x1, y0, y1, z0, z1) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-// 0 승용차, 1 승합차, 2 버스, 3 화물차. k: 0 차체(색), 1 유리, 2 타이어·검정, 3 전조등, 4 후미등. 단위는 m, 앞은 +x
-function car(type, fine) {
-  const g = [], GL = [.03, .04, .05], BK = [.02, .02, .022], W = (xs, r, w) => xs.forEach(x => [-1, 1].forEach(s => { g.push(paint(fine ? new THREE.CylinderGeometry(r, r, .24, 14).rotateX(Math.PI / 2).translate(x, r, s * w) : box(x - r * .8, x + r * .8, 0, r * 1.5, s * w - .12, s * w + .12), BK, 2)); if (fine) g.push(paint(new THREE.CylinderGeometry(r * .55, r * .55, .26, 8).rotateX(Math.PI / 2).translate(x, r, s * w), [.40, .41, .42], 2)); })), lights = (f, b, y, w) => [-1, 1].forEach(s => { g.push(paint(box(f - .06, f + .03, y - .09, y + .09, s * w - .2, s * w + .2), [1, 1, 1], 3)); g.push(paint(box(b - .03, b + .06, y, y + .16, s * w - .2, s * w + .2), [.7, .03, .03], 4)); });
-  if (type < 2) {
-    const u = type ? .28 : 0, l = type ? 2.3 : 2.35; g.push(paint(slab([[-l, .32], [l, .32], [l + .05, .62 + u * .5], [l - .15, .80 + u], [1.0, .98 + u], [-1.7, 1.0 + u], [-l + .05, .95 + u], [-l - .03, .62]], .91, .91), [1, 1, 1], 0));
-    g.push(paint(slab(type ? [[1.0, 1.26], [.25, 1.72], [-1.75, 1.74], [-2.15, 1.27]] : [[1.0, .97], [.2, 1.43], [-1.0, 1.44], [-1.85, .99]], .84, type ? .74 : .68, type ? 1.4 : 1.1), GL, 1)); g.push(paint(type ? box(-1.7, .2, 1.72, 1.78, -.72, .72) : box(-.98, .18, 1.42, 1.47, -.66, .66), [1, 1, 1], 0));
-    if (fine) { for (const s of [-1, 1]) { g.push(paint(box(.62, .80, .98 + u, 1.12 + u, s * .98 - .09, s * .98 + .09), [1, 1, 1], 0)); g.push(paint(slab(type ? [[-.62, 1.26], [-.50, 1.26], [-.50, 1.74], [-.62, 1.74]] : [[-.42, .98], [-.30, .98], [-.36, 1.44], [-.48, 1.44]], .85, type ? .75 : .69, type ? 1.4 : 1.1), [1, 1, 1], 0)); } g.push(paint(box(l - .02, l + .06, .34, .52, -.55, .55), BK, 2)); g.push(paint(box(-l - .05, -l + .02, .55, .68, -.26, .26), [.8, .8, .76], 2)); }
-    W([-1.42, 1.42], type ? .36 : .32, .82); lights(l + .02, -l, .70 + u * .6, .66);
-  } else if (type === 2) { g.push(paint(box(-5.4, 5.4, .45, 3.1, -1.24, 1.24), [1, 1, 1], 0)); g.push(paint(box(-5.0, 5.2, 1.5, 2.6, -1.255, 1.255), GL, 1)); g.push(paint(box(5.35, 5.43, 1.1, 2.8, -1.15, 1.15), GL, 1)); g.push(paint(box(-5.43, -5.35, 1.7, 2.6, -1.0, 1.0), GL, 1)); g.push(paint(box(-3.6, -1.2, 3.1, 3.34, -.9, .9), [.8, .8, .8], 0)); if (fine) { for (let x = -3.4; x < 5; x += 1.7) g.push(paint(box(x - .05, x + .05, 1.45, 2.65, -1.262, 1.262), [1, 1, 1], 0)); } W([-3.4, 3.5], .48, 1.1); lights(5.42, -5.4, .8, .95); }
-  else { g.push(paint(box(-3.4, 1.7, .95, 3.2, -1.2, 1.2), [.78, .78, .77], 5)); g.push(paint(slab([[1.9, .5], [3.7, .5], [3.72, 1.3], [3.35, 2.4], [1.9, 2.5]], 1.05, 1.0), [1, 1, 1], 0)); g.push(paint(slab([[3.70, 1.45], [3.42, 2.25], [3.36, 2.25], [3.60, 1.45]], .95, .92), GL, 1)); if (fine) g.push(paint(box(2.2, 3.1, 1.45, 2.1, -1.06, 1.06), GL, 1)); g.push(paint(box(-3.3, 3.5, .5, .95, -.5, .5), BK, 2)); W([-2.4, 2.8], .46, 1.0); lights(3.73, -3.4, .75, .85); }
-  return mergeGeometries(g);
-}
-// 차 그림자. 그림자 지도는 시각이나 시점이 바뀔 때만 다시 그리므로 움직이는 차는 여기에 넣지 않는다.
-// 대신 차와 같은 행렬을 쓰는 판을 길에 깔고 해 쪽으로 광선을 쏘아 계산한다. 이미 그늘인 곳에서는 바퀴 밑 어둠만 남는다
-const BOX = [[[-2.35, 2.35, .22, .97, .91], [-1.5, .7, .9, 1.44, .71]], [[-2.32, 2.32, .28, 1.27, .91], [-1.98, .7, 1.2, 1.76, .79]], [[-5.4, 5.4, .40, 3.1, 1.24]], [[-3.4, 1.7, .70, 3.2, 1.2], [1.8, 3.7, .45, 2.45, 1.03]]], f1 = v => v.toFixed(3), uSunK = { value: 0 };
-function shade(t) {
-  const B = BOX[t], hl = Math.max(...B.map(b => Math.max(-b[0], b[1]))), hw = B[0][4], H = Math.max(...B.map(b => b[3])), m = patch(new THREE.ShadowMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -40 }), { snow: 0, vpars: `uniform vec3 uSun; varying vec3 vL,vP; //${t}\n` }), was = m.onBeforeCompile;
-  m.onBeforeCompile = (s, r) => {
-    was(s, r); s.uniforms.uSunK = uSunK;
-    s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vL=normalize(uSun*mat3(instanceMatrix)); { vec2 o=vL.y>.01?-vL.xz/vL.y*${f1(H)}:vec2(0.); o*=min(1.,26./max(length(o),.01)); vec2 h=vec2(${f1(hl)},${f1(hw)}), a=min(-h,o-h)-.7, b=max(h,o+h)+.7; transformed.xz=mix(a,b,position.xz+.5); transformed.y=.03; vP=transformed; }`);
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform float uSunK; varying vec3 vL,vP;
-      float hit(vec3 a, vec3 b){ vec3 q=1./(vL+vec3(1e-5)), u=(a-vP)*q, v=(b-vP)*q, n=min(u,v), f=max(u,v); float t0=max(max(n.x,n.y),max(n.z,0.)), t1=min(min(f.x,f.y),f.z); float h=smoothstep(0.,.22+t0*.05,t1-t0); return h>=0.?h:0.; }
-      void main() {`).replace('gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );', `float s=0.; if(uSunK>.001){ ${B.map(b => `s=max(s,hit(vec3(${f1(b[0])},${f1(b[2])},${f1(-b[4])}),vec3(${f1(b[1])},${f1(b[3])},${f1(b[4])})));`).join(' ')} s*=getShadowMask()*uSunK; }
-      vec2 d=abs(vP.xz)-vec2(${f1(hl)},${f1(hw)}); float ao=.55*smoothstep(.45,-.55,length(max(d,0.))+min(max(d.x,d.y),0.)); gl_FragColor=vec4(0.,0.,0.,(1.-(1.-s*.78)*(1.-ao))*smoothstep(${f1(SH)},${f1(SH * .7)},distance(vW,cameraPosition)));`).replace('gl_FragColor.rgb=hazed(clamp(gl_FragColor.rgb,0.,8.),vW);', '');
-  }; return m;
-}
+const shade = t => carShadow(patch, t, { lift: 'transformed.y=.03;', reach: '26.', units: -40, ao: '.55', dark: '*.78', near: SH, opt: { snow: 0 } });
 const COLS = [[.85, .85, .84], [.8, .8, .8], [.72, .73, .74], [.05, .05, .055], [.04, .04, .05], [.33, .34, .36], [.42, .43, .45], [.10, .15, .30], [.45, .04, .04], [.62, .60, .55], [.80, .30, .03], [.80, .30, .03]], BUS = [[.05, .17, .50], [.05, .17, .50], [.10, .42, .16], [.62, .06, .05]], LEN = [4.8, 4.7, 10.9, 7.2];
 
 // ── 신호: 1 세종대로 직진, 2 남대문로 방면과 횡단보도, 3 소월로에서 나오는 차
@@ -64,12 +36,12 @@ export class Traffic {
   constructor(scene) {
     this.r = rng(5); this.o = {}; this.routes = ROUTES.map(([ids, w, right]) => Object.assign(new Route(ids, right), { w })); this.sum = ROUTES.reduce((s, r) => s + r[1], 0); this.cars = Array.from({ length: COUNT }, (_, i) => ({ i, k: (i + .5) / COUNT, on: false })); this.lanes = new Map();
     for (const c of this.cars) for (let t = 0; t < 8 && !c.on; t++) this.enter(c, this.r());
-    const mat = std({ roughness: .30, metalness: .25 }, { snow: 0, vpars: 'attribute vec4 aP; varying vec4 vP;', vert: 'vP=aP;', pars: 'varying vec4 vP;', albedo: 'float k=vP.w; diffuseColor.rgb=(k<.5?diffuseColor.rgb:vec3(1.))*vP.rgb; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.81,.86),uSnow*.55*smoothstep(.7,.95,normalize(vN0).y));', emit: 'if(vP.w>2.5&&vP.w<4.5) totalEmissiveRadiance+=vP.w<3.5?vec3(1.,.93,.80)*uLamp*4.:vec3(1.,.03,.02)*(.12+uLamp*2.2); else totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.78,.52)*uCity*.50*(.4+.6*max(vN0.y,0.))+vec3(.5,.55,.8)*.05*uNight);' });
+    const mat = std({ roughness: .30, metalness: .25 }, { snow: 0, ...PAINTED, albedo: 'float k=vP.w; diffuseColor.rgb=(k<.5?diffuseColor.rgb:vec3(1.))*vP.rgb; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.81,.86),uSnow*.55*smoothstep(.7,.95,normalize(vN0).y));', emit: 'if(vP.w>2.5&&vP.w<4.5) totalEmissiveRadiance+=vP.w<3.5?vec3(1.,.93,.80)*uLamp*4.:vec3(1.,.03,.02)*(.12+uLamp*2.2); else totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.78,.52)*uCity*.50*(.4+.6*max(vN0.y,0.))+vec3(.5,.55,.8)*.05*uNight);' });
     const inst = (geo, mt, ord) => { const q = new THREE.InstancedMesh(geo, mt, INST); q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.frustumCulled = false; q.castShadow = false; q.receiveShadow = true; q.renderOrder = ord; q.count = 0; scene.add(q); return q; };
-    this.far = [0, 1, 2, 3].map(t => inst(car(t, false), mat, 300)); this.fine = [0, 1, 2, 3].map(t => inst(car(t, true), mat, 100)); for (const q of [...this.far, ...this.fine]) q.setColorAt(0, new THREE.Color(1, 1, 1));
-    this.sh = [0, 1, 2, 3].map(t => inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shade(t), 902));
+    this.far = [0, 1, 2, 3].map(t => inst(fineCar(t, false), mat, 300)); this.fine = [0, 1, 2, 3].map(t => inst(fineCar(t, true), mat, 100)); for (const q of [...this.far, ...this.fine]) q.setColorAt(0, new THREE.Color(1, 1, 1));
+    this.sh = [0, 1, 2, 3].map(t => inst(shadowPlate(), shade(t), 902));
     // 전조등이 비추는 노면
-    this.beam = inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), std({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -60 }, { snow: 0, vpars: 'varying vec2 vB;', vert: 'vB=uv;', pars: 'varying vec2 vB;', albedo: 'diffuseColor=vec4(0.,0.,0.,1.);', emit: `float x=vB.x*15., w=abs(vB.y-.5)*5.6, sp=.9+x*.14; totalEmissiveRadiance+=vec3(1.,.92,.78)*uLamp*.15*smoothstep(.2,2.4,x)*exp(-x*.21)*exp(-w*w/(sp*sp))*smoothstep(${f1(SH)},${f1(SH * .6)},distance(vW,cameraPosition));` }), 903); this.mx = new Float32Array(16);
+    this.beam = inst(shadowPlate(), carBeam(std, { k: '.15', units: -60, near: SH, opt: { snow: 0 } }), 903); this.mx = new Float32Array(16);
     // 신호등: 멈춤선 오른쪽 기둥에서 차로 위로 팔을 뻗었다
     const S = stops.filter(s => s.ph < 4 || s.ph === 12), pole = mergeGeometries([new THREE.CylinderGeometry(.09, .13, 6.3, 10).translate(0, 3.15, 0), new THREE.CylinderGeometry(.05, .07, 6.4, 8).rotateX(Math.PI / 2).translate(0, 6.1, -3.2)]), box = new THREE.BoxGeometry(.22, .42, 1.42).translate(0, 6.05, -5.8), lens = new THREE.CylinderGeometry(.15, .15, .03, 16).rotateZ(Math.PI / 2);
     const o = new THREE.Object3D(), dark = std({ color: 0x24282b, roughness: .6 }, { snow: 0 }), A = new THREE.InstancedMesh(mergeGeometries([pole, box]), dark, S.length); this.lens = new THREE.InstancedMesh(lens, std({}, { snow: 0, albedo: 'vec3 lq=diffuseColor.rgb;', emit: 'totalEmissiveRadiance+=lq*2.2;' }), S.length * 3); this.sig = S;

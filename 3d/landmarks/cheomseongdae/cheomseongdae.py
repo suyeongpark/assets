@@ -357,7 +357,7 @@ for x, y, a in LAY['floods']:
     l = bpy.data.lights.new('Flood', 'SPOT'); l.spot_size = radians(78); l.spot_blend = .6; l.color = (1, .62, .26); l.shadow_soft_size = .15; o = bpy.data.objects.new('FloodLight', l); AROUND.objects.link(o); o.location = (x*.985, y*.985, .45); o.rotation_euler = (Vector((0, 0, 5.2))-o.location).to_track_quat('-Z', 'Y').to_euler(); spots.append(l)
 il = bpy.data.lights.new('Inside', 'POINT'); il.color = (1, .93, .82); il.shadow_soft_size = .3; io = bpy.data.objects.new('InsideLight', il); AROUND.objects.link(io); io.location = (.1, -.5, 5.3)       # 속은 하늘빛 계산이 닿지 않아 약한 등을 하나 둔다
 # 밤하늘: 실제 별 목록을 작은 발광체로 (10월 15일 21시, 북위 35.83도)
-mat('Star', (0, 0, 0), 1, 0, (1, .96, .9)); sj = os.path.join(HERE, 'web/src/stars.json'); starobj = None
+mat('Star', (0, 0, 0), 1, 0, (1, .96, .9)); sj = os.path.join(HERE, '../../shared/stars.json'); starobj = None
 if os.path.exists(sj):
     s = np.array(json.load(open(sj))['stars']).reshape(-1, 4)/100; lst = radians(((6.697374558+.06570982441908*(9784.5-.0)+1.00273790935*12)*15+129.22) % 360); H_ = lst-np.radians(s[:, 0]); de, la = np.radians(s[:, 1]), radians(35.83)
     e = -np.cos(de)*np.sin(H_); n = np.sin(de)*cos(la)-np.cos(de)*np.cos(H_)*sin(la); u = np.sin(de)*sin(la)+np.cos(de)*np.cos(H_)*cos(la); P = Part('Stars', 'Star', AROUND)

@@ -2,33 +2,25 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise } from '../../../../shared/noise.js';
 import { SEC, FACS, height, onWall, inGap } from './data.js';
-import { std, glow, setGlow } from './look.js';
+import { std, glow } from './look.js';
 import { ROADS, PATHS, along } from './land.js';
+import { glowChanged } from '../../../../shared/glow.js';
+import { car, carLights, paint, PAINTED } from '../../../../shared/cars.js';
 // 움직이는 것들: 차, 걷는 사람, 깃발, 플라잉수원 열기구, 연
 const R = rng(21), o = new THREE.Object3D(), PI2 = Math.PI * 2, add = (scene, m, l = 1) => { m.layers.set(l); m.frustumCulled = false; scene.add(m); return m; };
-// ── 차의 모양은 gwangan-bridge/web/src/traffic.js에서 가져왔다. k: 0 차체(색), 1 유리, 2 타이어, 3 전조등, 4 후미등. 앞은 +x
-const paint = (g, c, k) => { const n = g.attributes.position.count, a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set([...c, k], i * 4); g.setAttribute('aP', new THREE.BufferAttribute(a, 4)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
-const slab = (pts, w0, w1) => { const s = new THREE.Shape(pts.map(p => new THREE.Vector2(...p))), g = new THREE.ExtrudeGeometry(s, { depth: 2, bevelEnabled: false }).translate(0, 0, -1), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) * (p.getY(i) > 1.0 ? w1 : w0)); g.computeVertexNormals(); return g; };
-const box = (x0, x1, y0, y1, z0, z1) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-function car(type) {
-  const g = [], W = (xs, r, w) => xs.forEach(x => [-1, 1].forEach(s => g.push(paint(new THREE.CylinderGeometry(r, r, .24, 10).rotateX(Math.PI / 2).translate(x, r, s * w), [.02, .02, .022], 2)))), lights = (f, b, y, w) => [-1, 1].forEach(s => { g.push(paint(box(f - .06, f + .03, y - .09, y + .09, s * w - .2, s * w + .2), [1, 1, 1], 3)); g.push(paint(box(b - .03, b + .06, y, y + .16, s * w - .2, s * w + .2), [.7, .03, .03], 4)); });
-  if (type < 2) { const u = type ? .28 : 0, l = type ? 2.3 : 2.35; g.push(paint(slab([[-l, .32], [l, .32], [l + .05, .62 + u * .5], [l - .15, .80 + u], [1.0, .98 + u], [-1.7, 1.0 + u], [-l + .05, .95 + u], [-l - .03, .62]], .91, .91), [1, 1, 1], 0)); g.push(paint(slab(type ? [[1.0, 1.26], [.25, 1.72], [-1.75, 1.74], [-2.15, 1.27]] : [[1.0, .97], [.2, 1.43], [-1.0, 1.44], [-1.85, .99]], .84, type ? .74 : .68), [.03, .04, .05], 1)); g.push(paint(type ? box(-1.7, .2, 1.72, 1.78, -.7, .7) : box(-.95, .15, 1.42, 1.47, -.62, .62), [1, 1, 1], 0)); W([-1.42, 1.42], type ? .36 : .32, .82); lights(l + .02, -l, .70 + u * .6, .66); }
-  else { g.push(paint(box(-5.4, 5.4, .45, 3.1, -1.24, 1.24), [1, 1, 1], 0)); g.push(paint(box(-5.0, 5.2, 1.5, 2.6, -1.255, 1.255), [.03, .04, .05], 1)); g.push(paint(box(5.35, 5.43, 1.1, 2.8, -1.15, 1.15), [.03, .04, .05], 1)); W([-3.4, 3.5], .48, 1.1); lights(5.42, -5.4, .8, .95); }
-  return mergeGeometries(g);
-}
 class Cars {
   constructor(scene) {
     const cols = [[.85, .85, .84], [.8, .8, .8], [.05, .05, .055], [.04, .04, .05], [.33, .34, .36], [.42, .43, .45], [.025, .045, .11], [.30, .02, .02], [.62, .60, .55]], roads = ROADS.filter(r => r.L > 60), total = roads.reduce((a, r) => a + r.L * (r.one ? 1 : 1.7), 0), n = [0, 0, 0]; this.cars = [];
     for (const r of roads) { const c = Math.max(1, Math.round(330 * r.L * (r.one ? 1 : 1.7) / total)); for (let i = 0; i < c; i++) { const u = R(), type = u < .60 ? 0 : u < .92 ? 1 : 2, dir = r.one ? 1 : i % 2 ? -1 : 1, lanes = Math.max(1, Math.round(r.w / (r.one ? 1 : 2) / 3.3)), l = Math.floor(R() * lanes), off = r.one ? (l + .5) / lanes * r.w - r.w / 2 : (l + .5) / lanes * r.w / 2; this.cars.push({ r, type, dir, off, s: (i + R() * .7) / c * r.L, v: 7 + R() * 5, k: R(), id: n[type]++, col: type === 2 ? [[.1, .28, .55], [.12, .42, .20], [.55, .08, .06]][i % 3] : cols[Math.floor(R() * cols.length)] }); } }
-    const fix = { vpars: 'attribute vec4 aP; varying vec4 vP;', vert: 'vP=aP;', pars: 'varying vec4 vP;', albedo: 'if(vP.w>.5) diffuseColor.rgb=vP.rgb;', emit: 'if(vP.w>2.5) totalEmissiveRadiance+=vP.w<3.5?vec3(1.,.93,.80)*uLamp*4.:vec3(1.,.03,.02)*(.12+uLamp*2.2); else totalEmissiveRadiance+=diffuseColor.rgb*uLamp*(vec3(1.,.80,.56)*(lamps(vW).g*1.4+.12));' };
-    this.m = n.map((c, t) => { const m = new THREE.InstancedMesh(car(t), std({ roughness: .34, metalness: .2 }, fix), Math.max(1, c)); m.material.color.set(0xffffff); return add(scene, m); }); this.cars.forEach(c => this.m[c.type].setColorAt(c.id, new THREE.Color(...c.col))); this.g = glow(this.cars.length * 4, true); scene.add(this.g);
+    const fix = { ...PAINTED, albedo: 'if(vP.w>.5) diffuseColor.rgb=vP.rgb;', emit: 'if(vP.w>2.5) totalEmissiveRadiance+=vP.w<3.5?vec3(1.,.93,.80)*uLamp*4.:vec3(1.,.03,.02)*(.12+uLamp*2.2); else totalEmissiveRadiance+=diffuseColor.rgb*uLamp*(vec3(1.,.80,.56)*(lamps(vW).g*1.4+.12));' };
+    this.m = n.map((c, t) => { const m = new THREE.InstancedMesh(car(t, { seg: 10 }), std({ roughness: .34, metalness: .2 }, fix), Math.max(1, c)); m.material.color.set(0xffffff); return add(scene, m); }); this.cars.forEach(c => this.m[c.type].setColorAt(c.id, new THREE.Color(...c.col))); this.g = glow(this.cars.length * 4, true); scene.add(this.g);
   }
   update(dt, hour) {
     const rush = Math.exp(-((hour - 8.3) ** 2) / 3) + Math.exp(-((hour - 18.3) ** 2) / 5), dens = .2 + .5 * (hour > 6.5 && hour < 23 ? 1 : .15) + .3 * Math.min(1, rush); this.cars.forEach((c, i) => {
       c.s += dt * c.v; if (c.s > c.r.L) c.s -= c.r.L; const s = c.dir > 0 ? c.s : c.r.L - c.s, [x0, y0, z, a0] = along(c.r, s), [x1, y1, z1] = along(c.r, s + 2), a = c.dir > 0 ? a0 : a0 + Math.PI, x = x0 + Math.sin(a) * c.off, y = y0 - Math.cos(a) * c.off, e = Math.min(1, c.s / 5, (c.r.L - c.s) / 5), on = c.k < dens && e > .05, f = [2.4, 2.4, 5.5][c.type], cx = Math.cos(a), cy = Math.sin(a);
       o.position.set(x, on ? z + .03 : -90, -y); o.rotation.set(0, a, Math.atan2(z1 - z, Math.hypot(x1 - x0, y1 - y0) + 1e-3) * c.dir, 'YZX'); o.scale.setScalar(on ? e : .01); o.updateMatrix(); this.m[c.type].setMatrixAt(c.id, o.matrix);
-      for (let k = 0; k < 4; k++) { const q = k < 2 ? f : -f, l = k % 2 ? .66 : -.66; setGlow(this.g, i * 4 + k, x + cx * q - cy * l, on ? z + .75 : -90, -(y + cy * q + cx * l), ...(k < 2 ? [1.4, 1.25, 1.0] : [1.2, .04, .02]), k < 2 ? .5 : .34); }
-    }); this.m.forEach(m => m.instanceMatrix.needsUpdate = true); for (const k in this.g.geometry.attributes) this.g.geometry.attributes[k].needsUpdate = true;
+      carLights(this.g, i, c.type, x, y, on ? z + .75 : -90, a, [[1.4, 1.25, 1.0], .5], [[1.2, .04, .02], .34]);
+    }); this.m.forEach(m => m.instanceMatrix.needsUpdate = true); glowChanged(this.g);
   }
 }
 // ── 걷는 사람: 성벽 윗길과 산책길. 낮에 많고 밤에는 성벽길에만 드문드문

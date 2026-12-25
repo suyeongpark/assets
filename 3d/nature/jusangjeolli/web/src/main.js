@@ -3,12 +3,11 @@ import { S, setHour, phase } from './day.js';
 import { U } from './look.js';
 import { sky, envMat, dome, starPx, turn } from './sky.js';
 import { Sea } from './sea.js';
-import { A, D, build, height, tallest } from './land.js';
+import { D, build, height, tallest } from './land.js';
 import { spray } from './spray.js';
 import { lava, STEPS } from './lava.js';
 import { Life } from './life.js';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove } from '../../../../shared/stage.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, cleanPass } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -20,7 +19,7 @@ const land = await build(scene), drops = spray(scene), old = lava(scene), hidden
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .92);
 // 셰이더의 나눗셈이 어쩌다 만든 '숫자가 아닌 값' 하나가 번짐 효과를 타고 화면 전체를 검게 만들지 않도록 지운다
-const clean = new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vU; void main(){ vec4 c=texture2D(tDiffuse,vU); uvec3 b=floatBitsToUint(c.rgb)&0x7f800000u; if(b.x==0x7f800000u||b.y==0x7f800000u||b.z==0x7f800000u) c=vec4(0.,0.,0.,1.); gl_FragColor=vec4(clamp(c.rgb,0.,60.),1.); }' }); comp.insertPass(clean, 1);
+const clean = cleanPass(); comp.insertPass(clean, 1);
 comp.renderTarget1.samples = 0; comp.renderTarget1.resolveDepthBuffer = comp.renderTarget2.resolveDepthBuffer = false;       // 장면은 renderTarget2에 그린다. 뒤의 효과만 쓰는 쪽은 여러 점을 재지 않아도 된다
 const ctl = orbit(camera, renderer, { minDistance: 4, maxDistance: 900, rotateSpeed: .5 });
 const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 60 : 42, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); starPx.value = r; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });

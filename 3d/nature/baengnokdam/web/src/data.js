@@ -1,10 +1,8 @@
 import * as THREE from 'three';
 import raw from './scene.bin.gz?b64';
-import { bytes, gunzip } from '../../../../shared/stage.js';
+import { readPack } from '../../../../shared/stage.js';
 // baengnokdam.py가 만든 자료를 읽는다. 파이썬 좌표 (x 동, y 북, z 위) -> 화면 (x, z, -y)
-const T = { u1: Uint8Array, i1: Int8Array, u2: Uint16Array, i2: Int16Array, u4: Uint32Array, i4: Int32Array, f4: Float32Array };
-const buf = await gunzip(bytes(raw)), HL = new Uint32Array(buf, 0, 1)[0]; export const D = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, HL)));
-export const A = n => { const [t, o, c] = D[n]; return new T[t](buf, 4 + HL + o, c); }, rows = (n, k) => { const a = A(n), r = []; for (let i = 0; i < a.length; i += k) r.push(a.subarray(i, i + k)); return r; };
+export const { D, A, rows } = await readPack(raw);
 export const att = (g, k, a, n, norm = true) => g.setAttribute(k, new THREE.BufferAttribute(a, n, norm));
 const undiff = n => { const d = A(n), I = new Uint32Array(d.length); let q = 0; for (let i = 0; i < I.length; i++) { q += d[i]; I[i] = q; } return new THREE.BufferAttribute(I, 1); };
 export function surf(n) {

@@ -1,10 +1,8 @@
 import * as THREE from 'three';
 import raw from './data/scene.bin.gz?b64';
-import { bytes, gunzip } from '../../../../shared/stage.js';
+import { readPack } from '../../../../shared/stage.js';
 // boseong_tea.py가 만든 자료를 읽는다. 파이썬 좌표 (x 동, y 북, z 위) -> 화면 (x, z, -y). 높이 0 = 해발 250m
-const T = { u1: Uint8Array, i1: Int8Array, u2: Uint16Array, i2: Int16Array, i4: Int32Array, f4: Float32Array };
-const buf = await gunzip(bytes(raw)), HL = new Uint32Array(buf, 0, 1)[0]; export const D = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, HL)));
-export const A = n => { const [t, o, c] = D[n]; return new T[t](buf, 4 + HL + o, c); };
+export const { D, A } = await readPack(raw);
 export const P = (x, y, z) => new THREE.Vector3(x, z, -y), Z0 = 250;
 const layer = n => { const [x0, y0, s, w, k] = D.grid[n], d = A(n), h = new Float32Array(d.length), m = d.length / w; for (let j = 0; j < m; j++) { let q = 0; for (let i = 0; i < w; i++) h[j * w + i] = (q += d[j * w + i]) / k; } return { x0, y0, s, w, m, h }; };
 export const NEAR = layer('near'), MID = layer('mid'), FAR = layer('far');

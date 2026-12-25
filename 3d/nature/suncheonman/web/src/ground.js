@@ -1,11 +1,9 @@
 import * as THREE from 'three';
 import { U, std, TN } from './look.js';
 import raw from './scene.bin.gz?b64';
-import { bytes, gunzip } from '../../../../shared/stage.js';
+import { readPack } from '../../../../shared/stage.js';
 // suncheonman.py가 만든 자료를 읽어 땅을 세운다. 파이썬 좌표 (x 동, y 북, z 위) -> 화면 (x, z, -y)
-const T = { u1: Uint8Array, i1: Int8Array, u2: Uint16Array, i4: Int32Array, f4: Float32Array }, buf = await gunzip(bytes(raw));
-const HL = new Uint32Array(buf, 0, 1)[0]; export const D = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, HL)));
-export const A = n => { const [t, o, c] = D[n]; return new T[t](buf, 4 + HL + o, c); };
+export const { D, A } = await readPack(raw);
 export const ways = n => { const p = A(n + '.p'), r = []; let o = 0; for (const c of A(n + '.n')) { r.push(Array.from({ length: c }, (_, i) => [p[(o + i) * 3], p[(o + i) * 3 + 1], p[(o + i) * 3 + 2]])); o += c; } return r; };
 const undiff = (a, n) => { const r = new Uint8Array(a.length); for (let j = 0, i = 0; j < n; j++) { let q = 0; for (let k = 0; k < n; k++, i++) r[i] = q = (q + a[i]) & 255; } return r; };
 function heights(n) { const { n: N, k } = D[n], l = A(n + '.l'), u = A(n + '.u'), r = new Float32Array(N * N); let c = 0; for (let j = 0; j < N; j++) { let q = 0; for (let i = 0; i < N; i++) { const o = j * N + i; let d = l[o] | u[o] << 8; if (d > 32767) d -= 65536; if (!i) q = c += d; else q += d; r[o] = q / k; } } return r; }
