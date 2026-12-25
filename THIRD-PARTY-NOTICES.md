@@ -31,8 +31,8 @@ THE SOFTWARE.
 positions and the positions and heights of tall buildings (in bridge.py, web/src/geo.json, gwangan_bridge.html
 and the surroundings in gwangan_bridge.blend).
 
-3d/landmarks/bulguksa/ uses building positions and roof outlines derived from OpenStreetMap (in bulguksa.py and
-the models built from it).
+3d/landmarks/bulguksa/ and 3d/landmarks/gyeongbokgung/ use building positions and outlines derived from
+OpenStreetMap (in bulguksa.py and palace.py, and the models and pages built from them).
 
 © OpenStreetMap contributors. The data is available under the Open Database License (ODbL) 1.0:
 https://www.openstreetmap.org/copyright
