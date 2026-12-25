@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise, fbm, ridged, smooth, noiseTex } from './noise.js';
 import { S, setHour, phase } from './day.js';
 import glb from '../../gyeongbokgung.glb?inline';
+import { moveKeys } from '../../../../shared/move-keys.js';
 
 // x 동쪽, -z 북쪽. 광화문 중심이 원점이고 궁궐 바닥이 0m.
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search), PI2 = Math.PI * 2, V3 = (...a) => new THREE.Vector3(...a);
@@ -191,7 +192,7 @@ let ratio = Math.min(devicePixelRatio, 1.5); function size() { const w = innerWi
 // 시점: [카메라, 바라볼 곳, 가장 가까이, 가장 멀리, 좌우로 돌 수 있는 각(라디안, 0이면 제한 없음), 그 가운데 방향]
 const VIEWS = { '전체': [[-92, 50, 172], [2, 17, -70], 70, 900, 0], '광화문': [[-25, 2.6, 76], [0, 9.6, 0], 24, 130, .9], '처마 아래': [[-13, 2.2, 25], [-1.5, 12.6, 2], 15, 40, .7], '근정전': [[-21, 3.6, -224], [1.5, 10.2, -291.5], 30, 74, .54, 0], '경회루': [[-181, 3.4, -357.8], [-101, 7.2, -416], 40, 100, .12, -1.0], '하늘에서': [[-430, 440, 300], [-20, 0, -365], 120, 1300, 0] };
 let fly = null, view = '전체', base = 0, dir = -1;
-function go(n, instant) { const [p, t, a, b, lim, mid] = VIEWS[n]; view = n; fly = { p0: camera.position.clone(), t0: ctl.target.clone(), p1: V3(...p), t1: V3(...t), u: instant ? 1 : 0 }; ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; ctl.minDistance = 1; ctl.maxDistance = 4000; fly.end = () => { base = mid ?? Math.atan2(p[0] - t[0], p[2] - t[2]); ctl.minDistance = a; ctl.maxDistance = b; if (lim) { ctl.minAzimuthAngle = base - lim; ctl.maxAzimuthAngle = base + lim; } };
+function go(n, instant) { const [p, t, a, b, lim, mid] = VIEWS[n]; view = n; keys.stop(); fly = { p0: camera.position.clone(), t0: ctl.target.clone(), p1: V3(...p), t1: V3(...t), u: instant ? 1 : 0 }; ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; ctl.minDistance = 1; ctl.maxDistance = 4000; fly.end = () => { base = mid ?? Math.atan2(p[0] - t[0], p[2] - t[2]); ctl.minDistance = a; ctl.maxDistance = b; if (lim) { ctl.minAzimuthAngle = base - lim; ctl.maxAzimuthAngle = base + lim; } };
   document.querySelectorAll('#views button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n)); }
 const btn = (box, label, fn, cls, title) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.onclick = () => fn(b); $(box).append(b); return b; };
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
@@ -219,13 +220,14 @@ function apply(dt) {
   range.value = hour; const mm = Math.floor(hour * 60); $('#clock b').textContent = String(Math.floor(mm / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(mm % 60 / 10) * 10).padStart(2, '0'); $('#clock span').textContent = phase(hour);
 }
 size(); let last = 0, slow = 0, fast = 0, frames = 0, drag = false; renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
+const keys = moveKeys({ camera, ctl, ground: (x, z) => Math.max(0, GY(x, z)) + 1.5, box: [-480, 480, -850, 350, 600], walk: 3.5, max: 120, reach: 110, can: () => !fly, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt * (playing ? 3 : 1); if (playing) hour = (hour + dt * .55) % 24; apply(dt);
   if (fly) { fly.u = Math.min(1, fly.u + dt / 2.6); const k = fly.u * fly.u * (3 - 2 * fly.u), D = fly.p0.distanceTo(fly.p1); camera.position.lerpVectors(fly.p0, fly.p1, k); camera.position.y += Math.sin(Math.PI * k) * Math.min(70, D * .32); ctl.target.lerpVectors(fly.t0, fly.t1, k); if (fly.u >= 1) { fly.end(); fly = null; } }
   // 땅속으로 들어가지 않게 내려다보는 각도를 제한한다
   const p = camera.position, r = p.distanceTo(ctl.target), g = Math.max(0, GY(p.x, p.z)) + (view === '하늘에서' || view === '전체' ? 24 : .9); ctl.maxPolarAngle = Math.acos(Math.max(-.98, Math.min(.98, (g - ctl.target.y) / r)));
   // 땅에 선 시점은 담과 행각에 부딪히지 않게 좌우로 오가고, 높은 시점은 한 바퀴 돈다
-  const lim = VIEWS[view][4]; ctl.autoRotate = auto && !fly && !drag; if (lim) { let a = ctl.getAzimuthalAngle() - base; a = Math.atan2(Math.sin(a), Math.cos(a)); if (a > lim * .7) dir = 1; if (a < -lim * .7) dir = -1; } else dir = -1; ctl.autoRotateSpeed = dir * (lim ? .32 : .55); ctl.enabled = !fly; if (!fly) ctl.update(); else camera.lookAt(ctl.target);
+  const lim = VIEWS[view][4]; ctl.autoRotate = auto && !fly && !drag; if (lim) { let a = ctl.getAzimuthalAngle() - base; a = Math.atan2(Math.sin(a), Math.cos(a)); if (a > lim * .7) dir = 1; if (a < -lim * .7) dir = -1; } else dir = -1; ctl.autoRotateSpeed = dir * (lim ? .32 : .55); ctl.enabled = !fly; if (!fly) { keys.move(dt); ctl.update(); } else camera.lookAt(ctl.target);
   comp.render(); frames++;
   if (frames > 40 && !document.hidden) { slow = slow * .95 + (dt > .024 ? 1 : 0) * .05; if (slow > .7 && ratio > .75) { ratio = Math.max(.75, ratio - .25); slow = fast = 0; size(); } fast = dt < .0185 ? fast + dt : Math.max(0, fast - dt * 4); if (fast > 8 && ratio < Math.min(devicePixelRatio, 1.5)) { ratio += .25; fast = -30; size(); } }   // 느리면 해상도를 낮추고, 여유가 이어지면 되돌린다
   requestAnimationFrame(frame);

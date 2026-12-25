@@ -10,6 +10,7 @@ import SKY from './stars.json';
 import LAY from './layout.json';
 import glb from '../../cheomseongdae.glb?gz';
 import props from './props.glb?gz';
+import { moveKeys } from '../../../../shared/move-keys.js';
 
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search), PI2 = Math.PI * 2, clamp = THREE.MathUtils.clamp;
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); document.body.prepend(renderer.domElement);
@@ -212,7 +213,7 @@ const PR = Math.min(devicePixelRatio, 1.5); let ratio = PR; function size() { co
 function lens() { const w = innerWidth, h = innerHeight, t = Math.tan(fovNow * zoomF * Math.PI / 360); camera.fov = 2 * Math.atan(w < h ? Math.min(t * 1.55, 1.1) : t) * 180 / Math.PI; camera.setViewOffset(w, h, 0, $('#panel').offsetHeight * (view === STAR ? .2 : .42), w, h); camera.updateProjectionMatrix(); } addEventListener('resize', size);
 renderer.domElement.addEventListener('wheel', e => { if (view === STAR) { zoomF = clamp(zoomF * Math.exp(e.deltaY * .001), .35, 1.25); lens(); } }, { passive: true });
 function go(n, instant) {
-  const [p, t, f] = VIEWS[n]; view = n; const st = n === STAR; ctl.enableZoom = !st; ctl.minDistance = st ? .1 : NEAR[n]; ctl.rotateSpeed = st ? -.35 : .6; zoomF = 1; fly = { p0: camera.position.clone(), t0: ctl.target.clone(), f0: fovNow, f1: f, p1: new THREE.Vector3(...p), t1: new THREE.Vector3(...t), u: instant ? 1 : 0 };
+  const [p, t, f] = VIEWS[n]; view = n; keys.stop(); const st = n === STAR; ctl.enableZoom = !st; ctl.minDistance = st ? .1 : NEAR[n]; ctl.rotateSpeed = st ? -.35 : .6; zoomF = 1; fly = { p0: camera.position.clone(), t0: ctl.target.clone(), f0: fovNow, f1: f, p1: new THREE.Vector3(...p), t1: new THREE.Vector3(...t), u: instant ? 1 : 0 };
   if (st && !instant && S.night < .6) { hour = 21; setPlay(false); } if (st && !seen && !q.has('c')) { seen = true; cons = true; press(); } document.querySelectorAll('#views button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n));
 }
 const btn = (box, label, fn, cls, title) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.onclick = () => fn(b); $(box).append(b); return b; };
@@ -246,11 +247,12 @@ function apply(dt) {
 }
 let last = 0, slow = 0, fast = 0, frames = 0, drag = false; renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
 const keepOut = p => { const h = Math.hypot(p.x, p.z), m = p.y > 9.6 ? 0 : p.y > 8.2 ? 2.9 : 3.4; if (h < m) { const k = m / Math.max(h, .01); p.x *= k; p.z *= k; } };       // 돌 속으로 들어가지 않게
+const keys = moveKeys({ camera, ctl, ground: (x, z) => GY(x, z) + .9, box: [-70, 70, -70, 70, 50], walk: 1.2, max: 14, reach: 14, can: () => !fly && view !== STAR, onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }, solid: p => Math.hypot(p.x, p.z) < (p.y > 9.6 ? 0 : p.y > 8.2 ? 2.85 : 3.35) });
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt * (playing ? 2 : 1); if (playing) hour = (hour + dt * .4) % 24; apply(dt);
   if (fly) { fly.u = Math.min(1, fly.u + dt / 2.2); const k = fly.u * fly.u * (3 - 2 * fly.u); camera.position.lerpVectors(fly.p0, fly.p1, k); ctl.target.lerpVectors(fly.t0, fly.t1, k); fovNow = fly.f0 + (fly.f1 - fly.f0) * k; lens(); if (k < 1) keepOut(camera.position); if (fly.u >= 1) fly = null; }
   const st = view === STAR; if (st) { ctl.maxPolarAngle = Math.PI; } else { const p = camera.position, r = p.distanceTo(ctl.target), g = GY(p.x, p.z) + .55; ctl.maxPolarAngle = Math.acos(clamp((g - ctl.target.y) / r, -.98, .98)); }
-  const ar = ctl.autoRotate; if (fly || st) ctl.autoRotate = false; ctl.enabled = !fly; ctl.update(); ctl.autoRotate = ar;
+  const ar = ctl.autoRotate; if (fly || st) ctl.autoRotate = false; ctl.enabled = !fly; keys.move(dt); ctl.update(); ctl.autoRotate = ar;
   if (st && !fly) { const t = ctl.target.clone().sub(camera.position); if (ar && !drag) t.applyAxisAngle(camera.up, -dt * .012); camera.position.set(...VIEWS[STAR][0]); ctl.target.copy(camera.position).add(t); camera.lookAt(ctl.target); } else if (!fly) keepOut(camera.position);
   draw(); frames++;
   if (frames > 40 && !document.hidden) { slow = slow * .95 + (dt > .024 ? 1 : 0) * .05; if (slow > .7 && ratio > .75) { ratio = Math.max(.75, ratio - .25); slow = fast = 0; size(); } fast = dt < .0185 ? fast + dt : Math.max(0, fast - dt * 4); if (fast > 8 && ratio < PR) { ratio += .25; fast = -30; size(); } }   // 느리면 해상도를 낮추고, 여유가 이어지면 되돌린다

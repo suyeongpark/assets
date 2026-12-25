@@ -10,6 +10,7 @@ import { sky, skyMat, dome, starPx, turn } from './sky.js';
 import { Sea } from './sea.js';
 import { D, build, height } from './land.js';
 import { Life } from './life.js';
+import { moveKeys } from '../../../../shared/move-keys.js';
 
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search), still = q.get('play') === '0';
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); document.body.prepend(renderer.domElement);
@@ -34,7 +35,7 @@ function spot(n) { const V = VIEWS[n]; if (!V.sunrise) return V; const az = azim
 const v3 = a => new THREE.Vector3(a[0], a[2], -a[1]); let fly = null, view = '해돋이', auto = true, T = 0, shadowR = 620, shH = -99, drag = false; const shC = new THREE.Vector3(1e9, 0, 0), cut = $('#cut');
 const cutTo = f => { cut.style.transition = 'none'; cut.style.opacity = 1; f(); requestAnimationFrame(() => requestAnimationFrame(() => { cut.style.transition = ''; cut.style.opacity = 0; })); };
 function go(n, instant) {
-  const V = spot(n); view = n; shadowR = V.r; document.querySelectorAll('#views button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n)); if (V.sunrise && !q.has('t')) hour = sunriseHour(season, -1.6);
+  const V = spot(n); view = n; keys.stop(); shadowR = V.r; document.querySelectorAll('#views button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n)); if (V.sunrise && !q.has('t')) hour = sunriseHour(season, -1.6);
   const p1 = v3(V.p), t1 = v3(V.t); if (camera.aspect < 1 && n === '하늘에서') p1.sub(t1).multiplyScalar(1.25).add(t1); const f = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; if (instant) return f(); if (camera.position.distanceTo(p1) > 1500 || Math.min(p1.y, camera.position.y) < 60 && camera.position.distanceTo(p1) > 420) return cutTo(f);
   fly = { p0: camera.position.clone(), t0: ctl.target.clone(), p1, t1, u: 0 };
 }
@@ -43,7 +44,7 @@ let hour = 6; for (const n in VIEWS) btn('#views', n, () => { q.delete('t'); go(
 const C = { // 풀 어두운 쪽, 밝은 쪽, 잔디밭, 덤불, 해송, 유채꽃, 억새, 눈
   봄: [[.070, .105, .025], [.185, .195, .060], [.135, .175, .045], [.042, .070, .018], [.026, .048, .016], 1, 0, 0], 여름: [[.050, .098, .018], [.115, .165, .036], [.100, .155, .034], [.027, .056, .013], [.021, .044, .014], 0, .38, 0], 가을: [[.150, .110, .036], [.330, .235, .090], [.290, .215, .082], [.066, .064, .020], [.026, .042, .015], 0, 1, 0], 겨울: [[.140, .106, .050], [.262, .204, .106], [.270, .210, .110], [.044, .050, .021], [.024, .038, .016], 0, .72, .16]
 }, SK = ['uGrA', 'uGrB', 'uFld', 'uShA', 'uWood'], SN = ['uFlower', 'uSilver', 'uSnow']; let fadeS = 1; const seasonStep = k => { SK.forEach((n, i) => { const c = C[season][i]; U[n].value.lerp({ x: c[0], y: c[1], z: c[2] }, k); }); SN.forEach((n, i) => { U[n].value += (C[season][5 + i] - U[n].value) * k; }); sil.visible = U.uSilver.value > .02; };
-const setSeason = (s, now) => { season = s; press('#seasons', 's', s); envH = shH = -99; if (now) seasonStep(1); else { fadeS = 0; if (view === '해돋이') go(view, true); } }; for (const s in DATES) btn('#seasons', s, () => setSeason(s)).dataset.s = s;
+const setSeason = (s, now) => { season = s; press('#seasons', 's', s); envH = shH = -99; if (now) seasonStep(1); else { fadeS = 0; if (view === '해돋이' && !keys.free) go(view, true); } }; for (const s in DATES) btn('#seasons', s, () => setSeason(s)).dataset.s = s;
 let tide = q.get('tide') === '밀물' ? '밀물' : '썰물'; const TI = { 썰물: -.75, 밀물: .85 }; for (const s in TI) btn('#tides', s, () => { tide = s; press('#tides', 's', s); }).dataset.s = s; press('#tides', 's', tide); U.uTide.value = TI[tide];
 let squid = q.get('squid') !== '0'; const sq = btn('#lights', '오징어 배', b => { squid = !squid; b.setAttribute('aria-pressed', squid); if (squid && S.lamp < .5) { hour = 21; setPlay(false); } }); sq.setAttribute('aria-pressed', squid); U.uSquid.value = +squid;
 hour = q.has('t') ? +q.get('t') : sunriseHour(season, -1.6); let playing = !still; const range = $('#hour'), play = $('#play');
@@ -60,11 +61,12 @@ function apply(dt) {
   const c = view === '해돋이' || view === '광치기 해변' ? shC.set(-60, 0, 0) : ctl.target; const far = c.distanceTo(sun.target.position); if (Math.abs(hour - shH) > .02 || far > shadowR * .35 || sun.shadow.camera.right !== shadowR) { const r = shadowR; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 4200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0018; sun.target.position.copy(c); sun.position.copy(S.sun); sun.position.y = Math.max(.012, sun.position.y); sun.position.multiplyScalar(2100).add(c); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   range.value = hour; const mm = Math.floor(hour * 60 + 1e-6); $('#clock b').textContent = String(Math.floor(mm / 60) % 24).padStart(2, '0') + ':' + String(mm % 60).padStart(2, '0'); $('#clock span').textContent = `${season}, ${phase(hour)}`;
 }
+const keys = moveKeys({ camera, ctl, ground: (x, z) => Math.max(U.uTide.value + 2, height(x, -z) + 2.2), box: [-2350, 1500, -1150, 1150, 900], walk: 11, max: 160, reach: 400, can: () => !fly, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
 function move(dt) {
   const V = VIEWS[view]; if (fly) { fly.u = Math.min(1, fly.u + dt / 2.8); const k = fly.u * fly.u * (3 - 2 * fly.u); camera.position.lerpVectors(fly.p0, fly.p1, k); camera.position.y += Math.sin(k * Math.PI) * Math.min(160, fly.p0.distanceTo(fly.p1) * .14); ctl.target.lerpVectors(fly.t0, fly.t1, k); if (fly.u >= 1) fly = null; }
   // 물과 땅속으로 들어가지 않게 한다
   const p = camera.position, r = p.distanceTo(ctl.target), g = Math.max(U.uTide.value + 2, height(p.x, -p.z) + 1.9); ctl.maxPolarAngle = fly ? Math.PI : Math.acos(Math.max(-.98, Math.min(.98, (Math.min(g, 400) - ctl.target.y) / r))); ctl.minDistance = 40;
-  ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = V.sway * Math.cos(T * .16); ctl.enabled = !fly; ctl.update(dt); camera.near = p.y < 170 ? 1. : Math.min(20, p.y * .03); if (V.bob && !fly && !still) { p.y += Math.sin(T * .8) * .012; }
+  ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = V.sway * Math.cos(T * .16); ctl.enabled = !fly; keys.move(dt); ctl.update(dt); camera.near = p.y < 170 ? 1. : Math.min(20, p.y * .03); if (V.bob && !fly && !still && !keys.free) { p.y += Math.sin(T * .8) * .012; }
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 size(); let last = 0, slow = 0, fast = 0, frames = 0; const draw = () => { sea.render(renderer, camera); comp.render(); };

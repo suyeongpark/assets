@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise, fbm, ridged, smooth, noiseTex } from './noise.js';
 import { S, setHour, phase, geo } from './day.js';
 import glb from '../../national_assembly.glb?inline';
+import { moveKeys } from '../../../../shared/move-keys.js';
 
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search), PI2 = Math.PI * 2;
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); document.body.prepend(renderer.domElement);
@@ -249,7 +250,7 @@ const VIEWS = { '정면': [[-46, 14, 300], [0, 23, 30], 120], '하늘에서': [[
 let fly = null, view = '정면', az0 = 0;
 let ratio = Math.min(devicePixelRatio, 1.5); function size() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = (VIEWS[view]?.[4] ?? 36) + (w < h ? 18 : 0); const lift = $('#panel').offsetHeight * .42; camera.setViewOffset(w, h, 0, lift, w, h); camera.updateProjectionMatrix(); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); comp.setPixelRatio(ratio); comp.setSize(w, h); } addEventListener('resize', size);
 
-function go(n, instant) { const [p, t, md] = VIEWS[n]; view = n; ctl.minDistance = md; size(); fly = { p0: camera.position.clone(), t0: ctl.target.clone(), p1: new THREE.Vector3(...p), t1: new THREE.Vector3(...t), u: instant ? 1 : 0 }; if (innerWidth < innerHeight && !VIEWS[n][3]) fly.p1.sub(fly.t1).multiplyScalar(1.45).add(fly.t1); az0 = Math.atan2(fly.p1.x - t[0], fly.p1.z - t[2]); ctl.autoRotateSpeed = -Math.abs(ctl.autoRotateSpeed); document.querySelectorAll('#views button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n)); }
+function go(n, instant) { const [p, t, md] = VIEWS[n]; view = n; keys.stop(); ctl.minDistance = md; size(); fly = { p0: camera.position.clone(), t0: ctl.target.clone(), p1: new THREE.Vector3(...p), t1: new THREE.Vector3(...t), u: instant ? 1 : 0 }; if (innerWidth < innerHeight && !VIEWS[n][3]) fly.p1.sub(fly.t1).multiplyScalar(1.45).add(fly.t1); az0 = Math.atan2(fly.p1.x - t[0], fly.p1.z - t[2]); ctl.autoRotateSpeed = -Math.abs(ctl.autoRotateSpeed); document.querySelectorAll('#views button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n)); }
 const btn = (box, label, fn, cls, title) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.onclick = () => fn(b); $(box).append(b); return b; };
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
 const spin = btn('#views', '자동 회전', b => { ctl.autoRotate = !ctl.autoRotate; b.setAttribute('aria-pressed', ctl.autoRotate); }); spin.setAttribute('aria-pressed', true);
@@ -274,14 +275,18 @@ function apply(dt) {
 const rise = (x, z, [a, b, c, d, h]) => h * smooth(34, 6, Math.hypot(Math.max(a - x, 0, x - b), Math.max(c - z, 0, z - d)));
 function floorY(x, z) { let y = Math.abs(x) < 74 && z > 128 ? 2.2 : Math.abs(x) < 34 && z > 60 ? 7 : 2.2 + 11 * smooth(70, 84, Math.abs(x)) + (z < 60 ? 9 : 0); if (z < -480) y = 3; for (const b of NEAR) y = Math.max(y, rise(x, z, b) + 6); y = Math.max(y, rise(x, z, [-77, 77, -57, 57, 50]), rise(x, z, [-26, 26, -26, 26, 80])); if (z > 375) y = Math.max(y, 95 * smooth(375, 520, z)); return y; }
 let last = 0, slow = 0, fast = 0, frames = 0;
+// 키보드로 다닐 때의 바닥(기단과 계단 5m)과 막힌 곳: 본관 벽 안쪽, 지붕, 돔, 주변 건물
+const walkY = (x, z) => (z < -480 ? 3 : 1.7) + 4.8 * smooth(80, 62, Math.abs(z)) * smooth(78, 66, Math.abs(x));
+const wall = p => { const x = Math.abs(p.x), z = Math.abs(p.z), y = p.y, h = Math.hypot(x, z); return x < 65 && z < 42 && y < 53 || x < 71 && z < 58 && y > 33 && y < 53 || h < (y < 63 ? 30.5 : 23) && y < 80 || NEAR.some(b => p.x > b[0] - 1 && p.x < b[1] + 1 && p.z > b[2] - 1 && p.z < b[3] + 1 && y < b[4] + 1); };
+const keys = moveKeys({ camera, ctl, ground: walkY, solid: wall, box: [-700, 700, -1050, 400, 500], walk: 4, max: 120, reach: 140, can: () => !fly, onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); } });
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt * (playing ? 1.6 : 1); if (playing) hour = (hour + dt * .4) % 24; apply(dt);
   if (fly) { fly.u = Math.min(1, fly.u + dt / 2.4); const k = fly.u * fly.u * (3 - 2 * fly.u); camera.position.lerpVectors(fly.p0, fly.p1, k); ctl.target.lerpVectors(fly.t0, fly.t1, k); if (fly.u < 1) camera.position.y = Math.max(camera.position.y, floorY(camera.position.x, camera.position.z) * Math.min(1, 2.6 * Math.sin(Math.PI * k))); if (fly.u >= 1) fly = null; }
   const p = camera.position, r = p.distanceTo(ctl.target), porch = view === '기둥 아래', g = porch ? 6.2 : floorY(p.x, p.z); ctl.maxPolarAngle = fly ? Math.PI : Math.acos(Math.max(-.98, Math.min(.98, (g - ctl.target.y) / r)));
   const lim = VIEWS[view][3]; ctl.minAzimuthAngle = porch && !fly ? az0 - .30 : -Infinity; ctl.maxAzimuthAngle = porch && !fly ? az0 + .22 : Infinity; ctl.minDistance = fly ? .1 : VIEWS[view][2]; ctl.maxDistance = fly ? 1e5 : porch ? 44 : view === '해태' ? 60 : 1500;
   if (lim && !fly) { let d = ctl.getAzimuthalAngle() - az0; d = Math.atan2(Math.sin(d), Math.cos(d)); const v = (porch ? .35 : .6); if (d > lim) ctl.autoRotateSpeed = v; else if (d < -lim) ctl.autoRotateSpeed = -v; else ctl.autoRotateSpeed = Math.sign(ctl.autoRotateSpeed) * v; } else ctl.autoRotateSpeed = -.7;
-  const ar = ctl.autoRotate; if (fly) ctl.autoRotate = false; ctl.enabled = !fly; ctl.update(); ctl.autoRotate = ar;
-  const near = porch ? .4 : Math.max(.5, Math.min(12, (Math.min(r, Math.hypot(p.x, p.z)) - 60) * .02)); if (Math.abs(near - camera.near) > camera.near * .1) { camera.near = view === '해태' ? .5 : near; camera.updateProjectionMatrix(); }
+  const ar = ctl.autoRotate; if (fly) ctl.autoRotate = false; ctl.enabled = !fly; keys.move(dt); ctl.update(); ctl.autoRotate = ar;
+  const near = porch ? .4 : keys.free ? .8 : Math.max(.5, Math.min(12, (Math.min(r, Math.hypot(p.x, p.z)) - 60) * .02)); if (Math.abs(near - camera.near) > camera.near * .1) { camera.near = view === '해태' ? .5 : near; camera.updateProjectionMatrix(); }
   comp.render(); frames++;
   if (frames > 40 && !document.hidden) { slow = slow * .95 + (dt > .024 ? 1 : 0) * .05; if (slow > .7 && ratio > .75) { ratio = Math.max(.75, ratio - .25); slow = fast = 0; size(); } fast = dt < .0185 ? fast + dt : Math.max(0, fast - dt * 4); if (fast > 8 && ratio < Math.min(devicePixelRatio, 1.5)) { ratio += .25; fast = -30; size(); } }   // 느리면 해상도를 낮추고, 여유가 이어지면 되돌린다
   requestAnimationFrame(frame);

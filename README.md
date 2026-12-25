@@ -13,6 +13,7 @@
 | [`3d/landmarks/bulguksa/`](3d/landmarks/bulguksa/README.md) | 불국사 모델(다보탑, 석가탑, 청운교·백운교 포함), 낮밤이 바뀌고 연등이 켜지는 웹페이지 |
 | [`3d/nature/hangang/`](3d/nature/hangang/README.md) | 한강 서울 구간 1:100 모델(다리 30개, 섬, 도심), 노을과 야경, 강을 따라 나는 웹페이지 |
 | [`3d/nature/seongsan-ilchulbong/`](3d/nature/seongsan-ilchulbong/README.md) | 성산일출봉 모델, 실제 방향에서 해가 뜨고 계절과 물때가 바뀌는 웹페이지 |
+| [`3d/shared/`](3d/shared/move-keys.js) | 랜드마크와 자연 모델 웹페이지가 함께 쓰는 키보드 이동 코드 |
 
 다른 툴에서 쓸 때는 `.glb`를, Blender에서 고칠 때는 `.blend`를 사용합니다. `.glb`는 각 폴더 안에 있고, 용량이 큰 `.blend`와 `.usdz`는 [Releases](https://github.com/suyeongpark/assets/releases)에 있습니다. 남산타워는 모든 파일이 폴더 안에 있고, 용 모델은 `.glb`도 Releases에 있습니다.
 

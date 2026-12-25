@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise, fbm, ridged, smooth, noiseTex } from './noise.js';
 import { S, setHour, phase } from './day.js';
 import glb from '../../namsan_tower.glb?inline';
+import { moveKeys } from '../../../../shared/move-keys.js';
 
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search), PI2 = Math.PI * 2;
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); document.body.prepend(renderer.domElement);
@@ -128,7 +129,7 @@ let ratio = Math.min(devicePixelRatio, 1.5); function size() { const w = innerWi
 // 시점: [카메라, 바라볼 곳, 자동 회전]. '전망대'는 창밖을 내다본다.
 const VIEWS = { '전체': [[-235, 52, 385], [0, 108, 0]], '전망대 앞': [[-62, 128, 74], [0, 114, 0]], '올려다보기': [[-19, 2.6, 24.4], [0, 74, 0]], '하늘에서': [[-190, 330, 250], [0, 84, 0]], '전망대에서': [[-12, 121, 13], [-13.4, 120.8, 14.6]] };
 let fly = null, view = '전체';
-function go(n, instant) { const [p, t] = VIEWS[n]; view = n; const inside = n === '전망대에서'; ctl.enableZoom = !inside; ctl.minDistance = inside ? .1 : 48; ctl.rotateSpeed = inside ? -.35 : .6; fly = { p0: camera.position.clone(), t0: ctl.target.clone(), p1: new THREE.Vector3(...p), t1: new THREE.Vector3(...t), u: instant ? 1 : 0 }; document.querySelectorAll('#views button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n)); }
+function go(n, instant) { const [p, t] = VIEWS[n]; view = n; keys.stop(); const inside = n === '전망대에서'; ctl.enableZoom = !inside; ctl.minDistance = inside ? .1 : 48; ctl.rotateSpeed = inside ? -.35 : .6; fly = { p0: camera.position.clone(), t0: ctl.target.clone(), p1: new THREE.Vector3(...p), t1: new THREE.Vector3(...t), u: instant ? 1 : 0 }; document.querySelectorAll('#views button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n)); }
 const btn = (box, label, fn, cls, title) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.onclick = () => fn(b); $(box).append(b); return b; };
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
 const spin = btn('#views', '자동 회전', b => { ctl.autoRotate = !ctl.autoRotate; b.setAttribute('aria-pressed', ctl.autoRotate); }); spin.setAttribute('aria-pressed', true);
@@ -149,12 +150,13 @@ function apply(dt) {
   range.value = hour; const mm = Math.floor(hour * 60); $('#clock b').textContent = String(Math.floor(mm / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(mm % 60 / 10) * 10).padStart(2, '0'); $('#clock span').textContent = phase(hour);
 }
 size(); let last = 0, slow = 0, fast = 0, frames = 0;
+const keys = moveKeys({ camera, ctl, ground: (x, z) => GY(x, z) + (Math.hypot(x, z) < 36 ? 2.6 : 11), box: [-900, 900, -900, 900, 600], walk: 4, max: 120, reach: 150, can: () => !fly && view !== '전망대에서', onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }, solid: p => Math.hypot(p.x, p.z) < (p.y < 20 ? 17 : p.y < 40 ? 13 : p.y < 88 ? 8.5 : p.y < 130 ? 18.5 : p.y < 140 ? 12 : p.y < 200 ? 6.5 : p.y < 236 ? 4 : 0) });
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt * (playing ? 3 : 1); if (playing) hour = (hour + dt * .55) % 24; apply(dt);
   if (fly) { fly.u = Math.min(1, fly.u + dt / 2.2); const k = fly.u * fly.u * (3 - 2 * fly.u); camera.position.lerpVectors(fly.p0, fly.p1, k); ctl.target.lerpVectors(fly.t0, fly.t1, k); if (view !== '전망대에서') { const h = Math.hypot(camera.position.x, camera.position.z); if (h < 26 && k < 1) { camera.position.x *= 26 / h; camera.position.z *= 26 / h; } } if (fly.u >= 1) fly = null; }
   // 땅속으로 들어가지 않게 내려다보는 각도를 제한한다
   if (view !== '전망대에서') { const p = camera.position, r = p.distanceTo(ctl.target), h = Math.hypot(p.x, p.z), g = GY(p.x, p.z) + (h < 36 ? 2.4 : 13); ctl.maxPolarAngle = Math.acos(Math.max(-.98, Math.min(.98, (g - ctl.target.y) / r))); } else ctl.maxPolarAngle = Math.PI;
-  const ar = ctl.autoRotate; if (fly) { ctl.autoRotate = false; } if (view === '전망대에서' && !fly) ctl.autoRotate = false; ctl.enabled = !fly; ctl.update(); ctl.autoRotate = ar;
+  const ar = ctl.autoRotate; if (fly) { ctl.autoRotate = false; } if (view === '전망대에서' && !fly) ctl.autoRotate = false; ctl.enabled = !fly; keys.move(dt); ctl.update(); ctl.autoRotate = ar;
   if (view === '전망대에서' && !fly) { if (ar && !drag) { const c = Math.cos(dt * .05), s = Math.sin(dt * .05); for (const v of [camera.position, ctl.target]) v.set(v.x * c - v.z * s, v.y, v.x * s + v.z * c); } const d = ctl.target.clone().sub(camera.position).setY(0).normalize(), t = ctl.target.clone().sub(camera.position); camera.position.set(d.x * 17.4, 121, d.z * 17.4); ctl.target.copy(camera.position).add(t); }
   comp.render(); frames++;
   if (frames > 40 && !document.hidden) { slow = slow * .95 + (dt > .024 ? 1 : 0) * .05; if (slow > .7 && ratio > .75) { ratio = Math.max(.75, ratio - .25); slow = fast = 0; size(); } fast = dt < .0185 ? fast + dt : Math.max(0, fast - dt * 4); if (fast > 8 && ratio < Math.min(devicePixelRatio, 1.5)) { ratio += .25; fast = -30; size(); } }   // 느리면 해상도를 낮추고, 여유가 이어지면 되돌린다

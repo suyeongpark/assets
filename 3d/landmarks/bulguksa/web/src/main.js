@@ -9,6 +9,7 @@ import { fbm, ridged, smooth, noiseTex, rng } from './noise.js';
 import { S, setHour, phase } from './day.js';
 import templeGlb from './temple.glb.gz?inline';
 import aroundGlb from './around.glb.gz?inline';
+import { moveKeys } from '../../../../shared/move-keys.js';
 
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search), PI2 = Math.PI * 2;
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); document.body.prepend(renderer.domElement);
@@ -153,7 +154,7 @@ const VIEWS = {
 };
 let fly = null, view = '석단 앞', base = 0, dir = -1;
 const over = n => mode === '연등' && (n === '다보탑' || n === '석가탑');   // 연등에 탑이 가리지 않게 등 위에서 본다
-function go(n, instant) { let [p, t, [a, b]] = VIEWS[n]; if (over(n)) { p = [p[0], 6.6, 17]; t = [t[0], t[1], 11]; } view = n; ctl.minDistance = 1; ctl.maxDistance = 400; const p1 = P(...p), t1 = P(...t); if (innerWidth < innerHeight && n !== '두 탑') p1.sub(t1).multiplyScalar(n.endsWith('탑') ? 1.12 : 1.35).add(t1); fly = { p0: camera.position.clone(), t0: ctl.target.clone(), p1, t1, u: instant ? 1 : 0, a, b }; base = Math.atan2(p1.x - t1.x, p1.z - t1.z); document.querySelectorAll('#views button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n)); }
+function go(n, instant) { let [p, t, [a, b]] = VIEWS[n]; if (over(n)) { p = [p[0], 6.6, 17]; t = [t[0], t[1], 11]; } view = n; keys.stop(); ctl.minDistance = 1; ctl.maxDistance = 400; const p1 = P(...p), t1 = P(...t); if (innerWidth < innerHeight && n !== '두 탑') p1.sub(t1).multiplyScalar(n.endsWith('탑') ? 1.12 : 1.35).add(t1); fly = { p0: camera.position.clone(), t0: ctl.target.clone(), p1, t1, u: instant ? 1 : 0, a, b }; base = Math.atan2(p1.x - t1.x, p1.z - t1.z); document.querySelectorAll('#views button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n)); }
 const btn = (box, label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => fn(b); $(box).append(b); return b; };
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
 const spin = btn('#views', '자동 회전', b => { ctl.autoRotate = !ctl.autoRotate; b.setAttribute('aria-pressed', ctl.autoRotate); }); spin.setAttribute('aria-pressed', true);
@@ -177,14 +178,15 @@ function apply() {
   if (Math.abs(hour - envH) > .25) { const e = pmrem.fromScene(envScene, .02, .1, 10); env?.dispose(); env = e; scene.environment = e.texture; scene.environmentIntensity = .9; envH = hour; }   // 반사와 간접광
   range.value = hour; const mm = Math.floor(hour * 60); $('#clock b').textContent = String(Math.floor(mm / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(mm % 60 / 10) * 10).padStart(2, '0'); $('#clock span').textContent = phase(hour);
 }
+const keys = moveKeys({ camera, ctl, ground: (x, z) => ground(x, -z), box: [-120, 70, -120, 120, 90], walk: 1.6, max: 30, reach: 25, can: () => !fly, onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }, solid: blocked });
 size(); let last = 0, slow = 0, fast = 0, frames = 0, reach = 1; const keep = new THREE.Vector3(), v = new THREE.Vector3();
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt * (playing ? 3 : 1); if (playing) hour = (hour + dt * .55) % 24; apply();
   if (fly) { fly.u = Math.min(1, fly.u + dt / 2.4); const k = fly.u * fly.u * (3 - 2 * fly.u); camera.position.lerpVectors(fly.p0, fly.p1, k); camera.position.y += Math.sin(k * Math.PI) * Math.min(24, fly.p0.distanceTo(fly.p1) * .35); ctl.target.lerpVectors(fly.t0, fly.t1, k); if (fly.u >= 1) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } }
   const arc = VIEWS[view][3]; if (arc) { let d = ctl.getAzimuthalAngle() - base; d = Math.atan2(Math.sin(d), Math.cos(d)); if (d > arc * Math.PI / 180) dir = 1; if (d < -arc * Math.PI / 180) dir = -1; } else dir = -1;
-  ctl.autoRotateSpeed = dir * (arc ? .32 : .8); ctl.maxPolarAngle = 1.88; const ar = ctl.autoRotate; if (fly) ctl.autoRotate = false; ctl.enabled = !fly; ctl.update(); ctl.autoRotate = ar;
+  ctl.autoRotateSpeed = dir * (arc ? .32 : .8); ctl.maxPolarAngle = 1.88; const ar = ctl.autoRotate; if (fly) ctl.autoRotate = false; ctl.enabled = !fly; keys.move(dt); ctl.update(); ctl.autoRotate = ar;
   // 바라볼 곳에서 카메라까지 가다가 막히면 그 앞에 멈춘다
-  keep.copy(camera.position); if (!fly && !q.has('cam')) { let ok = 1; for (let i = 14; i <= 60; i++) { v.lerpVectors(ctl.target, keep, i / 60); if (i / 60 * keep.distanceTo(ctl.target) > 3.2 && blocked(v)) { let free = false; for (let j = i + 1; j <= 60 && !free; j++) { v.lerpVectors(ctl.target, keep, j / 60); free = j === 60 && !blocked(v); } if (free) break; ok = (i - 1) / 60; break; } } reach += (ok - reach) * (ok < reach ? .5 : .06); camera.position.lerpVectors(ctl.target, keep, reach); }
+  keep.copy(camera.position); if (!fly && !keys.free && !q.has('cam')) { let ok = 1; for (let i = 14; i <= 60; i++) { v.lerpVectors(ctl.target, keep, i / 60); if (i / 60 * keep.distanceTo(ctl.target) > 3.2 && blocked(v)) { let free = false; for (let j = i + 1; j <= 60 && !free; j++) { v.lerpVectors(ctl.target, keep, j / 60); free = j === 60 && !blocked(v); } if (free) break; ok = (i - 1) / 60; break; } } reach += (ok - reach) * (ok < reach ? .5 : .06); camera.position.lerpVectors(ctl.target, keep, reach); }
   comp.render(); camera.position.copy(keep); frames++;
   if (frames > 40 && !document.hidden) { slow = slow * .95 + (dt > .024 ? 1 : 0) * .05; if (slow > .7 && ratio > .75) { ratio = Math.max(.75, ratio - .25); slow = fast = 0; size(); } fast = dt < .0185 ? fast + dt : Math.max(0, fast - dt * 4); if (fast > 8 && ratio < Math.min(devicePixelRatio, 1.5)) { ratio += .25; fast = -30; size(); } }   // 느리면 해상도를 낮추고, 여유가 이어지면 되돌린다
   requestAnimationFrame(frame);

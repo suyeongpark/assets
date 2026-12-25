@@ -17,6 +17,7 @@ import G from './geo.json';
 import glb from '../../hangang.glb?gz';
 import cityBin from './city.bin?gz';
 import coverPng from './cover.png?inline';
+import { moveKeys } from '../../../../shared/move-keys.js';
 
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search), still = q.get('play') === '0', clamp = THREE.MathUtils.clamp;
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); document.body.prepend(renderer.domElement);
@@ -62,7 +63,7 @@ const cutTo = f => { cut.style.transition = 'none'; cut.style.opacity = 1; f(); 
 const route = (() => { let p = G.axis.map(a => [...a]); if (p[0][0] < p.at(-1)[0]) p.reverse(); p = p.filter(a => a[0] < 186 && a[0] > -176); const f = new Path(p.map(a => [...a, 0]), 1.5), o = {}, k = Array.from({ length: f.n }, (_, i) => { f.at(i * f.st, o); return [o.x, o.y, 0]; }); for (let r = 0; r < 26; r++) for (let i = 1; i < k.length - 1; i++) for (let c = 0; c < 2; c++) k[i][c] = (k[i - 1][c] + k[i][c] * 2 + k[i + 1][c]) / 4; return new Path(k, .5); })();
 const BR = G.bridges.filter(b => b.n !== '잠수교').map(b => { const p = new Path(b.p), o = p.at((b.a + b.b) / 2, {}); return { ...b, path: p, x: o.x, y: o.y, z: o.z, dx: o.dx, dy: o.dy }; });
 const goTo = (nv, instant) => {
-  const was = V.fly; V = nv; shadowR = V.r; yaw = pitch = 0; if (V.hour !== undefined && !(instant && q.has('t'))) hour = V.hour;
+  const was = V.fly; V = nv; keys.stop(); shadowR = V.r; yaw = pitch = 0; if (V.hour !== undefined && !(instant && q.has('t'))) hour = V.hour;
   if (V.fly) { ctl.enabled = false; fly = null; const f = () => { ride = q.has('s') && instant ? +q.get('s') : 6; }; instant ? f() : cutTo(f); return; }
   const p1 = v3(V.p), t1 = v3(V.t); if (camera.aspect < 1) p1.sub(t1).multiplyScalar(V.r > 100 ? 1.25 : 1.2).add(t1); const far = p1.distanceTo(camera.position) > 150 && V.r < 100;
   if (instant || was || far) { const f = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; instant ? f() : cutTo(f); return; }
@@ -97,6 +98,7 @@ function apply(dt) {
   if (S.power > .01 && (Math.abs(hour - shH) > .05 || far > rr * .25 || sun.shadow.camera.right !== rr)) { shadowR = rr; shC.copy(c).setY(0); const cam = sun.shadow.camera; Object.assign(cam, { left: -rr, right: rr, top: rr, bottom: -rr, near: 10, far: 1000 }); cam.updateProjectionMatrix(); sun.shadow.normalBias = rr * .0010; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(500).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   range.value = hour; const mm = Math.floor(hour * 60); $('#clock b').textContent = String(Math.floor(mm / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(mm % 60 / 10) * 10).padStart(2, '0'); $('#clock span').textContent = phase(hour);
 }
+const keys = moveKeys({ camera, ctl, ground: (x, z) => Math.max(.35, height(x, -z) + .45), box: [-185, 190, -130, 240, 240], look: [-185, 190, -130, 100], walk: .45, max: 45, reach: 30, can: () => !fly && !V.fly, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
 function move(dt) {
   if (V.fly) {
     ride += dt * 3.1; if (ride > route.L - 14) cutTo(() => { ride = 6; }); route.at(ride, o1); camera.position.set(o1.x, 2.25 + .35 * Math.sin(ride * .035), -o1.y); route.at(Math.min(route.L, ride + 13), o2); w1.set(o2.x, .75, -o2.y);
@@ -105,8 +107,8 @@ function move(dt) {
   } else {
     if (fly) { fly.u = Math.min(1, fly.u + dt / 2.8); const k = fly.u * fly.u * (3 - 2 * fly.u); camera.position.lerpVectors(fly.p0, fly.p1, k); camera.position.y += Math.sin(k * Math.PI) * Math.min(40, fly.p0.distanceTo(fly.p1) * .16); ctl.target.lerpVectors(fly.t0, fly.t1, k); if (fly.u >= 1) fly = null; }
     // 땅속으로 들어가지 않게 내려다보는 각도를 제한하고, 바라보는 곳은 모형 안에 둔다
-    const t = ctl.target, p = camera.position; t.x = clamp(t.x, -185, 190); t.z = clamp(t.z, -130, 100); t.y = clamp(t.y, 0, 12); const r = p.distanceTo(t), g = Math.max(.35, height(p.x, -p.z) + .45); ctl.maxPolarAngle = fly ? Math.PI : Math.min(1.54, Math.acos(clamp((g - t.y) / r, -.98, .98)));
-    ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = V.sway * Math.cos(T * .16); ctl.enabled = !fly; ctl.update(dt); camera.near = clamp(Math.min(p.y, r) * .05, .06, 4);
+    const t = ctl.target, p = camera.position; if (!keys.free) { t.x = clamp(t.x, -185, 190); t.z = clamp(t.z, -130, 100); t.y = clamp(t.y, 0, 12); } const r = p.distanceTo(t), g = Math.max(.35, height(p.x, -p.z) + .45); ctl.maxPolarAngle = fly ? Math.PI : Math.min(1.54, Math.acos(clamp((g - t.y) / r, -.98, .98)));
+    ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = V.sway * Math.cos(T * .16); ctl.enabled = !fly; keys.move(dt); ctl.update(dt); camera.near = clamp(Math.min(p.y, r) * .05, .06, 4);
   }
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }

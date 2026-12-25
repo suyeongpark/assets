@@ -15,6 +15,7 @@ import { glow, setGlow } from './glow.js';
 import { Traffic, Boats, uSunK } from './traffic.js';
 import { Fireworks } from './fireworks.js';
 import glb from '../../gwangan_bridge.glb?inline';
+import { moveKeys } from '../../../../shared/move-keys.js';
 
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search), still = q.get('play') === '0';
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); document.body.prepend(renderer.domElement);
@@ -80,7 +81,7 @@ const VIEWS = {
 const v3 = a => new THREE.Vector3(a[0], a[1], -a[2]); let fly = null, view = '광안리 해변', auto = true, ride = 0, yaw = 0, pitch = 0, T = 0, shadowR = 620, shH = -9; const shC = new THREE.Vector3(1e9, 0, 0), cut = $('#cut');
 const cutTo = f => { cut.style.transition = 'none'; cut.style.opacity = 1; f(); requestAnimationFrame(() => requestAnimationFrame(() => { cut.style.transition = ''; cut.style.opacity = 0; })); };
 function go(n, instant) {
-  const V = VIEWS[n], was = VIEWS[view]; view = n; shadowR = V.r; yaw = pitch = 0; document.querySelectorAll('#views button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n));
+  const V = VIEWS[n], was = VIEWS[view]; view = n; keys.stop(); shadowR = V.r; yaw = pitch = 0; document.querySelectorAll('#views button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n));
   if (V.ride) { ctl.enabled = false; fly = null; const f = () => { ride = q.has('s') && instant ? +q.get('s') : V.s; }; instant ? f() : cutTo(f); return; }
   const p1 = v3(V.p), t1 = v3(V.t); if (camera.aspect < 1) p1.sub(t1).multiplyScalar(V.r > 500 ? 1.0 : 1.25).add(t1); if (instant || was.ride) { const f = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; instant ? f() : cutTo(f); return; }
   fly = { p0: camera.position.clone(), t0: ctl.target.clone(), p1, t1, u: 0 };
@@ -110,6 +111,7 @@ function apply(dt) {
   if (pi !== curP) { U.uPatA.value = curP < 0 ? pi : curP; U.uPatB.value = curP = pi; U.uPatMix.value = init ? 1 : 0; } U.uPatMix.value = Math.min(1, U.uPatMix.value + dt / 1.5); init = false;
   range.value = hour; const mm = Math.floor(hour * 60); $('#clock b').textContent = String(Math.floor(mm / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(mm % 60 / 10) * 10).padStart(2, '0'); $('#clock span').textContent = phase(hour);
 }
+const keys = moveKeys({ camera, ctl, ground: (x, z) => Math.max(1.6, height(x, -z) + 1.8), box: [-2000, 2000, -1700, 1300, 700], walk: 11, max: 160, reach: 300, can: () => !fly && !VIEWS[view].ride, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
 function move(dt) {
   const V = VIEWS[view];
   if (V.ride) {
@@ -119,7 +121,7 @@ function move(dt) {
     if (fly) { fly.u = Math.min(1, fly.u + dt / 2.6); const k = fly.u * fly.u * (3 - 2 * fly.u); camera.position.lerpVectors(fly.p0, fly.p1, k); camera.position.y += Math.sin(k * Math.PI) * Math.min(140, fly.p0.distanceTo(fly.p1) * .10); ctl.target.lerpVectors(fly.t0, fly.t1, k); if (fly.u >= 1) fly = null; }
     // 물과 땅속으로 들어가지 않게 내려다보는 각도를 제한한다
     const p = camera.position, r = p.distanceTo(ctl.target), g = Math.max(1.6, height(p.x, -p.z) + 1.8), lim = fly ? -1e3 : Math.min(g, 400); ctl.maxPolarAngle = Math.acos(Math.max(-.98, Math.min(.98, (lim - ctl.target.y) / r))); ctl.minDistance = V.r < 300 ? 30 : 60;
-    ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = V.sway * Math.cos(T * .16); ctl.enabled = !fly; ctl.update(dt); camera.near = Math.max(.5, Math.min(10, (Math.min(Math.abs(p.z) + Math.max(0, Math.abs(p.x) - 1100), 400)) * .02 + .3)); if (view === '광안리 해변' || p.y < 12) camera.near = Math.min(camera.near, 1.2);
+    ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = V.sway * Math.cos(T * .16); ctl.enabled = !fly; keys.move(dt); ctl.update(dt); camera.near = Math.max(.5, Math.min(10, (Math.min(Math.abs(p.z) + Math.max(0, Math.abs(p.x) - 1100), 400)) * .02 + .3)); if (keys.free) camera.near = Math.min(camera.near, 2); if (view === '광안리 해변' || p.y < 12) camera.near = Math.min(camera.near, 1.2);
   }
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
