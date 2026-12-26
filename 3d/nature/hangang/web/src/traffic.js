@@ -1,57 +1,46 @@
 import * as THREE from 'three';
-import { rng } from '../../../../shared/noise.js';
-import { U, HEAD, std, patch } from './look.js';
-import { Path } from './path.js';
-import { PATH } from './bridge.js';
+import { U, HEAD, std } from './look.js';
 import G from './geo.json';
-import { fineCar, carShadow, carBeam, shadowPlate, PAINTED, uSunK } from '../../../../shared/cars.js';
-// 차: 크기는 1:100 그대로다(승용차 4.7m, 버스 10.8m). 가까운 차는 차체, 유리, 바퀴, 전조등이 있는 모형으로,
-// 먼 차는 화소 하나보다 작아지지 않는 점으로 그린다. 오른쪽 통행이고, 한 차로의 차는 모두 같은 빠르기라 서로 겹치지 않는다
-const NEAR = 24, FINE = 4.5, SH = 13, M = .01; // 모형으로 그리는 거리, 바퀴까지 그리는 거리, 그림자를 그리는 거리, 1m
-const shade = t => carShadow(patch, t, { lift: 'transformed.y=.03;', reach: '26.', units: -12, near: SH, vpars: 'attribute vec2 aE; varying vec2 vE;', vert: 'vE=aE;', cut: 'if(vP.z<vE.x||vP.z>vE.y) discard;' });
-const COLS = [[.85, .85, .84], [.8, .8, .8], [.72, .73, .74], [.05, .05, .055], [.04, .04, .05], [.33, .34, .36], [.42, .43, .45], [.10, .15, .30], [.45, .04, .04], [.62, .60, .55], [.80, .42, .05]], BUS = [[.08, .22, .55], [.10, .42, .16], [.75, .75, .72], [.62, .06, .05]], ALL = [900, 420, 90, 220], FEW = [110, 50, 14, 30];
-export class Traffic {
-  constructor(scene, hidden) {
-    const r = rng(5), L = this.L = []; this.o = {};
-    // lanes: [가로 자리, 방향] 목록. gap: 붐빌 때 한 차로에서 차 사이 거리. e: 노면의 왼쪽·오른쪽 끝(그림자를 자를 곳)
-    const put = (p, lanes, gap, v, dz, e, ease) => lanes.forEach(([w, dir, slow]) => { const n = Math.max(p.L > 3 ? 1 : 0, Math.round(p.L / gap * (.85 + r() * .3))), f = v * (1.06 - .10 * slow + r() * .03), s0 = r(); for (let i = 0; i < n; i++) { const q = r(), t = q < .60 ? 0 : q < .84 ? 1 : q < .90 ? 2 : 3, type = t > 1 && slow < 1 ? 0 : t; L.push({ p, dir, s: ((i + s0 + r() * .62) / n % 1) * p.L, v: f, w: w, dz, e, ease, k: r(), type, col: type === 2 ? BUS[Math.floor(r() * 4)] : COLS[Math.floor(r() * COLS.length)] }); } });
-    for (const b of G.bridges) { if (b.rail) continue; const y = b.lay, dk = b.dk.filter(d => !d.rail); for (const sg of [1, -1]) { const n = y.n[sg > 0 ? 0 : 1], d = sg > 0 ? dk.at(-1) : dk[0]; put(PATH[b.n], Array.from({ length: n }, (_, i) => [sg * (y.yi + (i + .5) * y.lw), sg, i]), b.n === '잠수교' ? 1.6 : .92, y.hw ? .25 : .19, 0, d.c, 1); } }
-    const lane = (one, n) => Array.from({ length: n }, (_, i) => one ? [(i - (n - 1) / 2) * .034, 1, i] : [((i >> 1) + .5) * .034 * (i % 2 ? 1 : -1), i % 2 ? 1 : -1, i >> 1]);
-    for (const [k, gap, v] of [['river', 1.9, .24], ['express', 3.6, .25], ['primary', 8, .13]]) for (const [one, q] of G[k]) put(new Path(q), lane(one, 4), gap, v, .0045, [-.085, .085], 0);
-    const n = L.length, g = new THREE.BufferGeometry(); this.pos = new Float32Array(n * 3); this.dir = new Float32Array(n * 3); const c = new Float32Array(n * 4); L.forEach((q, i) => { c.set([...q.col, 0], i * 4); q.lum = new THREE.Color(...q.col); }); this.show = c;
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aD', new THREE.BufferAttribute(this.dir, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aC', new THREE.BufferAttribute(c, 4).setUsage(THREE.DynamicDrawUsage)); this.g = g;
-    // aC.a: 0 안 그림, 1 먼 차(점), 그 사이는 모형으로 그리는 가까운 차라 밤의 불빛만 겹친다
+import { Cars, traffic } from '../../../../shared/cars.js';
+// 차: 크기는 1:100 그대로다. 가까운 차는 shared/cars.js의 모형으로, 먼 차는 화소 하나보다 작아지지 않는 점으로 그린다. 오른쪽 통행이고, 앞차를 보고 달린다
+const M = .01, NEAR = 24, SH = 13, SKIP = 8;      // 1m, 모형으로 그리는 거리, 그림자와 노면의 전조등 빛을 그리는 거리, 먼 길은 이만큼의 화면마다 한 번 움직인다(한 화소도 안 되는 거리다)
+const CITY = { sedan: 5, suv: 3.2, hatch: 1, van: 1, taxi: 1.3, minitruck: .8, truck: .6, bus: .8 }, FAST = { sedan: 5, suv: 3.4, hatch: .7, van: 1.1, taxi: .8, minitruck: .8, truck: 1.1, bus: .5, coach: .4 };
+// 길 목록. edge: 차로의 왼쪽 끝(off)에서 잰 노면의 왼쪽과 오른쪽 끝[m]. 그림자를 거기서 자른다   gap: 붐빌 때 한 차로에서 차 사이의 거리[m]
+function roads() {
+  const R = [], add = (path, o) => { const len = path.reduce((a, p, i) => i ? a + Math.hypot(p[0] - path[i - 1][0], p[2] - path[i - 1][2]) : 0, 0) / M; if (len > 300 || len > o.gap / 2) R.push({ path, ...o }); };
+  for (const b of G.bridges) { if (b.rail) continue; const y = b.lay, dk = b.dk.filter(d => !d.rail), P = b.p.map(q => [q[0], q[2], -q[1]]); for (const sg of [1, -1]) { const d = sg > 0 ? dk.at(-1).c : dk[0].c, e = sg > 0 ? d : [-d[1], -d[0]]; add(sg > 0 ? P : [...P].reverse(), { lanes: y.n[sg > 0 ? 0 : 1], lw: y.lw / M, off: y.yi / M, edge: e.map(v => v / M), gap: b.n === '잠수교' ? 160 : 92, speed: y.hw ? 25 : 19, mix: y.hw ? FAST : CITY }); } }
+  for (const [k, gap, speed] of [['river', 190, 24], ['express', 360, 25], ['primary', 800, 13]]) for (const [one, q] of G[k]) add(q.map(p => [p[0], (p[2] ?? 0) + .0045, -p[1]]), { lanes: one ? 4 : 2, two: !one, lw: 3.4, edge: [-8.5, 8.5], gap, speed, mix: k === 'primary' ? CITY : FAST });
+  return R;
+}
+// 밤에는 가로등과 도시의 빛이 차체에도 든다
+const body = (o, p) => std(o, { ...p, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.80,.56)*uLamp*.25*(.4+.6*max(vN0.y,0.))+vec3(.5,.55,.8)*.05*uNight);' });
+export class Traffic extends Cars {
+  constructor(scene, hidden, sun) {
+    super(scene, body, traffic(roads(), { unit: M }), { sun, unit: M, far: NEAR / M, shade: SH / M, haze: 25e3, keep: 3 }); this.all = this.list; this.cast = true;      // 화면 밖의 차를 빼는 일은 drive에서 한다(물에 비치는 차는 남긴다)
+    const n = this.all.length, g = this.g = new THREE.BufferGeometry(), attr = (g, k, w, B = THREE.BufferAttribute) => { const a = new B(new Float32Array(n * w), w).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a.array; }; this.pos = attr(g, 'position', 3); this.dir = attr(g, 'aD', 3); this.show = attr(g, 'aC', 4); this.all.forEach((c, i) => this.show.set(c.col, i * 4)); this.eye2 = new THREE.Vector3(); this.k = 0; this.seen = new THREE.Frustum(); this.ball2 = new THREE.Sphere(new THREE.Vector3(), .16);
+    let id = 0; for (const m of this.R.values()) for (const w in m) { const R = m[w], T = R.T, B = new THREE.Box3(), v = new THREE.Vector3(); for (let i = 0; i < T.length; i += 3) B.expandByPoint(v.fromArray(T, i)); R.box = B; R.id = id++; R.wait = 0; R.near = null; }
+    // aC.a: 0이면 안 그린다. 밤에는 전조등(앞)이나 미등(뒤)의 빛점이 된다
     const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: `attribute vec3 aD; attribute vec4 aC; varying vec4 vC; varying vec3 vN; ${HEAD}
-      void main(){ vec4 v=viewMatrix*vec4(position,1.); float d=length(v.xyz), s=mix(.021,.036,uLamp)/(uPx*d), p=max(s,mix(1.0,1.35,uLamp)); float on=step(.01,aC.a)*max(step(.99,aC.a),uLamp), fac=smoothstep(-.25,.25,dot(aD,normalize(cameraPosition-position)));
-        float sunl=uSunC.g*max(uSun.y,0.)*.30+uHor.g*.55+uZen.g*.3; vec3 day=aC.rgb*sunl, nt=mix(vec3(1.5,.07,.035),vec3(1.5,1.32,1.02),fac)*(s*s/(p*p)+.42*smoothstep(0.,.8,s)); vec2 sd=(viewMatrix*vec4(aD,0.)).xy; vN=vec3(uLamp,sd); float k=on*aC.a*exp(-pow(d/(uHz*1.0),1.5))*rim(position.xz); float cov=min(1.,s/p*1.4);
+      void main(){ vec4 v=viewMatrix*vec4(position,1.); float d=length(v.xyz), s=mix(.021,.036,uLamp)/(uPx*d), p=max(s,mix(1.0,1.35,uLamp)); float on=step(.01,aC.a), fac=smoothstep(-.25,.25,dot(aD,normalize(cameraPosition-position)));
+        float sunl=uSunC.g*max(uSun.y,0.)*.30+uHor.g*.55+uZen.g*.3; vec3 day=aC.rgb*sunl, nt=mix(vec3(1.5,.07,.035),vec3(1.5,1.32,1.02),fac)*(s*s/(p*p)+.42*smoothstep(0.,.8,s)); vec2 sd=(viewMatrix*vec4(aD,0.)).xy; vN=vec3(uLamp,sd); float k=on*exp(-pow(d/(uHz*1.0),1.5))*rim(position.xz); float cov=min(1.,s/p*1.4);
         vC=vec4(mix(day*cov*k,nt*k,uLamp),(1.-uLamp)*cov*k); gl_Position=projectionMatrix*v; gl_PointSize=min(p*2.,40.)*on; }`, fragmentShader: 'varying vec4 vC; varying vec3 vN; void main(){ vec2 g=(gl_PointCoord-.5)*vec2(2.,-2.); float r=length(g), l=max(length(vN.yz),.001), ln=max(l,.42); vec2 e=vN.yz/l; float u=abs(dot(g,e))/ln, w=abs(dot(g,vec2(-e.y,e.x))); gl_FragColor=vC*mix(smoothstep(1.,.86,u)*smoothstep(.46,.36,w),pow(max(0.,1.-r),2.)*.7+smoothstep(.5,.15,r),vN.x); }' });
-    this.m = new THREE.Points(g, m); this.m.frustumCulled = false; this.m.renderOrder = 7; scene.add(this.m);
-    const mat = std({ roughness: .32, metalness: .25 }, { ...PAINTED, albedo: 'float k=vP.w; diffuseColor.rgb=(k<.5?diffuseColor.rgb:vec3(1.))*vP.rgb;', emit: 'if(vP.w>2.5&&vP.w<4.5) totalEmissiveRadiance+=vP.w<3.5?vec3(1.,.93,.80)*uLamp*4.:vec3(1.,.03,.02)*(.12+uLamp*2.2); else totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.80,.56)*uLamp*.34*(.4+.6*max(vN0.y,0.))+vec3(.5,.55,.8)*.05*uNight);' });
-    const inst = (geo, mt, n, ord) => { const q = new THREE.InstancedMesh(geo, mt, n); q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.frustumCulled = false; q.castShadow = false; q.receiveShadow = true; q.renderOrder = ord; q.count = 0; scene.add(q); return q; };
-    this.far = ALL.map((n, t) => inst(fineCar(t, false), mat, n, 0)); this.fine = FEW.map((n, t) => inst(fineCar(t, true), mat, n, 0)); for (const q of [...this.far, ...this.fine]) q.setColorAt(0, new THREE.Color(1, 1, 1));
-    this.sh = ALL.map((n, t) => { const g = shadowPlate(); g.setAttribute('aE', new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage)); return inst(g, shade(t), n, 5); });
-    // 전조등이 비추는 노면
-    this.beam = inst(shadowPlate(), carBeam(std, { near: SH }), 420, 5);
-    hidden.push(...this.sh, ...this.fine, this.beam); this.mx = new Float32Array(16);
+    const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 7; scene.add(p);
+    // 그림자는 다리의 노면 끝에서 자른다(난간 밖의 허공에 떠 보이지 않게)
+    this.cut = attr(this.sh.geometry, 'aCut', 2, THREE.InstancedBufferAttribute); const q = this.sh.material, old = q.onBeforeCompile; q.onBeforeCompile = s => { old(s); s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec2 aCut; varying vec2 vCut; void main() { vCut=aCut;'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec2 vCut; void main() { if(vCq.z<vCut.x||vCq.z>vCut.y) discard;'); }; q.customProgramCacheKey = () => 'carshade-cut'; this.sh.renderOrder = this.beam.renderOrder = 5; hidden.push(this.sh, this.beam);
   }
-  // 시간대에 따라 다니는 차의 비율이 바뀐다. cam: 카메라 위치
-  update(dt, hour, cam, sunK) {
-    const rush = Math.exp(-((hour - 8.3) ** 2) / 3) + Math.exp(-((hour - 18.6) ** 2) / 5), dens = Math.min(1, .16 + .5 * (hour > 6 && hour < 24 ? 1 : .1) + .34 * Math.min(1, rush)), { o, pos, dir, L, show, far, fine, sh, beam, mx } = this, nf = [0, 0, 0, 0], nn = [0, 0, 0, 0], ns = [0, 0, 0, 0]; let nb = 0; uSunK.value = sunK;
-    for (let i = 0; i < L.length; i++) {
-      const c = L[i], len = c.p.L; c.s += dt * c.v * c.dir; if (c.s > len) c.s -= len; else if (c.s < 0) c.s += len; if (c.k > dens) { show[i * 4 + 3] = 0; continue; }
-      c.p.at(c.s, o); const x = o.x + o.dy * c.w, y = o.z + c.dz, z = -(o.y - o.dx * c.w), X = x - cam.x, Y = y - cam.y, Z = z - cam.z, d2 = X * X + Y * Y + Z * Z, i3 = i * 3, D = c.dir, t = c.type;
-      pos[i3] = x; pos[i3 + 1] = y + .008; pos[i3 + 2] = z; const fx = o.dx * D, fz = -o.dy * D; dir[i3] = fx; dir[i3 + 1] = 0; dir[i3 + 2] = fz; let a = 1;
-      if (d2 < NEAR * NEAR && nf[t] < ALL[t]) {
-        // 앞 F=(fx, 기울기, fz), 오른쪽 R=(-fz, 0, fx), 위 U=R×F. 길 끝에서는 작아지며 사라진다
-        const gy = o.g * D, h = 1 / Math.hypot(1, gy), k = M * (c.ease ? Math.min(1, Math.min(c.s, len - c.s) * 4 + .02) : 1), F0 = fx * h, F1 = gy * h, F2 = fz * h, R0 = -fz, R2 = fx; mx[0] = F0 * k; mx[1] = F1 * k; mx[2] = F2 * k; mx[4] = -R2 * F1 * k; mx[5] = (R2 * F0 - R0 * F2) * k; mx[6] = R0 * F1 * k; mx[8] = R0 * k; mx[9] = 0; mx[10] = R2 * k; mx[12] = x; mx[13] = y; mx[14] = z; mx[15] = 1;
-        const d = Math.sqrt(d2), hi = d < FINE && nn[t] < FEW[t], q = hi ? fine[t] : far[t], j = hi ? nn[t]++ : nf[t]++; q.instanceMatrix.array.set(mx, j * 16); q.instanceColor.array.set(c.col, j * 3);
-        if (d < SH) { const j = ns[t]++; sh[t].instanceMatrix.array.set(mx, j * 16); const E = sh[t].geometry.attributes.aE.array, w = c.w * 100; if (D > 0) { E[j * 2] = c.e[0] * 100 - w; E[j * 2 + 1] = c.e[1] * 100 - w; } else { E[j * 2] = w - c.e[1] * 100; E[j * 2 + 1] = w - c.e[0] * 100; }
-          if (U.uLamp.value > .02 && nb < 420) { const f = 2.4 + (t > 1 ? 1.4 + (t === 2 ? 1.7 : 0) : 0) + 7.5, B = beam.instanceMatrix.array, e = nb++ * 16; for (let v = 0; v < 16; v++) B[e + v] = mx[v]; for (let v = 0; v < 3; v++) { B[e + v] *= 15; B[e + 8 + v] *= 5.6; B[e + 12 + v] += mx[v] * f + mx[4 + v] * .04; } } }
-        a = .85 * Math.min(1, Math.max(0, (d - 5) / 15)) + .012;
-      }
-      show[i * 4 + 3] = a;
+  // 길 하나의 차를 옮기고 점의 자리를 적는다. 가까운 차 가운데 화면이나 물에 비친 모습에 보이는 것만 list에 담아 모형으로 그린다
+  drive(R, dt) {
+    const e = this.eye2, near = R.box.distanceToPoint(e) < NEAR; R.wait += dt; if (!near && near === R.near && (this.k + R.id) % SKIP) return; super.drive(R, R.wait); R.wait = 0; R.near = near; const { pos, dir, show, ball2: b, seen: f } = this, { T, L, n, unit } = R, C = b.center;
+    for (const Q of R.Q) for (const c of Q) {
+      const j = c.i * 3, a = c.i * 4 + 3; if (!c.on || c.s < 0) { show[a] = 0; continue; }
+      const q = Math.min(c.s, L) / L * n, i = Math.min(n - 1, Math.floor(q)), t = q - i, k = i * 3, X = T[k + 3] - T[k], Z = T[k + 5] - T[k + 2], l = 1 / (Math.hypot(X, Z) || 1), dx = X * l, dz = Z * l, w = c.off * unit;
+      const x = pos[j] = T[k] + X * t - dz * w, y = T[k + 1] + (T[k + 4] - T[k + 1]) * t, z = pos[j + 2] = T[k + 2] + Z * t + dx * w; pos[j + 1] = y + .008; dir[j] = dx; dir[j + 2] = dz;
+      if (!near || (x - e.x) ** 2 + (y - e.y) ** 2 + (z - e.z) ** 2 > NEAR * NEAR) { show[a] = 1; continue; } show[a] = 0; if (f.intersectsSphere((C.set(x, y, z), b)) || f.intersectsSphere((C.set(x, -y, z), b))) this.list.push(c);
     }
-    const put = (q, n) => { q.count = n; q.visible = n > 0; if (!n) return; for (const b of [q.instanceMatrix, q.instanceColor, q.geometry.attributes.aE]) if (b) { b.clearUpdateRanges(); b.addUpdateRange(0, n * b.itemSize); b.needsUpdate = true; } };
-    for (let t = 0; t < 4; t++) { put(far[t], nf[t]); put(fine[t], nn[t]); put(sh[t], ns[t]); } put(beam, nb); for (const k of ['position', 'aD', 'aC']) this.g.attributes[k].needsUpdate = true;
+  }
+  // 시간대에 따라 다니는 차의 비율이 바뀐다
+  update(dt, hour, cam) {
+    this.k++; this.list = []; cam.updateMatrixWorld(); this.eye2.setFromMatrixPosition(cam.matrixWorld); this.seen.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.share = Math.min(1, .16 + .5 * (hour > 6 && hour < 24 ? 1 : .1) + .34 * Math.min(1, Math.exp(-((hour - 8.3) ** 2) / 3) + Math.exp(-((hour - 18.6) ** 2) / 5))); this.lamp = U.uLamp.value; super.update(dt, cam); for (const k in this.g.attributes) this.g.attributes[k].needsUpdate = true;
+    const n = this.sh.count, X = this.sh.instanceMatrix.array, E = this.sh.geometry.attributes.aCut; let i = 0; for (const c of this.list) { if (i >= n) break; if (X[i * 16 + 12] !== Math.fround(c.at[0]) || X[i * 16 + 14] !== Math.fround(c.at[2])) continue; const [l, r] = c.road.edge; E.array[i * 2] = l - c.off; E.array[i++ * 2 + 1] = r - c.off; } if (n) { E.clearUpdateRanges(); E.addUpdateRange(0, n * 2); E.needsUpdate = true; }
   }
 }
