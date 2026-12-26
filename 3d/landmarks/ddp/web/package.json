@@ -1,6 +1,6 @@
 {
   "name": "ddp-web", "private": true, "type": "module",
-  "scripts": { "model": "node ../../../shared/get-model.js v1.3 ../ddp.glb", "predev": "npm run model", "prebuild": "npm run model", "dev": "vite --open", "build": "vite build && cp dist/index.html ../ddp.html" },
+  "scripts": { "model": "node ../../../shared/get-model.js v1.4 ../ddp.glb", "predev": "npm run model", "prebuild": "npm run model", "dev": "vite --open", "build": "vite build && cp dist/index.html ../ddp.html" },
   "dependencies": { "three": "^0.188.0" },
   "devDependencies": { "vite": "^8.4.6", "vite-plugin-singlefile": "^2.3.4" }
 }

@@ -1,11 +1,12 @@
 """동대문디자인플라자(DDP) 모델을 만든다.   python ddp.py [--fast]
-외피의 모양과 패널 나눔은 shape.py, 둘레의 자료는 data.json(make_data.py). 결과: ddp.glb, ddp.usdz, ddp.blend, web/src/site.json
+외피의 모양과 패널 나눔은 shape.py, 배움터의 안(둘레길, 조형 계단, 로비)은 inside.py, 둘레의 자료는 data.json(make_data.py).
+결과: ddp.glb, ddp.usdz, ddp.blend, web/src/site.json(땅과 문의 자리), web/src/nav.bin(실내에서 걸을 수 있는 자리)
 x 동쪽, y 북쪽, z 위, 1 단위 = 1m. z 0은 장충단로 쪽 보도, 어울림광장은 -8m."""
 import base64, json, math, os, random, sys
 import numpy as np, bpy
-from mathutils.geometry import delaunay_2d_cdt
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.dont_write_bytecode = True; sys.path.insert(0, HERE)
-import shape as S
+import shape as S, inside as I
+from inside import fill
 from shape import g1, ss, sdf, smooth_ring, resample, lerp, DATA, B2
 FAST = '--fast' in sys.argv; R = random.Random(7); say = lambda *a: print(*a, flush=True); A = np.array
 
@@ -28,13 +29,6 @@ def beam(mat, p, q, w0, w1, h0, h1):                           # 네모 단면�
     p, q = A(p, float), A(q, float); d = q - p; s = np.cross(d, [0, 0, 1]); s /= np.linalg.norm(s); t = d.copy(); t[2] = 0; t /= np.linalg.norm(t) + 1e-9; rows = []
     for k in np.linspace(0, 1, 5): w, h, c = lerp(w0, w1, k ** 2) / 2, lerp(h0, h1, k ** 2) / 2, p + d * k; rows.append(A([c + s * w * math.copysign(abs(math.cos(a)) ** .28, math.cos(a)) + t * h * math.copysign(abs(math.sin(a)) ** .28, math.sin(a)) for a in np.arange(12) * math.pi / 6 + .26]))
     add(mat, *grid(rows, True), smooth=60)
-def fill(outer, holes=(), step=3., z=lambda x, y: x * 0., extra=()): # 구멍 있는 다각형을 고른 삼각형으로
-    P, E = [], []
-    for r in [outer, *holes]: r = np.asarray(r); n0 = len(P); P += [tuple(p) for p in r]; E += [(n0 + i, n0 + (i + 1) % len(r)) for i in range(len(r))]
-    for r in extra: n0 = len(P); P += [tuple(p) for p in r]; E += [(n0 + i, n0 + i + 1) for i in range(len(r) - 1)]
-    o = np.asarray(outer); gx, gy = [g.ravel() for g in np.meshgrid(np.arange(o[:, 0].min() + step / 2, o[:, 0].max(), step), np.arange(o[:, 1].min() + step / 2, o[:, 1].max(), step))]; gx = gx + (np.arange(len(gx)) * .618 % 1 - .5) * step * .3
-    inside = lambda x, y, m: np.minimum.reduce([sdf(outer, x, y)] + [-sdf(h, x, y) for h in holes]) > m; k = inside(gx, gy, step * .45); P += list(zip(gx[k], gy[k])); V, _, T, *_ = delaunay_2d_cdt([tuple(map(float, p)) for p in P], E, [], 0, 1e-4); V = A([tuple(v) for v in V]); T = A(T); c = V[T].mean(1); T = T[inside(c[:, 0], c[:, 1], 0)]
-    ar = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); T[ar < 0] = T[ar < 0][:, ::-1]; T = T[np.abs(ar) > 1e-7]; u, i = np.unique(T, return_inverse=True); V = V[u]; return np.c_[V, z(V[:, 0], V[:, 1])], i.reshape(-1, 3)
 off = lambda P, d, closed=True: np.asarray(P) + left(P, closed) * d
 def left(P, closed=True):                                      # 진행 방향의 왼쪽(반시계면 안쪽)
     P = np.asarray(P, float); t = np.roll(P, -1, 0) - np.roll(P, 1, 0)
@@ -52,6 +46,7 @@ top = lambda p: np.minimum(patch(p), (p[:, 2] - mid(p) - 1) * .5); GP, GT = S.cl
 DOORS = [(g1([(722, 640)])[0], None, 0, 11, 4.2), (g1([(884, 636)])[0], None, 0, 11, 4.2), (g1([(655, 1248)])[0], None, 0, 9, 4.0), (g1([(880, 1176)])[0], None, 0, 9, 3.6), (g1([(860, 1072)])[0], None, 0, 11, 3.6), (g1([(612, 1050)])[0], None, 0, 7, 3.6), (A([-29.5, 14.]), None, B2, 10, 4.4), (A([-31., -14.]), None, B2, 7, 3.8), (A([-50.5, -62.]), None, B2, 10, 4.2), (A([4.5, 37.5]), None, B2, 6, 3.6)]
 for k, (c, _, z, w, h) in enumerate(DOORS):
     q = P[(np.abs(P[:, 2] - z - 2) < 1.4)]; c = q[np.linalg.norm(q[:, :2] - c, axis=1).argmin()]; n = S.normal(c[None])[0]; n[2] = 0; n /= np.linalg.norm(n); DOORS[k] = (c[:2], n[:2], z, w, h)
+say('배움터 안'); OPEN = (7, 5); EDGES = I.build([DOORS[k] for k in OPEN], say); inmus = lambda p: np.where(sdf(S.FOOT[1], p[:, 0], p[:, 1]) > -9, .25 - S.F(p + [0, 0, .1]), 9)   # 배움터 안으로 든 바깥 바닥은 잘라 낸다
 def doors(p):
     o = np.full(len(p), 9.)
     for c, n, z, w, h in DOORS: d = p[:, :2] - c; t = np.abs(d @ [-n[1], n[0]]); q = np.stack([t - w / 2 + 1.1, np.abs(p[:, 2] - z - h / 2 + 1) - h / 2 - 1 + 1.1]); o = np.minimum(o, np.where(np.abs(d @ n) < 5, np.linalg.norm(np.maximum(q, 0), axis=0) + np.minimum(q.max(0), 0) - 1.1, 9))
@@ -68,7 +63,10 @@ for L in S.loops(T):
     if q[:, 2].max() < B2 + .3: continue
     if d < .2: strip('SkinRim', None, [q, q - n * .35 + [0, 0, .02]], 0); continue
     if np.abs(doors(q)).max() < .2:
-        k = np.linalg.norm([a[0] - c[:2] for a in DOORS], axis=1).argmin(); dn = np.r_[DOORS[k][1], 0]; strip('SkinRim', None, [q, q - dn * 1.3], 0); continue
+        k = np.linalg.norm([a[0] - c[:2] for a in DOORS], axis=1).argmin(); dn = np.r_[DOORS[k][1], 0]
+        if k in OPEN: b = q; q = np.c_[q[:, :2], np.maximum(q[:, 2], DOORS[k][2] - .06)]; strip('SkinRim', None, [b, q - dn * .01], 0); wall = lambda p: p - dn * (I.beyond(p) - .04)[:, None]; e = wall(q); o = e - np.r_[DOORS[k][0], DOORS[k][2] + 1.6]; o -= dn * (o @ dn)[:, None]; e2 = e + o / np.linalg.norm(o, axis=1)[:, None] * .55; e2[:, 2] = np.maximum(e2[:, 2], DOORS[k][2] - .06); I.put('InWall', *grid([*(lerp(q, e, t) for t in np.linspace(0, 1, 5)), wall(e2)], True), None, 50)   # 들어갈 수 있는 문의 안쪽 벽은 실내의 흰 벽으로, 문턱 아래의 구멍은 판으로 막는다. 끝은 벽 뒤로 넓혀 틈을 가린다
+        else: strip('SkinRim', None, [q, q - dn * 1.3], 0)
+        continue
     # 잔디언덕 가장자리: 낮은 곳은 난간벽, 높은 곳은 처마와 그 아래 유리벽
     inw = -np.c_[(lambda e: np.stack([(sdf(S.TERRACE, q[:, 0] + e, q[:, 1]) - sdf(S.TERRACE, q[:, 0] - e, q[:, 1])), (sdf(S.TERRACE, q[:, 0], q[:, 1] + e) - sdf(S.TERRACE, q[:, 0], q[:, 1] - e))], 1))(.2), np.zeros(len(q))]; inw = -inw / (np.linalg.norm(inw, axis=1)[:, None] + 1e-9); zf = S.terrace_z(q[:, 0]); hi = ss(1.6, 3.2, q[:, 2] - zf)[:, None]; zl = lerp(q[:, 2] - .1, np.maximum(zf + 2.4, q[:, 2] - 2.2), hi[:, 0])
     # 처마는 안쪽으로 둥글게 말려 유리벽(높이 3m) 위까지 내려온다
@@ -76,8 +74,11 @@ for L in S.loops(T):
     for t in np.linspace(.12, 1, 7): o = .3 + 1.0 * math.sin(t * math.pi * .62) * hi[:, 0]; rows.append(np.c_[q[:, :2] + inw[:, :2] * o[:, None], lerp(q[:, 2] - .08 * t, q[:, 2] - (H1 - g3) * t, hi[:, 0])])
     c2 = rows[-1] - inw * .9 * hi; rows.append(c2); e = c2.copy(); e[:, 2] = zf - .3; V2, F = grid(rows, True); u = ALONG[id(V2)]; lp = np.array([(j, (j + 1), (j + 1), j) for k in range(len(rows) - 1) for j in range(len(q))]); al = np.r_[u[:len(q), 0] - 1000, u[len(q) - 1, 0] - 999]; vv = np.array([(k, k, k + 1, k + 1) for k in range(len(rows) - 1) for _ in range(len(q))]); hh = np.stack([r[:, 2] - zf for r in rows]); uv0 = np.stack([al[lp] / 1.42 / 8, u[:, 1].reshape(len(rows), -1)[vv, lp % len(q)] / 1.18 / 8], -1); uv1 = np.stack([np.zeros(lp.shape), np.clip(hh[vv, lp % len(q)] / 40, 0, 1)], -1); k = V2[np.array(F)]; nn = np.cross(k[:, 1] - k[:, 0], k[:, 3] - k[:, 0]); m = np.tile(inw, (len(rows) - 1, 1))
     if (nn * m).sum() - nn[:, 2].sum() * .5 < 0: F = [f[::-1] for f in F]; uv0 = uv0[:, ::-1]; uv1 = uv1[:, ::-1]   # 겉면이 잔디 쪽을 보게
-    add('Skin', V2, F, UV=(uv0.reshape(-1, 2), uv1.reshape(-1, 2)), smooth=70); V2, F = grid([c2, e], True); add('Glass', V2, [f for i, f in enumerate(F) if hi[i, 0] > .45], smooth=50); add('Concrete', V2, [f for i, f in enumerate(F) if hi[i, 0] <= .45], smooth=50)
-for c, n, z, w, h in DOORS:                                    # 유리문
+    add('Skin', V2, F, UV=(uv0.reshape(-1, 2), uv1.reshape(-1, 2)), smooth=70)
+    if q[:, 2].min() < 3: continue                             # 문이 외피의 밑선과 이어진 고리: 잔디언덕의 벽을 세우지 않는다
+    V2, F = grid([c2, e], True); add('Glass', V2, [f for i, f in enumerate(F) if hi[i, 0] > .45], smooth=50); add('Concrete', V2, [f for i, f in enumerate(F) if hi[i, 0] <= .45], smooth=50)
+for k, (c, n, z, w, h) in enumerate(DOORS):                    # 유리문. 안으로 들어갈 수 있는 두 문은 inside.py가 만든다
+    if k in OPEN: continue
     a = math.atan2(n[1], n[0]); m = np.r_[c - n * 1.15, z + h / 2 - .2]; box('Glass', m, (.08, w + 1.4, h + .9), a)
     for k in range(int(w / 1.5) + 1): t = -w / 2 + k * w / int(w / 1.5); box('Steel', np.r_[c - n * 1.05 + A([-n[1], n[0]]) * t, z + h / 2 - .2], (.12, .09, h + .8), a)
     box('Steel', np.r_[c - n * 1.05, z + 2.5], (.14, w + 1, .12), a)
@@ -106,7 +107,7 @@ def groundz(x, y):                                             # 지도용: 가�
     x, y = np.asarray(x, float), np.asarray(y, float); z = mound(x, y); z = np.where(sdf(PIT, x, y) > 0, pitz(x, y), z)
     for r in REL: z = np.where(sdf(r, x, y) > 0, -1.0, z)
     return np.where((sdf(HN, x, y) > 0) | (sdf(HS, x, y) > 0), B2, z)
-say('땅'); mo = [resample(P, 1.6) for P, _ in MOUND]; V, F = fill(resample(SITE, 3), [HN, HS, PIT, *REL, *mo], 3.); add('Paving', V, F)
+say('땅'); mo = [resample(P, 1.6) for P, _ in MOUND]; V, F = fill(resample(SITE, 3), [HN, HS, PIT, *REL, *mo], 3.); add('Paving', *S.clip(V, F, inmus))
 for P in mo:                                                   # 풀 언덕과 콘크리트 테두리
     V, F = fill(P, (), 1.9, mound); add('Lawn', V, F); add('Concrete', *grid([co(off(P, -.28), 0), co(off(P, -.24), .34), co(off(P, .1), .36), co(off(P, .12), .1)][::-1], True))
 V, F = fill(PIT, (), 2., pitz); c = V[F].mean(1); m = c[:, 1] > 157; add('Lawn', V, F[~m]); add('StoneFloor', V, F[m])
@@ -121,7 +122,7 @@ for P in REL:                                                  # 유구전시장
 # 어울림광장 바닥과 벽
 PLZ = resample(ccw(smooth_ring(g1([(620, 745), (640, 712), (656, 718), (654, 760), (656, 795), (668, 822), (700, 843), (760, 863), (760, 905), (690, 960), (690, 1130), (650, 1240), (588, 1251), (540, 1238), (470, 1208), (416, 1182), (398, 1160), (394, 1120), (402, 1088), (422, 1066), (455, 1015), (487, 945), (555, 855)]), 2)), 2.)
 BED = resample(ccw(smooth_ring([(-34.5, 15), (-32.5, 7), (-49, -17.6), (-57, -23.5), (-68, -22.5), (-71, -16), (-59, -1), (-42, 13)], 2)), 1.); POT = resample(ccw(smooth_ring([(-25, 51), (-14.5, 50), (-28, 27.5)], 3)), .8)
-V, F = fill(PLZ, [BED, POT], 2.2, lambda x, y: x * 0 + B2); add('Plaza', V, F)
+V, F = fill(PLZ, [BED, POT], 2.2, lambda x, y: x * 0 + B2); add('Plaza', *S.clip(V, F, inmus))
 for P, m in ((BED, 'Grass'), (POT, 'Grass')): V, F = fill(P, (), 1.5, lambda x, y: B2 + .35 + .35 * ss(0, 3, sdf(P, x, y))); add(m, V, F); add('Concrete', *grid([co(off(P, -.3), B2), co(off(P, -.3), B2 + .5), co(off(P, .05), B2 + .5), co(off(P, .06), B2 + .2)][::-1], True))
 def swoop(P):                                                  # 굽이치는 노출콘크리트 난간벽의 높이
     x, y = P[:, 0], P[:, 1]; h = 1.12 + 2.1 * np.exp(-((y + 28) / 17) ** 2) * (x < -60) + 2.5 * np.exp(-((x + 62) / 13) ** 2 - ((y + 76) / 13) ** 2) + .5 * np.exp(-((y - 76) / 16) ** 2); return h
@@ -134,7 +135,7 @@ for name, H in (('N', HN), ('S', HS)):
     for r in runs(m):
         if len(r) < 3: continue
         Q = H[r]; n = left(Q, False); h = np.where(dk[r], 1.08, swoop(Q)); h = np.convolve(np.pad(h, 4, mode='edge'), np.ones(9) / 9, 'valid'); w = .30 + .55 * (h - 1.0); g = lambda o, z: co(Q + n * np.reshape(o, (-1, 1)), z)
-        low = np.where(dk[r], -1.35, np.where((Q[:, 0] > 2) & (Q[:, 1] > 20), np.interp(Q[:, 0], [2, 45], [B2, -.4]) - .3, B2 - .1)); add('Concrete', *grid([g(-w - h * .55, 0), g(-w - h * .30, h * .45), g(-w * .9, h * .90), g(-w * .45, h), g(-.02, h * .97), g(.10, h * .8), g(.02, 0), g(0, low * .5), g(0, low)][::-1]), smooth=50)
+        low = np.where(dk[r], -1.35, np.where((Q[:, 0] > 2) & (Q[:, 1] > 20), np.interp(Q[:, 0], [2, 45], [B2, -.4]) - .3, B2 - .1)); V, F = grid([g(-w - h * .55, 0), g(-w - h * .30, h * .45), g(-w * .9, h * .90), g(-w * .45, h), g(-.02, h * .97), g(.10, h * .8), g(.02, 0), g(0, low * .5), g(0, low)][::-1]); add('Concrete', V, F, smooth=50)
         if dk[r].any(): deckline[name] = Q[dk[r]]
 # 미래로 다리: 밑면과 갈라진 다리들
 def param(P, n): P = P[np.argsort(P[:, 0])]; return resample(P, np.linalg.norm(np.diff(P, axis=0), axis=1).sum() / n, False)[:n + 1]
@@ -147,7 +148,9 @@ for e, o in ((lerp(dn, ds, .10), 1), (lerp(dn, ds, .90), -1)):
 rc = resample(smooth_ring(g1([(640, 716), (632, 742), (598, 802), (562, 872), (520, 945), (498, 985)]), 2, False), 2., False); s = np.linspace(0, 1, len(rc)); rz = lerp(0, B2, ss(-.12, 1.12, s) * .9 + .1 * s); rz = lerp(0, B2, np.clip((rz - rz[0]) / (rz[-1] - rz[0]), 0, 1)); L, Rr = off(rc, 5.5, False), off(rc, -6.5, False); add('Plaza', *grid([co(lerp(Rr, L, t), rz) for t in np.linspace(0, 1, 5)]))
 add('Concrete', *grid([co(off(rc, 5.95, False), B2), co(off(rc, 5.95, False), rz + 1.0), co(off(rc, 5.75, False), rz + 1.1), co(off(rc, 5.5, False), rz + 1.05), co(off(rc, 5.5, False), rz - .1)]))
 sp = g1([(682, 868), (842, 906)]); d = sp[1] - sp[0]; D = np.linalg.norm(d); d /= D; nrm = A([-d[1], d[0]]); K = 50; a = math.atan2(d[1], d[0])
-for k in range(K): z = B2 + 8 * (k + 1) / K; box('Paving', (*(sp[0] + d * D * (k + .5) / K), z - .5), (D / K + .02, 17, 1.0), a)
+for k in range(K):                                             # 배움터 외피와 만나는 곳까지만 놓는다
+    z = B2 + 8 * (k + 1) / K; m = sp[0] + d * D * (k + .5) / K; o = np.linspace(-8.5, 8.5, 69); q = np.c_[m + nrm * o[:, None], np.full(69, z)]; ok = o[inmus(q) > 0]
+    if len(ok): lo, hi = ok.min(), ok.max(); box('Paving', (*(m + nrm * (lo + hi) / 2), z - .5), (D / K + .02, hi - lo, 1.0), a)
 
 # ── 성곽과 이간수문 ─────────────────────────────────────
 say('성곽'); WL = resample([(76.2, 186.), (77.6, 172.4), (79.4, 162.5), (83., 151.5), (89.4, 134), (97.0, 115.0), (104.8, 102.6), (112.5, 91.)], 1.5, False); W2 = 3.6; topw = lambda y: lerp(2.7, .45, ss(98, 168, y))
@@ -238,7 +241,10 @@ def material(name):
     c = t.nodes.new('ShaderNodeVertexColor'); c.layer_name = 'Color'; x = t.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; x.inputs[6].default_value = (r, g, b, 1); t.links.new(c.outputs[0], x.inputs[7])
     if src: t.links.new(src, x.inputs[6])
     t.links.new(x.outputs[2], s.inputs['Base Color']); return m
-site = bpy.data.collections.new('DDP'); sc.collection.children.link(site); tris = 0
+site = bpy.data.collections.new('DDP'); sc.collection.children.link(site); tris = 0; MAT.update({k: (c, {'InSteel': .3, 'InFloor': .35, 'InGlass': .05, 'InDark': .4}.get(k, .6), .9 if k == 'InSteel' else 0) for k, c in I.LOOK.items()})
+for o in I.make(site, 32 if FAST else 160, say):               # 실내: 빛을 구워 넣는다
+    k = o.name; o.data.materials.append(material(k)); t = len(o.data.polygons); tris += t
+    if k in ('InLight', 'InPane'): b = o.data.materials[0].node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (*I.LOOK[k], 1); b.inputs['Emission Strength'].default_value = 1
 for name, parts in BAG.items():
     if not parts: continue
     ob = []
@@ -263,13 +269,15 @@ say('삼각형', tris)
 # 웹에서 쓰는 자리: 땅 높이, 건물 안팎(카메라가 들어가지 않게), 나무, 등
 gx_, gy_ = np.meshgrid(np.arange(-120, 220, 2.), np.arange(-124, 216, 2.), indexing='ij'); f = S.field2(np.clip(gx_, S.X0 + 2, S.X1 - 3), np.clip(gy_, S.Y0 + 2, S.Y1 - 3)); rf = sdf(S.ROOF, gx_, gy_) > -.8; zz = np.arange(-8, 32, .5); col = np.stack([S.F(np.stack([np.clip(gx_, -98, 128), np.clip(gy_, -115, 195), np.full_like(gx_, z)], -1)) > -.3 for z in zz], -1) & rf[..., None]
 hi = np.where(col.any(-1), zz[col.shape[-1] - 1 - col[..., ::-1].argmax(-1)], -9); lo = np.where(col.any(-1), zz[col.argmax(-1)], 99); tr_ = (sdf(S.TERRACE, gx_, gy_) > 0) & (S.terrace_z(gx_) < hi + 1.5); hi = np.where(tr_, S.terrace_z(gx_), hi); enc = lambda a, k, o: base64.b64encode(np.clip(np.round((a + o) * k), 0, 255).astype(np.uint8).ravel().tobytes()).decode(); r1 = lambda P: [[round(float(v), 2) for v in p] for p in P]
-json.dump({'grid': [-120, -124, 2, *gx_.shape], 'ground': enc(groundz(gx_, gy_), 16, 9), 'top': enc(hi, 6, 9), 'low': enc(np.minimum(lo, 32), 6, 9), 'trees': r1(TREES), 'spots': r1(spot), 'dots': r1(dots), 'poles': r1(POLES), 'towers': r1(TOW), 'site': r1(SITE[::2]), 'holes': [r1(HN), r1(HS)], 'pit': r1(PIT), 'bed': r1(BED), 'plaza': r1(PLZ), 'terrace': r1(S.TERRACE), 'deck': [r1(dn), r1(ds)], 'ramp': r1(np.c_[rc, rz]), 'doors': [[round(float(v), 2) for v in (*c, *n, z, w, h)] for c, n, z, w, h in DOORS], 'wall': r1(WL)}, open(os.path.join(HERE, 'web/src/site.json'), 'w'), separators=(',', ':'))
+NAV = I.nav(EDGES); NAV.tofile(os.path.join(HERE, 'web/src/nav.bin')); say('걸을 수 있는 칸', [int((n > 0).sum()) for n in NAV]); t_ = np.arange(-I.E0 + .004, 2.996, .01); ring = np.c_[I.rpos(t_, np.maximum(I.gap(t_), 0) / I.rwid(t_), I.rampz(t_))[:, :2], I.rpos(t_, np.ones(len(t_)), I.rampz(t_))]   # 둘레길: 바깥 가장자리 x y, 안쪽 가장자리 x y, 높이
+json.dump({'nav': I.NAV, 'ringFrom': round(I.E0 - .004, 4), 'ring': r1(ring), 'stairs': [r1(np.c_[q['at'](e), q['z'](e)]) for q in I.ST for e in [np.linspace(0, q['L'], 24)]], 'steps': [r1(I.steps(q)) for q in I.ST], 'blocks': r1(I.NAVB), 'grid': [-120, -124, 2, *gx_.shape], 'ground': enc(groundz(gx_, gy_), 16, 9), 'top': enc(hi, 6, 9), 'low': enc(np.minimum(lo, 32), 6, 9), 'trees': r1(TREES), 'spots': r1(spot), 'dots': r1(dots), 'poles': r1(POLES), 'towers': r1(TOW), 'site': r1(SITE[::2]), 'holes': [r1(HN), r1(HS)], 'pit': r1(PIT), 'bed': r1(BED), 'plaza': r1(PLZ), 'terrace': r1(S.TERRACE), 'deck': [r1(dn), r1(ds)], 'ramp': r1(np.c_[rc, rz]), 'doors': [[round(float(v), 2) for v in (*c, *n, z, w, h)] for c, n, z, w, h in DOORS], 'wall': r1(WL)}, open(os.path.join(HERE, 'web/src/site.json'), 'w'), separators=(',', ':'))
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in site.objects]; out = lambda e: os.path.join(HERE, 'ddp.' + e)
 bpy.ops.export_scene.gltf(filepath=out('glb'), use_selection=True, export_format='GLB', export_yup=True, export_image_format='JPEG', export_jpeg_quality=82, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_tangents=False, export_animations=False, export_cameras=False, export_lights=False)
 say('glb', os.path.getsize(out('glb')))
 if FAST: sys.exit()
-q = bpy.data.objects['Skin'].data.uv_layers; q.remove(q['Extra'])   # 웹에서만 쓰는 값이라 usdz와 .blend에서는 뺀다
-bpy.ops.wm.usd_export(filepath=out('usdz'), selected_objects_only=True, export_materials=True, generate_preview_surface=True, export_textures_mode='NEW', root_prim_path='/DDP'); say('usdz', os.path.getsize(out('usdz')))
+for o in site.objects:                                         # 웹에서만 쓰는 값(이음, 구운 빛)이라 usdz와 .blend에서는 뺀다
+    q = o.data.uv_layers
+    for u in [u.name for u in q if o.name != 'Skin' or u.name == 'Extra']: q.remove(q[u])
 
 # ── .blend에만 넣는 둘레: 도로, 건물, 나무, 빛, 카메라
 ar_ = bpy.data.collections.new('Around'); sc.collection.children.link(ar_)
@@ -291,3 +299,14 @@ for x, y, z, k, _ in TREES: o = bpy.data.objects.new('Tree', src.data); o.locati
 bpy.data.objects.remove(src); w = bpy.data.worlds.new('Sky'); sc.world = w; w.use_nodes = True; sk = w.node_tree.nodes.new('ShaderNodeTexSky'); sk.sun_elevation = math.radians(38); sk.sun_rotation = math.radians(215); sk.sun_intensity = .3; w.node_tree.links.new(sk.outputs[0], w.node_tree.nodes['Background'].inputs[0]); w.node_tree.nodes['Background'].inputs[1].default_value = .16
 l = bpy.data.lights.new('Sun', 'SUN'); l.energy = 3; l.angle = .01; o = bpy.data.objects.new('Sun', l); o.rotation_euler = (math.radians(50), 0, math.radians(-35)); sc.collection.objects.link(o); c = bpy.data.cameras.new('Camera'); c.lens = 32; c.clip_end = 5000; o = bpy.data.objects.new('Camera', c); o.location = (-215, -165, 82); o.rotation_euler = (math.radians(70.5), 0, math.radians(-49)); sc.collection.objects.link(o); sc.camera = o
 sc.render.engine = 'CYCLES'; sc.cycles.samples = 64; sc.render.filepath = '//'; bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=out('blend'), compress=True); say('blend', os.path.getsize(out('blend')))
+
+# ── usdz: 법선을 면의 모서리마다 적는 형식이라 파일이 크다. 촘촘한 곡면의 점을 조금 줄이고 삼각형 둘을 사각형 하나로 합친다
+import bmesh
+for o in site.objects:
+    me = o.data; k = {'Skin': .60, 'InWall': .72, 'InStair': .75, 'InObj': .7, 'Grass': .7}.get(o.name)
+    if k:
+        if 'custom_normal' in me.attributes: me.attributes.remove(me.attributes['custom_normal'])
+        d = o.modifiers.new('d', 'DECIMATE'); d.ratio = k; bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='d')
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.join_triangles(bm, faces=[f for f in bm.faces if len(f.verts) == 3], cmp_sharp=True, cmp_uvs=o.name == 'Skin', angle_face_threshold=math.radians(12), angle_shape_threshold=math.radians(60)); bm.to_mesh(o.data); bm.free()
+bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in site.objects]
+bpy.ops.wm.usd_export(filepath=out('usdz'), selected_objects_only=True, export_materials=True, generate_preview_surface=True, export_textures_mode='NEW', convert_world_material=False, root_prim_path='/DDP'); say('usdz', os.path.getsize(out('usdz')))

@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import glb from '../../ddp.glb?gz';
 import { loadGlb } from '../../../../shared/stage.js';
-import { patch, SHOW } from './look.js';
+import { patch, std, SHOW } from './look.js';
+import { light, POOL } from './town.js';
+import { lit } from '../../../../shared/street.js';
+import { G } from './site.js';
 // 건물과 공원: Blender에서 만든 모델에 표면 무늬와 밤 조명을 입힌다. 점 색(vColor)은 ddp.py가 구운 '하늘이 보이는 정도'다
 const UVS = { vpars: 'varying vec2 vA;', vert: 'vA=uv;', pars: 'varying vec2 vA;' }; // vA.x가 500보다 크면 벽을 따라간 거리(+1000)다. ddp.py의 grid() 참고
 const AO = 'float ao=clamp(vColor.r,0.,1.); diffuseColor.rgb/=max(vColor.rgb,vec3(.02)); float cd=distance(vW,cameraPosition);';
@@ -31,13 +34,13 @@ const lampy = 'vec3(1.,.80,.54)*uLamp';
 // 외벽에서 번져 나온 빛이 바닥에 비친다
 const SPILL = 'vec3 spill=(mix(vec3(1.,.82,.56)*.5,pal(uT*.02+vW.x*.004+vW.z*.003)*.9,uShow*.8)*smoothstep(.98,.45,ao)+vec3(1.,.80,.56)*.10)*uLamp+rose(vW);';
 const GRASS = k => AO + `float g0=texture2D(uN,vW.xz*.021).r, g1=texture2D(uN,vW.xz*.19).g, g2=texture2D(uN,rot(.7)*vW.xz*.83).b, g3=texture2D(uN,rot(1.9)*vW.xz*2.3).r, nr=smoothstep(60.,6.,cd); diffuseColor.rgb=mix(${k ? 'vec3(.150,.135,.050),vec3(.075,.105,.032)' : 'vec3(.110,.150,.036),vec3(.052,.098,.020)'},smoothstep(.3,.72,g0*.5+g1*.5))*(.74+.36*g2)*(1.+(g3-.5)*.4*nr); ao=min(ao+.08,1.);`;
-const PAVE = (sx, sy, a) => `vec2 bq=${a ? `rot(${a})*` : ''}vW.xz/vec2(${sx},${sy}); bq.x+=.5*mod(floor(bq.y),2.); vec2 bi=floor(bq), bf=fract(bq); float bp=length(fwidth(bq)), jl=1.-smoothstep(.0,.03+bp,min(min(bf.x,1.-bf.x)*${sx}/${sy},min(bf.y,1.-bf.y))); float jf=smoothstep(.40,.10,bp); jl*=jf; float br=mix(.5,h21(bi),jf);`;
+const PAVE = (sx, sy, a) => `vec2 bq=${a ? `rot(${a})*` : ''}vW.xz/vec2(${sx},${sy}); float bp=length(fwidth(bq)); bq.x+=.5*mod(floor(bq.y),2.); vec2 bi=floor(bq), bf=fract(bq); float jl=1.-smoothstep(.0,.03+bp,min(min(bf.x,1.-bf.x)*${sx}/${sy},min(bf.y,1.-bf.y))); float jf=smoothstep(.40,.10,bp); jl*=jf; float br=mix(.5,h21(bi),jf);`;
 const LOOK = {
   Skin: SKIN, SkinRim: { albedo: AO, occ: OCC, emit: `totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.84,.62)*uLamp*.10;` },
   Grass: { albedo: GRASS(1), occ: OCC, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(.5,.6,.9)*uLamp*.16+diffuseColor.rgb*vec3(1.,.85,.6)*uLamp*.10;' }, Lawn: { albedo: GRASS(0), occ: OCC, emit: SPILL + 'totalEmissiveRadiance+=diffuseColor.rgb*(spill*.8+rose(vW)*1.6+vec3(1.,.80,.52)*uLamp*.42);' },
   // 노출콘크리트: 거푸집 이음선, 콘 구멍, 물 자국
   Concrete: { ...UVS, albedo: AO + FLAT + `vec2 t2=t9; float al=vA.x>500.?vA.x:dot(vW.xz,t2), wl=vA.x>500.?smoothstep(.12,.3,1.-abs(vN0.y)):smoothstep(.45,.8,1.-abs(vN0.y)); vec2 cq=wl>.5?vec2(al/3.6,vW.y/1.8+.1):vW.xz/3.6, cf=fract(cq); float cp=length(fwidth(cq)), cj=(1.-smoothstep(.004,.010+cp,min(min(cf.x,1.-cf.x),min(cf.y,1.-cf.y)*.5)))*smoothstep(.5,.06,cp); vec2 hq=fract(cq*vec2(3.,2.))-.5; float tie=smoothstep(.055,.035,length(hq*vec2(1.2,.9)))*smoothstep(.10,.02,cp)*wl; float s0=texture2D(uN,vec2(al*.11,vW.y*.02)).r, s1=texture2D(uN,gp*.04).g, s2=texture2D(uN,gp*.29).b; diffuseColor.rgb=vec3(.445,.425,.395)*(.70+.30*s1+.18*s2+.16*s0*wl)*(1.-.36*cj)*(1.-.5*tie);`, rough: 'roughnessFactor=.78;', occ: WARM('.55'), emit: SPILL + `totalEmissiveRadiance+=diffuseColor.rgb*(spill*.9+vec3(1.,.78,.48)*uLamp*.55*smoothstep(-2.,-8.,vW.y));` },
-  Paving: { albedo: AO + PAVE('1.2', '.6', '.55') + 'float p0=texture2D(uN,vW.xz*.05).r; diffuseColor.rgb=vec3(.46,.452,.438)*(.80+.16*br+.24*p0)*(1.-.38*jl);', rough: 'roughnessFactor=.80-.12*p0;', occ: WARM('.45'), emit: SPILL + 'totalEmissiveRadiance+=diffuseColor.rgb*(spill+vec3(1.,.76,.46)*uLamp*.16);' },
+  Paving: { albedo: AO + PAVE('1.2', '.6', '.55') + 'float p0=texture2D(uN,vW.xz*.05).r; diffuseColor.rgb=mix(vec3(.315,.307,.293),vec3(.235,.231,.224),step(.74,br)*jf*.8)*(.78+.20*br+.24*p0)*(1.-.60*jl);', rough: 'roughnessFactor=.80-.12*p0;', occ: WARM('.45'), emit: SPILL + 'totalEmissiveRadiance+=diffuseColor.rgb*(spill+vec3(1.,.76,.46)*uLamp*.16)*1.3;' + POOL },
   Plaza: { albedo: AO + PAVE('1.2', '1.2', '-.42') + 'float p0=texture2D(uN,vW.xz*.05).r; diffuseColor.rgb=vec3(.50,.495,.48)*(.82+.12*br+.2*p0)*(1.-.34*jl);', rough: 'roughnessFactor=.62-.14*p0;', occ: WARM('.45'), emit: SPILL + 'totalEmissiveRadiance+=diffuseColor.rgb*(spill*1.15+vec3(1.,.80,.54)*uLamp*.20);' },
   // 성돌: 켜마다 높이와 길이가 다른 돌
   Stone: { ...UVS, albedo: AO + `${FLAT} float wl=step(500.,vA.x); vec2 sq=vA-vec2(1000.,0.); float yy=sq.y/.52+.16*sin(sq.y*2.3+1.), row=floor(yy), wd=.62+.45*h21(vec2(row,3.)), xx=sq.x/wd+h21(vec2(row,8.))*7.; xx+=.13*sin(xx*2.1+row); vec2 si=vec2(floor(xx),row), sf=vec2(fract(xx),fract(yy)); float sp=length(fwidth(sq))/.5; sf+=(texture2D(uN,vA*.21).rg-.5)*.05; float sj=(1.-smoothstep(.015,.055+sp,min(min(sf.x,1.-sf.x)*wd/.5,min(sf.y,1.-sf.y))))*smoothstep(1.,.15,sp)*wl, sr=mix(.5,h21(si),smoothstep(1.4,.3,sp)*wl), s1=texture2D(uN,gp*.045).g, s2=texture2D(uN,gp*.27).b; diffuseColor.rgb=mix(vec3(.47,.43,.355),vec3(.60,.58,.54),sr)*(.60+.34*s1+.30*s2)*(1.-.50*sj);`, occ: WARM('1.'), emit: `totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.76,.44)*uLamp*(.16+.75*(1.-abs(vN0.y))*exp(-max(vW.y+4.6,0.)*.22))+diffuseColor.rgb*rose(vW-vec3(vN0.x,0.,vN0.z)*-2.5)*exp(-max(vW.y+3.4,0.)*.5);` },
@@ -50,10 +53,12 @@ const LOOK = {
   Steel: { albedo: AO, occ: OCC, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.85,.65)*uLamp*.10;' }, Lamp: { albedo: AO, emit: 'totalEmissiveRadiance+=vec3(1.,.93,.80)*uLamp*1.6;' }, Dark: { albedo: AO }, Tactile: { albedo: AO }
 };
 export async function loadBuilding(scene) {
-  const g = await loadGlb(glb, true);
+  const g = await loadGlb(glb, true), inner = [];
   g.scene.traverse(m => {
-    if (!m.isMesh) return; const t = m.material, n = t.name.split('.')[0]; m.castShadow = !/Paving|Plaza|Grass|Lawn|Soil|Floor/.test(n); m.receiveShadow = true; t.emissive.set(0); t.side = n === 'Skin' || n === 'Grass' ? THREE.FrontSide : THREE.DoubleSide; t.shadowSide = THREE.DoubleSide;
+    if (!m.isMesh) return; const t = m.material, n = t.name.split('.')[0]; if (n.startsWith('In')) { inner.push(m); return; } m.castShadow = !/Paving|Plaza|Grass|Lawn|Soil|Floor/.test(n); m.receiveShadow = true; t.emissive.set(0); t.side = n === 'Skin' || n === 'Grass' ? THREE.FrontSide : THREE.DoubleSide; t.shadowSide = THREE.DoubleSide;
     if (n === 'Glass') { t.roughness = .07; t.metalness = .92; } if (/Lawn|Grass/.test(n)) t.envMapIntensity = .7;
-    if (n !== 'Skin') { t.map = null; } const { metal = '', ...o } = LOOK[n] ?? {}; patch(t, metal ? { ...o, edit: f => f.replace('#include <map_fragment>', '').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + metal) } : o);
-  }); scene.add(g.scene); return g.scene;
+    if (n !== 'Skin') { t.map = null; } const { metal = '', ...o } = LOOK[n] ?? {}; patch(t, metal ? { ...o, edit: f => f.replace('#include <map_fragment>', '').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + metal) } : o); if (/Paving|Plaza|Lawn/.test(n)) lit(() => t, light)();      // 바닥은 가로등 빛도 받는다
+  }); inner.forEach(m => m.removeFromParent()); scene.add(g.scene);
+  // 안을 그리지 않을 때 두 문을 막는 어두운 유리
+  const shut = new THREE.Group(); for (const k of [7, 5]) { const [x, y, nx, ny, z, w, h] = G.doors[k], m = new THREE.Mesh(new THREE.PlaneGeometry(w - .3, h), std({ color: 0x1a2226, roughness: .07, metalness: .9, side: THREE.DoubleSide }, { emit: 'totalEmissiveRadiance+=vec3(1.,.86,.64)*(.10+.42*uLamp)*(.6+.5*texture2D(uN,vW.xy*.13).r);' })); m.position.set(x - nx * .52, z + h / 2, -(y - ny * .52)); m.rotation.y = Math.atan2(nx, -ny); shut.add(m); } scene.add(shut); return { root: g.scene, inner, shut };
 }

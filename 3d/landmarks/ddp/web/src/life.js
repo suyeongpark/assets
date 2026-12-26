@@ -1,32 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../../../../shared/noise.js';
-import { D, G, inside, edgeD, landY, roofY } from './site.js';
+import { D, G, inside, edgeD, landY } from './site.js';
 import { std, U } from './look.js';
-const o = new THREE.Object3D(), mid = (A, B) => A.map((p, i) => [(p[0] + B[i][0]) / 2, (p[1] + B[i][1]) / 2]);
-const terrace = x => { const t = Math.min(1, Math.max(0, (x + 12) / 116)); return 13.4 - 7.6 * t * t * (3 - 2 * t); };
-// 걷는 사람들: 정해진 길을 저마다의 걸음으로 오간다. 다리와 팔은 셰이더가 흔든다
-export class People {
-  constructor(scene, n = 330) {
-    const r = rng(12), deck = mid(...G.deck).map(p => [...p, 0]), P = [
-      [[...deck.map(p => p), [-24, -34, 0], [-6, -30, 0], [30, -14, 0], [62, 8, 0], [72, 28, 0]], 3.2, 40], [[[-85, -52, -8], [-66, -36, -8], [-46, -12, -8], [-36, 6, -8], [-28, 26, -8], [-14, 46, -8]], 5, 62], [[[-88, -58, -8], [-74, -66, -8], [-58, -70, -8]], 3, 14], [[...G.ramp].map(p => p), 2.4, 22],
-      [[[-103, -24, 0], [-83, 8, 0], [-53, 56, 0], [-26, 106, 0], [-4, 144, 0], [18, 184, 0]], 3.2, 62], [[[-108, -70, 0], [-72, -88, 0], [-30, -106, 0], [12, -117, 0], [44, -104, 0], [66, -76, 0]], 2.4, 40], [[[67, 150, 0], [69, 100, 0], [68, 60, 0], [70, 28, 0], [66, -8, 0], [72, -28, 0]], 1.6, 24], [[[104, 52, 0], [84, 38, 0], [110, 34, 0], [138, 26, 0]].slice(1), 1.2, 12],
-      [[[95, -36, 1], [70, -35, 1], [30, -39, 1], [-6, -43, 1], [-24, -47, 1]], 6.0, 24], [[[134, 90, 0], [136, 108, 0], [152, 124, 0]], 1.5, 10], [[[112, -48, 0], [150, -40, 0], [198, -24, 0], [204, 20, 0], [201, 60, 0]], 1.2, 16], [[[70, 176, 0], [64, 197, 0], [90, 180, 0]], 1, 4]];
-    const list = []; for (const [L, w, k] of P) { const S = [0]; for (let i = 1; i < L.length; i++) S.push(S[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])); for (let i = 0; i < k; i++) list.push({ L, S, d: r() * S.at(-1) * 2, lat: (r() - .5) * 2 * w, v: .85 + r() * .65, up: L[0][2] === 1, s: .92 + r() * .16, stop: r() < .22, a: r() * 6.28, k: r() }); } this.list = list.slice(0, n);
-    const tag = (g, part, c) => { const m = g.attributes.position.count, a = new Float32Array(m * 4); for (let i = 0; i < m; i++) a.set([...c, part], i * 4); g.setAttribute('aP', new THREE.BufferAttribute(a, 4)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; }, cap = (a, b, h, y, x = 0, z = 0, sx = 1) => new THREE.CylinderGeometry(a, b, h, 8, 1).scale(sx, 1, 1).translate(x, y, z);
-    const g = mergeGeometries([tag(new THREE.LatheGeometry([[.001, .80], [.15, .80], [.165, .90], [.15, 1.06], [.17, 1.24], [.185, 1.36], [.15, 1.435], [.07, 1.465], [.001, 1.47]].map(p => new THREE.Vector2(...p)), 12).scale(.66, 1, 1.05), 0, [1, 1, 1]), tag(cap(.048, .055, .12, 1.48), 0, [-1, 0, 0]), tag(new THREE.SphereGeometry(.098, 12, 9).scale(1.02, 1.24, .9).translate(.006, 1.615, 0), 0, [-1, 0, 0]), tag(new THREE.SphereGeometry(.108, 12, 8, 0, 6.3, 0, 1.75).scale(1.03, 1.16, .95).rotateZ(.42).translate(-.008, 1.632, 0), 0, [-2, 0, 0]), ...[1, -1].map(s => tag(cap(.082, .052, .84, .44, 0, s * .085), s, [-3, 0, 0])), ...[1, -1].flatMap(s => [tag(cap(.046, .034, .54, 1.12, 0, s * .218), -s * 2, [.92, .92, .92]), tag(new THREE.SphereGeometry(.04, 6, 5).scale(1, 1.4, .7).translate(0, .83, s * .218), -s * 2, [-1, 0, 0]), tag(new THREE.BoxGeometry(.25, .07, .095).translate(.05, .035, s * .085), s, [-4, 0, 0])])]);
-    this.ph = new Float32Array(this.list.length * 2); g.setAttribute('aM', this.am = new THREE.InstancedBufferAttribute(this.ph, 2)); this.am.setUsage(THREE.DynamicDrawUsage);
-    const mat = std({ roughness: .85 }, { vpars: 'attribute vec4 aP; attribute vec2 aM; varying vec4 vP; varying float vK;', pre: 'if(abs(aP.w)>.5){ float piv=abs(aP.w)>1.5?1.38:.88, sw=sin(aM.x)*sign(aP.w)*(abs(aP.w)>1.5?.42:.55)*aM.y; float h=transformed.y-piv; transformed.x+=-h*sin(sw); transformed.y=piv+h*cos(sw); }', vert: 'vP=aP; vK=instanceColor.r*7.3+instanceColor.b*3.1;', pars: 'varying vec4 vP; varying float vK;', albedo: 'float cn=distance(vW,cameraPosition); if(h21(floor(gl_FragCoord.xy))>=smoothstep(6.,8.,cn)) discard; vec3 sk=vec3(.55,.38,.28), hr=vec3(.022,.018,.016), pn=mix(vec3(.03,.035,.055),vec3(.16,.15,.14),fract(vK*5.)); diffuseColor.rgb=vP.r>0.?diffuseColor.rgb*vP.r:vP.r>-1.5?sk:vP.r>-2.5?hr:vP.r>-3.5?pn:vec3(.09);', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.82,.58)*uLamp*.30;' });
-    const m = this.m = new THREE.InstancedMesh(g, mat, this.list.length), C = [[.62, .60, .57], [.05, .05, .06], [.10, .13, .22], [.36, .08, .07], [.42, .36, .26], [.20, .25, .20], [.55, .42, .14], [.30, .30, .32], [.62, .45, .45]]; this.list.forEach((p, i) => m.setColorAt(i, new THREE.Color(...C[Math.floor(r() * C.length)].map(v => v * (.8 + r() * .4))))); m.frustumCulled = false; m.receiveShadow = true; scene.add(m);
-    const sg = new THREE.CircleGeometry(.42, 14).rotateX(-Math.PI / 2); this.sh = new THREE.InstancedMesh(sg, new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 }), this.list.length); this.sh.frustumCulled = false; this.sh.renderOrder = 2; scene.add(this.sh);
-  }
-  update(dt, hour, cam) {
-    const dens = hour > 9 && hour < 22.5 ? 1 : hour > 7 || hour < .5 ? .5 : .12; this.list.forEach((p, i) => {
-      const T = p.S.at(-1), on = p.k < dens; if (!p.stop) p.d = (p.d + dt * p.v) % (T * 2); const s = p.d < T ? p.d : 2 * T - p.d, dir = p.d < T ? 1 : -1; let j = 1; while (j < p.S.length - 1 && p.S[j] < s) j++; const a = p.L[j - 1], b = p.L[j], l = p.S[j] - p.S[j - 1], t = (s - p.S[j - 1]) / l, dx = (b[0] - a[0]) / l, dy = (b[1] - a[1]) / l, x = a[0] + (b[0] - a[0]) * t - dy * p.lat, y = a[1] + (b[1] - a[1]) * t + dx * p.lat, h = p.stop ? p.a : Math.atan2(dy * dir, dx * dir); let z = p.up ? terrace(x) + .17 : a[2] + (b[2] - a[2]) * t; if (!p.up && z === 0) z = Math.max(0, landY(x, y) > -2 ? landY(x, y) : 0);
-      this.ph[i * 2] = p.d * 4.4; this.ph[i * 2 + 1] = p.stop ? .06 : 1; p.h ??= h; p.h += Math.atan2(Math.sin(h - p.h), Math.cos(h - p.h)) * Math.min(1, dt * 5); const near = cam && Math.hypot(cam.x - x, cam.y - z - 1, cam.z + y) < 7, hid = !on; o.position.set(x, hid ? -90 : z, -y); o.rotation.set(0, p.h, 0); o.scale.setScalar(p.s); o.updateMatrix(); this.m.setMatrixAt(i, o.matrix); o.position.y += near ? -90 : .02; o.updateMatrix(); this.sh.setMatrixAt(i, o.matrix);
-    }); this.m.instanceMatrix.needsUpdate = this.sh.instanceMatrix.needsUpdate = this.am.needsUpdate = true;
-  }
-}
+const o = new THREE.Object3D();
 // LED 장미정원: 흰 장미 25,550송이. 가까운 무리만 꽃잎까지 그리고, 먼 무리는 단순한 꽃으로 바꾼다
 export class Roses {
   constructor(scene, n = 25550) {

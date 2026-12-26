@@ -3,11 +3,12 @@ import { S, setHour, phase } from './day.js';
 import { U, HEAD } from './look.js';
 import { landY, roofY, underY, G } from './site.js';
 import { loadBuilding } from './building.js';
-import { buildCity, buildGround, buildGate, buildProps } from './city.js';
-import { Traffic } from './traffic.js';
-import { People, Roses } from './life.js';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove } from '../../../../shared/stage.js';
-import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, ready } from '../../../../shared/ui.js';
+import { buildCity, buildGround, buildGate, buildGlows } from './city.js';
+import { Town, near } from './town.js';
+import { Roses } from './life.js';
+import { Inside, EYE, light, floorAt, indoors, doorway, past } from './inside.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm } from '../../../../shared/stage.js';
+import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
@@ -18,22 +19,26 @@ const envMat = skyMat.clone(); envMat.uniforms = U; envMat.fragmentShader = envM
 const envLight = skyLight(renderer, scene, sky, envMat);
 const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.42, .52, .48); scene.add(moon);
 
-buildGround(scene); buildCity(scene); buildGate(scene); buildProps(scene); await loadBuilding(scene);
-const traffic = new Traffic(scene), people = new People(scene), roses = new Roses(scene);
+buildGround(scene, near); buildCity(scene); buildGate(scene); buildGlows(scene); const { inner, shut } = await loadBuilding(scene);
+const town = new Town(scene, sun), bed = scene.add(new THREE.Group()).children.at(-1), roses = new Roses(bed), far = scene.children.filter(o => !o.isLight && o !== sky && o !== sun.target), rooms = new Inside(scene, inner);
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .5, .95);
 const ctl = orbit(camera, renderer, { minDistance: 6, maxDistance: 900, rotateSpeed: .5 });
-const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 60 : 38, lift: .4, after: (w, h, r) => { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
-// 시점: 카메라 [x 동쪽, 높이, y 북쪽], 바라볼 곳, 자동 회전의 폭, 그림자 반경
+// 시점: 카메라 [x 동쪽, 높이, y 북쪽], 바라볼 곳, 자동 회전의 폭, 그림자 반경. room: 실내
+const along = (a, b, d, e) => { const [p, t] = [rooms.at(a, d), rooms.at(b, e)]; return { p: [p[0], p[1] + EYE + .05, -p[2]], t: [t[0], t[1] + 1.5, -t[2]] }; };
 const VIEWS = {
   '전체': { p: [-172, 150, -180], t: [16, 0, 22], sway: 0, r: 260 }, '하늘에서': { p: [-60, 330, -215], t: [22, 0, 30], sway: .5, r: 330 }, '어울림광장': { p: [-14, -6.2, 40], t: [-66, 3, -40], sway: .10, r: 130 }, '캔틸레버 아래': { p: [-108, 6, -42], t: [-50, 12.5, -60], sway: .12, r: 110 },
-  '잔디 지붕': { p: [77, 11.2, -39], t: [-22, 17, -44], sway: .10, r: 150 }, '이간수문': { p: [94, 1.2, 176], t: [76, -2.6, 172], sway: .35, r: 90 }, '장미정원': { p: [103.5, -.75, 128.5], t: [91, -2.7, 143], sway: .14, r: 100 }, '거리': { p: [-20, 1.75, 150], t: [20, 10, 60], sway: .10, r: 190 }
+  '잔디 지붕': { p: [77, 11.2, -39], t: [-22, 17, -44], sway: .10, r: 150 }, '이간수문': { p: [94, 1.2, 176], t: [76, -2.6, 172], sway: .35, r: 90 }, '장미정원': { p: [103.5, -.75, 128.5], t: [91, -2.7, 143], sway: .14, r: 100 }, '거리': { p: [-1, 1.75, 150], t: [-32, 8, 72], sway: .10, r: 190 },
+  '로비': { p: [-14.8, -6.35, -10.8], t: [-24, -5.35, -14.9], sway: .25, r: 130, room: true, fov: 66 }, '조형 계단': { p: [-23.6, -6.3, -12.7], t: [-17.4, -4.75, -18.0], tall: [-16.6, -4.6, -16.0], sway: .22, r: 130, room: true, fov: 72 }, '둘레길': { ...along(1.152, 1.292, 2.6, 2.2), sway: .2, r: 130, room: true, fov: 66 }
 };
-const v3 = a => new THREE.Vector3(a[0], a[1], -a[2]); let fly = null, view = '전체', auto = true, T = 0, shadowR = 260, shH = -9; const shC = new THREE.Vector3(1e9, 0, 0);
+let view = '전체'; const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => (VIEWS[view]?.fov ?? 38) + (tall ? VIEWS[view]?.room ? 14 : 22 : 0), lift: .4, after: (w, h, r) => { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
+const v3 = a => new THREE.Vector3(a[0], a[1], -a[2]); let fly = null, auto = true, T = 0, shadowR = 260, shH = -9; const shC = new THREE.Vector3(1e9, 0, 0);
+const inView = () => VIEWS[view].room && !keys.free;
 function go(n, instant) {
-  const V = VIEWS[n]; view = n; keys.stop(); shadowR = V.r; markView(n); const p1 = v3(V.p), t1 = v3(V.t); if (camera.aspect < 1 && V.r > 200) p1.sub(t1).multiplyScalar(1.22).add(t1);
-  if (instant) { camera.position.copy(p1); ctl.target.copy(t1); fly = null; } else fly = flight(camera, ctl.target, p1, t1);
+  const V = VIEWS[n], cut = !instant && (V.room || indoors(camera.position)), start = () => {
+    view = n; keys.stop(); size(); shadowR = V.r; const p1 = v3(V.p), t1 = v3(camera.aspect < 1 && V.tall || V.t); if (camera.aspect < 1 && V.r > 200) p1.sub(t1).multiplyScalar(1.22).add(t1); if (V.room) t1.sub(p1).normalize().multiplyScalar(.4).add(p1);
+    if (instant || cut) { camera.position.copy(p1); ctl.target.copy(t1); fly = null; } else fly = flight(camera, ctl.target, p1, t1); }; cut ? cutTo(start) : start(); markView(n);
 }
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n; const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
 // 외벽 영상: 무늬와 색. '자동'이면 시각에 따라 바뀐다
@@ -43,26 +48,36 @@ btn('#shows', '자동', () => { pat = null; press(); }).dataset.p = ''; PAT.forE
 let hour = q.has('t') ? +q.get('t') : 17.0, playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 let drag = false; renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
 
-const w1 = new THREE.Vector3(); let init = true;
+const w1 = new THREE.Vector3(); let init = true, room = false;
 function apply(dt) {
-  setHour(hour); follow(U, S, sun); const n = S.night; sun.intensity = S.power * 1.0; sun.castShadow = S.power > .02; moon.intensity = .14 * n; renderer.toneMappingExposure = 1.0 + .10 * n; bloom.strength = .03 + .20 * S.lamp; envLight(hour, .80 + .2 * S.lamp);
+  setHour(hour); follow(U, S, sun); light(); town.lamp = [S.lamp, S.city ?? S.lamp]; const n = S.night; sun.intensity = S.power * 1.0; sun.castShadow = S.power > .02; moon.intensity = .14 * n; renderer.toneMappingExposure = room ? 1.0 : 1.0 + .10 * n; bloom.strength = room ? .10 : .03 + .20 * S.lamp; envLight(hour, .80 + .2 * S.lamp);
   const c = ctl.target, r = Math.max(shadowR, Math.min(420, camera.position.distanceTo(c) * .8)); if (Math.abs(hour - shH) > .02 || c.distanceTo(shC) > r * .25 || Math.abs(sun.shadow.camera.right - r) > r * .2) { shC.copy(c); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 2200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0011; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(1000).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   const k = (hour + 6) % 24, ci = COL[color ?? names[Math.floor(k / 1.1) % 6]], pi = pat ?? [1, 3, 4, 2, 5, 6, 0][Math.floor(k / .85) % 7], e = init ? 1 : 1 - Math.exp(-dt * 2); U.uC1.value.lerp(w1.set(...ci[0]), e); U.uC2.value.lerp(w1.set(...ci[1]), e); U.uC3.value.lerp(w1.set(...ci[2]), e);
   if (pi !== curP && U.uPatMix.value >= 1 || init) { U.uPatA.value = init ? pi : curP; U.uPatB.value = curP = pi; U.uPatMix.value = init ? 1 : 0; } U.uPatMix.value = Math.min(1, U.uPatMix.value + dt / 1.6); const sh = curP ? 1 : 0; U.uShow.value += (sh - U.uShow.value) * (init ? 1 : 1 - Math.exp(-dt * 1.6)); if (U.uShow.value < .002) U.uShow.value = 0; init = false; showTime(hour, phase(hour));
 }
-// 걸을 수 있는 가장 낮은 높이. 다리 위와 아래, 떠 있는 외피 위와 아래를 카메라가 지금 있는 쪽으로 고른다
-const ground = (x, z) => { const y = -z, g = landY(x, y), top = roofY(x, y); return top > g + .5 && camera.position.y > top - 1 ? top + 1.6 : g + 1.6; };
-const solid = p => { const x = p.x, y = -p.z, t = roofY(x, y), l = underY(x, y); return t > -8.5 && p.y < t + 1 && p.y > l - 1.2; };
+// 걸을 수 있는 가장 낮은 높이. 다리 위와 아래, 떠 있는 외피 위와 아래를 카메라가 지금 있는 쪽으로 고른다. 배움터 안과 두 문턱에서는 실내의 바닥을 쓴다
+const floor = (x, z, y) => room || doorway(x, -z, y) >= 0 ? floorAt(x, -z, y - EYE, .9) : null;
+const ground = (x, z) => { const y = -z, c = camera.position.y, f = floor(x, z, c); if (f !== null) return f + EYE; if (room) return c; const g = Math.max(landY(x, y), -99), top = roofY(x, y); return top > g + .5 && c > top - 1 ? top + 1.6 : g + 1.6; };
+const solid = p => { const x = p.x, y = -p.z, f = floor(x, p.z, p.y); if (f !== null) return p.y > f + 2.95; if (room) return true; const t = roofY(x, y), l = underY(x, y); return t > -8.5 && p.y < t + 1 && p.y > l - 1.2 || town.hit(p); };
 const keys = moveKeys({ camera, ctl, ground, solid, box: [-420, 420, -460, 420, 420], walk: 6, max: 110, reach: 200, can: () => !fly, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
+// 걷다가 바닥이 낮아지면 따라 내려간다. 위로 떠올랐을 때(E)는 그대로 둔다
+let foot = false; function walk(dt) { const y = camera.position.y; keys.move(dt); if (!keys.free) { foot = false; return; } const p = camera.position, gap = p.y - ground(p.x, p.z); if (p.y > y + .001 && gap > .02) foot = false; else if (gap < .05) foot = true; if (!foot || gap < .002) return; if (gap > 1.6) { foot = false; return; } const d = Math.min(gap, dt * Math.max(1.2, gap * 9)); p.y -= d; if (solid(p)) p.y += d; else ctl.target.y -= d; }
 function move(dt) {
   if (fly) { glide(fly, dt, 2.6, camera, ctl.target, d => Math.min(70, d * .22)); if (fly.u >= 1) fly = null; }
-  const V = VIEWS[view], p = camera.position, g = ground(p.x, p.z); ctl.maxPolarAngle = fly ? Math.PI : polarAbove(camera, ctl.target, Math.min(g, p.y + .02)); ctl.minDistance = V.r < 200 ? 4 : 40; ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = V.sway * (V.r > 200 ? 1 : Math.cos(T * .16)); ctl.enabled = !fly; keys.move(dt); ctl.update(dt);
-  camera.near = Math.max(.25, Math.min(6, (p.y - landY(p.x, -p.z)) * .06)); if (roofY(p.x, -p.z) > p.y - 12) camera.near = Math.min(camera.near, .4); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); roses.update(camera);
+  const V = VIEWS[view], p = camera.position, inn = inView(); if (!inn) { const g = ground(p.x, p.z); ctl.maxPolarAngle = fly ? Math.PI : polarAbove(camera, ctl.target, Math.min(g, p.y + .02)); } else ctl.maxPolarAngle = Math.PI - .5; ctl.minDistance = inn ? .1 : V.r < 200 ? 4 : 40; ctl.maxDistance = inn ? .4 : 900; ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = V.sway * (V.r > 200 ? 1 : Math.cos(T * .16)); ctl.enabled = !fly; walk(room ? dt * .7 : dt); ctl.update(dt);
+  room = indoors(p); camera.near = room || doorway(p.x, -p.z, p.y) >= 0 ? .12 : Math.max(.25, Math.min(6, (p.y - landY(p.x, -p.z)) * .06)); if (roofY(p.x, -p.z) > p.y - 12) camera.near = Math.min(camera.near, .4); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); if (!room) roses.update(camera);
+}
+// 안에서는 문이 보일 때만 바깥을, 밖에서는 문 앞에 왔을 때만 안을 그린다
+const dir = new THREE.Vector3(), to = new THREE.Vector3(), DOORS = [G.doors[7], G.doors[5]];
+function look() {
+  const p = camera.position; camera.getWorldDirection(dir); const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.hypot(1, camera.aspect)), sees = DOORS.map((d, k) => { to.set(d[0], d[4] + d[6] / 2, -d[1]).sub(p); const l = to.length(); return { l, on: to.angleTo(dir) < half + Math.atan(5 / Math.max(l, .1)) || l < 4 }; });
+  const out = !room || p.x < -9 && p.z > 4 && (sees[0].on && sees[0].l < 30 && p.y < 5 || sees[1].on && sees[1].l < 24 && p.y > -4 && p.y < 9), inn = room || sees.some((d, k) => d.on && d.l < (k ? 34 : 60) && past(p.x, -p.z, k) > -.4 && Math.abs(p.y - DOORS[k][4] - 2) < 7);
+  for (const o of far) o.visible = out; const wide = !room || out && sees[1].on && p.y > -1; for (const k of ['streets', 'cars', 'lampsPark']) if (town[k].root) town[k].root.visible = wide; rooms.root.visible = inn; shut.visible = out && !inn; return { out, inn };
 }
 size(); let last = 0;
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .30) % 24; traffic.update(dt, hour); people.update(dt, hour, camera.position); move(dt); apply(dt); comp.render(); px.tick(dt); requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .30) % 24; move(dt); const v = look(); if (v.out && town.update(dt, hour, camera)) renderer.shadowMap.needsUpdate = true; if (v.inn) rooms.update(dt, hour, camera.position); apply(dt); comp.render(); px.tick(dt); requestAnimationFrame(frame);
 }
 go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); T = U.uT.value = 6; if (import.meta.env.VITE_TEST) { window.__scene = scene; window.__r = renderer; if (q.has('cam')) { const a = q.get('cam').split(',').map(Number); camera.position.copy(v3(a)); ctl.target.copy(v3(a.slice(3))); } }
-traffic.update(.01, hour); people.update(.01, hour, camera.position); move(.016); apply(.016); comp.render(); renderer.getContext().finish();
+move(.016); town.update(.016, hour, camera); rooms.update(.016, hour, camera.position); apply(.016); await warm(renderer, scene, camera, comp); look(); comp.render(); renderer.getContext().finish();
 ready(); requestAnimationFrame(frame);
