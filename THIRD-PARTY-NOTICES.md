@@ -56,6 +56,10 @@ surrounding roads, buildings, water and parks from OpenStreetMap. The derived fi
 ddp/data.json, ddp/web/src/site.json, national-assembly/web/src/city.json and the OpenStreetMap-derived parts of
 sungnyemun/web/src/data.json are also offered under the ODbL 1.0.
 
+3d/landmarks/gwanghwamun-square/ uses the roads, building outlines and heights, planting beds, subway entrances and
+statue positions from OpenStreetMap. The OpenStreetMap-derived parts of site_plan.py, web/src/plan.json and
+web/src/scene.bin.gz are also offered under the ODbL 1.0.
+
 3d/landmarks/cheonggyecheon/ uses the retaining walls, stream line, bridges, stairs and building footprints and heights
 from OpenStreetMap. The derived files web/src/city.json and web/src/stream.json are also offered under the ODbL 1.0.
 
@@ -117,7 +121,7 @@ Data License 1.0 or the SIL Open Font License 1.1; it is used here under the SIL
 ## Copernicus DEM
 
 The terrain in 3d/nature/hangang/ (tiles N37E126 and N37E127), 3d/nature/seongsan-ilchulbong/, 3d/nature/baengnokdam/ and 3d/nature/jusangjeolli/ (tile N33E126),
-3d/nature/suncheonman/ (tiles N34E127 and N35E127), 3d/nature/boseong-tea/ (tiles N34E126 and N34E127), 3d/nature/ulsanbawi/ (tile N38E128), 3d/landmarks/incheon-bridge/ (tile N37E126), 3d/landmarks/janggyeong-panjeon/ (tile N35E128), 3d/landmarks/naro-space-center/ (tile N34E127), and
+3d/nature/suncheonman/ (tiles N34E127 and N35E127), 3d/nature/boseong-tea/ (tiles N34E126 and N34E127), 3d/nature/ulsanbawi/ (tile N38E128), 3d/landmarks/incheon-bridge/ and 3d/landmarks/gwanghwamun-square/ (tile N37E126), 3d/landmarks/janggyeong-panjeon/ (tile N35E128), 3d/landmarks/naro-space-center/ (tile N34E127), and
 3d/landmarks/namsan-tower/, 3d/landmarks/sungnyemun/ and 3d/landmarks/suwon-hwaseong/ (tiles N37E126 and N37E127) is
 derived from Copernicus DEM GLO-30 (30 m), cropped, resampled and modified: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
