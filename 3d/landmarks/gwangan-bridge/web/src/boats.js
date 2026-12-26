@@ -1,33 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng } from '../../../../shared/noise.js';
-import { G, at, LEN } from './geo.js';
-import { std, patch } from './look.js';
+import { std } from './look.js';
 import { glow, setGlow } from './glow.js';
 import { glowChanged } from '../../../../shared/glow.js';
-import { car, carShadow, shadowPlate, carLights, CAR, CARGLOSS, paint, box } from '../../../../shared/cars.js';
-// 차량: 상층은 해운대에서 남천동 쪽(-x), 하층은 남천동에서 해운대 쪽(+x). 각 층 4차로 일방통행
-const shade = t => carShadow(patch, t, { at: 'vThin=1.;', vpars: 'attribute float aLane; varying float vLane;', vert: 'vLane=aLane;', cut: 'if(abs(vLane-vP.z)>8.7) discard;' });
-export class Traffic {
-  constructor(scene) {
-    this.max = 84; const r = rng(5), cols = [[.85, .85, .84], [.8, .8, .8], [.05, .05, .055], [.04, .04, .05], [.33, .34, .36], [.42, .43, .45], [.10, .15, .30], [.45, .04, .04], [.62, .60, .55]]; this.o = new THREE.Object3D(); this.p = {};
-    const mat = std(CARGLOSS, CAR);
-    this.cars = []; const count = [0, 0, 0, 0];
-    for (const dir of [-1, 1]) for (let i = 0; i < this.max; i++) { const q = r(), type = q < .56 ? 0 : q < .84 ? 1 : q < .91 ? 2 : 3, lane = type > 1 ? 2 + Math.floor(r() * 2) : Math.floor(r() * 4); this.cars.push({ dir, type, lane, s: (i + r() * .7) / this.max, v: 21.5 - lane * 1.6 + r() * 1.2, k: r(), id: count[type]++, col: type === 2 ? [[.1, .28, .55], [.75, .75, .72]][i % 2] : cols[Math.floor(r() * cols.length)] }); }
-    this.m = count.map((n, t) => { const m = new THREE.InstancedMesh(car(t), mat, n); m.frustumCulled = false; m.receiveShadow = true; scene.add(m); return m; }); this.cars.forEach(c => this.m[c.type].setColorAt(c.id, new THREE.Color(...c.col)));
-    this.g = glow(this.cars.length * 4, true); scene.add(this.g); this.A = -LEN.sw + 30; this.B = LEN.ne - 30; this.lane = [5.2, 1.75, -1.75, -5.2];
-    this.sh = this.m.map((m, t) => { const g = shadowPlate(), a = new Float32Array(m.count); this.cars.forEach(c => { if (c.type === t) a[c.id] = this.lane[c.lane]; }); g.setAttribute('aLane', new THREE.InstancedBufferAttribute(a, 1)); const q = new THREE.InstancedMesh(g, shade(t), m.count); q.instanceMatrix = m.instanceMatrix; q.frustumCulled = false; q.receiveShadow = true; q.renderOrder = 1; scene.add(q); return q; });
-  }
-  // 시간대에 따라 다니는 차의 비율이 바뀐다
-  update(dt, hour, time) {
-    const rush = Math.exp(-((hour - 8.3) ** 2) / 3) + Math.exp(-((hour - 18.3) ** 2) / 5), dens = .22 + .5 * (hour > 6.5 && hour < 23 ? 1 : .15) + .28 * Math.min(1, rush), L = this.B - this.A, { o, p } = this;
-    this.cars.forEach((c, i) => {
-      c.s = (c.s + dt * c.v / L) % 1; const s = c.dir > 0 ? this.A + c.s * L : this.B - c.s * L, on = c.k < dens; at(s, p); const lat = -this.lane[c.lane] * c.dir * -1, ca = Math.cos(p.a), sa = Math.sin(p.a), lv = c.dir < 0 ? G.road : G.low, y = p.z + lv, x = p.x - sa * lat, w = p.y + ca * lat, h = p.a + (c.dir < 0 ? Math.PI : 0);
-      o.position.set(x, on ? y + .02 : -60, -w); o.rotation.set(0, h, Math.atan(p.g) * c.dir * (1), 'YZX'); o.updateMatrix(); this.m[c.type].setMatrixAt(c.id, o.matrix);
-      carLights(this.g, i, c.type, x, w, on ? y + .75 : -60, h);
-    }); this.m.forEach(m => m.instanceMatrix.needsUpdate = true); glowChanged(this.g);
-  }
-}
+import { paint, box } from '../../../../shared/cars.js';
 // 배: 요트와 유람선. 천천히 맴돌고 뒤로 물결 자국을 남긴다
 export class Boats {
   constructor(scene) {

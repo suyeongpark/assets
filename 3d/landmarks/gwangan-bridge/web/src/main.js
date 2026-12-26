@@ -1,19 +1,22 @@
 import * as THREE from 'three';
 import { S, setHour, phase } from './day.js';
-import { G, at, LEN } from './geo.js';
-import { U, patch } from './look.js';
+import { G, at, LEN, EDGE, WALK, height } from './geo.js';
+import { U, patch, std } from './look.js';
 import { sky, skyMat } from './sky.js';
 import { Sea } from './sea.js';
-import { buildLand, buildCity, buildProps, height } from './city.js';
+import { buildLand, buildCity, buildWoods } from './city.js';
+import { buildShore, even } from './shore.js';
+import { Town } from './town.js';
+import { Folk } from './folk.js';
 import { glow, setGlow } from './glow.js';
-import { Traffic, Boats } from './traffic.js';
+import { Boats } from './boats.js';
 import { Fireworks } from './fireworks.js';
 import glb from '../../gwangan_bridge.glb?inline';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, loadGlb } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, loadGlb, warm } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { uSunK } from '../../../../shared/cars.js';
+import { lightField, lit } from '../../../../shared/street.js';
 
 const still = q.get('play') === '0';
 const renderer = makeRenderer();
@@ -22,7 +25,9 @@ const envMat = skyMat.clone(); envMat.uniforms = U; envMat.fragmentShader = envM
 const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(.52, .44, .62); scene.add(moon); const flash = new THREE.HemisphereLight(0xffffff, 0x223344, 0); flash.position.set(0, 1, 0); scene.add(flash);
 
 // ── 땅과 도시
-buildLand(scene); buildCity(scene); const lamps = [], props = buildProps(scene, lamps), sea = new Sea(scene, props);
+buildLand(scene); buildCity(scene); const light = lightField(), L = lit(std, light), shore = buildShore(scene, L), town = new Town(scene, std, L, light, sun, shore), folk = new Folk(scene, L, town), woods = buildWoods(scene, std, sun), boats = new Boats(scene);
+// 물에 비쳐도 잘 보이지 않는 작은 것들은 비친 모습에서 뺀다
+const sea = new Sea(scene, [folk.root, town.props.root, town.streets.root, town.alleys.root, town.lamps.root, town.cars.root, town.trees.root, woods.root, ...shore.userData.rails]), distant = []; for (const o of [shore, town.root, folk.root]) o.traverse(m => { if (m.userData.far) { m.boundingSphere ?? m.computeBoundingSphere?.(); distant.push([m, m.userData.far, m.boundingSphere.center, m.boundingSphere.radius]); } });
 
 // ── 다리: Blender에서 만든 모델. 같은 메시는 한 번에 그리고, 밤에는 재질마다 조명을 입힌다
 const lampPool = `float d0=abs(vW.x), up=step(-3.,vW.y-ztop(vW.x)); float pool=d0<1100.?exp(-pow(abs(fract((d0-14.2)/28.4+.5)-.5)*28.4,2.)*.012)*1.15+.22:.75; vec3 lc=mix(vec3(.95,.90,.80)*.55,vec3(1.,.60,.28)*pool,up); if(d0>1100.) lc=vec3(1.,.64,.34)*.62;`;
@@ -57,12 +62,12 @@ async function loadBridge() {
 }
 // ── 빛점: 가로등, 케이블밴드와 트러스 격점의 LED, 항공장애등은 깜박인다
 {
-  const L = [...lamps]; for (const s of [1, -1]) { const end = s > 0 ? LEN.ne : LEN.sw; for (let i = 0, d = 14.2; d < end - 5; d += 28.4, i++) { const e = Math.abs(d - 250) < 7 ? d + 9 : d, p = at(s * e), k = (i + (s > 0 ? 1 : 0)) % 2 ? 1 : -1, w = k * 7.2; L.push([p.x - Math.sin(p.a) * w, p.z + G.road + 9.95, -(p.y + Math.cos(p.a) * w), 1.25, .74, .34, 0, .95]); } }
+  const L = []; for (const s of [1, -1]) { const end = s > 0 ? LEN.ne : LEN.sw; for (let i = 0, d = 14.2; d < end - 5; d += 28.4, i++) { const e = Math.abs(d - 250) < 7 ? d + 9 : d, p = at(s * e), k = (i + (s > 0 ? 1 : 0)) % 2 ? 1 : -1, w = k * 7.2; L.push([p.x - Math.sin(p.a) * w, p.z + G.road + 9.95, -(p.y + Math.cos(p.a) * w), 1.25, .74, .34, 0, .95]); } }
   for (const [x, zc, zt] of G.nodes) for (const k of [-1, 1]) L.push([x, zc + .3, k * 12.5, 0, 0, 0, 1.5, .62]);
   const node = (x, z) => { for (const k of [-1, 1]) { L.push([x, z - .2, k * 12.6, 0, 0, 0, 1.25, .75]); } }, P = G.panel, zt = x => at(x).z; for (let i = 1; i < 52; i += 2) node(-246 + i * P, zt(-246 + i * P)); for (const s of [-1, 1]) { for (let i = 1; i < 20; i += 2) node(s * (254 + i * P), zt(254 + i * P)); for (let i = 1; i < 36; i += 2) node(s * (486 + i * 10), zt(486 + i * 10)); }
   const g = glow(L.length); L.forEach((l, i) => setGlow(g, i, ...l)); scene.add(g);
 }
-const traffic = new Traffic(scene), boats = new Boats(scene), fire = new Fireworks(scene);
+const fire = new Fireworks(scene);
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .9);
@@ -70,16 +75,19 @@ const ctl = orbit(camera, renderer, { minDistance: 30, maxDistance: 3200, rotate
 const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 58 : 36, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
 // 시점: 카메라 [x, 높이, y(해변 쪽 +)], 바라볼 곳, 흔들림 폭, 그림자 반경. ride는 차를 타고 달린다
 const VIEWS = {
-  '광안리 해변': { p: [-70, 7.4, 1216], t: [20, 40, 0], sway: .10, r: 620 }, '하늘에서': { p: [900, 235, -610], t: [40, 30, 40], sway: .5, r: 640 }, '주탑': { p: [88, 74, -232], t: [246, 56, 0], sway: .8, r: 260 },
-  '상층 주행': { ride: -1, s: 640, h: 2.7, lane: 1.75, r: 260 }, '하층 주행': { ride: 1, s: -640, h: 2.4, lane: 1.75, r: 260 }, '다리 밑': { p: [128, 5, 46], t: [250, 34, -6], sway: .30, r: 230 }, '이기대에서': { p: [-1290, 96, -690], t: [130, 58, -20], sway: .12, r: 660 }
+  '광안리 해변': { p: [-70, 7.4, 1216], t: [20, 40, 0], sway: .10, r: 620 }, '하늘에서': { p: [900, 235, -610], t: [40, 30, 40], sway: .5, r: 640 }, '해변 산책로': { walk: 1046, r: 110, sway: 0 }, '주탑': { p: [88, 74, -232], t: [246, 56, 0], sway: .8, r: 260 },
+  '상층 주행': { ride: -1, s: 640, h: 2.7, r: 260 }, '하층 주행': { ride: 1, s: -640, h: 2.4, r: 260 }, '다리 밑': { p: [128, 5, 46], t: [250, 34, -6], sway: .30, r: 230 }, '이기대에서': { p: [-1290, 96, -690], t: [130, 58, -20], sway: .12, r: 660 }
 };
-const v3 = a => new THREE.Vector3(a[0], a[1], -a[2]); let fly = null, view = '광안리 해변', auto = true, ride = 0, yaw = 0, pitch = 0, T = 0, shadowR = 620, shH = -9; const shC = new THREE.Vector3(1e9, 0, 0);
+const v3 = a => new THREE.Vector3(a[0], a[1], -a[2]); let fly = null, view = '광안리 해변', auto = true, yaw = 0, pitch = 0, T = 0, shadowR = 620, shH = -9; const shC = new THREE.Vector3(1e9, 0, 0);
 function go(n, instant) {
   const V = VIEWS[n], was = VIEWS[view]; view = n; keys.stop(); shadowR = V.r; yaw = pitch = 0; markView(n);
-  if (V.ride) { ctl.enabled = false; fly = null; const f = () => { ride = q.has('s') && instant ? +q.get('s') : V.s; }; instant ? f() : cutTo(f); return; }
-  const p1 = v3(V.p), t1 = v3(V.t); if (camera.aspect < 1) p1.sub(t1).multiplyScalar(V.r > 500 ? 1.0 : 1.25).add(t1); if (instant || was.ride) { const f = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; instant ? f() : cutTo(f); return; }
+  if (V.ride) { ctl.enabled = false; fly = null; const f = () => town.seat(V.ride, q.has('s') && instant ? +q.get('s') : V.s); instant ? f() : cutTo(f); return; }
+  if (V.walk) stroll(V, V.walk); const p1 = v3(V.p), t1 = v3(V.t); if (camera.aspect < 1 && !V.walk) p1.sub(t1).multiplyScalar(V.r > 500 ? 1.0 : 1.25).add(t1); if (instant || was.ride) { const f = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; instant ? f() : cutTo(f); return; }
   fly = flight(camera, ctl.target, p1, t1);
 }
+// 해변 산책로: 사람 눈높이로 산책로를 걷는다. s: 서쪽 끝에서 걸어온 거리
+const WAY = even(EDGE, 2), wayAt = s => { const f = Math.max(1, Math.min(WAY.length - 2.01, s / 2)), i = Math.floor(f), t = f - i, a = WAY[i], b = WAY[i + 1], c = WAY[Math.max(0, i - 9)], d = WAY[Math.min(WAY.length - 1, i + 11)], l = Math.hypot(d[0] - c[0], d[1] - c[1]), u = [(d[0] - c[0]) / l, (d[1] - c[1]) / l]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, ...u]; };
+let pace = 0; const END = WAY.length * 2, OFF = 4.2; function stroll(V, s) { pace = s; const [x, y, u, v] = wayAt(s); V.p = [x - v * OFF, y + u * OFF, WALK + 1.8].map((k, i, a) => a[[0, 2, 1][i]]); V.t = [x + u * 14.5 + v * 16, WALK + 2.9, y + v * 14.5 - u * 16]; }
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n; const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
 // 밤 조명: 연출과 색. '자동'이면 시각에 따라 바뀐다
 const PAT = ['은은하게', '물결', '무지개', '반짝임', '음악 막대'], COL = { 보라: [[.55, .16, 1], [.95, .45, 1]], 파랑: [[.06, .30, 1], [.10, .90, 1]], 초록: [[.05, .95, .40], [.35, 1, .85]], 노랑: [[1, .62, .10], [1, .85, .45]], 빨강: [[1, .07, .05], [1, .30, .45]], 하양: [[1, .86, .68], [.80, .90, 1]] }, names = Object.keys(COL);
@@ -89,38 +97,44 @@ colorChips(COL, n => { color = n; press(); if (n) toNight(); }, { rgb: c => c[0]
 let hour = q.has('t') ? +q.get('t') : 17.2, playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 let drag = null; renderer.domElement.addEventListener('pointerdown', e => drag = [e.clientX, e.clientY]); addEventListener('pointerup', () => drag = null); addEventListener('pointermove', e => { if (!drag || !VIEWS[view].ride) return; yaw += (e.clientX - drag[0]) * .003; pitch = Math.max(-.5, Math.min(.9, pitch + (e.clientY - drag[1]) * .002)); drag = [e.clientX, e.clientY]; });
 
-const w1 = new THREE.Vector3(), w2 = new THREE.Vector3(); let init = true;
+const o3 = [0, 0, 0], w1 = new THREE.Vector3(), w2 = new THREE.Vector3(); let init = true;
 function apply(dt) {
   setHour(hour); follow(U, S, sun); const n = S.night; U.uBeacon.value = S.lamp * (1.5 + 12 * Math.pow(Math.max(0, Math.sin(U.uT.value * 2.2)), 6));
-  sun.intensity = S.power * 1.0; sun.castShadow = S.power > .02; { const l = S.power * Math.max(0, S.sun.y) * S.col.y, a = Math.PI * scene.environmentIntensity * (.35 * S.hor.y + .65 * S.zen.y); uSunK.value = l / Math.max(.001, l + a); } sea.u.uSunC.value.copy(S.col).multiplyScalar(S.power); moon.intensity = .22 * n; const F = U.uFlash.value; flash.intensity = Math.min(1.2, (F.x + F.y + F.z) * .10) * n; flash.color.setRGB(F.x + .01, F.y + .01, F.z + .01).multiplyScalar(1 / Math.max(.01, F.x, F.y, F.z));
+  sun.intensity = S.power * 1.0; sun.castShadow = S.power > .02; sea.u.uSunC.value.copy(S.col).multiplyScalar(S.power); moon.intensity = .22 * n; const F = U.uFlash.value; flash.intensity = Math.min(1.2, (F.x + F.y + F.z) * .10) * n; flash.color.setRGB(F.x + .01, F.y + .01, F.z + .01).multiplyScalar(1 / Math.max(.01, F.x, F.y, F.z));
   renderer.toneMappingExposure = 1.0 + .12 * n; bloom.strength = .04 + .26 * S.lamp;
   envLight(hour, .72 + .28 * S.lamp);
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
-  const c = VIEWS[view].ride ? camera.position : ctl.target, far = c.distanceTo(shC); if (Math.abs(hour - shH) > .02 || far > shadowR * .3 || sun.shadow.camera.right !== shadowR) { shC.copy(c); const r = shadowR; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 3200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0009; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(1600).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
+  const c = VIEWS[view].ride || keys.free ? camera.position : ctl.target, far = c.distanceTo(shC); if (keys.free) shadowR = [110, 260, 620].find(r => camera.position.y < r * .42) ?? 640; if (S.power > .02 && (Math.abs(hour - shH) > .02 || far > shadowR * .3 || sun.shadow.camera.right !== shadowR)) { shC.copy(c); const r = shadowR; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 3200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0009; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(1600).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   const k = (hour + 6) % 24, ci = COL[color ?? names[Math.floor(k / 1.3) % 6]], pi = pat ?? [0, 1, 4, 0, 2, 3][Math.floor(k / .9) % 6], e = init ? 1 : 1 - Math.exp(-dt * 2.5); U.uC1.value.lerp(w1.set(...ci[0]), e); U.uC2.value.lerp(w1.set(...ci[1]), e);
   if (pi !== curP) { U.uPatA.value = curP < 0 ? pi : curP; U.uPatB.value = curP = pi; U.uPatMix.value = init ? 1 : 0; } U.uPatMix.value = Math.min(1, U.uPatMix.value + dt / 1.5); init = false;
   showTime(hour, phase(hour));
 }
-const keys = moveKeys({ camera, ctl, ground: (x, z) => Math.max(1.6, height(x, -z) + 1.8), box: [-2000, 2000, -1700, 1300, 700], walk: 11, max: 160, reach: 300, can: () => !fly && !VIEWS[view].ride, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
+const keys = moveKeys({ camera, ctl, ground: (x, z) => Math.max(1.6, height(x, -z) + 1.8), box: [-2000, 2000, -1700, 1300, 700], walk: 3.2, max: 160, reach: 300, solid: p => town.solid(p), can: () => !fly && !VIEWS[view].ride, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
+if (import.meta.env.VITE_TEST) { window.__keys = { camera, ctl, get free() { return keys.free; }, ground: (x, z) => Math.max(1.6, height(x, -z) + 1.8), solid: p => town.solid(p) }; window.__shadow = () => { shH = -9; }; window.__stroll = s => { const V = VIEWS['해변 산책로']; stroll(V, s); camera.position.copy(v3(V.p)); ctl.target.copy(v3(V.t)); }; window.__perf = { scene, town, folk, shore, woods, sea, renderer, px }; }
 function move(dt) {
   const V = VIEWS[view];
   if (V.ride) {
-    ride += V.ride * dt * 19; if (Math.abs(ride) > (ride * V.ride > 0 ? 1050 : 5000)) cutTo(() => { ride = V.s; }); const lv = V.ride < 0 ? G.road : G.low, put = (s, o, up) => { const p = at(s), l = V.lane * V.ride; return o.set(p.x - Math.sin(p.a) * l, p.z + lv + up, -(p.y + Math.cos(p.a) * l)); };
-    put(ride, camera.position, V.h); put(ride + V.ride * 60, w1, V.h + (V.ride < 0 ? 7 : 1.2)); w2.copy(w1).sub(camera.position); w2.applyAxisAngle(camera.up, yaw); w2.y += pitch * 60; if (!drag) { yaw *= Math.exp(-dt * .5); pitch *= Math.exp(-dt * .5); } camera.lookAt(w1.copy(camera.position).add(w2)); ctl.target.copy(w1); camera.near = .3;
+    if (Math.abs(town.far(V.ride)) > 1050 && town.far(V.ride) * V.ride > 0) cutTo(() => town.seat(V.ride, V.s));
+    town.spot(V.ride, 0, V.h, o3); camera.position.fromArray(o3); town.spot(V.ride, 60, V.h + (V.ride < 0 ? 7 : 1.2), o3); w1.fromArray(o3); w2.copy(w1).sub(camera.position); w2.applyAxisAngle(camera.up, yaw); w2.y += pitch * 60; if (!drag) { yaw *= Math.exp(-dt * .5); pitch *= Math.exp(-dt * .5); } camera.lookAt(w1.copy(camera.position).add(w2)); ctl.target.copy(w1); camera.near = .3;
   } else {
     if (fly) { glide(fly, dt, 2.6, camera, ctl.target, d => Math.min(140, d * .10)); if (fly.u >= 1) fly = null; }
     // 물과 땅속으로 들어가지 않게 내려다보는 각도를 제한한다
-    const p = camera.position, g = Math.max(1.6, height(p.x, -p.z) + 1.8), lim = fly ? -1e3 : Math.min(g, 400); ctl.maxPolarAngle = polarAbove(camera, ctl.target, lim); ctl.minDistance = V.r < 300 ? 30 : 60;
-    ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = V.sway * Math.cos(T * .16); ctl.enabled = !fly; keys.move(dt); ctl.update(dt); camera.near = Math.max(.5, Math.min(10, (Math.min(Math.abs(p.z) + Math.max(0, Math.abs(p.x) - 1100), 400)) * .02 + .3)); if (keys.free) camera.near = Math.min(camera.near, 2); if (view === '광안리 해변' || p.y < 12) camera.near = Math.min(camera.near, 1.2);
+    const p = camera.position, g = Math.max(1.6, height(p.x, -p.z) + 1.8), lim = fly ? -1e3 : Math.min(g, 400); ctl.maxPolarAngle = polarAbove(camera, ctl.target, lim); ctl.minDistance = V.walk ? 3 : V.r < 300 ? 30 : 60;
+    if (V.walk && auto && !fly && !drag && !still && !keys.free) { const a = wayAt(pace); pace += dt * 1.05; if (pace > END - 20) cutTo(() => { stroll(V, 280); camera.position.copy(v3(V.p)); ctl.target.copy(v3(V.t)); }); else { const b = wayAt(pace), k = [b[0] - b[3] * OFF - a[0] + a[3] * OFF, b[1] + b[2] * OFF - a[1] - a[2] * OFF]; p.x += k[0]; p.z -= k[1]; ctl.target.x += k[0]; ctl.target.z -= k[1]; } }
+    ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = V.sway * Math.cos(T * .16); ctl.enabled = !fly; keys.move(dt); ctl.update(dt); camera.near = Math.max(.5, Math.min(10, (Math.min(Math.abs(p.z) + Math.max(0, Math.abs(p.x) - 1100), 400)) * .02 + .3)); if (keys.free) camera.near = Math.min(camera.near, 2); if (view === '광안리 해변' || p.y < 12) camera.near = Math.min(camera.near, p.y < 9 ? .3 : 1.2);
   }
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 size(); let last = 0;
+// 바닷가와 시가지: 움직이는 것, 켜지는 등, 멀어서 보이지 않는 것 숨기기
+function around(dt) {
+  if (town.update(dt, camera, S.lamp, hour)) renderer.shadowMap.needsUpdate = true; if (woods.update(dt, camera)) renderer.shadowMap.needsUpdate = true; folk.update(dt, camera, hour, S.lamp, T); shore.userData.lit.uLit.value = S.lamp; for (const [m, far, c, r] of distant) m.visible = c.distanceTo(camera.position) - r < far;
+}
 function draw() { sea.render(renderer, camera); comp.render(); }
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .35) % 24; traffic.update(dt, hour, T); boats.update(dt, T); fire.update(dt, S.lamp); move(dt); apply(dt); draw();
+  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .35) % 24; boats.update(dt, T); fire.update(dt, S.lamp); move(dt); apply(dt); around(dt); draw();
   px.tick(dt);
   requestAnimationFrame(frame);
 }
-await loadBridge(); go(VIEWS[q.get('v')] ? q.get('v') : '광안리 해변', true); T = U.uT.value = 3; for (let i = 0; i < 90 && fire.on; i++) { setHour(hour); fire.update(.05, S.lamp); } traffic.update(.01, hour, 0); boats.update(.01, 0); move(.016); apply(.016); draw(); renderer.getContext().finish();
+await loadBridge(); go(VIEWS[q.get('v')] ? q.get('v') : '광안리 해변', true); T = U.uT.value = 3; for (let i = 0; i < 90 && fire.on; i++) { setHour(hour); fire.update(.05, S.lamp); } boats.update(.01, 0); setHour(hour); around(.001); move(.016); apply(.016); around(.016); await warm(renderer, scene, camera, comp); draw(); renderer.getContext().finish();
 ready(); requestAnimationFrame(frame);

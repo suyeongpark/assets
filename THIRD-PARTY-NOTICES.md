@@ -29,7 +29,8 @@ THE SOFTWARE.
 
 3d/landmarks/gwangan-bridge/ contains data derived from OpenStreetMap: coastline, road alignment, hill
 positions and the positions and heights of tall buildings (in bridge.py, web/src/geo.json, gwangan_bridge.html
-and the surroundings in gwangan_bridge.blend).
+and the surroundings in gwangan_bridge.blend). The beach, buildings, roads and parks in web/src/shore.json are also derived from it.
+web/src/geo.json and web/src/shore.json are offered under the ODbL 1.0.
 
 3d/landmarks/bulguksa/ and 3d/landmarks/gyeongbokgung/ use building positions and outlines derived from
 OpenStreetMap (in bulguksa.py and palace.py, and the models and pages built from them). The surrounding buildings, roads and
