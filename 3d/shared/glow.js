@@ -14,3 +14,15 @@ export function glow(n, { uniforms, head, dynamic, wide = true, size = 'aR', min
 // w: 넷째 값. aR이 없는 빛점(size: 'aC.w')에서는 그 자리에 반지름 R을 넣는다
 export function setGlow(p, i, x, y, z, r, g, b, w, R) { const a = p.geometry.attributes; a.position.setXYZ(i, x, y, z); if (a.aC.itemSize > 3) a.aC.setXYZW(i, r, g, b, a.aR ? w : R); else a.aC.setXYZ(i, r, g, b); a.aR?.setX(i, R); }
 export const glowChanged = p => { for (const k in p.geometry.attributes) p.geometry.attributes[k].needsUpdate = true; };
+
+// 늘 카메라를 보는 불빛 판. 신호등이나 전조등처럼 가까이서도 보는 등에 쓴다. 멀어도 최소 크기를 지키고 대신 어두워진다. haze: 흐려지는 거리
+//   add(자리, 반지름, 빛깔)로 n개까지 채우고 send()로 보낸다. 처음부터 다시 채우려면 n = 0. 화면마다 view(camera)
+export class Flares {
+  constructor(max, haze = 5000) {
+    const g = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1)), U = this.U = { uFlPx: { value: .001 }, uFlHaze: { value: haze }, uFlK: { value: 1 } }; this.max = max; this.n = 0; for (const k of ['aX', 'aY']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage)); g.instanceCount = 0; this.g = g; this.X = g.attributes.aX.array; this.Y = g.attributes.aY.array;
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute vec4 aX,aY; uniform float uFlPx,uFlHaze,uFlK; varying vec3 vC; varying vec2 vB; void main(){ vB=uv*2.-1.; vec4 v=viewMatrix*vec4(aX.xyz,1.); float d=length(v.xyz), r=max(aX.w,d*uFlPx), k=min(1.,aX.w*aX.w/(r*r)+.65); v.xyz-=normalize(v.xyz)*min(.6*aX.w,d*.2); v.xy+=vB*r; vC=aY.rgb*uFlK*k*exp(-pow(d/uFlHaze,1.5)); gl_Position=projectionMatrix*v; }', fragmentShader: 'varying vec3 vC; varying vec2 vB; void main(){ float r=length(vB), a=max(0.,1.-r); gl_FragColor=vec4(vC*(a*a*a*.9+smoothstep(.34,.08,r)*1.5),1.); }' })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6;
+  }
+  view(cam) { this.U.uFlPx.value = 2 / (cam.projectionMatrix.elements[5] * 420); }
+  add(x, y, z, R, r, g, b) { if (this.n >= this.max) return; const o = this.n++ * 4, { X, Y } = this; X[o] = x; X[o + 1] = y; X[o + 2] = z; X[o + 3] = R; Y[o] = r; Y[o + 1] = g; Y[o + 2] = b; }
+  send() { const { g, n } = this; g.instanceCount = n; this.mesh.visible = n > 0; if (n) for (const k of ['aX', 'aY']) { const t = g.attributes[k]; t.clearUpdateRanges(); t.addUpdateRange(0, n * 4); t.needsUpdate = true; } }
+}

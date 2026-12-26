@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { setGlow } from './glow.js';
+import { setGlow, Flares } from './glow.js';
 import { rng } from './noise.js';
+import { Mold, sides, hook } from './mold.js';
 // 자동차. 종류마다 차체를 한 번 만들고 거리에 따라 세 단계로 바꿔 그린다. 1 단위 = 1m, 앞은 +x, 오른쪽은 +z, 바퀴 밑이 y = 0
 //   const C = new Cars(scene, std, [...차], { ground, sun });   화면마다 C.update(dt, camera), C.lamp = 0~1 등을 켠 정도, C.share = 0~1 다니는 차의 비율(flow(시각)을 넣으면 출퇴근 때 붐빈다)
 //   달리는 차: traffic([길, ...], { gap, mix })로 고른다. 길: { path: [[x, y, z], ...], lanes: 한 방향의 차로 수, two: 양쪽으로 다니는 길, lw: 차로의 폭, off: 첫 차로 왼쪽 끝이 선에서 오른쪽으로 떨어진 거리, speed: [m/s], loop: 고리 길, stops: [{ s: 멈출 자리(길의 처음에서 잰 거리), red: way => 빨간불인가, back: 반대쪽 차가 멈출 자리(거꾸로 달리는 쪽의 처음에서 잰 거리. 없으면 같은 자리) }] }
@@ -13,27 +14,7 @@ const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.
 const at = (K, x) => { let i = 1; while (i < K.length - 1 && x > K[i][0]) i++; const [a, u] = K[i - 1], [b, v] = K[i], h = b - a, t = clamp((x - a) / h, 0, 1), t2 = t * t, t3 = t2 * t; return u * (2 * t3 - 3 * t2 + 1) + v * (3 * t2 - 2 * t3) + h * (bend(K, i - 1) * (t3 - 2 * t2 + t) + bend(K, i) * (t3 - t2)); };      // 점을 지나는 매끄러운 곡선
 
 // ── 모양. aP = 빛깔과 부위: 0 차체, 1 유리, 2 고무와 검은 부품, 3 전조등, 4 후미등, 5 정해진 빛깔의 칠, 6 불이 켜지는 표지, 7 버스 유리, 8 휠   aW = 바퀴의 가운데 x와 반지름
-const BODY = [1, 1, 1, 0], GLASS = [.018, .024, .028, 1], BLACK = [.016, .016, .018, 2], GREY = [.05, .05, .055, 2], HEAD = [.80, .82, .84, 3], TAIL = [.42, .012, .010, 4], RIM = [.42, .43, .45, 8], CABIN = [.030, .040, .046, 7], sides = f => [-1, 1].forEach(f);
-class Mold {
-  constructor() { this.t = []; }
-  tri(a, b, c, m, w) { this.t.push([a, b, c, m, w]); } quad(a, b, c, d, m, w) { this.tri(a, b, c, m, w); this.tri(a, c, d, m, w); }
-  box(x0, x1, y0, y1, z0, z1, m, w) { const P = (i, j, k) => [i ? x1 : x0, j ? y1 : y0, k ? z1 : z0]; for (const [a, b, c, d] of [[[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]]]) this.quad(P(...a), P(...b), P(...c), P(...d), m, w); return this; }
-  // 옆으로 누운 원통. z0에서 z1(바깥)까지
-  disc(x, y, r, z0, z1, n, m, w, r1 = r) { const s = z1 > z0 ? 1 : -1, P = (i, z, q) => [x + Math.cos(i / n * Math.PI * 2) * q, y + Math.sin(i / n * Math.PI * 2) * q, z]; for (let i = 0; i < n; i++) { const a = P(i, z0, r), b = P(i + 1, z0, r), c = P(i + 1, z1, r1), d = P(i, z1, r1); s > 0 ? this.quad(b, a, d, c, m, w) : this.quad(a, b, c, d, m, w); s > 0 ? this.tri([x, y, z1], d, c, m, w) : this.tri([x, y, z1], c, d, m, w); } return this; }
-  ball(x, y, z, a, b, c, m, n = 10) { const P = (i, j) => { const u = i / n * Math.PI * 2, v = j / 6 * Math.PI - Math.PI / 2; return [x + a * Math.cos(v) * Math.cos(u), y + b * Math.sin(v), z - c * Math.cos(v) * Math.sin(u)]; }; for (let j = 0; j < 6; j++) for (let i = 0; i < n; i++) this.quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), m); return this; }
-  // 앞뒤로 늘어선 단면을 잇는다. S: [x, [[y, z], ... 밑에서 지붕 가운데까지]], mat(칸, 줄, 옆): 옆은 -1 왼쪽, 1 오른쪽, 0 앞뒤 끝
-  loft(S, mat) {
-    const n = S[0][1].length, P = (i, k, s) => [S[i][0], S[i][1][k][0], S[i][1][k][1] * s], end = S.length - 1;
-    for (let i = 0; i < end; i++) for (let k = 0; k < n - 1; k++) sides(s => { const m = mat(i, k, s); if (!m) return; const a = P(i, k, s), b = P(i + 1, k, s), c = P(i + 1, k + 1, s), d = P(i, k + 1, s); s > 0 ? this.quad(a, b, c, d, m) : this.quad(b, a, d, c, m); });
-    for (let k = 0; k < n - 1; k++) { this.quad(P(end, k, 1), P(end, k, -1), P(end, k + 1, -1), P(end, k + 1, 1), mat(end, k, 0)); this.quad(P(0, k, -1), P(0, k, 1), P(0, k + 1, 1), P(0, k + 1, -1), mat(-1, k, 0)); } return this;
-  }
-  done(crease = .72) {
-    const N = new Map(), F = this.t.map(([a, b, c, m]) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n); return { n, l, e: n.map(q => q / (l || 1)) }; }), key = p => p.map(v => Math.round(v * 500)).join(), T = this.t.filter((t, i) => F[i].l > 1e-7), G = F.filter(f => f.l > 1e-7);
-    T.forEach((t, i) => { for (let j = 0; j < 3; j++) { const k = key(t[j]); N.has(k) ? N.get(k).push(i) : N.set(k, [i]); } }); const p = [], n = [], c = [], w = [];
-    T.forEach((t, i) => { for (let j = 0; j < 3; j++) { const s = [0, 0, 0]; for (const q of N.get(key(t[j]))) { const e = G[q].e, d = e[0] * G[i].e[0] + e[1] * G[i].e[1] + e[2] * G[i].e[2]; if (d > crease) for (let a = 0; a < 3; a++) s[a] += G[q].n[a]; } const l = Math.hypot(...s) || 1; p.push(...t[j]); n.push(s[0] / l, s[1] / l, s[2] / l); c.push(...t[3]); w.push(...(t[4] || [0, 0])); } });
-    const g = new THREE.BufferGeometry(); for (const [k, a, z] of [['position', p, 3], ['normal', n, 3], ['aP', c, 4], ['aW', w, 2]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, z)); return g;
-  }
-}
+const BODY = [1, 1, 1, 0], GLASS = [.018, .024, .028, 1], BLACK = [.016, .016, .018, 2], GREY = [.05, .05, .055, 2], HEAD = [.80, .82, .84, 3], TAIL = [.42, .012, .010, 4], RIM = [.42, .43, .45, 8], CABIN = [.030, .040, .046, 7];
 // l 앞뒤 끝까지의 거리, belt 허리선(보닛과 트렁크 포함), roof 지붕선, w 위에서 본 반폭, sill 밑선, top 지붕 폭의 비율, drop 지붕에서 옆 유리 위끝까지, glass 옆 유리의 앞뒤 끝, post 창 사이 기둥, seam 문틈, wind 앞유리와 뒷유리의 [시작, 끝], wheel [앞뒤 자리, 반지름]
 const SPEC = {
   sedan: { l: 2.42, belt: [[-2.42, .82], [-2.30, .95], [-1.9, 1.02], [0, .97], [.95, .93], [1.7, .84], [2.2, .76], [2.42, .66]], roof: [[-1.95, 1.02], [-1.15, 1.38], [-.45, 1.46], [.20, 1.43], [1.08, .945]], w: [[-2.42, .70], [-2.30, .84], [-1.9, .91], [0, .93], [1.7, .92], [2.2, .84], [2.42, .66]], sill: [[-2.42, .40], [-2.25, .24], [2.2, .20], [2.42, .30]], top: .74, drop: .075, glass: [-1.62, .72], post: [[-.44, -.36], [-1.24, -1.18]], seam: [.90, -.40, -1.32], wind: [[.20, 1.08], [-1.95, -1.15]], wheel: [[1.45, -1.42], .335] },
@@ -100,16 +81,10 @@ const shape = (kind, l) => l === 2 ? block(kind) : kind === 'bike' ? bikeBody(!l
 
 // ── 재질. aM = 바퀴가 돈 각, 브레이크, 등을 켰는지, 난수
 const VERT = 'attribute vec4 aP,aM; attribute vec2 aW; varying vec4 vCp,vCm; varying vec3 vCl;\n', FRAG = 'uniform float uCarLamp; varying vec4 vCp,vCm; varying vec3 vCl;\n';
-function dress(m, U) {
-  const old = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m);
-  m.onBeforeCompile = (s, r) => {
-    old?.call(m, s, r); Object.assign(s.uniforms, U); const put = (k, a, b) => { s[k] = s[k].replace(a, () => b); };
-    put('vertexShader', 'void main() {', VERT + 'void main() {'); put('vertexShader', '#include <begin_vertex>', '#include <begin_vertex>\n vCp=aP; vCm=aM; vCl=position; if(aW.y>0.){ float c=cos(aM.x/aW.y), s=sin(aM.x/aW.y); vec2 q=transformed.xy-aW; transformed.xy=aW+vec2(c*q.x+s*q.y,c*q.y-s*q.x); }');
-    put('fragmentShader', 'void main() {', FRAG + 'void main() {'); put('fragmentShader', '#include <color_fragment>', '#include <color_fragment>\n if(vCp.w>.5) diffuseColor.rgb=vCp.rgb; else diffuseColor.rgb*=mix(.80,1.,smoothstep(.2,.7,vCl.y));');
-    put('fragmentShader', '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n { float k=vCp.w; roughnessFactor=k<.5?.30:k<1.5?.07:k<2.5?.78:k<4.5?.16:k<6.5?.55:k<7.5?.09:.35; }'); put('fragmentShader', '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor=vCp.w<.5?.22:vCp.w>7.5?.7:0.;');
-    put('fragmentShader', '#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n { float k=vCp.w, on=uCarLamp*vCm.z; if(k>2.5&&k<3.5) totalEmissiveRadiance+=vec3(1.,.94,.82)*(.10*vCm.z+on*4.); else if(k>3.5&&k<4.5) totalEmissiveRadiance+=vec3(1.,.025,.015)*(.03+on*1.1+vCm.y*2.2); else if(k>5.5&&k<6.5) totalEmissiveRadiance+=vCp.rgb*vCm.z*(.12+uCarLamp*1.5); else if(k>6.5&&k<7.5) totalEmissiveRadiance+=vec3(1.,.88,.68)*on*.17*(.35+.65*smoothstep(1.2,2.9,vCl.y))*(.75+.25*step(.5,fract(vCl.x*.52+vCm.w))); else totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.80,.56)*uCarLamp*.09; }`);
-  }; m.customProgramCacheKey = () => 'cars' + (key ? key() : ''); return m;
-}
+const dress = (m, U) => hook(m, 'cars', U, [[0, 'void main() {', VERT, true], [0, '#include <begin_vertex>', ' vCp=aP; vCm=aM; vCl=position; if(aW.y>0.){ float c=cos(aM.x/aW.y), s=sin(aM.x/aW.y); vec2 q=transformed.xy-aW; transformed.xy=aW+vec2(c*q.x+s*q.y,c*q.y-s*q.x); }'], [1, 'void main() {', FRAG, true],
+  [1, '#include <color_fragment>', ' if(vCp.w>.5) diffuseColor.rgb=vCp.rgb; else diffuseColor.rgb*=mix(.80,1.,smoothstep(.2,.7,vCl.y));'],
+  [1, '#include <roughnessmap_fragment>', ' { float k=vCp.w; roughnessFactor=k<.5?.30:k<1.5?.07:k<2.5?.78:k<4.5?.16:k<6.5?.55:k<7.5?.09:.35; }'], [1, '#include <metalnessmap_fragment>', ' metalnessFactor=vCp.w<.5?.22:vCp.w>7.5?.7:0.;'],
+  [1, '#include <emissivemap_fragment>', ` { float k=vCp.w, on=uCarLamp*vCm.z; if(k>2.5&&k<3.5) totalEmissiveRadiance+=vec3(1.,.94,.82)*(.10*vCm.z+on*4.); else if(k>3.5&&k<4.5) totalEmissiveRadiance+=vec3(1.,.025,.015)*(.03+on*1.1+vCm.y*2.2); else if(k>5.5&&k<6.5) totalEmissiveRadiance+=vCp.rgb*vCm.z*(.12+uCarLamp*1.5); else if(k>6.5&&k<7.5) totalEmissiveRadiance+=vec3(1.,.88,.68)*on*.17*(.35+.65*smoothstep(1.2,2.9,vCl.y))*(.75+.25*step(.5,fract(vCl.x*.52+vCm.w))); else totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.80,.56)*uCarLamp*.09; }`]]);
 // 그림자: 그림자 지도에 넣지 않고, 노면에 판을 깔아 해 쪽으로 광선을 쏘아 계산한다. 이미 그늘인 곳에서는 바퀴 밑 어둠만 남는다
 function shadeMat(U) {
   const m = new THREE.ShadowMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -16 });
@@ -123,9 +98,6 @@ function shadeMat(U) {
   }; m.customProgramCacheKey = () => 'carshade'; return m;
 }
 const beamMat = U => new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -20, vertexShader: 'varying vec2 vB; varying float vF; void main(){ vB=uv; vec4 p=instanceMatrix*vec4(position,1.); vF=distance(p.xyz,cameraPosition); gl_Position=projectionMatrix*viewMatrix*p; }', fragmentShader: 'uniform float uCarLamp,uCarNear; varying vec2 vB; varying float vF; void main(){ float x=vB.x*16., w=abs(vB.y-.5)*6.4, s=.9+x*.15; gl_FragColor=vec4(vec3(1.,.92,.78)*uCarLamp*.16*smoothstep(.1,2.4,x)*exp(-x*.20)*exp(-w*w/(s*s))*smoothstep(16.,12.,x)*smoothstep(uCarNear,uCarNear*.6,vF),1.); }' });
-// 불빛: 늘 카메라를 보는 판. 멀어도 최소 크기를 지키고 대신 어두워진다
-const flareMat = U => new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute vec4 aX,aY; uniform float uCarPx,uCarHaze; varying vec3 vC; varying vec2 vB; void main(){ vB=uv*2.-1.; vec4 v=viewMatrix*vec4(aX.xyz,1.); float d=length(v.xyz), m=d*uCarPx, r=max(aX.w,m), k=min(1.,aX.w*aX.w/(r*r)+.65); v.xyz-=normalize(v.xyz)*min(.25*aX.w/.4,d*.2); v.xy+=vB*r; vC=aY.rgb*k*exp(-pow(d/uCarHaze,1.5)); gl_Position=projectionMatrix*v; }', fragmentShader: 'varying vec3 vC; varying vec2 vB; void main(){ float r=length(vB), a=max(0.,1.-r); gl_FragColor=vec4(vC*(a*a*a*.9+smoothstep(.34,.08,r)*1.5),1.); }' });
-
 // ── 고르기. 시각에 따라 다니는 차의 비율
 export const flow = h => { const g = (m, w) => Math.exp(-((h - m) ** 2) / w); return Math.min(1, .16 + .5 * (h > 6 && h < 24 ? 1 : .15) + .34 * Math.min(1, g(8.3, 3) + g(18.5, 5))); };
 const MIX = { sedan: 5, suv: 4, hatch: 1.2, van: 1, taxi: 1.6, minitruck: 1, truck: .4, bus: .6, bike: .4 }, WIDE = new Set(['bus', 'coach', 'truck']);
@@ -135,7 +107,7 @@ export function traffic(roads, { gap = 34, mix: M = MIX, seed = 5, unit = 1 } = 
 }
 const PAINT = [[.78, .78, .77], [.78, .78, .77], [.70, .71, .72], [.030, .030, .034], [.022, .022, .026], [.20, .21, .23], [.32, .33, .35], [.42, .43, .45], [.05, .09, .20], [.26, .025, .025], [.46, .43, .37], [.06, .11, .10]], TAXI = [[.72, .20, .018], [.72, .20, .018], [.74, .74, .73], [.42, .43, .45]], BUS = [[.028, .13, .46], [.028, .13, .46], [.055, .30, .11], [.46, .035, .028]], COACH = [[.74, .74, .73], [.32, .33, .36], [.10, .18, .40]], TRUCK = [[.76, .76, .75], [.76, .76, .75], [.05, .13, .36], [.42, .43, .45]];
 const STEP = 2;
-class Road {      // 2m마다 자리를 미리 구하고, 꺾인 곳은 round[m]만큼 둥글린다
+export class Road {      // 2m마다 자리를 미리 구하고, 꺾인 곳은 round[m]만큼 둥글린다
   constructor(d, way, unit) {
     const P = way < 0 ? [...d.path].reverse() : d.path, Q = d.loop && P[0] !== P[P.length - 1] ? [...P, P[0]] : P, C = [0]; for (let i = 1; i < Q.length; i++) C.push(C[i - 1] + Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][2] - Q[i - 1][2]) / unit); const L = this.L = Math.max(1, C.at(-1)), n = this.n = Math.max(2, Math.ceil(L / STEP)), w = Math.round((d.round ?? 6) / STEP), raw = new Float32Array((n + 1) * 3), T = this.T = new Float32Array((n + 1) * 3); let j = 1;
     for (let i = 0; i <= n; i++) { const s = i / n * L; while (j < Q.length - 1 && C[j] < s) j++; const t = (s - C[j - 1]) / (C[j] - C[j - 1] || 1); for (let k = 0; k < 3; k++) raw[i * 3 + k] = mix(Q[j - 1][k], Q[j][k], t); }
@@ -148,11 +120,11 @@ class Road {      // 2m마다 자리를 미리 구하고, 꺾인 곳은 round[m]
 export class Cars {
   // near: 바퀴살과 문틈까지 그리는 거리와 먼 모양으로 바꾸는 거리[m]   far: 이보다 멀면 차체를 그리지 않는다(불빛은 남는다)   shade: 그림자와 노면의 전조등 빛을 그리는 거리   haze: 불빛이 흐려지는 거리   keep: 카메라에 이만큼 가까운 차는 숨긴다   unit: 1m가 장면에서 몇 단위인지(1:100이면 .01)   cast: 그림자 지도에도 그린다
   constructor(scene, std, list, { ground, sun, near = [38, 150], far = 4000, shade = 220, haze = 5000, keep = 1.2, unit = 1, cast = false, seed = 3 } = {}) {
-    Object.assign(this, { ground, sun, near, far, shade, keep, unit, cast, list, share: 1 }); this.root = new THREE.Group(); scene.add(this.root); const r = this.r = rng(seed), U = this.U = { uCarLamp: { value: 0 }, uCarSun: { value: new THREE.Vector3(.4, .8, .4) }, uCarSunK: { value: 0 }, uCarNear: { value: shade * unit }, uCarPx: { value: .001 }, uCarHaze: { value: haze * unit } }; this.R = new Map();
+    Object.assign(this, { ground, sun, near, far, shade, keep, unit, cast, list, share: 1 }); this.root = new THREE.Group(); scene.add(this.root); const r = this.r = rng(seed), U = this.U = { uCarLamp: { value: 0 }, uCarSun: { value: new THREE.Vector3(.4, .8, .4) }, uCarSunK: { value: 0 }, uCarNear: { value: shade * unit } }; this.R = new Map();
     list.forEach((c, i) => this.enter(c, i)); const N = Math.max(1, list.length), mat = dress(std({ roughness: .3, metalness: .2 }, {}), U), inst = (g, m, n, order = 0) => { const q = new THREE.InstancedMesh(g, m, n); q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.frustumCulled = false; q.renderOrder = order; q.count = 0; this.root.add(q); return q; }, attr = (g, k, n) => g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage)), plate = () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.sets = {}; for (const k of new Set(list.map(c => c.kind))) { const n = list.filter(c => c.kind === k).length; this.sets[k] = [0, 1, 2].map(l => { const g = shape(k, l); attr(g, 'aM', n); const m = inst(g, mat, n); m.receiveShadow = true; m.castShadow = cast; m.setColorAt(0, new THREE.Color()); m.instanceColor.setUsage(THREE.DynamicDrawUsage); return m; }); }
     const g = plate(); attr(g, 'aD', N); attr(g, 'aE', N); this.sh = inst(g, shadeMat(U), N, 1); this.sh.receiveShadow = true; this.beam = inst(plate(), beamMat(U), N, 2);
-    const f = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1)); attr(f, 'aX', N * 4); attr(f, 'aY', N * 4); f.instanceCount = 0; this.fl = new THREE.Mesh(f, flareMat(U)); this.fl.frustumCulled = false; this.fl.renderOrder = 6; this.root.add(this.fl); this.mx = new Float32Array(16); this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.eye = new THREE.Vector3(); this.ball = new THREE.Sphere();
+    this.fl = new Flares(N * 4, haze * unit); this.root.add(this.fl.mesh); this.mx = new Float32Array(16); this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.eye = new THREE.Vector3(); this.ball = new THREE.Sphere();
   }
   get lamp() { return this.U.uCarLamp.value; } set lamp(v) { this.U.uCarLamp.value = v; }
   enter(c, i) {
@@ -174,7 +146,7 @@ export class Cars {
   update(dt, cam) {
     dt = Math.min(dt, .1); const u = this.unit, { mx, fr, pm, U } = this, lit = U.uCarLamp.value > .02; for (const m of this.R.values()) for (const w in m) this.drive(m[w], dt); if (!this.root.visible) return;
     if (this.sun) { const s = this.sun, d = U.uCarSun.value.copy(s.position).sub(s.target.position).normalize(); U.uCarSunK.value = s.visible ? clamp(s.intensity / 1.2, 0, 1) * clamp(d.y * 8, 0, 1) : 0; }
-    cam.updateMatrixWorld(); const SPH = this.ball, e = this.eye.setFromMatrixPosition(cam.matrixWorld), ex = e.x, ey = e.y, ez = e.z, zoom = cam.projectionMatrix.elements[5] * .35; U.uCarPx.value = 2.0 / (cam.projectionMatrix.elements[5] * 420); fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const k in this.sets) for (const m of this.sets[k]) m.count = 0; let ns = 0, nb = 0, nf = 0; const a = [0, 0, 0], b = [0, 0, 0], FX = this.fl.geometry.attributes.aX.array, FY = this.fl.geometry.attributes.aY.array;
+    cam.updateMatrixWorld(); const SPH = this.ball, e = this.eye.setFromMatrixPosition(cam.matrixWorld), ex = e.x, ey = e.y, ez = e.z, zoom = cam.projectionMatrix.elements[5] * .35; this.fl.view(cam); fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const k in this.sets) for (const m of this.sets[k]) m.count = 0; let ns = 0, nb = 0; const a = [0, 0, 0], b = [0, 0, 0], F = this.fl; F.n = 0;
     for (const c of this.list) {
       if (c.hide) continue; let fx, fy, fz;
       if (c.R) { if (!c.on || (c.s < 0 && !c.R.loop)) continue; const w = c.len * .29; c.R.at(c.s + w, c.off, a); c.R.at(c.s - w, c.off, b); if (this.ground) { a[1] = this.ground(a[0], a[2]) ?? a[1]; b[1] = this.ground(b[0], b[2]) ?? b[1]; } c.size = c.R.loop ? 1 : clamp(Math.min(c.s + 1, c.R.L - c.s) / 7, .02, 1); fx = a[0] - b[0]; fy = a[1] - b[1]; fz = a[2] - b[2]; const l = Math.hypot(fx, fy, fz) || 1; fx /= l; fy /= l; fz /= l; for (let k = 0; k < 3; k++) c.at[k] = (a[k] + b[k]) / 2; if (l < c.len * .1 * u) { fx = Math.cos(c.face); fz = -Math.sin(c.face); fy = 0; } c.face = Math.atan2(-fz, fx); }
@@ -185,11 +157,11 @@ export class Cars {
       if (d < this.shade) { const G = this.sh.geometry.attributes, j = ns++; this.sh.instanceMatrix.array.set(mx, j * 16); G.aD.array.set([S[0], S[1], S[2], S[3]], j * 4); G.aE.array.set([S[4], S[5], S[6], 0], j * 4); if (lit && on) { const B = this.beam.instanceMatrix.array, e = nb++ * 16, f = S[0] + 8; B.set(mx, e); for (let v = 0; v < 3; v++) { B[e + v] *= 16; B[e + 8 + v] *= 6.4; B[e + 12 + v] += mx[v] * f + mx[4 + v] * .03; } } }
       if (lit && on || c.brake > .5 && d < 400) {      // 보는 쪽의 등만. 멀면 둘을 하나로 합친다
         const g = -(fx * X + fz * W) / (Math.hypot(X, W) || 1), front = g > 0, p = clamp(Math.abs(g) * 1.6 + .05, 0, 1) * (lit ? U.uCarLamp.value : 0); if (front && !lit) continue; const one = d > 260 || c.kind === 'bike', C = front ? [1.35, 1.22, 1.0] : [1.25, .045, .02], br = front ? p : p * .8 + c.brake * .9 * clamp(-g * 2, 0, 1), hy = (S[0] > 5 ? .85 : S[0] > 3 ? .8 : .66) * k, ex2 = (front ? S[0] : -S[0]) * k;
-        for (const w of one ? [0] : [-.76, .76]) { const o = nf++ * 4, l = w * S[1] * k; FX[o] = x + fx * ex2 + rx * l + ux * hy; FX[o + 1] = y + fy * ex2 + hy; FX[o + 2] = z + fz * ex2 + rz * l; FX[o + 3] = (front ? .44 : .30) * k; FY[o] = C[0] * br; FY[o + 1] = C[1] * br; FY[o + 2] = C[2] * br; }
+        for (const w of one ? [0] : [-.76, .76]) { const l = w * S[1] * k; F.add(x + fx * ex2 + rx * l + ux * hy, y + fy * ex2 + hy, z + fz * ex2 + rz * l, (front ? .44 : .30) * k, C[0] * br, C[1] * br, C[2] * br); }
       }
     }
     const send = (q, n) => { q.count = n; q.visible = n > 0; if (n) for (const t of [q.instanceMatrix, q.instanceColor, q.geometry.attributes.aM, q.geometry.attributes.aD, q.geometry.attributes.aE]) if (t) { t.clearUpdateRanges(); t.addUpdateRange(0, n * t.itemSize); t.needsUpdate = true; } }; for (const k in this.sets) for (const m of this.sets[k]) send(m, m.count); send(this.sh, ns); send(this.beam, nb);
-    this.fl.geometry.instanceCount = nf; this.fl.visible = nf > 0; if (nf) for (const k of ['aX', 'aY']) { const t = this.fl.geometry.attributes[k]; t.clearUpdateRanges(); t.addUpdateRange(0, nf * 4); t.needsUpdate = true; }
+    F.send();
   }
   // 차에 부딪히는지(moveKeys의 solid에 쓴다)
   hit(p, pad = .4) { const u = this.unit; for (const c of this.list) { if (c.hide || (c.R && !c.on)) continue; const x = (p.x - c.at[0]) / u, z = (p.z - c.at[2]) / u, S = SIZE[base(c.kind)]; if (Math.abs(x) + Math.abs(z) > 14 || (p.y - c.at[1]) / u > S[3] + pad) continue; const f = Math.cos(c.face), g = -Math.sin(c.face); if (Math.abs(x * f + z * g) < S[0] + pad && Math.abs(z * f - x * g) < S[1] + pad) return true; } return false; }
