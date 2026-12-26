@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>태양계</title>
+<style>:root{--panel-w:1180px}html,body,#msg{background:#05060a}#panel{--panel:#0b0e16cc}
+#hour{background:linear-gradient(90deg,#24365c,#7d93b8 8%,#8fb7a0 25%,#d9b56a 50%,#b8674a 78%,#24365c)}#clock b{font-size:44px}#clock{left:16px;top:14px;padding:12px 16px 12px 14px;border-radius:14px;background:#070a12b8;box-shadow:0 0 0 1px #ffffff12}
+#step{display:flex;align-items:center;gap:6px;flex:none}#step b{min-width:74px;text-align:center;font-weight:500;font-size:13px}#step button{width:34px;padding:0}#year{width:62px;text-align:center}
+#year,#date{font:inherit;font-size:13px;color:var(--ink);background:none;border:1px solid var(--line);border-radius:8px;height:32px;padding:0 6px;color-scheme:dark}
+#card{margin-top:14px;font-size:13px;line-height:1.55;max-width:300px;text-shadow:0 0 5px #000,0 1px 10px #000}#card h2{font-size:17px;font-weight:600;margin:0 0 4px}#card dl{display:grid;grid-template-columns:auto 1fr;gap:0 12px;margin:0}#card dt{color:var(--dim)}#card dd{margin:0}#card p{margin:5px 0 0;color:var(--ink)}#card:empty{display:none}
+#tags{position:fixed;inset:0;overflow:hidden;pointer-events:none}#tags button{position:absolute;left:0;top:0;height:20px;padding:0 6px 0 2px;border:0;background:none;font-size:12px;line-height:20px;text-shadow:0 0 4px #000,0 0 9px #000;pointer-events:auto;will-change:transform;opacity:0;transition:opacity .25s}#tags button.sub{font-size:11px;color:#d5dae6cc}#tags button:hover{color:#ffd27a}
+.off{display:none!important}
+@media(max-width:640px){#clock{left:8px;top:8px;padding:9px 12px 9px 11px}#clock b{font-size:30px}#card{font-size:12px;max-width:215px;margin-top:8px}#card h2{font-size:15px}#step b{min-width:62px;font-size:12px}#step button{width:29px}.row:first-child{flex-wrap:wrap}.row:first-child #track{order:9;flex:1 0 100%}#views,#moons{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:calc(100vw - 42px)}#year,#date{height:29px;font-size:12px}#date{width:118px}.compact #credit{max-width:120px;font-size:9px;top:16px}}</style></head><body>
+<div id="tags"></div>
+<div id="credit">지도 Natural Earth · 높이 NOAA, NASA · 궤도 NASA JPL</div>
+<div id="cut"></div>
+<div id="clock" aria-live="off"><b>2026.12.26</b><span></span><div id="card"></div></div>
+<div id="panel">
+  <div class="row"><button id="play" aria-pressed="true">정지</button><div id="step"><button id="slow" aria-label="시간을 느리게" title="느리게">−</button><b id="rate"></b><button id="quick" aria-label="시간을 빠르게" title="빠르게">+</button></div><div id="track"><input id="hour" type="range" min="0" max="365" step="0.25" aria-label="한 해 가운데 날짜"><div class="marks"><span>1월</span><span>4월</span><span>7월</span><span>10월</span><span>12월</span></div></div><input id="date" type="date" min="1950-01-01" max="2050-12-31" aria-label="날짜"></div>
+  <div class="row"><div class="group" id="views"><span>천체</span></div></div>
+  <div class="row"><div class="group" id="moons"><span></span></div><div class="group" id="show"><span>보기</span></div></div>
+</div>
+<div id="msg">태양계를 펼치는 중입니다</div>
+<script>
+const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
+addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
+addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason).replace(/</g,'&lt;')));
+if(location.protocol==='file:'&&document.querySelector('script[src^="/src"]')||location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../solar_system.html">solar_system.html</a>을 열어주세요.');
+</script>
+<script type="module" src="/src/main.js"></script>
+</body></html>

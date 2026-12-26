@@ -28,6 +28,7 @@
 | <a href="3d/nature/ulsanbawi/README.md"><img src="3d/nature/ulsanbawi/preview_day.jpg" width="220" alt="설악산 울산바위"></a> | [`3d/nature/ulsanbawi/`](3d/nature/ulsanbawi/README.md) | 설악산 울산바위 모델(흔들바위, 신흥사 포함), 철계단을 오르고 단풍과 운해를 보는 웹페이지 |
 | <a href="3d/nature/suncheonman/README.md"><img src="3d/nature/suncheonman/preview_day.jpg" width="220" alt="순천만 습지"></a> | [`3d/nature/suncheonman/`](3d/nature/suncheonman/README.md) | 순천만 습지 모델, 물때에 따라 갯벌이 드러나고 갈대밭을 걷거나 탐조선을 타는 웹페이지 |
 | <a href="3d/nature/boseong-tea/README.md"><img src="3d/nature/boseong-tea/preview_day.jpg" width="220" alt="보성 녹차밭"></a> | [`3d/nature/boseong-tea/`](3d/nature/boseong-tea/README.md) | 보성 녹차밭 모델, 새벽 물안개가 걷히고 새순이 차 한 잔이 되며 겨울밤 빛축제가 열리는 웹페이지 |
+| <a href="3d/space/solar-system/README.md"><img src="3d/space/solar-system/preview_all.jpg" width="220" alt="태양계"></a> | [`3d/space/solar-system/`](3d/space/solar-system/README.md) | 태양계 모델, 고른 날짜의 실제 자리에 놓인 행성과 위성을 찾아가고 일식과 토성 고리 비행을 보는 웹페이지 |
 | <a href="3d/objects/hunminjeongeum/README.md"><img src="3d/objects/hunminjeongeum/preview_read.jpg" width="220" alt="훈민정음 해례본"></a> | [`3d/objects/hunminjeongeum/`](3d/objects/hunminjeongeum/README.md) | 훈민정음 해례본 모델, 33장을 넘기며 구절의 풀이를 읽고 글자의 원리와 글자 만들기를 해 보는 웹페이지 |
 | | [`3d/shared/`](3d/shared/) | 모델 웹페이지들이 함께 쓰는 코드 |
 

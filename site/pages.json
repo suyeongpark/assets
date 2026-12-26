@@ -28,6 +28,7 @@
     { "dir": "3d/nature/boseong-tea", "slug": "boseong-tea", "name": "보성 녹차밭", "text": "새벽 물안개가 걷히고, 새순 하나가 차 한 잔이 됩니다.", "day": "day", "night": "night" }
   ] },
   { "group": "우주", "pages": [
+    { "dir": "3d/space/solar-system", "slug": "solar-system", "name": "태양계", "text": "날짜를 고르면 그날의 자리에 행성이 놓입니다. 일식을 보고 토성 고리 위를 납니다.", "day": "all", "night": "saturn" },
     { "dir": "3d/landmarks/naro-space-center", "slug": "naro-space-center", "name": "나로우주센터와 누리호", "text": "조립동을 나온 누리호가 이륙해 위성을 내보낼 때까지를 실제 비행 순서대로 봅니다.", "day": "day", "night": "night" }
   ] },
   { "group": "유물과 발명", "pages": [
