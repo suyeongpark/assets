@@ -59,6 +59,10 @@ sungnyemun/web/src/data.json are also offered under the ODbL 1.0.
 3d/landmarks/cheonggyecheon/ uses the retaining walls, stream line, bridges, stairs and building footprints and heights
 from OpenStreetMap. The derived files web/src/city.json and web/src/stream.json are also offered under the ODbL 1.0.
 
+3d/landmarks/naro-space-center/ uses the coastline, roads, building outlines, launch pad outlines and mast positions
+from OpenStreetMap, downloaded in December 2026 through the Overpass API. The OpenStreetMap-derived parts of
+web/src/site.bin.gz are also offered under the ODbL 1.0.
+
 3d/landmarks/suwon-hwaseong/ uses the wall alignment, facilities, buildings, roads, water and parks from OpenStreetMap.
 The OpenStreetMap-derived parts of data/hwaseong.npz and web/src/data/ are also offered under the ODbL 1.0.
 
@@ -99,20 +103,25 @@ https://github.com/notofonts/noto-cjk
 
 ## Inter and Noto Sans CJK
 
-The lettering in 3d/landmarks/lotte-tower/ is converted to outlines from the Inter and Noto Sans CJK fonts bundled with Blender.
+The lettering in 3d/landmarks/lotte-tower/ and 3d/landmarks/naro-space-center/ is converted to outlines from the Inter and Noto Sans CJK fonts bundled with Blender.
 Inter © The Inter Project Authors (https://github.com/rsms/inter), Noto Sans CJK © Adobe (https://github.com/notofonts/noto-cjk),
 both licensed under the SIL Open Font License 1.1 (https://openfontlicense.org). The font files are not included.
 
 ## Copernicus DEM
 
 The terrain in 3d/nature/hangang/ (tiles N37E126 and N37E127), 3d/nature/seongsan-ilchulbong/, 3d/nature/baengnokdam/ and 3d/nature/jusangjeolli/ (tile N33E126),
-3d/nature/suncheonman/ (tiles N34E127 and N35E127), 3d/nature/boseong-tea/ (tiles N34E126 and N34E127), 3d/nature/ulsanbawi/ (tile N38E128), 3d/landmarks/incheon-bridge/ (tile N37E126), 3d/landmarks/janggyeong-panjeon/ (tile N35E128), and
+3d/nature/suncheonman/ (tiles N34E127 and N35E127), 3d/nature/boseong-tea/ (tiles N34E126 and N34E127), 3d/nature/ulsanbawi/ (tile N38E128), 3d/landmarks/incheon-bridge/ (tile N37E126), 3d/landmarks/janggyeong-panjeon/ (tile N35E128), 3d/landmarks/naro-space-center/ (tile N34E127), and
 3d/landmarks/namsan-tower/, 3d/landmarks/sungnyemun/ and 3d/landmarks/suwon-hwaseong/ (tiles N37E126 and N37E127) is
 derived from Copernicus DEM GLO-30 (30 m), cropped, resampled and modified: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use
 of the Copernicus WorldDEM-30, and no endorsement by them is implied.
 https://doi.org/10.5270/ESA-c5d3d65
+
+## Natural Earth
+
+The distant coastlines and city lights in 3d/landmarks/naro-space-center/ are made with Natural Earth.
+Free vector and raster map data @ naturalearthdata.com (public domain).
 
 ## Copernicus Sentinel-2
 

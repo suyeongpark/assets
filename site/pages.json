@@ -26,6 +26,9 @@
     { "dir": "3d/nature/suncheonman", "slug": "suncheonman", "name": "순천만 습지", "text": "갈대밭을 걷거나 탐조선을 타고, 물이 빠진 갯벌을 봅니다.", "day": "day", "night": "night" },
     { "dir": "3d/nature/boseong-tea", "slug": "boseong-tea", "name": "보성 녹차밭", "text": "새벽 물안개가 걷히고, 새순 하나가 차 한 잔이 됩니다.", "day": "day", "night": "night" }
   ] },
+  { "group": "우주", "pages": [
+    { "dir": "3d/landmarks/naro-space-center", "slug": "naro-space-center", "name": "나로우주센터와 누리호", "text": "조립동을 나온 누리호가 이륙해 위성을 내보낼 때까지를 실제 비행 순서대로 봅니다.", "day": "day", "night": "night" }
+  ] },
   { "group": "상상", "pages": [
     { "dir": "3d/blue-dragon", "slug": "blue-dragon", "name": "청룡", "text": "하늘을 도는 동양 용입니다. 가까이에서 비늘과 갈기를 볼 수 있습니다.", "day": "full", "night": "head" }
   ] }
