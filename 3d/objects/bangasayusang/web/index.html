@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>금동미륵보살반가사유상</title>
+<style>
+:root{--panel-w:1190px}body{background:#08080a}#msg{background:#08080a}
+#clock b{font-size:26px;font-weight:400;letter-spacing:-.02em;line-height:1.25}#clock span{margin-top:3px;color:#f3efe6c0;font-size:14px}
+#card{position:fixed;right:20px;top:20px;width:300px;max-height:calc(100vh - 250px);overflow:auto;background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;padding:12px 16px 15px;scrollbar-width:thin}
+#card h2{margin:0;font-size:13px;font-weight:600;color:#e6cd98;display:flex;justify-content:space-between;align-items:center;gap:8px}#fold{height:26px;padding:0 8px;font-size:12px}#card.fold>*:not(h2){display:none}
+#pad{position:relative;height:118px;margin-top:9px;border:1px solid #ffffff2e;border-radius:10px;background:radial-gradient(ellipse at 50% 60%,#ffffff14,#0000 70%);touch-action:none;cursor:crosshair;overflow:hidden}
+#pad i{position:absolute;width:18px;height:18px;margin:-9px;border-radius:50%;background:#ffd99a;box-shadow:0 0 16px 6px #ffb45a80;pointer-events:none}#pad u{position:absolute;bottom:4px;font-size:11px;color:var(--dim);text-decoration:none;transform:translateX(-50%);pointer-events:none}#pad s{position:absolute;left:0;right:0;border-top:1px dashed #ffffff26;pointer-events:none}
+#card p{margin:10px 0 0;font-size:13px;line-height:1.62;word-break:keep-all;color:#f3efe6dc}#card p:empty{display:none}#lt{display:flex;gap:6px;margin-top:8px;align-items:center;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}#lt button{height:28px;font-size:12px;padding:0 8px}#lt{flex-wrap:wrap}#lt span{margin-left:auto;white-space:nowrap}
+.bar{flex:1;min-width:220px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--dim)}.bar input{margin:0}.bar span{white-space:nowrap}#gilt{background:linear-gradient(90deg,#4a3018,#8a6a30 50%,#e0b050)}#cutat{background:#ffffff30}.bar.off{opacity:.35}
+#line{position:fixed;top:0;bottom:0;width:1px;background:#ffffff80;pointer-events:none;display:none}#line:before,#line:after{position:absolute;top:var(--ly,84px);font-size:12px;color:#fff;text-shadow:0 0 6px #000;white-space:nowrap}#line:before{content:"처음";right:10px}#line:after{content:"지금";left:10px}
+@media(max-width:640px){#clock b{font-size:19px}#clock span{font-size:12.5px}#card{left:10px;right:10px;width:auto;top:auto;bottom:calc(var(--ph,230px) + 12px);max-height:25vh;padding:8px 12px 10px}#pad{height:74px}#card p{margin-top:7px;font-size:12.5px}.bar{min-width:100%}}
+</style></head><body>
+<div id="cut"></div><div id="line"></div>
+<div id="clock"><b>금동미륵보살반가사유상</b><span></span></div>
+<div id="card"><h2><span id="ttl">빛의 방향</span><button id="fold" aria-expanded="true">접기</button></h2><div id="pad" role="slider" tabindex="0" aria-label="빛의 방향" aria-valuemin="-180" aria-valuemax="180"><s></s><u style="left:12%">뒤</u><u style="left:28%">오른쪽</u><u style="left:50%">앞</u><u style="left:72%">왼쪽</u><u style="left:88%">뒤</u><i></i></div><div id="lt"></div><p id="mood"></p><p id="say"></p></div>
+<div id="panel">
+  <div class="row"><div class="group" id="views"><span>시점</span></div><div class="group" id="lights"><span>조명</span></div></div>
+  <div class="row"><div class="bar" id="gb"><span>지금</span><input id="gilt" type="range" min="0" max="1" step="0.005" value="0" aria-label="도금이 남은 정도"><span>처음</span></div><div class="group" id="half"></div></div>
+  <div class="row"><div class="group" id="cuts"><span>단면</span></div><div class="bar off" id="cb"><input id="cutat" type="range" min="0" max="1" step="0.002" value="0.5" aria-label="자르는 자리"></div><div class="group" id="steps"><span>만든 순서</span></div></div>
+</div>
+<div id="msg">불상을 모시는 중입니다</div>
+<script>
+const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
+addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
+addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason&&e.reason.message||e.reason).replace(/</g,'&lt;')));
+if(location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../bangasayusang.html">bangasayusang.html</a>을 열어주세요.');
+try{const c=document.createElement('canvas');if(!c.getContext('webgl2'))say('이 브라우저에서는 WebGL2를 쓸 수 없습니다.')}catch(e){}
+</script>
+<script type="module" src="/src/main.js"></script></body></html>
