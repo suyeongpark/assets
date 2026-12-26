@@ -1,6 +1,6 @@
 ## three.js
 
-The built HTML pages in this repository (3d/blue-dragon/ and each folder in 3d/landmarks/ and 3d/nature/) include three.js
+The built HTML pages in this repository (3d/blue-dragon/ and each folder in 3d/landmarks/, 3d/nature/, 3d/space/ and 3d/objects/) include three.js
 (https://github.com/mrdoob/three.js), used under the following license:
 
 The MIT License
@@ -106,6 +106,13 @@ https://github.com/notofonts/noto-cjk
 The lettering in 3d/landmarks/lotte-tower/ and 3d/landmarks/naro-space-center/ is converted to outlines from the Inter and Noto Sans CJK fonts bundled with Blender.
 Inter © The Inter Project Authors (https://github.com/rsms/inter), Noto Sans CJK © Adobe (https://github.com/notofonts/noto-cjk),
 both licensed under the SIL Open Font License 1.1 (https://openfontlicense.org). The font files are not included.
+
+## TW-Kai
+
+The Chinese characters in 3d/objects/hunminjeongeum/ are converted to distance fields from TW-Kai (全字庫正楷體),
+© 2026 Ministry of Digital Affairs, Taiwan (https://data.cns11643.gov.tw). The font is offered under the Open Government
+Data License 1.0 or the SIL Open Font License 1.1; it is used here under the SIL Open Font License 1.1
+(https://openfontlicense.org). Only the shapes of the 740 characters needed are included; the font file is not.
 
 ## Copernicus DEM
 

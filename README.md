@@ -27,7 +27,8 @@
 | <a href="3d/nature/ulsanbawi/README.md"><img src="3d/nature/ulsanbawi/preview_day.jpg" width="220" alt="설악산 울산바위"></a> | [`3d/nature/ulsanbawi/`](3d/nature/ulsanbawi/README.md) | 설악산 울산바위 모델(흔들바위, 신흥사 포함), 철계단을 오르고 단풍과 운해를 보는 웹페이지 |
 | <a href="3d/nature/suncheonman/README.md"><img src="3d/nature/suncheonman/preview_day.jpg" width="220" alt="순천만 습지"></a> | [`3d/nature/suncheonman/`](3d/nature/suncheonman/README.md) | 순천만 습지 모델, 물때에 따라 갯벌이 드러나고 갈대밭을 걷거나 탐조선을 타는 웹페이지 |
 | <a href="3d/nature/boseong-tea/README.md"><img src="3d/nature/boseong-tea/preview_day.jpg" width="220" alt="보성 녹차밭"></a> | [`3d/nature/boseong-tea/`](3d/nature/boseong-tea/README.md) | 보성 녹차밭 모델, 새벽 물안개가 걷히고 새순이 차 한 잔이 되며 겨울밤 빛축제가 열리는 웹페이지 |
-| | [`3d/shared/`](3d/shared/) | 랜드마크와 자연 모델 웹페이지가 함께 쓰는 코드 |
+| <a href="3d/objects/hunminjeongeum/README.md"><img src="3d/objects/hunminjeongeum/preview_read.jpg" width="220" alt="훈민정음 해례본"></a> | [`3d/objects/hunminjeongeum/`](3d/objects/hunminjeongeum/README.md) | 훈민정음 해례본 모델, 33장을 넘기며 구절의 풀이를 읽고 글자의 원리와 글자 만들기를 해 보는 웹페이지 |
+| | [`3d/shared/`](3d/shared/) | 모델 웹페이지들이 함께 쓰는 코드 |
 
 웹페이지(`.html`)에는 모델이 들어 있어 그 파일만 받으면 열립니다. 다른 툴에서 쓸 때는 `.glb`를, Blender에서 고칠 때는 `.blend`를 사용합니다. `.glb`, `.blend`, `.usdz`는 용량이 커서 모두 [Releases](https://github.com/suyeongpark/assets/releases)에 있습니다.
 

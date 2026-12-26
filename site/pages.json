@@ -29,6 +29,9 @@
   { "group": "우주", "pages": [
     { "dir": "3d/landmarks/naro-space-center", "slug": "naro-space-center", "name": "나로우주센터와 누리호", "text": "조립동을 나온 누리호가 이륙해 위성을 내보낼 때까지를 실제 비행 순서대로 봅니다.", "day": "day", "night": "night" }
   ] },
+  { "group": "유물과 발명", "pages": [
+    { "dir": "3d/objects/hunminjeongeum", "slug": "hunminjeongeum", "name": "훈민정음 해례본", "text": "책장을 넘기며 풀이를 읽고, 소리 내는 입 모양에서 글자가 나온 원리를 봅니다.", "day": "read", "night": "candle" }
+  ] },
   { "group": "상상", "pages": [
     { "dir": "3d/blue-dragon", "slug": "blue-dragon", "name": "청룡", "text": "하늘을 도는 동양 용입니다. 가까이에서 비늘과 갈기를 볼 수 있습니다.", "day": "full", "night": "head" }
   ] }
