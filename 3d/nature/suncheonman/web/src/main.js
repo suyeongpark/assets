@@ -7,7 +7,7 @@ import { D, height, reedAt, makeLand, makeCanopy } from './ground.js';
 import { Plants } from './plants.js';
 import { Life, WALK, MUD, FIELD, SPOT } from './life.js';
 import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -19,7 +19,7 @@ const land = makeLand(scene), canopy = makeCanopy(scene), plants = new Plants(sc
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .92); comp.addPass(new FXAAPass()); comp.renderTarget1.samples = comp.renderTarget2.samples = 2; const bloomSize = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => bloomSize(w >> 2, h >> 2);      // 뒤처리를 가볍게: 번짐은 작게
 const ctl = orbit(camera, renderer, { minDistance: 2, maxDistance: 4200, rotateSpeed: .5 });
-let ride = null; const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => (tall ? 62 : 42) + (ride === 'boat' ? 14 : 0), lift: .4, after: (w, h, r) => { water.size(w * r, h * r); starPx.value = r; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
+let ride = null; const { px, size } = fitWindow({ renderer, comp, camera, draw: () => draw(true), fov: tall => (tall ? 62 : 42) + (ride === 'boat' ? 14 : 0), lift: .4, after: (w, h, r) => { water.size(w * r, h * r); starPx.value = r; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
 // 시점: 카메라 [x, y(북), 높이], 바라볼 곳, 흔들림, 그림자 반경   ride: 배나 사람을 따라간다
 const O = D.obs, up0 = (x, y, h) => [x, y, height(x, y) + h];
 const VIEWS = {
@@ -68,11 +68,13 @@ function move(dt) {
   const up = p.y - Math.max(U.uTide.value, height(p.x, -p.z)); camera.near = V.mud && !keys.free ? .04 : Math.max(.22, Math.min(18, (up - 3) * .03)); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   U.uEye.value.copy(p); const e = camera.matrixWorld.elements; U.uFwd.value.set(-e[8], -e[10]); const lod = Math.max(0, Math.min(5, Math.floor(Math.log2(Math.max(1, up) / 42)))); land.update(p, lod); canopy.update(p, lod); plants.update(up, p.y, Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.max(camera.aspect, .8)) + (Math.abs(e[9]) > .3 ? .35 : 0));
 }
-size(); let last = 0; const draw = () => { water.now = keys.free; water.render(renderer, camera); comp.render(); };
+size(); let last = 0; const draw = all => { water.now = all || keys.free; water.render(renderer, camera); comp.render(); };
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) { const v = .035 + .16 * Math.min(1, Math.max(0, Math.abs(S.elev - 1) - 4) / 12) + .20 * S.night; hour = (hour + dt * v) % 24; if (flow) { tp += dt * (v + .12) / 12.42 * 6.2832; tide = .05 - 1.65 * Math.cos(tp); } }       // 해가 뜨고 질 때는 천천히
-  life.update(dt, T, hour, camera.position, water.wakes); move(dt); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
+  life.update(dt, T, hour, camera.position, water.wakes, ride === 'walk', keys.free); move(dt); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
 }
-setSeason(season, true); hour = q.has('t') ? +q.get('t') : 14.6; life.update(.01, 3, hour, camera.position, water.wakes); go(VIEWS[q.get('v')] ? q.get('v') : '용산전망대', true, q.has('t')); T = U.uT.value = 3; life.update(.01, 3, hour, camera.position, water.wakes); move(.016); apply(.016); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+setSeason(season, true); hour = q.has('t') ? +q.get('t') : 14.6; life.update(.01, 3, hour, camera.position, water.wakes); go(VIEWS[q.get('v')] ? q.get('v') : '용산전망대', true, q.has('t')); T = U.uT.value = 3; life.update(.01, 3, hour, camera.position, water.wakes); move(.016); apply(.016); await warm(renderer, scene, camera, comp); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+// 밤에 켜지는 빛 번짐의 셰이더는 첫 화면을 보인 뒤에 미리 맡겨 둔다. 그러지 않으면 해가 질 때 잠깐 멈춘다
+setTimeout(() => { const P = new THREE.Scene(), g = bloom._fsQuad._mesh.geometry; for (const m of [bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial]) P.add(new THREE.Mesh(g, m)); warm(renderer, P, camera, comp); }, 300);
 if (import.meta.env.VITE_TEST && q.has('cam')) { const c = q.get('cam').split(',').map(Number); ride = null; ctl.minDistance = .1; ctl.maxDistance = 9000; auto = false; camera.position.copy(v3(c)); ctl.target.copy(v3(c.slice(3))); if (q.has('boat')) { const b = life.boats[0]; camera.position.add(b.m.position); ctl.target.add(b.m.position); } }
-if (import.meta.env.VITE_TEST) window.__dbg = { renderer, scene, draw, comp, water, plants, canopy, land, life, sun, U, go };
+if (import.meta.env.VITE_TEST) window.__dbg = { renderer, scene, camera, ctl, px, draw, comp, water, plants, canopy, land, life, sun, U, go };
