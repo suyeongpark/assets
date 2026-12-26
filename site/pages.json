@@ -1,0 +1,32 @@
+[
+  { "group": "궁궐과 옛 건축", "pages": [
+    { "dir": "3d/landmarks/gyeongbokgung", "slug": "gyeongbokgung", "name": "경복궁", "text": "광화문에서 향원정까지 걷고, 근정전 어좌 앞과 경회루 2층에 올라 봅니다.", "day": "geunjeongjeon", "night": "night" },
+    { "dir": "3d/landmarks/sungnyemun", "slug": "sungnyemun", "name": "숭례문", "text": "문루 안으로 올라가 보고, 파수꾼 교대와 옆 시장 거리를 구경합니다.", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/suwon-hwaseong", "slug": "suwon-hwaseong", "name": "수원화성", "text": "성벽을 따라 한 바퀴 걷거나 날고, 열기구에서 내려다봅니다.", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/bulguksa", "slug": "bulguksa", "name": "불국사", "text": "다보탑과 석가탑 사이를 지나 대웅전 안으로 들어갑니다. 밤에는 연등이 켜집니다.", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/cheomseongdae", "slug": "cheomseongdae", "name": "첨성대", "text": "실제 별자리가 도는 밤하늘 아래에서 신라의 천문대를 봅니다.", "day": "day", "night": "night", "pos": "50% 30%" },
+    { "dir": "3d/landmarks/janggyeong-panjeon", "slug": "janggyeong-panjeon", "name": "해인사 장경판전", "text": "살창으로 든 햇빛과 바람길을 보고, 경판에 종이를 대고 찍어 봅니다.", "day": "day", "night": "night" }
+  ] },
+  { "group": "도시와 다리", "pages": [
+    { "dir": "3d/landmarks/namsan-tower", "slug": "namsan-tower", "name": "N서울타워", "text": "케이블카로 올라 자물쇠 난간을 지나 전망대에서 서울을 내려다봅니다.", "day": "day", "night": "night", "pos": "50% 70%" },
+    { "dir": "3d/landmarks/lotte-tower", "slug": "lotte-tower", "name": "롯데월드타워", "text": "118층 유리 바닥을 걷고, 밤에는 외벽 조명과 불꽃놀이를 봅니다.", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/ddp", "slug": "ddp", "name": "동대문디자인플라자", "text": "외벽에 흐르는 영상을 고르고, 로비와 조형 계단, 둘레길을 걷습니다.", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/cheonggyecheon", "slug": "cheonggyecheon", "name": "청계천", "text": "물가를 걷고 징검다리를 건넙니다. 밤에는 등불 축제가 열립니다.", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/national-assembly", "slug": "national-assembly", "name": "국회의사당", "text": "돔 아래 로텐더홀을 지나 본회의장까지 걸어 들어갑니다.", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/gwangan-bridge", "slug": "gwangan-bridge", "name": "광안대교", "text": "다리 위를 달리고 광안리 해변을 걸으며 조명과 불꽃놀이를 봅니다.", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/incheon-bridge", "slug": "incheon-bridge", "name": "인천대교", "text": "물때에 따라 갯벌이 드러나고, 배와 비행기가 지나갑니다.", "day": "day", "night": "night" }
+  ] },
+  { "group": "산과 강, 바다", "pages": [
+    { "dir": "3d/nature/hangang", "slug": "hangang", "name": "한강", "text": "다리 서른 개를 지나 강을 따라 납니다. 다리마다 자동차가 달립니다.", "day": "whole", "night": "night" },
+    { "dir": "3d/nature/seongsan-ilchulbong", "slug": "seongsan-ilchulbong", "name": "성산일출봉", "text": "실제 방향에서 뜨는 해를 보고, 계절과 물때를 바꿔 봅니다.", "day": "day", "night": "night" },
+    { "dir": "3d/nature/baengnokdam", "slug": "baengnokdam", "name": "한라산 백록담", "text": "호수의 물 높이와 계절이 바뀌고 구름바다가 깔립니다.", "day": "day", "night": "night" },
+    { "dir": "3d/nature/jusangjeolli", "slug": "jusangjeolli", "name": "제주 주상절리대", "text": "파도가 돌기둥에 부서집니다. 용암이 굳어 갈라지는 과정도 봅니다.", "day": "day", "night": "night" },
+    { "dir": "3d/nature/dokdo", "slug": "dokdo", "name": "독도", "text": "유람선을 타고 두 섬을 돌고, 천장굴과 바닷속을 들여다봅니다.", "day": "day", "night": "night" },
+    { "dir": "3d/nature/ulsanbawi", "slug": "ulsanbawi", "name": "설악산 울산바위", "text": "철계단을 올라 단풍과 운해를 봅니다.", "day": "day", "night": "night" },
+    { "dir": "3d/nature/suncheonman", "slug": "suncheonman", "name": "순천만 습지", "text": "갈대밭을 걷거나 탐조선을 타고, 물이 빠진 갯벌을 봅니다.", "day": "day", "night": "night" },
+    { "dir": "3d/nature/boseong-tea", "slug": "boseong-tea", "name": "보성 녹차밭", "text": "새벽 물안개가 걷히고, 새순 하나가 차 한 잔이 됩니다.", "day": "day", "night": "night" }
+  ] },
+  { "group": "상상", "pages": [
+    { "dir": "3d/blue-dragon", "slug": "blue-dragon", "name": "청룡", "text": "하늘을 도는 동양 용입니다. 가까이에서 비늘과 갈기를 볼 수 있습니다.", "day": "full", "night": "head" }
+  ] }
+]
