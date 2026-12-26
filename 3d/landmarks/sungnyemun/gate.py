@@ -207,6 +207,7 @@ def mat(n, c=(1, 1, 1), rough=.7, metal=0., tex=None, emit=None):
     m['tile'] = TEX[tex][1] or (0, 0) if tex else (0, 0); MAT[n] = m; return m
 for n in ('Deco', 'Blocks', 'Brick', 'Tile', 'Sand', 'Grass', 'Paver', 'Ceiling'): mat(n, tex=n, rough=dict(Deco=.62, Tile=.55, Ceiling=.7).get(n, .9))
 mat('Plaster', (.60, .585, .54), .85); mat('Granite', (.50, .48, .44), .85); mat('Dark', (.018, .015, .014), .9); mat('Iron', (.03, .03, .032), .5); mat('Lamp', (1, .92, .78), .5, emit=(1, .72, .38)); mat('Cloth', tex='Deco', rough=.85); mat('Flag', tex='Deco', rough=.8)
+mat('Void', tex='Deco', rough=.9); MAT['Void'].use_backface_culling = True      # 공포 사이의 그늘: 밖에서만 보이고 안에서는 바깥이 비친다
 
 class Geo:
     """재질별로 정점과 면을 모은다. smooth 인 조각은 둥글게 음영 처리한다."""
@@ -310,8 +311,8 @@ def japsang(g, o, d, i):
     """잡상: 맨 앞은 말 탄 사람, 나머지는 앉은 짐승"""
     d = Vector((d[0], d[1], 0)).normalized(); a = Vector((-d.y, d.x, 0)); o = Vector(o); h = .40+.05*(i == 0)
     prof = [(-.13, 0), (.12, 0), (.11, .13), (.07, .20), (.15, .27+.02*(i % 3)), (.13, .35), (.03, h), (-.05, .36), (-.06, .22), (-.14, .12)]; silhouette(g, prof, o, d, .13, 'black')
-def build_roof(g, R, zp, xp, yp, japs=7):
-    """zp: 도리 높이, xp/yp: 도리 위치(기둥에서 출목만큼 나간 곳)"""
+def build_roof(g, R, zp, xp, yp, japs=7, inn=1.):
+    """zp: 도리 높이, xp/yp: 도리 위치(기둥에서 출목만큼 나간 곳), inn: 도리에서 벽 선까지"""
     s = R.step; nseg = lambda L: max(2, ceil(L/.8))
     for i in range(int(R.XK/s)):      # 앞 지붕면
         x = (i+.5)*s; y0 = R.front0(x); y1 = R.ey(x)
@@ -335,7 +336,7 @@ def build_roof(g, R, zp, xp, yp, japs=7):
         for u in us:
             I, M, E = pts(u); D0 = (M-I); e = I+D0*1.12-Vector((0, 0, .085)); b = M+(E-M)*(-.25)
             g.tube('Deco', [T(I-Vector((0, 0, .085))), T(e)], .078, 8, uv='rafter', cap='ends'); fb = [Vector(T(b-Vector((0, 0, .012)))), Vector(T(E-Vector((0, .02, .012))))]; g.bar('Deco', *fb, .10, .115, uv='flys', cap='flyend', skip_top=True); w = Vector((0, 0, -.1165)); g.under(fb[0]+w, fb[1]+w, .10, 'fly')
-        g.solid('cream', [T(Vector((0, pl-1.3, zp+.10))), T(Vector((L-1.3, pl-1.3, zp+.10))), T(Vector((L, pl, zp+.10))), T(Vector((0, pl, zp+.10)))], [[0, 1, 2, 3]])
+        g.solid('cream', [T(Vector((0, pl-inn, zp+.10))), T(Vector((L-inn, pl-inn, zp+.10))), T(Vector((L, pl, zp+.10))), T(Vector((0, pl, zp+.10)))], [[0, 1, 2, 3]])
         g.tube('Deco', [T(Vector((0, pl, zp-.06))), T(Vector((L+.25, pl, zp-.06)))], .15, 8, 'noerok')      # 도리
     side(xp, R.XK, R.ey, R.zf, yp, lambda p: (p[0], p[1], p[2]), 0); side(yp, R.YK, R.ex, R.zs, xp, lambda p: (p[1], p[0], p[2]), 0)
     K = Vector((R.XK, R.YK, R.ze+R.lift)); A = Vector((xp-.5, yp-.5, zp+.05)); B = A.lerp(K, .62)-Vector((0, 0, .28)); d = (K-A); d.z = 0; d.normalize()
@@ -350,7 +351,14 @@ def build_roof(g, R, zp, xp, yp, japs=7):
     for i in range(japs): japsang(g, at(.22+i*.46), d, i)
     if japs: silhouette(g, YONGDU, at(.50+japs*.46), d, .26, 'tile', sc=1.05)
     if R.kind == 'skirt':      # 위층 벽을 두르는 마루
-        g.box('Plaster', (0, R.yi-.12, R.zr-.15), (R.xi+.1, R.yi+.12, R.zr+.16)); g.box('Plaster', (R.xi-.12, 0, R.zr-.15), (R.xi+.12, R.yi-.12, R.zr+.16))
+        g.box('Plaster', (0, R.yi-.12, R.zr-.15), (R.xi+.12, R.yi+.12, R.zr-.01)); g.box('Plaster', (R.xi-.12, 0, R.zr-.15), (R.xi+.12, R.yi-.12, R.zr-.01))
+        for L, at in ((R.xi+.14, lambda u, o, z: (u, R.yi+o, z)), (R.yi+.14, lambda u, o, z: (R.xi+o, u, z))):      # 그 위에 암키와를 두 겹 엇갈려 얹고 수키와로 덮는다
+            n = round(L/.30); s = L/n
+            for i in range(n):
+                for k, w in ((0, .155), (1, .135)):
+                    a, b = max(0, (i+.5*k-.5)*s+.006), min(L, (i+.5*k+.5)*s-.006); p, q = at(a, -w, R.zr-.01+k*.034), at(b, w, R.zr+.022+k*.034); g.box('Deco', tuple(map(min, p, q)), tuple(map(max, p, q)), 'tile')
+                for a, b, r in ((i*s, (i+1)*s-.045, .082), ((i+1)*s-.045, (i+1)*s, .094)):
+                    A = [at(u, r*cos(t/6*pi), R.zr+.052+r*.95*sin(t/6*pi)) for u in (a, b) for t in range(7)]; F = [[j, j+1, j+8, j+7] for j in range(6)]+[[6, 5, 4, 3, 2, 1, 0], [7, 8, 9, 10, 11, 12, 13]]; g.solid('tile', A, F if at(0, 1, 0)[1] == R.yi+1 else [f[::-1] for f in F])
     else:
         X = [Vector((x, 0, R.zr+R.sag*(x/R.xi)**2+.05)) for x in np.linspace(0, R.xi+.05, 9)]; hr = .66; ridge(g, X, .42, hr, base=.3); silhouette(g, CHWIDU, X[-1]+Vector((-.12, 0, hr-.50)), (1, 0, 0), .34, 'tile', sc=.88)
 
@@ -386,13 +394,15 @@ def faces(xs, ys): return (((lambda u, o, z: (u, ys[-1]+o, z)), xs), ((lambda u,
 def band(g, xs, ys, z0, h1, h2, n, th, d=.13):
     """창방(h1), 평방(h2), 그 위 공포 사이의 어두운 틈, 출목마다 가로지르는 장여와 맨 바깥 도리 밑 장여. z0: 창방 아래"""
     zz = z0+h1+h2; H = .18+(n+2)*th
-    for T, cols in faces(xs, ys):
+    for out, (T, cols) in zip((-1, 1), faces(xs, ys)):
         for a, b, half in edge_bays(cols):
             u0 = .5 if half else 0; S = '' if half or b-a > 5 else 'S'
             for z, h, dd, m in ((z0, h1, d, 'beam'+S), (z0+h1, h2, d+.08, 'beam2'+S)):
                 g.quad('Deco', [T(a, dd, z), T(b, dd, z), T(b, dd, z+h), T(a, dd, z+h)], uvr(m, u0, 0, 1, 1)); e = dd if b == cols[-1] else 0; g.solid('noerok', [T(a, -d, z), T(b+e, -d, z), T(b+e, dd, z), T(a, dd, z)], [[0, 1, 2, 3]])
+                f = -dd-.002; g.quad('Inner', [T(a, f, z), T(b, f, z), T(b, f, z+h), T(a, f, z+h)], uvr('gbeam2' if h == h1 else 'dori', u0, 0, 1, 1))      # 안쪽 면
+            g.solid('noerok', [T(a, -d, z0+h1), T(b, -d, z0+h1), T(b, -d-.08, z0+h1), T(a, -d-.08, z0+h1)], [[0, 1, 2, 3]]); g.solid('noerok', [T(a, -d-.08, zz), T(b, -d-.08, zz), T(b, d, zz), T(a, d, zz)], [[0, 1, 2, 3]])
             g.solid('dark', [T(a, d+.08, zz), T(b+(d+.08 if b == cols[-1] else 0), d+.08, zz), T(b, -.1, zz), T(a, -.1, zz)], [[0, 1, 2, 3]])
-            w = b-a; m = max(1, round(w/1.3)); [g.quad('Deco', [T(a+w*i/m, -.02, zz), T(a+w*(i+1)/m, -.02, zz), T(a+w*(i+1)/m, -.02, zz+H+.5), T(a+w*i/m, -.02, zz+H+.5)], uvr('void')) for i in range(m)]
+            w = b-a; m = max(1, round(w/1.3)); [g.quad('Void', [T(a+w*i/m, -.02, zz), T(a+w*(i+1)/m, -.02, zz), T(a+w*(i+1)/m, -.02, zz+H+.5), T(a+w*i/m, -.02, zz+H+.5)][::out], uvr('void')[::out]) for i in range(m)]
             o = ST*n; z = zz+H-.40; e = o if b == cols[-1] else 0; g.quad('Deco', [T(a, o+.07, z), T(b+e*.0, o+.07, z), T(b, o+.07, z+.34), T(a, o+.07, z+.34)], uvr('beam2'+S, u0, 0, 1, 1)); g.solid('noerok', [T(a, o-.07, z), T(b, o-.07, z), T(b, o+.07, z), T(a, o+.07, z)], [[0, 1, 2, 3]])
             if e: g.solid('noerok', [T(b, o+.07, z), T(b+o+.2, o+.07, z), T(b+o+.2, o+.07, z+.34), T(b, o+.07, z+.34)], [[0, 1, 2, 3]])
         L = cols[-1]
@@ -416,26 +426,23 @@ ZT, ZP = 7.45, 8.70      # 석축 윗면, 여장 윗면
 XS, YS, XU, YU = [3.5115, 7.3755, 11.2395], [0, 3.864], [3.5115, 7.3755, 10.5035], [0, 3.128]
 def pavilion():
     g = Geo(); z = 9.0; b = z+.48+.22; B2, B3 = bracket(2, .37), bracket(3, .305); H2, H3 = beamhead(2, .37), beamhead(3, .305)
-    g.box('Deco', (0, 0, ZT), (XS[-1]+.55, YS[-1]+.55, ZT+.12), 'plank', skip='-x -y -z')
     for x, y in [(x, YS[-1]) for x in XS]+[(XS[-1], 0)]: column(g, x, y, ZT+.12, z+.48, .27)
-    for x in XS[:2]: column(g, x, 0, ZT+.12, 12.4, .29); g.box('Deco', (x-.16, 0, z+.95), (x+.16, YS[-1], z+1.45), 'noerok', skip='-y +y'); [g.quad('Deco', [(x+e, YS[-1]*k, z+.95), (x+e, YS[-1]*(1-k), z+.95), (x+e, YS[-1]*(1-k), z+1.45), (x+e, YS[-1]*k, z+1.45)], uvr('beamS')) for e, k in ((.165, 0), (-.165, 1))]      # 가운데 줄의 높은 기둥과 보
+    for x in XS[:2]: column(g, x, 0, ZT+.12, 16.2, .29)      # 두 층을 꿰는 심고주
     band(g, XS, YS, z, .48, .22, 2, .37)
-    n = 12; [g.quad('Deco', [(x*XS[-1]/n, 0, 11.35), ((x+1)*XS[-1]/n, 0, 11.35), ((x+1)*XS[-1]/n, YS[-1], 11.35), (x*XS[-1]/n, YS[-1], 11.35)], uvr('ceil')) for x in range(n)]
-    build_roof(g, Roof('skirt', 14.55, 7.25, .95, .95, 11.35, 1.35, zr=12.86, xi=10.86, yi=3.48, step=.33), b+2.23, XS[-1]+ST*2, YS[-1]+ST*2, 7)
-    z = 13.56; c = z+.42+.20; g.box('Dark', (0, 0, 11.5), (XU[-1]-.25, YU[-1]-.25, 16.4), skip='-x -y')
-    for x, y in [(x, YU[-1]) for x in XU]+[(XU[-1], 0)]: column(g, x, y, 12.7, z+.42, .25, False)
+    build_roof(g, Roof('skirt', 14.55, 7.25, .95, .95, 11.35, 1.35, zr=12.86, xi=10.86, yi=3.48, step=.33), b+2.23, XS[-1]+ST*2, YS[-1]+ST*2, 7, ST*2)
+    z = 13.56; c = z+.42+.20
+    for x, y in [(x, YU[-1]) for x in XU]+[(XU[-1], 0)]: column(g, x, y, 12.4, z+.42, .25, False)
     band(g, XU, YU, z, .42, .20, 3, .305)
-    build_roof(g, Roof('hip', 14.05, 6.55, .95, .95, 15.62, 1.50, zr=19.05, xi=8.3, sag=.32, step=.33), c+1.98, XU[-1]+ST*3, YU[-1]+ST*3, 9)
+    build_roof(g, Roof('hip', 14.05, 6.55, .95, .95, 15.62, 1.50, zr=19.05, xi=8.3, sag=.32, step=.33), c+1.98, XU[-1]+ST*3, YU[-1]+ST*3, 9, ST*3)
     quarter(g.mesh('Pavilion')); set_brackets(B2, H2, XS, YS, b); set_brackets(B3, H3, XU, YU, c)
-    t = Geo()      # 위층 머름의 태극. 소용돌이 방향이 모두 같아서 네 면을 따로 만든다
+    t = Geo()      # 위층 창의 문틀. 태극을 그린 널문은 inside.py가 한 짝씩 만든다
     for rz, cols, o in ((0, XU, YU[-1]), (pi, XU, YU[-1]), (pi/2, YU, XU[-1]), (-pi/2, YU, XU[-1])):
         M = Matrix.Rotation(rz, 4, 'Z'); c = sorted(set([-q for q in cols]+list(cols)))
         for a, b in zip(c, c[1:]):
-            a, b = a+.24, b-.24; n = {True: 8, False: 4}[b-a > 5] if b-a > 2.8 else 3; w = (b-a)/n; F = lambda x, y, q: tuple(M @ Vector((x, -o+y, q)))
-            for i in range(n): t.quad('Deco', [F(a+w*i, -.02, 12.94), F(a+w*(i+1), -.02, 12.94), F(a+w*(i+1), -.02, 13.56), F(a+w*i, -.02, 13.56)], uvr('taeguk'))
-            for i in range(n+1): t.box('Deco', (a+w*i-.045, -o-.08, 12.9), (a+w*i+.045, -o, 13.56), 'red', M, skip='-z +z +y')
-            for q in (12.88, 13.49): t.box('Deco', (a, -o-.10, q), (b, -o, q+.07), 'red', M, skip='+y')
-    place(t.mesh('TaegeukPanels')); sign()
+            a, b = a+.24, b-.24; n = {True: 8, False: 4}[b-a > 5] if b-a > 2.8 else 3; w = (b-a)/n
+            for i in range(n+1): t.box('Deco', (a+w*i-.045, -o-.08, 12.9), (a+w*i+.045, -o+.07, 13.56), 'red', M, skip='-z +z')
+            for q in (12.88, 13.49): t.box('Deco', (a, -o-.10, q), (b, -o+.10, q+.07), 'red', M)
+    place(t.mesh('WindowFrames')); sign()
 def sign():
     """현판: 세로로 쓴 崇禮門. 녹색 넝쿨 테두리, 아래 두 귀는 발처럼 내려온다. 앞이 -y"""
     g = Geo(); W, H, f = .84, 1.92, .17; g.box('Deco', (-W/2, 0, -H/2), (W/2, .07, H/2), 'char'); g.quad('Deco', [(-W/2, -.004, -H/2), (W/2, -.004, -H/2), (W/2, -.004, H/2), (-W/2, -.004, H/2)], uvr('sign'))
@@ -520,9 +527,12 @@ def podium():
             wall((t*(HW-.02), o+s*.02), (t*(HW-.74), o-s*.72), z1=ZP+.42); xo = t*(HW-.06); wall((xo, o-s*.70), (xo-t*.48, DY+s*.86))
         for x in (-11.8, -3.9, 3.9, 11.8): ball(g, (x, s*(YR+.36), ZT-.30), (.20, .24, .19)); g.box('Granite', (x-.13, min(s*(YR-.2), s*(YR+.4)), ZT-.42), (x+.13, max(s*(YR-.2), s*(YR+.4)), ZT-.20))      # 석루조
     for t in (1, -1):
-        x = t*(HW-.30); g.box('Deco', (x-.06, DY-.8, ZT), (x+.06, DY+.8, ZT+1.72), 'red')
+        x = t*(HW-.30)
+        if t < 0: g.box('Deco', (x-.06, DY-.8, ZT), (x+.06, DY+.8, ZT+1.72), 'red')
+        else:      # 사람이 드나드는 동쪽 협문은 두 짝을 안으로 열어 둔다
+            for u in (-1, 1): M = Matrix.Translation((x-.02, DY+u*.74, ZT)) @ Matrix.Rotation(u*-1.48, 4, 'Z'); a, b = sorted((0, -u*.73)); g.box('Deco', (-.03, a, .04), (.03, b, 1.70), 'red', M); [g.box('Deco', (-.06, a+.04, q), (-.03, b-.04, q+.08), 'red', M) for q in (.35, 1.25)]
         for y in (DY-.86, DY+.86): g.box('Deco', (x-.14, y-.11, ZT), (x+.14, y+.11, ZT+1.9), 'red')
-        g.box('Deco', (x-.14, DY-.95, ZT+1.72), (x+.14, DY+.95, ZT+1.92), 'red'); wallcap(g, (x, DY-1.25), (x, DY+1.25), ZT+1.95, .62, .30, .42); [g.box('Iron', (x-.09, DY+u-.05, ZT+.9), (x+.09, DY+u+.05, ZT+1.0)) for u in (-.15, .15)]
+        g.box('Deco', (x-.14, DY-.95, ZT+1.72), (x+.14, DY+.95, ZT+1.92), 'red'); wallcap(g, (x, DY-1.25), (x, DY+1.25), ZT+1.95, .62, .30, .42); [g.box('Iron', (x-.09, DY+u-.05, ZT+.9), (x+.09, DY+u+.05, ZT+1.0)) for u in (-.15, .15) if t < 0]
     place(g.mesh('Podium'))
 DY = 1.35      # 협문의 자리
 def ball(g, c, r, m='Granite', sub=2):
@@ -691,7 +701,8 @@ def lights():      # 밤에 석축과 처마를 비추는 등기구
     for i in range(4): x, y = 20.3+i*.55, -4.6+i*.62; z = h(x, y); g.box('Iron', (x-.10, y-.15, z+.22), (x+.10, y+.15, z+.48)); g.box('Lamp', (x-.112, y-.12, z+.26), (x-.10, y+.12, z+.44)); g.box('Iron', (x-.03, y-.03, z-.1), (x+.03, y+.03, z+.22))      # 비탈 위의 투광등
     place(g.mesh('Floodlights'))
 
-pavilion(); podium(); citywall(1); citywall(-1); plaza(); office(); flags(); guards(); lights()
+sys.dont_write_bytecode = True; import inside
+pavilion(); inside.build(); podium(); citywall(1); citywall(-1); plaza(); office(); flags(); guards(); lights()
 objs = list(GATE.objects); print('model', round(time.time()-T0, 1), 's  objects', len(objs), 'tris', tris(objs), 'unique', sum(len(p.vertices)-2 for m in {o.data for o in objs} for p in m.polygons), flush=True)
 if os.environ.get('STAT'): print(sorted([(tris([o]), o.data.name) for o in {o.data.name: o for o in objs}.values()])[::-1][:14])
 bpy.context.view_layer.update()
@@ -711,8 +722,10 @@ W = bpy.data.worlds.new('Sky'); SC.world = W; W.use_nodes = True; W.node_tree.no
 L = bpy.data.lights.new('Sun', 'SUN'); L.angle = .01; L.energy = 3.8; L.color = (1, .94, .84); so = bpy.data.objects.new('Sun', L); AROUND.objects.link(so); so.rotation_euler = Vector((-.45, -.70, .62)).to_track_quat('Z', 'Y').to_euler()
 cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); AROUND.objects.link(cam); SC.camera = cam; cam.data.clip_end = 5000; cam.data.clip_start = .1
 r = SC.render; r.engine = 'BLENDER_EEVEE_NEXT'; SC.eevee.taa_render_samples = 16; SC.view_settings.view_transform = 'AgX'; SC.view_settings.look = 'AgX - Medium High Contrast'
-SHOTS = dict(office=((10, -88, 7), (36, -66, 1), 32), front=((0, -62, 1.7), (0, 0, 9), 36), q34=((-34, -46, 8), (2, 0, 8), 34), under=((-9, -19, 1.7), (-1, 0, 13.2), 34), sign=((1.5, -30, 2), (0, 0, 14.3), 110), ceil=((0, 9.5, 1.6), (0, -1.5, 5.6), 18), rear=((22, 34, 3), (2, 0, 8), 28), east=((40, 14, 3), (12, -4, 7), 26), sky=((38, -96, 52), (8, -8, 4), 34), guard=((-1.2, -13.5, 1.5), (-1.9, -9.4, 1.2), 42), wall=((8, -34, 1.7), (28, -22, 5), 26), corner=((-26, -14, 9), (-13, -4, 13.5), 45))
+SHOTS = dict(office=((10, -88, 7), (36, -66, 1), 32), front=((0, -62, 1.7), (0, 0, 9), 36), q34=((-34, -46, 8), (2, 0, 8), 34), under=((-9, -19, 1.7), (-1, 0, 13.2), 34), sign=((1.5, -30, 2), (0, 0, 14.3), 110), ceil=((0, 9.5, 1.6), (0, -1.5, 5.6), 18), rear=((22, 34, 3), (2, 0, 8), 28), east=((40, 14, 3), (12, -4, 7), 26), sky=((38, -96, 52), (8, -8, 4), 34), guard=((-1.2, -13.5, 1.5), (-1.9, -9.4, 1.2), 42), wall=((8, -34, 1.7), (28, -22, 5), 26), corner=((-26, -14, 9), (-13, -4, 13.5), 45), in2=((-9.6, -.95, 13.95), (3, .25, 14.55), 17), in2up=((-6, -1.6, 13.9), (-1, .8, 17), 16), in1=((-3, 2.6, 9.1), (5.5, .6, 10.2), 16), win=((8.6, -.9, 13.4), (11, -.5, 13.35), 20))
 def shot(n):
+    for o in objs:      # 안을 그릴 때는 판문을 연다
+        if o.name.startswith('leaf_'): k = 1.5*(n[:2] == 'in' or n == 'win')*(1 if '_L_' in o.name else -1); o.rotation_euler.z += k-o.get('open', 0.); o['open'] = k
     p, t, lens = SHOTS[n]; cam.location = p; cam.rotation_euler = (Vector(t)-Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; k = float(os.environ.get('RES', .7)); r.resolution_x, r.resolution_y = int(1400*k), int(880*k); r.image_settings.file_format = 'JPEG'; r.filepath = f'{os.environ["PDIR"]}/{n}.jpg'; bpy.ops.render.render(write_still=True)
 if PREVIEW: [shot(n) for n in (SHOTS if PREVIEW == 'all' else PREVIEW.split(','))]; sys.exit()
 def blank():      # 내 컴퓨터의 경로를 .blend에 남기지 않는다. 앞의 긴 값은 버퍼에 남은 글자를 덮는다

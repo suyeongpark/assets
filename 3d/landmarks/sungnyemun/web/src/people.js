@@ -1,17 +1,18 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../../../../shared/noise.js';
-import { std } from './look.js';
+import { People, crowd } from '../../../../shared/people.js';
+import { Animals, around } from '../../../../shared/animals.js';
+import { night, U } from './look.js';
 import { GY, PLAZA, inPoly } from './ground.js';
 import { signal } from './traffic.js';
-// 파수꾼과 구경 온 사람들
+// 파수꾼과 구경 온 사람들, 새와 고양이. 구경꾼과 동물의 모습은 공용 모듈(shared/people.js, animals.js)이 만들고 여기서는 자리와 움직임을 정한다
 const PI = Math.PI, turn = (a, b, k) => { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * Math.min(1, k); };
 // 앞을 지키는 다섯(가운데 한 사람은 수문장)과 뒤뜰에서 기다리는 교대조의 자리: [x, z, 바라보는 방향(0이면 앞)]
 const FRONT = [[-1.9, 9.4, 0], [-3.9, 7.6, 0], [3.9, 7.6, 0], [-9.2, 7.6, 0], [9.2, 7.6, 0]], REAR = [[0, -15.2, 0], [-.6, -16.9, 0], [.6, -16.9, 0], [-.6, -18.5, 0], [.6, -18.5, 0]], FIXED = [[-4.6, -7.6, PI], [4.6, -7.6, PI]];
 const SPEED = 1.25;
 export class Guards {
-  // body, leg: 종류(0 군사, 1 수문장)마다 그릴 조각들 [모양, 재질]
-  constructor(scene, body, leg) {
+  // 모형은 문 모델에 들어 있다. body, leg: 종류(0 군사, 1 수문장)마다 그릴 조각들 [모양, 재질]
+  constructor(scene, { body, leg }) {
     this.g = []; [FRONT, REAR].forEach((S, t) => S.forEach((p, i) => this.g.push({ team: t, i, kind: i ? 0 : 1, x: p[0], z: p[1], h: p[2], gait: 0, bow: 0, path: null }))); FIXED.forEach((p, i) => this.g.push({ team: 2, i, kind: 0, x: p[0], z: p[1], h: p[2], gait: 0, bow: 0 }));
     const im = ([geo, mat], n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; }, count = k => this.g.filter(g => g.kind === k).length;
     this.body = [0, 1].map(k => body[k].map(p => im(p, count(k)))); this.leg = [0, 1].map(k => leg[k].map(p => im(p, count(k) * 2))); this.on = 0; this.t = 0; this.duty = 0; this.update(0);
@@ -36,30 +37,33 @@ export class Guards {
   }
 }
 
-// ── 걷는 사람. aL: 다리와 팔을 흔드는 쪽(부호)과 축의 높이
-const paint = (g, c, k, leg = 0, y = 0) => { const n = g.attributes.position.count, a = new Float32Array(n * 4), l = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a.set([...c, k], i * 4); l.set([leg, y], i * 2); } g.setAttribute('aP', new THREE.BufferAttribute(a, 4)); g.setAttribute('aL', new THREE.BufferAttribute(l, 2)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
-function person() {
-  const W = [1, 1, 1], SK = [.60, .40, .29], HR = [.025, .02, .018], PT = [.05, .06, .09], SH = [.03, .03, .03], cap = (r, h, x, y, z, sx = 1, sz = 1) => new THREE.CapsuleGeometry(r, h, 4, 10).scale(sx, 1, sz).translate(x, y, z), g = [];
-  g.push(paint(cap(.165, .34, 0, 1.17, 0, 1.12, .68), W, 0), paint(cap(.15, .06, 0, .93, 0, 1.05, .72), PT, 1), paint(new THREE.CylinderGeometry(.05, .055, .12, 8).translate(0, 1.47, 0), SK, 1), paint(new THREE.SphereGeometry(.105, 14, 10).scale(.86, 1.12, 1).translate(0, 1.61, .01), SK, 1), paint(new THREE.SphereGeometry(.115, 14, 8, 0, 6.3, 0, 1.75).scale(.93, 1.08, 1.03).rotateX(-.32).translate(0, 1.63, -.012), HR, 1));
-  for (const s of [1, -1]) { g.push(paint(cap(.068, .66, s * .085, .46, 0), PT, 1, s, .88), paint(cap(.05, .14, s * .085, .055, .05, 1, 1).rotateX(0), SH, 1, s, .88), paint(cap(.047, .42, s * .205, 1.15, 0), W, 0, -s * .7, 1.36), paint(new THREE.SphereGeometry(.045, 8, 6).translate(s * .205, .87, .01), SK, 1, -s * .7, 1.36)); } return mergeGeometries(g);
-}
-// 길: 앞뜰과 홍예, 뒤뜰, 인도. 끝에 닿으면 돌아선다
-const WAYS = [[[-1, 78], [-6, 52], [-3, 26], [1.75, 14], [1.75, -9], [6, -22]], [[2, 90], [-9, 48], [-8, 24], [-14, 14]], [[4, 84], [-4, 55], [6, 22], [11, 12]], [[4, 24], [1.75, 12], [1.75, -9], [5, -22], [-7, -26]], [[24, 22], [42, 41], [51, 49]], [[-6, -14], [7, -13], [2, -27], [-7, -24]], [[96, 20], [130, 56], [160, 84]], [[92, 8], [70, -19], [47, -45], [28, -76], [58, -145]], [[-68, -10], [-66, 24], [-52, 66], [-34, 108]], [[-66, -34], [-60, -66], [-76, -108]], [[92, -40], [112, -62], [160, -108], [190, -168]], [[80, -78], [116, -124], [150, -182]]];
-const TOP = [[.50, .07, .06], [.06, .13, .34], [.62, .60, .56], [.05, .05, .06], [.62, .45, .10], [.12, .26, .16], [.36, .37, .40], [.55, .28, .33], [.70, .69, .66], [.10, .20, .24]];
-const N = 96, CROSS = 14, XA = [-60, -77.5], XB = [-17, -104];      // 횡단보도 양 끝 (x, z)
+// ── 구경 온 사람과 길 가는 사람. 길 [x, z]의 끝에 닿으면 돌아선다: 앞뜰과 홍예, 뒤뜰, 성벽 밑, 인도, 시장 골목
+const WAYS = [[[-1, 78], [-6, 52], [-3, 26], [1.2, 13], [1.2, -9], [6, -22]], [[2, 90], [-9, 48], [-8, 24], [-14, 14]], [[4, 84], [-4, 55], [6, 22], [11, 12]], [[4, 24], [.6, 12], [.6, -9], [5, -22], [-7, -26]], [[24, 22], [42, 41], [51, 49]], [[-6, -14], [7, -13], [2, -27], [-7, -24]], [[-69.5, 12], [-68.6, 22], [-65.6, 31], [-62.8, 39], [-63.6, 45], [-66.8, 51], [-71.5, 57]], [[-67.5, -43], [-60, -66], [-76, -108]]];
+const STREET = [[[62, -12], [84, 12], [98, 32], [108, 37.2], [119, 43]], [[119, 43], [130, 49.6], [141, 55], [152, 60.8], [163, 66.4]], [[92, 8], [70, -19], [47, -45], [28, -76]]], ALLEY = [[[119.8, 46.6], [123, 43.5], [138, 29], [154, 15.5]], [[119.4, 46.4], [130, 37.5], [154, 15], [178, -4], [203, -25]], [[154, 14], [176, -4], [203, -26]], [[154, 15], [134, -8], [113, -31], [95, -54]], [[114, -33], [126, -43], [138, -53], [164, -76]]];
+const CROSS = 14, XA = [-60, -77.5], XB = [-17, -104];      // 횡단보도 양 끝 (x, z)
+const MIX = { man: 9, woman: 9, dress: 2.4, child: 2.2, traveler: 1.6, hiker: .8, hanbokF: .9, hanbokM: .5 }, face = (a, b) => Math.atan2(a[1] - b[1], b[0] - a[0]), at = (kind, act, p, to, o) => ({ kind, act, at: [p[0], 0, p[1]], face: face(p, to), ...o });
+// 제자리에 선 사람: 문을 찍거나 올려다보는 사람, 이야기하는 사람
+const STAND = [at('man', 'photo', [-6.4, 33], [0, 5]), at('woman', 'stand', [-5.6, 27.6], [-6.4, 33]), at('traveler', 'look', [3.4, 25], [0, 6]), at('hanbokF', 'stand', [2.2, 17.4], [3.6, 23]), at('hanbokM', 'stand', [3.0, 17.2], [3.6, 23]), at('woman', 'photo', [3.7, 22.6], [2.6, 17]), at('man', 'talk', [-11.8, 24], [-10.6, 24.6]), at('woman', 'talk', [-10.6, 24.6], [-11.8, 24]), at('child', 'look', [-1.2, 21.5], [0, 6]), at('dress', 'look', [-.4, 22.1], [0, 6]), at('man', 'look', [0.4, 56], [0, 6]), at('woman', 'photo', [6.6, -23.4], [0, -6])];
+// 정해진 시점에서는 카메라 바로 앞을 지나는 사람과 새를 9m부터 옅게 하고 6m 안에서는 그리지 않는다. 걸어 다닐 때는 그대로 보인다
+const faded = (o, p) => night(o, { ...p, albedo: 'if(uClear>.5&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>=smoothstep(6.,9.,distance(vW,cameraPosition))) discard;' + (p.albedo ?? '') });
+const ground = (x, z) => inPoly(PLAZA, x, -z) ? .025 : GY(x, z);
 export class Walkers {
-  constructor(scene) {
-    const r = rng(77), g = person(), ph = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aG', ph); this.ph = ph;
-    const m = this.m = new THREE.InstancedMesh(g, std({ roughness: .85 }, { snow: 0, vpars: 'attribute vec4 aP; attribute vec2 aL,aG; varying vec4 vP; varying float vF;', pre: '{ float a=sin(aG.x)*aG.y*sign(aL.x)*abs(aL.x)*.44, c=cos(a), s=sin(a); if(aL.x!=0.){ vec3 q=transformed-vec3(0.,aL.y,0.); transformed=vec3(q.x,q.y*c-q.z*s,q.y*s+q.z*c)+vec3(0.,aL.y,0.); } }', vert: 'vP=aP; vF=smoothstep(11.2,12.,distance(instanceMatrix[3].xyz+vec3(0.,1.,0.),cameraPosition));', pars: 'varying vec4 vP; varying float vF;', albedo: '{ vec2 q=floor(gl_FragCoord.xy); if(fract(52.9829189*fract(dot(q,vec2(.06711056,.00583715))))>=vF) discard; } diffuseColor.rgb=vP.w<.5?diffuseColor.rgb*vP.rgb:vP.rgb;', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uLamp*.5;' }), N); m.frustumCulled = false; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m);
-    this.sh = new THREE.InstancedMesh(new THREE.CircleGeometry(.36, 16).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .30, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -40 }), N); this.sh.frustumCulled = false; this.sh.renderOrder = 904; scene.add(this.sh);
-    this.p = Array.from({ length: N }, (_, i) => { const w = i < CROSS ? null : WAYS[Math.floor(i % WAYS.length)], L = w ? [0] : null; w?.forEach((p, k) => { if (k) L.push(L[k - 1] + Math.hypot(p[0] - w[k - 1][0], p[1] - w[k - 1][1])); }); m.setColorAt(i, new THREE.Color(...TOP[Math.floor(r() * TOP.length)])); return { w, L, s: w ? r() * L.at(-1) : 0, d: r() < .5 ? 1 : -1, v: .85 + r() * .55, o: (r() - .5) * 2.0, k: r(), g: r() * 6, h: null, rest: 0, side: i % 2, lag: r() * 3, size: .93 + r() * .13, x: 0, z: 0 }; });
+  // spots: 시장의 상인과 손님이 설 자리, props: 앉을 벤치
+  constructor(scene, stalls, benches) {
+    const r = rng(77), go = (n, W, wide, seed) => crowd(n, MIX, seed).map((p, i) => ({ ...p, path: W[i % W.length].map(([x, z]) => [x, 0, z]), off: .1 + r() * wide })); this.r = r;
+    const cross = this.cross = crowd(CROSS, MIX, 9).map((p, i) => ({ ...p, h: undefined, at: [0, 0, 0], u: 0, side: i % 2, lag: r() * 3, o: (r() - .5) * 2, hurry: 1.05 + r() * .35 }));
+    const sat = benches.slice(0, 5).map((b, i) => ({ kind: ['man', 'woman', 'traveler', 'dress', 'man'][i], act: 'sit', seat: .43, at: [b.at[0] + Math.cos(b.face ?? 0) * .02 - Math.sin(b.face ?? 0) * (i % 2 ? .4 : -.4), b.at[1], b.at[2] - Math.sin(b.face ?? 0) * .02 - Math.cos(b.face ?? 0) * (i % 2 ? .4 : -.4)], face: b.face ?? 0 }));
+    this.P = new People(scene, faded, [...cross, ...go(64, WAYS, .9, 5), ...go(40, STREET, 1.1, 6), ...STAND, ...sat], { ground, near: 26, far: 600, keep: 1.4, cast: false });
+    this.M = new People(scene, faded, [...go(46, ALLEY, 1.0, 7), ...stalls], { ground, near: 20, far: 300, keep: 1.2, cast: false });
+    const open = (x, z) => inPoly(PLAZA, x, -z) && Math.abs(x) > 16.5 || inPoly(PLAZA, x, -z) && z > 10;
+    this.A = new Animals(scene, faded, [...around('pigeon', 20, [12, 0, 25], 4, { keep: open }, 3), ...around('sparrow', 12, [-20, 0, 27], 4, {}, 4), ...around('magpie', 3, [21, 0, 28], 6, {}, 5), { kind: 'magpie', act: 'fly', at: [10, 26, 20], r: 26, speed: 8 }, { kind: 'cat', act: 'sit', at: [125.6, 0, 46.2], face: 2.2 }, { kind: 'cat', act: 'lie', at: [8.6, 0, -30.6], face: 1 }, { kind: 'dog', with: this.P.list[CROSS + 7] }], { ground });
   }
-  update(dt, hour, eye, r = Math.random) {      // eye: 카메라. 12m부터 옅어져 8m 안에서는 보이지 않는다
-    const crowd = hour < 5.5 ? .06 : hour < 8 ? .4 : hour < 20 ? 1 : hour < 23 ? .5 : .15, o = this.o ??= new THREE.Object3D(), walk = signal.phase === 2, G = this.ph.array;
-    this.p.forEach((p, i) => {
-      let x, z, a, go = 1; if (p.w) { const T = p.L.at(-1); if (p.rest > 0) { p.rest -= dt; go = 0; } else { p.s += p.v * p.d * dt; if (p.s > T || p.s < 0) { p.s = Math.max(0, Math.min(T, p.s)); p.d *= -1; p.rest = 1 + r() * 5; } else if (r() < dt * .012) p.rest = 2 + r() * 6; } let k = 1; while (k < p.w.length - 1 && p.s > p.L[k]) k++; const A = p.w[k - 1], B = p.w[k], u = (p.s - p.L[k - 1]) / (p.L[k] - p.L[k - 1]), l = p.L[k] - p.L[k - 1], nx = (B[1] - A[1]) / l, nz = -(B[0] - A[0]) / l, inn = A[0] === 1.75 && B[0] === 1.75 ? .25 : 1; p.oo = (p.oo ?? p.o) + (p.o * inn - (p.oo ?? p.o)) * Math.min(1, dt * .8); x = A[0] + (B[0] - A[0]) * u + nx * p.oo; z = A[1] + (B[1] - A[1]) * u + nz * p.oo; a = Math.atan2((B[0] - A[0]) * p.d, (B[1] - A[1]) * p.d); }
-      else { if (walk && signal.into > p.lag && p.s < 1) p.s = Math.min(1, p.s + dt * 4.2 / 50.5); else { go = 0; if (!walk && signal.phase === 3 && p.s > 0) { p.s = 0; p.side = 1 - p.side; } if (p.s > 0 && p.s < 1) { p.s = Math.min(1, p.s + dt * 5 / 50); go = 1; } } const A = p.side ? XB : XA, B = p.side ? XA : XB, q = .5 + p.o * .9; x = A[0] + (B[0] - A[0]) * p.s + q * .5; z = A[1] + (B[1] - A[1]) * p.s + p.o * 1.4; a = Math.atan2(B[0] - A[0], B[1] - A[1]); if (p.s >= 1) a = p.h ?? a; }
-      p.h = p.h === null ? a : go ? turn(p.h, a, dt * 4) : p.h; p.amp = (p.amp ?? 0) + (go - (p.amp ?? 0)) * Math.min(1, dt * 7); p.g += dt * p.v * (p.w ? 5.4 : 9); p.x = x; p.z = z; const on = p.k < crowd ? p.size : 0, y = (inPoly(PLAZA, x, -z) ? .025 : GY(x, z)); o.position.set(x, y + Math.abs(Math.cos(p.g)) * .02 * p.amp, z); o.rotation.set(0, p.h, 0); o.scale.setScalar(on || 1e-4); o.updateMatrix(); this.m.setMatrixAt(i, o.matrix); o.position.y = y + .012; o.scale.multiplyScalar(Math.max(1e-4, Math.min(1, (Math.hypot(x - eye.x, y + 1 - eye.y, z - eye.z) - 8) / 4))); o.updateMatrix(); this.sh.setMatrixAt(i, o.matrix); G[i * 2] = p.g; G[i * 2 + 1] = p.amp;
-    }); this.m.instanceMatrix.needsUpdate = this.sh.instanceMatrix.needsUpdate = this.ph.needsUpdate = true;
+  update(dt, hour, cam) {
+    const crowd = hour < 5.5 ? .06 : hour < 8 ? .4 : hour < 20 ? 1 : hour < 23 ? .5 : .15, walk = signal.phase === 2, eye = cam.position;
+    for (const p of this.cross) {      // 초록불이 켜지면 저마다 조금씩 늦게 출발하고, 빨간불이면 기다린다
+      const T = 50.5; let go = 0; if (walk && signal.into > p.lag * .6 + 1.6 && p.u < 1) go = 1; else if (!walk && p.u > 0 && p.u < 1) go = 1; else if (!walk && signal.phase === 3 && p.u >= 1) { p.u = 0; p.side = 1 - p.side; } if (go) p.u = Math.min(1, p.u + dt * 3.6 * p.hurry / T);
+      const A = p.side ? XB : XA, B = p.side ? XA : XB, L = Math.hypot(B[0] - A[0], B[1] - A[1]), nx = (B[1] - A[1]) / L, nz = -(B[0] - A[0]) / L, back = p.u > 0 && p.u < 1 ? 0 : p.lag * .5; p.at[0] = A[0] + (B[0] - A[0]) * p.u + nx * p.o * 1.5 - nz * 0 - (p.u < 1 ? 1 : -1) * (B[0] - A[0]) / L * back; p.at[2] = A[1] + (B[1] - A[1]) * p.u + nz * p.o * 1.5 - (p.u < 1 ? 1 : -1) * (B[1] - A[1]) / L * back; p.pace = go ? 1.5 * p.hurry : 0; const f = face(A, B); p.face += Math.atan2(Math.sin(f - p.face), Math.cos(f - p.face)) * Math.min(1, dt * 4);
+    }
+    this.P.keep = U.uClear.value ? 6 : 1.4; this.M.keep = U.uClear.value ? 6 : 1.2; this.P.share = crowd; this.M.share = crowd * (hour > 9 && hour < 22 ? 1 : .4); this.P.update(dt, eye); const far = Math.hypot(eye.x - 140, eye.z - 30) > 150; this.M.root.visible = !far; if (!far) this.M.update(dt, eye); this.A.root && (this.A.root.visible = hour > 5.5 && hour < 20); if (hour > 5.5 && hour < 20) this.A.update(dt, eye, this.P.list);
   }
 }
