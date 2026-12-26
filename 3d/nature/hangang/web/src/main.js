@@ -14,7 +14,7 @@ import G from './geo.json';
 import glb from '../../hangang.glb?gz';
 import cityBin from './city.bin?gz';
 import coverPng from './cover.png?inline';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, bytes, gunzip, loadGlb } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, bytes, gunzip, loadGlb, warm } from '../../../../shared/stage.js';
 import { $, q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -48,12 +48,12 @@ async function build() {
   for (const t in thin) thinMesh(thin[t], seen.get(t));
   buildRoads(scene); bridgeRibbons(scene); solid.push(...buildDecks(scene, hidden), ...buildCity(scene, cb), ...buildTrees(scene, tex, rng(4))); scene.add(lamps()); batch = new Batch(scene, solid);
 }
-await build(); const traffic = new Traffic(scene, hidden), trains = new Trains(scene), boats = new Boats(scene), fount = fountain(scene); scene.traverse(o => o.isInstancedMesh && weld(o.geometry));
+await build(); const traffic = new Traffic(scene, hidden, sun), trains = new Trains(scene), boats = new Boats(scene), fount = fountain(scene); scene.traverse(o => o.isInstancedMesh && weld(o.geometry));
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .9);
 const ctl = orbit(camera, renderer, { enablePan: true, screenSpacePanning: false, minDistance: 1.2, maxDistance: 480, zoomSpeed: .8, rotateSpeed: .5, panSpeed: .8 });
-const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 54 : 36, lift: .38, after: (w, h, r) => { water.size(w * r, h * r); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
+const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 54 : 36, lift: .38, draw, after: (w, h, r) => { water.size(w * r, h * r); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
 // 시점: 카메라 [x, y, 높이], 바라볼 곳, 그림자 반경. fly는 물길을 따라 동쪽에서 서쪽으로 난다
 const VIEWS = {
   '전체': { p: [6, -232, 178], t: [3, -4, 0], sway: .10, r: 200 }, '여의도': { p: [-20, -43, 11], t: [-46, -14.5, .8], sway: .22, r: 46 }, '반포대교': { p: [3.5, -25.6, 1.75], t: [10.5, -27.7, .15], sway: .2, r: 26 },
@@ -111,12 +111,12 @@ function move(dt) {
 }
 size(); let last = 0, frames = 0;
 function draw() { deckLOD(camera); batch.update(camera); water.render(renderer, camera); comp.render(); }
-function life(dt) { traffic.update(dt, hour, camera.position, Math.min(1, S.power / 1.5)); trains.update(dt); boats.update(dt); }
+function life(dt) { traffic.update(dt, hour, camera); trains.update(dt); boats.update(dt); }
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .16) % 24; life(dt); move(dt); apply(dt); draw(); if (frames++ % 6 === 0) labels.layout(camera, V, $('#panel').getBoundingClientRect().top); labels.place(camera);
+  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .16) % 24; move(dt); life(dt); apply(dt); draw(); if (frames++ % 6 === 0) labels.layout(camera, V, $('#panel').getBoundingClientRect().top); labels.place(camera);
   px.tick(dt);
   requestAnimationFrame(frame);
 }
-T = U.uT.value = 3; go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (!VIEWS[q.get('v')] && BR.some(b => b.n === q.get('v'))) jump(q.get('v'), true); setHour(hour); life(.01); move(.016); apply(0); fount.visible = true; renderer.compile(scene, camera); draw(); renderer.getContext().finish(); apply(0);
+T = U.uT.value = 3; go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (!VIEWS[q.get('v')] && BR.some(b => b.n === q.get('v'))) jump(q.get('v'), true); setHour(hour); move(.016); life(.01); apply(0); await warm(renderer, scene, camera, comp); draw(); renderer.getContext().finish();
 if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, batch, water, traffic, trains, boats, fount };
 ready(); requestAnimationFrame(frame);
