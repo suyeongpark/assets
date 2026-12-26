@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { smooth } from '../../../../shared/noise.js';
 import { S, setHour, phase } from './day.js';
 import { U, HEAD } from './look.js';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -110,6 +110,6 @@ function frame(now) {
   const near = zone() !== 'out' ? .12 : .8; if (Math.abs(near - camera.near) > camera.near * .1) { camera.near = near; camera.updateProjectionMatrix(); }
   camera.updateMatrixWorld(); if (trees.update(dt, camera)) renderer.shadowMap.needsUpdate = true; const z = zone(); if (z !== 'chamber') traffic.update(dt * (playing ? 1.6 : 1), hour, camera); life.update(dt, hour, camera.position, z, show > 0); look(); comp.render(); px.tick(dt); requestAnimationFrame(frame);
 }
-go(VIEWS[q.get('v')] ? q.get('v') : '정면', true); apply(9); if (fly) { camera.position.copy(fly.p1); ctl.target.copy(fly.t1); } comp.render(); renderer.getContext().finish();
+go(VIEWS[q.get('v')] ? q.get('v') : '정면', true); apply(9); if (fly) { camera.position.copy(fly.p1); ctl.target.copy(fly.t1); } await warm(renderer, scene, camera, comp); comp.render(); renderer.getContext().finish();
 ready(); requestAnimationFrame(frame);
 if (import.meta.env.VITE_TEST) window.__na = { scene, renderer, trees, traffic, life, rooms, river, comp, bloom, px, VIEWS };

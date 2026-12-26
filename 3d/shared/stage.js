@@ -19,6 +19,13 @@ export function makeComposer(renderer, scene, camera, strength, radius, threshol
   comp.addPass(new RenderPass(scene, camera)); comp.addPass(bloom); comp.addPass(new OutputPass()); return { comp, bloom };
 }
 
+// 처음 여는 사람의 컴퓨터는 셰이더를 모두 새로 만들어야 한다. 첫 그림을 그리기 전에 await warm(...)을 부르면 하나씩 기다리지 않고 한꺼번에 맡겨 절반쯤으로 줄어든다
+// 빛, 안개, 환경광(skyLight)을 모두 붙인 뒤에 부른다. 숨겨 둔 물체의 셰이더도 만들므로 나중에 처음 보일 때 끊기지 않는다
+export async function warm(renderer, scene, camera, comp) {
+  const to = renderer.getRenderTarget(), t0 = performance.now(); renderer.setRenderTarget(comp.readBuffer); renderer.compile(scene, camera); renderer.setRenderTarget(to);
+  while (performance.now() - t0 < 6e4 && renderer.info.programs.some(p => !p.isReady())) await new Promise(r => setTimeout(r, 30));
+}
+
 // 숫자가 아닌 값(NaN, 무한대)이 빛 번짐을 타고 화면 전체를 검게 만들지 않게 거르는 단계. comp.insertPass(cleanPass(), 1)로 장면 바로 뒤에 넣는다
 export const cleanPass = () => new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vU; void main(){ vec4 c=texture2D(tDiffuse,vU); uvec3 b=floatBitsToUint(c.rgb)&0x7f800000u; if(b.x==0x7f800000u||b.y==0x7f800000u||b.z==0x7f800000u) c=vec4(0.,0.,0.,1.); gl_FragColor=vec4(clamp(c.rgb,0.,60.),1.); }' });
 
