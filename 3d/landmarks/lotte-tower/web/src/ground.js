@@ -68,7 +68,7 @@ function marks(scene) {
     for (let k = 0; k < r.S.length - 1; k++) { if (cut[k] || cut[k + 1]) continue; const s = r.S[k], e = r.S[k + 1], ends = k > 2 && cut[k - 1] || cut[k + 2]; if (ends && r.w > 9 && k > 1 && k < r.S.length - 3) CROSS.push([(s[0] + e[0]) / 2, (s[1] + e[1]) / 2]), quad(s, e, -r.w / 2, r.w / 2, .05, 1, r.w, 0, 4); else quad(s, e, -r.w / 2, r.w / 2, .05, 0, r.w, s[4], e[4]); }
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aM', new THREE.Float32BufferAttribute(u, 4)); g.setIndex(id); g.computeVertexNormals();
-  const m = std({ roughness: .7, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -12 }, { vpars: 'attribute vec4 aM; varying vec4 vM;', vert: 'vM=aM;', pars: 'varying vec4 vM; uniform sampler2D uPool;',
+  const m = std({ roughness: .7, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -12 }, { vpars: 'attribute vec4 aM; varying vec4 vM;', vert: 'vM=aM;', pars: 'varying vec4 vM; uniform sampler2D uPool;',
     albedo: `float w=vM.z, x=vM.x+w*.5, fx=fwidth(x)+1e-4, L=(w-1.)/floor((w-1.)/3.2+.5), lx=(x-.5)/L, nl=abs(fract(lx+.5)-.5)*L, cd=distance(vW,cameraPosition); float edge=min(abs(x-.45),abs(x-w+.45)); float inner=step(.6,x)*step(x,w-.6)*step(.5,lx)*step(lx,(w-1.)/L-.5);
       float dash=smoothstep(.0,.3,abs(fract(vM.y/8.)-.5)*8.-1.7); float ln=inner*(1.-smoothstep(.07,.07+fx,nl))*(1.-dash)*min(1.,.14/fx), ed=(1.-smoothstep(.08,.08+fx,edge))*min(1.,.16/fx); float yl=step(x,w*.5); vec3 c=mix(vec3(.80),mix(vec3(.80),vec3(.85,.52,.06),yl),step(.01,ed)); float a=max(ln,ed);
       if(vM.w>.5){ float z=abs(fract(x/.95)-.5); float fz=fwidth(x/.95); a=mix(smoothstep(.26+fz,.26-fz,z),.5,smoothstep(.5,1.2,fz)); c=vec3(.82); } diffuseColor=vec4(c*(.75+.3*texture2D(uN,vW.xz*.5).r),a*.85*smoothstep(1500.,700.,cd));`,
@@ -76,7 +76,7 @@ function marks(scene) {
   const q = new THREE.Mesh(g, m); q.receiveShadow = true; q.renderOrder = 1; scene.add(q);
 }
 const slabs = [];
-// 한강 다리: 상판과 교각. 올림픽대교는 가운데에 기둥 하나와 케이블이 있다
+// 한강 다리: 상판과 교각(한 그물, aP가 1이면 교각). 올림픽대교는 가운데에 기둥 하나와 케이블이 있다
 function bridges(scene) {
   const deck = [], idx = [], piers = [], cab = [];
   for (const r of G.roads) {
@@ -84,8 +84,8 @@ function bridges(scene) {
     S.forEach((s, i) => { if (!inHan(s[0], s[1]) && !(S[i + 1] && inHan(S[i + 1][0], S[i + 1][1])) && !(S[i - 1] && inHan(S[i - 1][0], S[i - 1][1]))) { n = -1; return; } const k = deck.length / 3, y = h[i] + .06; for (const [o, d] of [[-w, 1], [-w, 0], [w, 0], [w, 1], [w, -2], [-w, -2]]) deck.push(s[0] + s[3] * o, y + d, -(s[1] - s[2] * o)); if (n > 0) for (let e = 0; e < 6; e++) { const f = (e + 1) % 6; idx.push(k - 6 + e, k + e, k - 6 + f, k - 6 + f, k + e, k + f); } n = 1; if (i % 5 === 0) piers.push(new THREE.BoxGeometry(2.6, y + 7, w * 1.5).translate(0, (y - 11) / 2, 0).rotateY(Math.atan2(s[3], s[2])).translate(s[0], 0, -s[1])); });
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(deck, 3)); g.setIndex(idx); g.computeVertexNormals();
-  scene.add(new THREE.Mesh(g, std({ roughness: .9, side: THREE.DoubleSide }, { albedo: 'diffuseColor.rgb=mix(vec3(.42,.42,.40),vec3(.075,.077,.08),step(.7,abs(vN0.y)))*(.85+.3*texture2D(uN,vW.xz*.05).r);', emit: 'totalEmissiveRadiance+=vec3(1.,.60,.27)*uCity*.16;' })));
-  if (piers.length) scene.add(new THREE.Mesh(mergeGeometries(piers), std({ color: 0x8a8984, roughness: .9 }, { emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.7,.4)*uCity*.08;' })));
+  const parts = [g, ...piers].map((q, i) => { q.deleteAttribute('uv'); return q.setAttribute('aP', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count).fill(i ? 1 : 0), 1)); });
+  scene.add(new THREE.Mesh(mergeGeometries(parts), std({ color: 0x8a8984, roughness: .9, side: THREE.DoubleSide }, { vpars: 'attribute float aP; varying float vP;', vert: 'vP=aP;', pars: 'varying float vP;', albedo: 'if(vP<.5) diffuseColor.rgb=mix(vec3(.42,.42,.40),vec3(.075,.077,.08),step(.7,abs(vN0.y)))*(.85+.3*texture2D(uN,vW.xz*.05).r);', emit: 'totalEmissiveRadiance+=vP<.5?vec3(1.,.60,.27)*uCity*.16:diffuseColor.rgb*vec3(1.,.7,.4)*uCity*.08;' })));
   const O = G.main.filter(m => m.n === '강동대로').flatMap(m => walk(pts(m.p), 10)).filter(s => inHan(s[0], s[1]));
   if (O.length) {
     const mean = O.reduce((a, s) => [a[0] + s[0] / O.length, a[1] + s[1] / O.length], [0, 0]), d = [Math.abs(O[0][2]), O[0][3] * Math.sign(O[0][2])], A = Math.atan2(d[1], d[0]), leg = [], V = (a, b, y) => new THREE.Vector3(a, y, b), rod = (p, q, r, n = 6) => { const L = p.distanceTo(q), c = new THREE.CylinderGeometry(r, r * 1.15, L, n), m = new THREE.Matrix4().lookAt(q, p, new THREE.Vector3(0, .1, 1)); return c.rotateX(Math.PI / 2).applyMatrix4(m).translate((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2); };
