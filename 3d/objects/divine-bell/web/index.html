@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>성덕대왕신종</title>
+<style>
+:root{--panel-w:1120px}#credit{color:#fff;text-shadow:0 0 3px #000c,0 1px 8px #000b;text-align:right}
+#clock b{font-size:34px;font-weight:500;letter-spacing:-.03em;text-shadow:0 0 4px #0009,0 2px 14px #000b}#clock span{max-width:320px;line-height:1.5;text-shadow:0 0 4px #000b,0 1px 8px #000b}
+input[type=range]{width:96px;margin:0;height:8px;background:linear-gradient(90deg,#ffffff30,#e9cf96)}
+input[type=range]::-webkit-slider-thumb{width:17px;height:17px}
+label.s{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}#hit{background:#e9cf96;color:#1c1710;border-color:#e9cf96;font-weight:600;padding:0 14px}#hit:hover{background:#f6e2b4}
+#card{position:fixed;right:20px;top:46px;width:340px;max-height:calc(100vh - var(--ph,150px) - 90px);overflow:auto;background:#12151cd9;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;padding:12px 16px 16px;scrollbar-width:thin}
+#card h2{margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px}#card h2 span{display:flex;gap:4px}#card h2 button{height:27px;padding:0 10px;font-size:12.5px}#card h3{margin:14px 0 0;font-size:19px;font-weight:600;letter-spacing:-.02em}#card h3.s{font-size:15px;margin-top:18px}#card p{margin:7px 0 0;font-size:14px;line-height:1.65;word-break:keep-all}#card p.n{font-size:12.5px;color:#f3efe6c4;line-height:1.6}
+#card .set{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}#card .set button{height:28px;padding:0 9px;font-size:12.5px}#card small{display:block;font-size:12px;color:#e9cf96;margin:10px 0 0}#card.fold>*:not(h2){display:none}
+#ring{display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:center;margin-top:8px}#ring svg{display:block;width:120px;height:120px}#ring p{margin:0!important}#chart{position:relative;margin-top:8px}.graph{position:static!important;touch-action:auto!important;display:block;width:100%;height:150px;cursor:crosshair}.tip{position:absolute;top:-6px;display:none;pointer-events:none;background:#0b0d12f2;border:1px solid var(--line);border-radius:6px;padding:3px 7px;font-size:11.5px;white-space:nowrap}
+#card .ph{display:block;height:auto;width:100%;margin-top:5px;padding:7px 9px;text-align:left;white-space:normal;font-size:13.5px;line-height:1.5}.read{margin-top:6px;font-size:13.5px;line-height:1.75}.read div+div{margin-top:3px}.read u{text-decoration:underline dotted #e9cf96;text-underline-offset:3px;cursor:pointer}
+#vib{position:fixed;left:20px;top:124px;font-size:13px;line-height:1.6;opacity:0;transition:opacity .4s;pointer-events:none;background:#12151cc4;border:1px solid var(--line);border-radius:12px;padding:9px 13px;max-width:262px;word-break:keep-all}#vib.on{opacity:1}#vib b{display:block;font-size:15px;font-weight:600}
+.tag{position:fixed;left:0;top:0;pointer-events:none;font-size:12.5px;white-space:nowrap;text-shadow:0 0 4px #000,0 0 3px #000,0 1px 8px #000;opacity:0;transition:opacity .3s}.tag i{position:absolute;width:6px;height:6px;border-radius:50%;background:#ffd27a;box-shadow:0 0 0 2px #0008;left:-3px;top:-3px}.tag span{position:absolute;left:26px;top:-24px;border-bottom:1px solid #ffd27a90;padding:0 2px 2px}.tag.l span{left:auto;right:26px}.tag:before{content:"";position:absolute;width:27px;height:1px;background:#ffd27a90;transform-origin:0 0;transform:rotate(-12deg)}.tag.l:before{transform:rotate(192deg)}
+@media(max-width:640px){#clock b{font-size:22px}#clock span{margin-top:3px;font-size:12px;max-width:210px}#card{left:8px;right:8px;width:auto;top:auto;bottom:calc(var(--ph,190px) + 14px);max-height:36vh;padding:8px 12px 12px}#card.fold{right:auto;padding:7px 8px}#card h3{font-size:16px;margin-top:9px}#card p{font-size:13px;margin-top:5px}input[type=range]{width:74px}.tag{font-size:11px}#credit{max-width:120px}#vib{left:10px;top:78px;font-size:11.5px;max-width:176px;padding:6px 9px}.compact .group{flex-wrap:nowrap!important}.compact .row{overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap!important;justify-content:flex-start!important}.compact .row::-webkit-scrollbar{display:none}.compact .row button{flex:none}label.s{flex:none}.compact .row .group{flex:none!important}.compact .row input{flex:none}}
+</style></head><body>
+<div id="credit">치수와 소리의 근거는 README에</div>
+<div id="cut"></div>
+<div id="clock"><b>성덕대왕신종</b><span>국보 · 통일신라 771년 · 높이 3.66m · 18.9톤</span></div>
+<div id="vib"><b>떨림</b>수천 배 크게, 아주 느리게 그렸다. 오르내리는 박자만 실제와 같다. 파란 선은 움직이지 않는 마디, 주황 점선은 가장 크게 떨리는 배.</div>
+<div id="tags"></div>
+<div id="card"></div>
+<div id="panel">
+  <div class="row"><div class="group" id="views"><span>시점</span></div></div>
+  <div class="row"><div class="group"><button id="hit">종 치기</button><label class="s">세기 <input id="power" type="range" min="10" max="100" aria-label="치는 세기"></label><label class="s">음량 <input id="vol" type="range" min="0" max="100" aria-label="음량"></label></div><div class="group" id="lights"><span>빛</span></div><div class="group" id="see"><span>보기</span></div></div>
+</div>
+<div id="msg">종을 다는 중입니다</div>
+<script>
+const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
+addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
+addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason).replace(/</g,'&lt;')));
+if(location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../divine_bell.html">divine_bell.html</a>을 열어주세요.');
+</script>
+<script type="module" src="/src/main.js"></script>
+</body></html>
