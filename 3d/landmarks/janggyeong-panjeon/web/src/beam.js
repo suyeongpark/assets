@@ -16,6 +16,7 @@ export class BeamPass extends Pass {
       void main(){ float D=length(world(vUv)-uEye), w=1e-4; vec3 s=vec3(0.); vec2 g=(floor(vUv/uPx)+.5)*uPx; for(int j=-2;j<=2;j++) for(int i=-2;i<=2;i++){ vec4 b=texture2D(tBeam,g+vec2(float(i),float(j))*uPx); float k=exp(-abs(b.a-D)*2.2)*(abs(float(i))>1.5||abs(float(j))>1.5?.5:1.); s+=b.rgb*k; w+=k; } gl_FragColor=vec4(texture2D(tDiffuse,vUv).rgb+s/w,1.); }` }));
   }
   setSize(w, h) { const a = Math.max(1, Math.ceil(w / 2)), b = Math.max(1, Math.ceil(h / 2)); this.rt.setSize(a, b); this.mix.material.uniforms.uPx.value.set(1 / a, 1 / b); }
+  warm(renderer) { const to = renderer.getRenderTarget(); renderer.setRenderTarget(this.rt); for (const q of [this.march, this.mix]) renderer.compile(q._mesh, this.camera); renderer.setRenderTarget(to); }
   render(renderer, write, read) {
     const c = this.camera, o = this.own; o.tDepth.value = read.depthTexture; o.uInv.value.multiplyMatrices(c.matrixWorld, c.projectionMatrixInverse); o.uEye.value.setFromMatrixPosition(c.matrixWorld); this.march.material.uniforms.uMap.value = this.sun.shadow.map?.depthTexture ?? null;
     renderer.setRenderTarget(this.rt); this.march.render(renderer); this.mix.material.uniforms.tDiffuse.value = read.texture; renderer.setRenderTarget(this.renderToScreen ? null : write); this.mix.render(renderer);

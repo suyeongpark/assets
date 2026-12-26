@@ -7,7 +7,7 @@ import { floor, blocked, inside } from './solid.js';
 import { flakes, birds, wind } from './life.js';
 import modelGlb from '../../janggyeong_panjeon.glb?gz';
 import printUrl from './data/print.png';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, loadGlb } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, loadGlb, warm } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, milkyWay, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -132,5 +132,7 @@ function step(dt) {
 }
 go(VIEWS[q.get('v')] ? q.get('v') : '판전 전경', true); if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(P(c[0], c[1], c[2])); ctl.target.copy(P(c[3], c[4], c[5])); fly = null; ctl.autoRotate = false; ctl.minDistance = .1; if (q.get('f')) note.textContent = ''; } if (q.get('print')) { setPrint(true); curl = +q.get('print'); } if (q.get('spin') === '0') { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }
 if (q.get('walk')) { wb.click(); walk = { d: +q.get('walk') }; }
-setSeason(season, true); adapt(1); apply(); wood.update(camera, true, inn > .5); step(.001); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+setSeason(season, true); adapt(1); apply(); wood.update(camera, true, inn > .5); await warm(renderer, scene, camera, comp); step(.001); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+// 해가 지거나 뜨면 그림자를 끄고 켜며 셰이더가 모두 바뀐다. 첫 화면을 보인 뒤에 그쪽도 미리 맡겨 둔다. 판전 안에서만 쓰는 빛줄기도 함께 맡긴다
+setTimeout(() => { beam.warm(renderer); const s = sun.castShadow; sun.castShadow = !s; warm(renderer, scene, camera, comp); sun.castShadow = s; }, 300);
 if (import.meta.env.VITE_TEST) window.__page = { U, PARTS, renderer, scene, camera, ctl, get px() { return px.ratio; }, comp, step, VIEWS, go, blocked, floor, inside };
