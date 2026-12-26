@@ -1,7 +1,7 @@
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import page from '../../../shared/vite.js';
-// 땅, 이랑, 사람, 자동차의 자리는 화면에서 직접 그리므로 모델에서 덜어 낸다. 같은 모양이 여러 번 놓인 것은 하나만 남긴다. (한강의 slim을 고쳐 씀)
-const DROP = /^(Ground|Tea\d)/, ONE = /^(Cedar|Broad|Pine|Cherry|Lone|Bush|Bamboo|Walk|Stand|Photo|Pick)/, pad = (b, c) => Buffer.concat([b, Buffer.alloc((4 - b.length % 4) % 4, c)]);
+// 땅, 이랑, 걷거나 서 있는 사람(people.js), 자동차의 자리는 화면에서 직접 그리므로 모델에서 덜어 낸다. 같은 모양이 여러 번 놓인 것은 하나만 남긴다. (한강의 slim을 고쳐 씀)
+const DROP = /^(Ground|Tea\d|Walk|Stand|Photo)/, ONE = /^(Cedar|Broad|Pine|Cherry|Lone|Bush|Bamboo|Pick)/, pad = (b, c) => Buffer.concat([b, Buffer.alloc((4 - b.length % 4) % 4, c)]);
 function slim(d) {
   const n = d.readUInt32LE(12), j = JSON.parse(d.subarray(20, 20 + n)), bin = d.subarray(28 + n), av = new Map(), bv = new Map(), acc = [], views = [], out = []; let at = 0;
   const seen = new Set(), base = s => s.replace(/_(g?\d+)$/, '').replace(/\.\d+$/, ''), drop = j.meshes.map(m => { const b = base(m.name); if (DROP.test(b)) return true; if (!ONE.test(b)) return false; if (seen.has(b)) return true; seen.add(b); return false; });

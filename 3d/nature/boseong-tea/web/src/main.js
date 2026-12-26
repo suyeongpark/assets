@@ -9,7 +9,7 @@ import { build, kits, model, inside, floor } from './site.js';
 import { folk, flakes, birds, lamps, festival, shafts } from './life.js';
 import { Mist } from './mist.js';
 import { Brew, STEPS, TOTAL } from './brew.js';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, warm } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, milkyWay, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -91,7 +91,7 @@ size(); let last = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt; if (playing) hour = (hour + dt * (slow || hour > 4.6 && hour < 8.6 ? .14 : .20)) % 24; if (hour > 9.6) slow = 0; apply(); step(dt); px.tick(dt); requestAnimationFrame(frame);
 }
-function step(dt) {
+function step(dt, draw = true) {
   if (fly) { glide(fly, dt, 2.6, camera, ctl.target, d => Math.min(30, d * .25)); const g = floor(camera.position.x, -camera.position.z) + 1.3; if (fly.u < .9 && camera.position.y < g) camera.position.y = g; if (fly.u >= 1) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } }
   if (walk) {
     walk.d += dt * 1.5; if (walk.d >= LEN - .1) { walk.d = 0; eye = -999; aim.set(0, 0, 0); cutTo(() => {}); }
@@ -105,9 +105,11 @@ function step(dt) {
     const lift = view === '새순 가까이' ? .02 : 1.2, g = floor(cp.x, -cp.z) + lift; if (view !== '새순 가까이' && cp.y < g) cp.y = g; const far = ctl.target.distanceTo(cp); let ok = 1; for (let s = 0; s <= 5; s += .25) { ok = Math.max(.4, 1 - s / far); v.lerpVectors(ctl.target, cp, ok); if (!blocked(v)) break; if (s === 5) ok = 1; } reach += (ok - reach) * (ok < reach ? .5 : .06); if (Math.abs(reach - 1) > 1e-3) cp.lerpVectors(ctl.target, cp.clone(), reach);
   }
   const g = cp.y - floor(cp.x, -cp.z), nr = tea || view === '새순 가까이' && !keys.free && !walk ? .03 : Math.min(3, Math.max(.22, g * .06)); if (Math.abs(nr / camera.near - 1) > .08) { camera.near = nr; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
-  people(U.uT.value, (1 - S.night) * ss(5.5, 8, hour) * (season === '겨울' ? .5 : 1) + (festOn ? .8 * S.night : 0), S.night < .3 && hour > 7 && hour < 17.6 && season !== '겨울' && season !== '가을', cp, walk ? 5 : view === '삼나무 길' ? 10 : view === '차밭전망대' ? 13 : 7); fly2(U.uT.value, S.night < .4); rows.update(cp, false); leaf.update(camera, U.uFresh.value, U.uSea.value.z, false); wood.update(camera, false); comp.render(); cp.copy(keep);
+  people(dt, U.uT.value, (1 - S.night) * ss(5.5, 8, hour) * (season === '겨울' ? .5 : 1) + (festOn ? .8 * S.night : 0), S.night < .3 && hour > 7 && hour < 17.6 && season !== '겨울' && season !== '가을', season === '겨울', cp, walk ? 5 : view === '삼나무 길' ? 10 : view === '차밭전망대' ? 13 : 7, !!walk); fly2(U.uT.value, S.night < .4); rows.update(cp, false); leaf.update(camera, U.uFresh.value, U.uSea.value.z, false); wood.update(camera, false); if (draw) comp.render(); cp.copy(keep);
 }
 setSeason(season); go(VIEWS[q.get('v')] ? q.get('v') : '차밭 전경', true); if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(P(c[0], c[1], c[2])); ctl.target.copy(P(c[3], c[4], c[5])); ctl.autoRotate = false; ctl.minDistance = .1; ctl.maxDistance = 9e4; note.textContent = ''; } if (q.get('spin') === '0') { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }
 if (q.get('w')) { const n = q.get('w'); if (shows[n]) { shows[n].onclick(); $('#cut').style.opacity = 0; if (q.has('d')) { walk && (walk.d = +q.get('d')); tea && (tea.t = +q.get('d')); } if (q.has('t')) hour = +q.get('t'); } }
-U.uT.value = 3; apply(); rows.update(camera.position, true); leaf.update(camera, U.uFresh.value, U.uSea.value.z, true); wood.update(camera, true); step(.001); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
-if (import.meta.env.VITE_TEST) window.__page = { U, S, renderer, scene, camera, ctl, get px() { return px.ratio; }, step, apply, VIEWS, LEN, ROUTE, wood, rows, leaf, mist, comp, set hour(h) { hour = h; } };
+U.uT.value = 3; apply(); rows.update(camera.position, true); leaf.update(camera, U.uFresh.value, U.uSea.value.z, true); wood.update(camera, true); step(.001, false); await warm(renderer, scene, camera, comp); step(.001); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+// 해가 지거나 뜨면 그림자를 끄고 켜며 셰이더가 모두 바뀐다. 첫 화면을 보인 뒤에 그쪽도 미리 맡겨 둔다
+setTimeout(() => { const s = sun.castShadow; sun.castShadow = !s; warm(renderer, scene, camera, comp); sun.castShadow = s; }, 300);
+if (import.meta.env.VITE_TEST) window.__page = { THREE, people, U, S, renderer, scene, camera, ctl, get px() { return px.ratio; }, step, apply, VIEWS, LEN, ROUTE, wood, rows, leaf, mist, comp, set hour(h) { hour = h; } };
