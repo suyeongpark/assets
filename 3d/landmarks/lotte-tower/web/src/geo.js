@@ -16,5 +16,5 @@ export function bridgeHeights(S, step) { const h = S.map(() => 0), wet = S.map(s
 const cells = new Map(), key = (i, j) => i * 4096 + j;
 export function block(P, h) { const xs = P.map(p => p[0]), ys = P.map(p => p[1]), b = { P, h }; for (let i = Math.floor(Math.min(...xs) / 40); i <= Math.max(...xs) / 40; i++) for (let j = Math.floor(Math.min(...ys) / 40); j <= Math.max(...ys) / 40; j++) { const k = key(i, j); cells.has(k) ? cells.get(k).push(b) : cells.set(k, [b]); } }
 export const blocked = (x, y, z) => { const c = cells.get(key(Math.floor(x / 40), Math.floor(y / 40))); return !!c && c.some(b => z < b.h && inPoly(b.P, x, y)); };
-// 섬의 길: 성을 도는 길, 남쪽 둑길, 탑과 회전목마 둘레, 동쪽 집 앞. [점들, 사람 수, 폭]
+// 섬의 길: 누각을 도는 길, 남쪽 둑길, 탑과 회전목마 둘레, 동쪽 집 앞. [점들, 사람 수, 폭]
 export const ISLEPATH = [[[[-271, -398], [-270.5, -414], [-265, -428], [-256, -441], [-236, -439], [-222, -437], [-208, -424], [-200, -418], [-198, -404], [-192, -394], [-204, -389], [-216, -386]], 34, 2.2], [[[-262, -486], [-246, -482], [-222, -473.5], [-207, -472], [-188, -461], [-181, -446], [-178, -436], [-160, -431], [-147, -422], [-143, -402], [-141, -388]], 44, 2.6], [[[-204, -390], [-198, -381], [-198, -367], [-211, -361], [-213, -349], [-199, -345], [-194, -354], [-197, -364]], 40, 2.2], [[[-229, -419.2], [-220.5, -435.8]], 9, 2]];

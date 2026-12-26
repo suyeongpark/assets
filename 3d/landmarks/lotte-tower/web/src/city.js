@@ -56,7 +56,7 @@ export function buildTrees(scene, sun) {
   // 호숫가 벚나무 두 줄과 큰길의 가로수
   { const L = [...W.lake, W.lake[0]]; for (const s of walk(L, 7.5)) for (const e of [9, 17]) for (const q of [-1, 1]) { const x = s[0] + s[3] * e * q + (R() - .5) * 2, y = s[1] - s[2] * e * q + (R() - .5) * 2; if (!inPoly(W.lake, x, y) && !onRoad(x, y) && !solid(x, y)) add(R() < .82 ? 'cherry' : R() < .5 ? 'willow' : 'meta', x, y, .85 + R() * .35); } }
   for (const m of G.main) { const w = m.k * 1.65 + 4.2; for (const s of walk(pts(m.p), 11)) { if (Math.hypot(s[0], s[1]) > 1400) continue; const x = s[0] + s[3] * w, y = s[1] - s[2] * w; if (!onRoad(x, y) && !solid(x, y) && Math.hypot(x, y) > 60) add(m.n === '송파대로' ? 'pine' : m.n === '올림픽로' ? 'zelkova' : 'ginkgo', x, y, .8 + R() * .3); } }
-  // 매직아일랜드
+  // 섬의 놀이공원
   for (let i = 0; i < 620; i++) { const x = -335 + R() * 200, y = -490 + R() * 175; if (!inPoly(W.isle, x, y) || G.isleb.some(b => { const P = pts(b); return inPoly(P, x, y) || P.some(p => Math.hypot(p[0] - x, p[1] - y) < 4); }) || ISLE.keep.some(([a, b, c]) => Math.hypot(x - a, y - b) < c + 1.5) || ISLEPATH.some(([P]) => P.some(([a, b], i) => i && seg(x, y, P[i - 1], P[i]) < 2.4))) continue; { const south = y < -455 && x > -285; if (south && R() < .45) continue; add(south ? pick(['maple', 'cherry', 'willow']) : pick(['maple', 'maple', 'ginkgo', 'cherry', 'meta', 'pine']), x, y, (south ? .66 : .68) + R() * .25, .6); } }
   for (const [x, y, z, h, pink] of STREET.beds) L.push({ kind: pink ? 'azalea' : 'shrub', at: [x, z, -y], h });
   // 호수와 섬, 타워 둘레는 멀리서도 잎이 보이게, 나머지는 가볍게

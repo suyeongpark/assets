@@ -264,7 +264,7 @@ wall('MallTeal', OS[4], OS[2], 7, 26, .25); wall('MallTeal', OS[2], OS[4], 7, 26
 place('Mall', ML.mesh())
 CT = json.load(open(HERE+'/web/src/city.json')); pts = lambda a, o=0: np.array(a[o:], float).reshape(-1, 2)/10
 import street; street.build(SimpleNamespace(**globals()), SW, NW, e0, e1)
-# ── 석촌호수 서호의 섬: 성, 바위 요새, 나무 뼈대 집, 놀이기구
+# ── 석촌호수 서호의 섬: 새로 디자인한 놀이공원
 rg = np.random.default_rng(3); import isle; isle.build(SimpleNamespace(**globals()))
 OBJ = [o for o in TOWER.objects]; print('면', {o.name: len(o.data.polygons) for o in OBJ}, flush=True)
 if EXPORT:
@@ -351,7 +351,7 @@ except Exception as e: print('CPU render', e)
 def mood(night):
     a, b = ((.028, .026, .050), (.004, .007, .022)) if night else ((.56, .70, .84), (.10, .26, .58)); el = ramp.color_ramp.elements; el[0].color = (*a, 1); el[1].color = (*b, 1); el[1].position = .5; bg.inputs[1].default_value = .6 if night else .9; L_.energy = .05 if night else 3.6; L_.color = (.5, .6, 1) if night else (1, .93, .82); so.rotation_euler = Vector((-.62, -.50, .55)).to_track_quat('Z', 'Y').to_euler()
     for h in HZ: h.inputs[0].default_value = (*a, 1); h.inputs[1].default_value = .5 if night else .8
-    for n, c, e in (('SeamLED', (1, .95, .85), 14), ('Diagrid', (1, .95, .88), 5), ('Spandrel', (.10, .25, 1), 1.5), ('Beacon', (1, .04, .02), 25), ('Street', (1, .62, .28), 45), ('MallTop', (.95, .95, 1), 1.1), ('MallRelief', (.6, .55, 1), .35), ('ShopGlass', (1, .8, .52), 1.5), ('Filigree', (1, .30, .22), .55), ('Skylight', (1, .85, .6), .8), ('MallTeal', (1, .85, .6), .3), ('MallGold', (1, .7, .35), .4), ('Rim', (1, .9, .75), .15), ('IsWall', (1, .72, .62), .45), ('IsPlaster', (1, .70, .45), .25), ('IsSand', (1, .66, .38), .35), ('IsWin', (1, .75, .4), 1.6), ('IsLamp', (1, .85, .6), 8), ('StLamp', (1, .85, .6), 6), ('StShop', (1, .84, .6), 1.2), ('StSign', (1, .92, .8), 1.5), ('PodGlass', (.9, .95, 1), .7)): b = MAT[n].node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = e if night else 0
+    for n, c, e in (('SeamLED', (1, .95, .85), 14), ('Diagrid', (1, .95, .88), 5), ('Spandrel', (.10, .25, 1), 1.5), ('Beacon', (1, .04, .02), 25), ('Street', (1, .62, .28), 45), ('MallTop', (.95, .95, 1), 1.1), ('MallRelief', (.6, .55, 1), .35), ('ShopGlass', (1, .8, .52), 1.5), ('Filigree', (1, .30, .22), .55), ('Skylight', (1, .85, .6), .8), ('MallTeal', (1, .85, .6), .3), ('MallGold', (1, .7, .35), .4), ('Rim', (1, .9, .75), .15), ('IsWall', (1, .72, .62), .45), ('IsPlaster', (1, .70, .45), .25), ('IsLantern', (1, .72, .42), 1.2), ('IsPane', (1, .74, .45), .8), ('IsMoon', (1, .84, .62), .9), ('IsWin', (1, .75, .4), 1.6), ('IsLamp', (1, .85, .6), 8), ('StLamp', (1, .85, .6), 6), ('StShop', (1, .84, .6), 1.2), ('StSign', (1, .92, .8), 1.5), ('PodGlass', (.9, .95, 1), .7)): b = MAT[n].node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = e if night else 0
     for n, e in (('CityLow', 1.6), ('CityApt', 1.6), ('CityTall', 1.7), ('Glass', 1.8), ('LobbyGlass', .9), ('SeamGlass', 1.)): MAT[n].node_tree.nodes['NightK'].inputs[1].default_value = e if night else 0
 def shot(n, p, t, lens, w, h):
     if ONLY not in ('all', n): return

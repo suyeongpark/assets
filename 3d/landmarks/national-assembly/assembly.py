@@ -20,7 +20,7 @@ for a in [('Granite', (.47, .44, .40), 0, .75), ('ColumnStone', (.50, .485, .455
           ('CopperA', (.175, .405, .325), .05, .62), ('CopperB', (.205, .445, .36), .05, .62), ('CopperC', (.15, .365, .29), .05, .62), ('CopperRib', (.11, .25, .20), .1, .6), ('DrumWhite', (.60, .585, .56), 0, .65),
           ('Glass', (.022, .034, .038), .1, .1), ('GlassPale', (.16, .22, .20), .1, .16), ('Frame', (.075, .072, .068), .4, .5), ('Lattice', (.37, .235, .085), .55, .45), ('LatticeBack', (.085, .052, .022), .2, .7), ('Bearing', (.028, .032, .042), .4, .6),
           ('RoofDeck', (.40, .39, .42), 0, .85), ('Equipment', (.46, .47, .47), .15, .55), ('Steel', (.45, .46, .47), .8, .4), ('PodiumStone', (.40, .37, .33), 0, .85), ('Paving', (.38, .355, .32), 0, .85), ('PathStone', (.27, .285, .265), 0, .85), ('Kerb', (.45, .425, .39), 0, .8), ('RedKerb', (.34, .10, .07), 0, .8),
-          ('Grass', (.105, .175, .035), 0, .95), ('Hedge', (.035, .075, .018), 0, .95), ('Water', (.03, .20, .32), .0, .08), ('Bronze', (.055, .075, .062), .55, .5), ('Haetae', (.48, .435, .365), 0, .8), ('LampPost', (.24, .085, .045), .3, .5),
+          ('Grass', (.105, .175, .035), 0, .95), ('Hedge', (.035, .075, .018), 0, .95), ('Water', (.03, .20, .32), .0, .08), ('Bronze', (.055, .075, .062), .55, .5), ('BronzeBright', (.30, .19, .075), .8, .34), ('Haetae', (.48, .435, .365), 0, .8), ('LampPost', (.24, .085, .045), .3, .5),
           ('Globe', (.80, .74, .58), 0, .3, (1, .82, .55)), ('Downlight', (.75, .72, .66), 0, .4, (1, .8, .52)), ('FlagWhite', (.86, .86, .85), 0, .7), ('FlagRed', (.60, .02, .035), 0, .7), ('FlagBlue', (.01, .055, .26), 0, .7), ('FlagBlack', (.01, .01, .01), 0, .7), ('FlagNavy', (.015, .06, .36), 0, .7)]: mat(*a)
 
 class Part:
@@ -310,8 +310,10 @@ for y0, y1 in ((GY1+4, FY-CR-3), (FY+CR+3, GY0-4)):
     for sx in (-1, 1): kerb.beam((sx*2.95, y0, .1), (sx*2.95, y1, .1), .22, .3); pp('RedKerb', 'RedKerb').beam((sx*9.3, y0-4, .06), (sx*9.3, y1+4, .06), .25, .14)
 paving(-CR+1, CR-1, FY-CR+1, FY+CR-1, .035, 1.7, pp('PlazaTiles', 'Paving'))
 wt = pp('Pool', 'Water'); wt.lathe([(12.0, .55), (.5, .55)], 64, 0, FY); kerb.lathe([(12.7, 0), (12.7, .75), (11.9, .75), (11.9, .2)], 64, 0, FY)
-fs = pp('FountainStone', 'Haetae'); fj = pp('FountainJoint', 'Joint'); [fj.lathe([(6.6-.22*k-.02, .5+k*.36), (6.6-.22*k-.02, .53+k*.36)], 48, 0, FY) for k in range(6)]; fs.lathe([(6.6, .4), (5.5, 2.35), (5.7, 2.35), (5.7, 2.6), (.1, 2.6)], 48, 0, FY)
-o8 = 1/cos(pi/8); fs.lathe([(2.6*o8, 2.6), (2.0*o8, 3.3), (1.32*o8, 3.35), (1.25*o8, 7.6), (1.95*o8, 8.3), (2.25*o8, 8.4), (2.25*o8, 9.0), (.01, 9.0)], 8, 0, FY, .5)
+fs = pp('FountainStone', 'Haetae', True); fj = pp('FountainJoint', 'Joint'); [fj.lathe([(6.6-.22*k-.02, .5+k*.36), (6.6-.22*k-.02, .53+k*.36)], 48, 0, FY) for k in range(6)]; fs.lathe([(6.6, .4), (5.5, 2.35), (5.7, 2.35), (5.7, 2.6), (.1, 2.6)], 48, 0, FY)
+# 받침 기둥: 꽃잎처럼 둥근 골이 열 개 있고 위로 벌어진다(자리와 크기는 실제와 같고 모양은 새로 디자인했다)
+pr = [(2.72, 2.6, .0), (2.66, 2.85, .02), (2.12, 3.2, .035), (1.62, 3.38, .05)]+[(1.40-.10*sin(q*pi), 3.5+4.0*q, .085) for q in np.linspace(0, 1, 7)]+[(1.40+.98*q**1.6, 7.5+.85*q, .085*(1-q)+.02) for q in np.linspace(.15, 1, 7)]+[(2.42, 8.5, .012), (2.42, 8.92, .012), (2.34, 9.0, .012), (.01, 9.0, 0)]; n = 80
+fs.add([(r_*(1+e*cos(10*a))*cos(a), FY+r_*(1+e*cos(10*a))*sin(a), z) for a in np.arange(n)/n*2*pi for r_, z, e in pr], [[i*len(pr)+j, (i+1) % n*len(pr)+j, (i+1) % n*len(pr)+j+1, i*len(pr)+j+1] for i in range(n) for j in range(len(pr)-1)])
 for a in np.arange(5)/5*2*pi+pi/2: bush(15.2*cos(a), FY+15.2*sin(a), 2.8, 2.8, .9)
 for a in np.arange(40)/40*2*pi: bush(14.6*cos(a), FY+14.6*sin(a), 1.3, 1.3, .55)
 for sx in (-1, 1):
@@ -354,82 +356,21 @@ def flag(x, y, korean):                                    # 점(u 0..1, v 0..1)
 for s in (-1, 1):
     pole.lathe([(.9, 0), (.9, .5), (.24, .55), (.16, 12), (.09, HP), (.01, HP)], 14, s*27., -97.); pole.lathe([(.01, HP), (.17, HP+.12), (.17, HP+.25), (.01, HP+.38)], 12, s*27., -97.); flag(s*27.+.12, -97., s < 0)
 
-# ── 조각: 공과 타원체를 겹쳐 놓고 한 덩어리로 다시 뜬다(복셀 리메시)
-def sculpt(name, m, blobs, voxel, tris, smooth=2):
-    b = bmesh.new()
-    for p, r in blobs:
-        r = (r, r, r) if np.isscalar(r) else r; q = bmesh.ops.create_icosphere(b, subdivisions=2 if max(r) > voxel*3 else 1, radius=1.)
-        for v in q['verts']: v.co = Vector((v.co.x*r[0]+p[0], v.co.y*r[1]+p[1], v.co.z*r[2]+p[2]))
-    me = bpy.data.meshes.new(name); b.to_mesh(me); b.free(); o = bpy.data.objects.new(name, me); SC.collection.objects.link(o)
-    a = o.modifiers.new('r', 'REMESH'); a.mode = 'VOXEL'; a.voxel_size = voxel; a.use_smooth_shade = True; a = o.modifiers.new('s', 'SMOOTH'); a.factor = .5; a.iterations = smooth; a = o.modifiers.new('d', 'DECIMATE'); a.ratio = 1.
-    dg = bpy.context.evaluated_depsgraph_get(); n = sum(len(p.vertices)-2 for p in o.evaluated_get(dg).data.polygons); a.ratio = min(1, tris/n); dg = bpy.context.evaluated_depsgraph_get(); dg.update()
-    out = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); out.name = name; bpy.data.objects.remove(o); out.materials.clear(); out.materials.append(MAT[m]); out.polygons.foreach_set('use_smooth', [True]*len(out.polygons)); return out
-def limb(p, q, r0, r1, n=9): return [(tuple(np.array(p)*(1-t)+np.array(q)*t), r0*(1-t)+r1*t) for t in np.linspace(0, 1, n)]
-def haetae():
-    b = [((0, 0, 1.34), (1.08, .56, .56)), ((-.78, 0, 1.32), (.55, .58, .66)), ((.62, 0, 1.40), (.56, .56, .66))]; b += limb((.72, -.02, 1.55), (1.06, -.12, 2.12), .52, .46)
-    hx, hy, hz = 1.12, -.22, 2.34; H = lambda x, y, z: (hx+x*.97-y*.22, hy+x*.22+y*.97, hz+z)                             # 머리는 관람객(-y) 쪽을 본다
-    b += [((hx, hy, hz), (.54, .50, .52)), (H(0, -.10, .28), (.42, .38, .26)), (H(0, -.34, -.10), (.36, .26, .20)), (H(0, -.30, -.36), (.38, .28, .13)), (H(0, -.26, -.58), (.17, .15, .26))]
-    b += [(H(0, -.60, .02), (.15, .13, .13)), (H(-.13, -.57, -.02), (.10, .09, .08)), (H(.13, -.57, -.02), (.10, .09, .08))]     # 코
-    for k in range(13): t = k/12*2-1; b += [(H(.40*t, -.60+.24*t*t, -.13+.07*t*t), (.07, .06, .045)), (H(.38*t, -.58+.24*t*t, -.33+.07*t*t), (.07, .06, .04))]     # 입술
-    for k in range(8): t = k/7*2-1; b.append((H(.31*t, -.57+.22*t*t, -.23+.06*t*t), (.036, .04, .062)))                   # 이
-    for s in (-1, 1):
-        b += [(H(s*.22, -.47, .16), .135), (H(s*.22, -.585, .16), .055), (H(s*.33, -.56, -.25), (.045, .045, .11)), (H(s*.50, -.02, -.02), (.10, .15, .22))]
-        b += [(H(s*(.06+.07*k), -.50+.012*k*k, .30+.035*k-.012*k*k), (.075, .07, .05)) for k in range(6)]+[(H(s*.50, -.10+.12*k, -.30-.03*k), .10) for k in range(4)]     # 눈썹, 갈기
-    b += [(H(.17*(i-1), -.30+.13*j, .50-.02*j-.03*(i-1)**2), .075) for i in range(3) for j in range(4)]
-    for x, y, f in ((.78, -.32, 1), (.70, .32, 1), (-.90, -.33, 0), (-.82, .33, 0)):
-        b += limb((x, y, 1.2), (x+.02, y, .26), .33 if f else .38, .25)+[((x+.10, y, .17), (.36, .28, .18))]+[((x+.37, y+k*.15, .12), (.11, .075, .12)) for k in (-1, 0, 1)]
-    for i in range(7): t = i/6*2.0; b.append(((-1.24-.16*sin(t), .02, 1.70-1.0*i/6), (.17, .22, .15)))                    # 꼬리
-    for i in range(15): t = i/14; b.append(((-1.12+1.72*t, 0, 1.92+.05*cos(t*5)+max(0, t-.8)*.9), (.075, .11, .085)))      # 등줄기
-    for sy in (-1, 1):
-        for i in range(6):                                 # 옆구리 비늘
-            for j in range(4): x = -.36+i*.15+(j % 2)*.075; z = 1.08+j*.17; b.append(((x, sy*(.565*(max(0, 1-((z-1.34)/.56)**2-(x/1.08)**2))**.5+.0), z), .078))
-        for cx in (.74, -.88):                             # 다리 위쪽의 소용돌이 털
-            for k in range(3):
-                for q in np.arange(9)/9*2*pi: b.append(((cx-.10+.11*cos(q)+.04*k, sy*(.60-.03*k), 1.62-.27*k+.11*sin(q)), .036))
-                b.append(((cx-.10+.04*k, sy*(.60-.03*k), 1.62-.27*k), .05))
-        for k in range(6): b.append(((.60+.09*k, sy*(.52-.01*k)-.03*k, 1.86+.07*k), .085))
-    return sculpt('Haetae', 'Haetae', b, .024, 17000 if not FAST else 9000, 1)
-def figure(x, y, z, h=3.0, face=0., arm=((.5, .1, 1.1), (-.5, .1, .4)), step=.25, robe=False, lean=0.):
-    """서 있는 사람. arm: 두 손의 위치(어깨 기준, 앞=-y)"""
-    k = h/3.; c, s = cos(face), sin(face); T = lambda p: (x+k*(p[0]*c-p[1]*s), y+k*(p[0]*s+p[1]*c), z+k*p[2]); b = []; hip, sh = 1.45, 2.38; L = lambda t: lean*t
-    b += limb((0, L(.0), hip), (0, L(.5), 1.95), .27, .25)+[((0, L(.8), 2.18), .30), ((0, L(1), 2.56), .13), ((0, L(1.05)-.03, 2.80), .19), ((0, L(1.05)+.05, 2.84), .19)]
-    if robe: b += [((0, L(-.1)+.03*i, 1.5-i*.165), .27+.045*i) for i in range(10)]
-    else:
-        for q, f in ((-.16, -step), (.16, step)): b += limb((q, 0, hip), (q*1.1, f*.8-.08, .8), .20, .15)+limb((q*1.1, f*.8-.08, .8), (q*1.2, f*1.5, .08), .145, .09)+limb((q*1.2, f*1.5, .07), (q*1.2, f*1.5-.24, .06), .08, .06, 4)
-        b += [((.0, .0, 1.32), .31), ((.05, .10, 1.12), .30), ((-.05, .16, .98), .27)]
-    for q, hnd in zip((.33, -.33), arm): el = (q*1.35, L(.8)+hnd[1]*.45, sh+(hnd[2]*.38 if hnd[2] > 0 else -.45)); b += limb((q, L(.8), sh-.05), el, .125, .10, 7)+limb(el, (q+hnd[0]*.4, L(.8)+hnd[1], sh+hnd[2]), .10, .065, 7)
-    return [(T(p), np.array(r)*k if not np.isscalar(r) else r*k) for p, r in b]
-def patriots():                                            # 애국애족의 군상: 고리를 들어 올린 사람들
-    b = [((0, 0, .05), (3.3, 1.7, .34)), ((1.8, .1, .2), (1.6, 1.2, .3))]
-    b += figure(-1.6, -.2, .25, 3.0, .5, ((.6, -.1, 1.15), (.1, -.5, .9)), .35)+figure(-.75, -.55, .25, 2.9, .2, ((.4, 0, 1.1), (-.1, -.4, .5)), .2, True)+figure(.15, -.1, .25, 3.1, -.3, ((.1, .1, 1.1), (-.2, -.2, -.55)), .3)+figure(-.6, .65, .25, 3.0, 2.9, ((.2, 0, 1.1), (-.2, -.1, 1.0)), .2)
-    b += figure(1.15, .35, .1, 2.6, -.7, ((.9, -.4, .7), (-.2, -.3, .4)), .35, False, .25)+figure(2.1, -.2, -.75, 2.5, -1.0, ((.5, -.3, .8), (-.3, .1, -.5)), .1, True, .2)+limb((2.1, -.3, .45), (3.1, -.75, .3), .38, .16)
-    cz = 4.35; b += [((-.35+1.12*cos(a), -.05+.35*cos(a), cz+1.12*sin(a)), (.09, .13, .09)) for a in np.arange(64)/64*2*pi]
-    b += [((-.35+q, -.05+.31*q, cz+((max(.3136-(q+.56)**2, 0))**.5 if q < 0 else -(max(.3136-(q-.56)**2, 0))**.5)), (.06, .10, .06)) for q in np.linspace(-1.12, 1.12, 60)]
-    return sculpt('PatriotGroup', 'Bronze', b, .045, 9000 if not FAST else 4000)
-def fountain_group():                                      # 평화와 번영의 상: 비둘기를 든 여인과 아이들
-    b = [((0, 0, .15), (1.95, 1.7, .55)), ((0, 0, .5), (1.2, 1.1, .4))]+figure(0, 0, .55, 4.1, 0, ((-.45, -.05, .95), (.35, -.38, -.28)), .1, True); hx, hy, hz = -.62*1.0, -.07, .55+4.1/3*(2.38+.95)
-    hx = 4.1/3*(.33-.45*.4)*1.; b += [((hx, hy, hz+.12), (.12, .22, .11)), ((hx, hy-.22, hz+.22), .08)]+[((hx+s*.09*i, hy+.03*i, hz+.16+.05*i), (.09, .10-.008*i, .03)) for s in (-1, 1) for i in range(1, 6)]
-    b += [((-.62+.10*i, -.52, 2.95+.15*i), (.05, .05, .10)) for i in range(7)]                                             # 볏단
-    b += figure(-1.05, -.35, -.05, 2.2, .5, ((.3, -.5, .3), (-.2, -.4, -.2)), .1, True)+figure(1.1, -.3, .1, 1.7, -.4, ((.6, -.3, .6), (-.4, -.3, .5)), .2)+figure(.9, .8, 0, 2.1, 2.6, ((.3, -.5, .2), (-.2, -.4, .1)), .1, True)+figure(-.8, .9, 0, 1.8, 3.6, ((.5, -.3, .5), (-.3, -.3, .3)), .1)
-    return sculpt('PeaceGroup', 'Bronze', b, .045, 9000 if not FAST else 4000)
-def child():                                               # 피리 부는 아이(걸터앉은 자세)
-    b = limb((0, 0, .1), (0, -.02, .62), .20, .17)+[((0, -.03, .98), .17), ((0, 0, 1.03), .17)]
-    for s in (-1, 1): b += limb((s*.12, -.05, .08), (s*.18, -.50, .05), .13, .10)+limb((s*.18, -.50, .05), (s*.16, -.52, -.52), .09, .06)+[((s*.16, -.60, -.55), (.06, .12, .05))]+limb((s*.20, -.02, .62), (s*.34, -.16, .60), .08, .06, 5)+limb((s*.34, -.16, .60), (s*.12-.10, -.27, .90), .06, .04, 6)
-    return sculpt('FluteChild', 'Bronze', b+limb((.02, -.24, .92), (-.52, -.30, .88), .028, .028, 14), .028, 2500)
-def lion(): return sculpt('LionHead', 'Bronze', [((0, 0, 0), (.30, .26, .30)), ((0, -.22, -.06), (.18, .16, .15)), ((-.2, -.02, .24), .09), ((.2, -.02, .24), .09), ((0, -.30, .0), .07), ((-.11, -.2, .10), .05), ((.11, -.2, .10), .05)], .035, 700)
+# ── 조형물. 실제 자리의 현대 조각은 저작권이 있어 옮기지 않았다. 새로 디자인한 모양은 statues.py에 있다
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'statues.py'), encoding='utf-8').read(), 'statues.py', 'exec'), globals())
 def put(m, x, y, z, rot=0., s=1., mirror=False, name=None): o = bpy.data.objects.new(name or m.name, m); o.location = (x, y, z); o.rotation_euler.z = rot; o.scale = (-s if mirror else s, s, s); PLAZA.objects.link(o); return o
 def flipped(m): q = m.copy(); q.name = m.name+'Mirror'; b = bmesh.new(); b.from_mesh(q); [setattr(v.co, 'x', -v.co.x) for v in b.verts]; bmesh.ops.reverse_faces(b, faces=b.faces); b.to_mesh(q); b.free(); return q
-t0 = time.time(); extra = []; hm = haetae(); pm = patriots(); hs = pp('HaetaeBase', 'Haetae')
+t0 = time.time(); extra = []; hm, gm = haetae(), gathering(); hs = pp('HaetaeBase', 'Haetae')
 for s in (-1, 1):
     x, y = s*17., -303.                                    # 받침: 쌓은 돌 + 허리가 들어간 윗받침
     for w, L in ((Wall((x-2.15, y-1.6), (1, 0)), 4.3), (Wall((x+2.15, y-1.6), (0, 1)), 3.2), (Wall((x+2.15, y+1.6), (-1, 0)), 4.3), (Wall((x-2.15, y+1.6), (0, -1)), 3.2)):
         w.rect(P['Joint'], 0, L, 0, 1.95)
         for r in range(4): n = 4 if L > 4 else 3; [w.rect(hs, i*L/n+.02, (i+1)*L/n-.02, r*.485+.02, (r+1)*.485-.015, .04) for i in range(n)]
     hs.box(x-2.15, x+2.15, y-1.6, y+1.6, 1.94, 1.98); hs.box(x-1.75, x+1.75, y-1.2, y+1.2, 1.98, 2.35); hs.box(x-1.5, x+1.5, y-.95, y+.95, 2.35, 3.0); hs.box(x-1.7, x+1.7, y-1.12, y+1.12, 3.0, 3.3)
-    extra.append(put(hm if s < 0 else flipped(hm), x-s*.0, y, 3.28)); extra.append(put(pm if s > 0 else flipped(pm), s*29.4, (SY-1.5+SY+7.5)/2, 4.75, 0, 1.12))
-extra.append(put(fountain_group(), 0, FY, 9.0)); ch, li = child(), lion()
-for k in range(4): a = k*pi/2-pi/2; extra.append(put(ch, 1.95*cos(a), FY+1.95*sin(a), 3.25, a+pi/2))
-for k in range(8): a = (k+.5)*pi/4; extra.append(put(li, 6.25*cos(a), FY+6.25*sin(a), 1.35, a+pi/2))
+    extra.append(put(hm if s < 0 else flipped(hm), x+s*.02, y, 3.29, 0, 1.28)); extra.append(put(gm, s*29.4, (SY-1.5+SY+7.5)/2, 4.78, -s*.16, 1.12))
+extra.append(put(fountain_piece(), 0, FY, 9.0)); sp, ro = spray(), rosette()
+for k in range(4): a = k*pi/2-pi/2; extra.append(put(sp, 1.95*cos(a), FY+1.95*sin(a), 3.25, a+pi/2))
+for k in range(8): a = (k+.5)*pi/4; extra.append(put(ro, 6.22*cos(a), FY+6.22*sin(a), 1.35, a+pi/2))
 print('조각', round(time.time()-t0, 1), 's', flush=True)
 
 ROOM = dict(globals()); exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'inside.py'), encoding='utf-8').read(), 'inside.py', 'exec'), ROOM)      # 로텐더홀과 본회의장

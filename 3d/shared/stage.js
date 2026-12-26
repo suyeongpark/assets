@@ -39,7 +39,7 @@ export function autoRatio(onChange) {
 }
 // 창 크기에 맞춘다. fov(세로 화면인지): 화각   lift: 아래 조작판에 가리지 않게 화면을 올리는 정도   after(w, h, 배율): 덧붙일 일
 export function fitWindow({ renderer, comp, camera, fov, lift = .42, after }) {
-  const px = autoRatio(size);
+  const px = autoRatio(() => { size(); comp.render(); }); // 크기를 바꾸면 그린 화면이 지워지므로 바로 다시 그린다(안 그리면 한 프레임이 까맣게 깜빡인다)
   function size() {
     const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = fov(w < h); camera.setViewOffset(w, h, 0, document.getElementById('panel').offsetHeight * lift, w, h); camera.updateProjectionMatrix();
     renderer.setPixelRatio(px.ratio); renderer.setSize(w, h, false); comp.setPixelRatio(px.ratio); comp.setSize(w, h); after?.(w, h, px.ratio);

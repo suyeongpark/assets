@@ -4,14 +4,14 @@
 <style>/* 공통 모양은 3d/shared/page.css */
 #credit{color:#fff;text-shadow:0 0 3px #000d,0 1px 6px #000b}
 :root{--panel-w:1040px}
-@media(max-width:640px){button{height:30px}.row+.row{gap:7px 10px}.chip{padding:0;width:26px;height:26px}}
+@media(max-width:640px){#credit{max-width:150px;text-align:right;font-size:10px}button{height:30px}.row+.row{gap:7px 10px}.chip{padding:0;width:26px;height:26px}}
 </style></head><body>
 <div id="clock" aria-live="off"><b>11:00</b><span>낮</span></div>
 <div id="panel">
   <div class="row"><button id="play" aria-pressed="true">정지</button><div id="track"><input id="hour" type="range" min="0" max="24" step="0.01" aria-label="시각"><div class="marks"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div></div></div>
   <div class="row"><div class="group" id="views"><span>시점</span></div><div class="group" id="show"><span>본회의장</span></div><div class="group" id="season"><span>계절</span></div><div class="group" id="colors"><span>밤 조명</span></div></div>
 </div>
-<div id="credit">지도 자료 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자</div>
+<div id="credit">지도 자료 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자 · 앞마당 조형물은 저작권 때문에 새로 디자인한 것</div>
 <div id="cut"></div>
 <div id="msg">여의도를 짓는 중입니다</div>
 <script>
