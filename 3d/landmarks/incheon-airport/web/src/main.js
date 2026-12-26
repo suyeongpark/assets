@@ -9,7 +9,7 @@ import { makeOps, ST, PERIOD } from './ops.js';
 import { Planes, NAMES } from './planes.js';
 import { Hall, blocked } from './hall.js';
 import { Life } from './life.js';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -17,7 +17,8 @@ import { moveKeys } from '../../../../shared/move-keys.js';
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 1, 30000); scene.add(sky);
 // 반사와 간접광용 하늘: 지평선 아래는 풀과 포장의 빛깔
 const envMat = skyMat.clone(); envMat.uniforms = U; envMat.fragmentShader = envMat.fragmentShader.replace('gl_FragColor=vec4(c,1.);', 'c=mix(vec3(dot(c,vec3(.3,.5,.2))),c,.62); if(d.y<0.) c=mix(c,vec3(dot(c,vec3(.33)))*vec3(.60,.58,.50),smoothstep(0.,-.25,d.y)); gl_FragColor=vec4(c,1.);'); const envLight = skyLight(renderer, scene, sky, envMat);
-const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(.45, .42, -.62); scene.add(moon);
+skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다
+const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(.45, .42, -.62); scene.add(moon);
 
 // ── 장면
 const { by, root } = await load(scene), hidden = [], ops = makeOps(site, D); hidden.push(buildGround(scene), fieldLights(scene).g);
@@ -27,7 +28,7 @@ for (const n in by) if (/^(T2|Towers|T1|Concourse|Bridges)/.test(n)) skin(by[n])
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .9), ctl = orbit(camera, renderer, { minDistance: 40, maxDistance: 6000, rotateSpeed: .5 });
 let baseFov = 40, fovNow = 0, init = true;
-const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 58 : 40, lift: .4, after: (w, h, r) => { baseFov = camera.fov; if (fovNow) { camera.fov = fovNow; camera.updateProjectionMatrix(); } hall.mirror.size(w * r, h * r); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
+const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 58 : 40, lift: .4, after: (w, h, r) => { baseFov = camera.fov; if (fovNow) { camera.fov = fovNow; camera.updateProjectionMatrix(); } hall.mirror.size(w * r, h * r); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); }, draw: () => { turn = 0; draw(); } });
 // 시점: 카메라 [x, 높이, y(북서쪽 +)], 바라볼 곳, 흔들림 폭, 그림자 반경. in은 터미널 안, chase는 비행기를 따라간다, near는 들어갈 때 맞출 활주로의 일
 const VIEWS = {
   '전체': { p: [-760, 420, 930], t: [40, -10, -230], sway: .28, r: 900 }, 'T2 정면': { p: [-70, 55, 105], t: [-16, 16, -42], sway: .1, r: 330, f: 60, fm: 70 },
@@ -76,7 +77,7 @@ let drag = null; renderer.domElement.addEventListener('pointerdown', e => drag =
 
 const w1 = new THREE.Vector3();
 function apply() {
-  setHour(hour); follow(U, S, sun); const n = S.night; U.uBeacon.value = S.lamp * (1.2 + 9 * Math.pow(Math.max(0, Math.sin(T * 2.1)), 6)); sun.intensity = S.power; sun.castShadow = S.power > .02; U.uSunC.value.copy(S.col).multiplyScalar(S.power); moon.intensity = .14 * n;
+  setHour(hour); follow(U, S, sun); const n = S.night; U.uBeacon.value = S.lamp * (1.2 + 9 * Math.pow(Math.max(0, Math.sin(T * 2.1)), 6)); sun.intensity = S.power; U.uSunC.value.copy(S.col).multiplyScalar(S.power); moon.intensity = .14 * n;
   renderer.toneMappingExposure = 1.07 + .08 * n; bloom.strength = .04 + .22 * S.lamp; envLight(hour, .80 + .20 * S.lamp);
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const c = inside ? camera.position : ctl.target; if (S.power > .02 && (Math.abs(hour - shH) > .035 || Math.hypot(c.x - shC.x, c.z - shC.z) > shadowR * .3 || sun.shadow.camera.right !== shadowR)) { shC.set(c.x, 0, c.z); const r = shadowR; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 4600 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0009; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(2300).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
@@ -121,7 +122,10 @@ function step(dt) {
   clock = wrap(clock + dt); if (playing) hour = (hour + dt * .06) % 24; move(dt); apply(); bridges(); if (chase !== null) planes.live[chase].hide = nose; for (const l of planes.live) if (l.hide && !(nose && l.i === chase)) l.hide = false;
   planes.update(dt, clock, camera, S, sun); if (life.update(dt, clock, hour, S, camera)) renderer.shadowMap.needsUpdate = true; hall.update(dt, hour, camera, HB.distanceToPoint(camera.position), inside); tell(dt);
 }
-const draw = () => { if (inside && turn++ % 2 === 0) hall.reflect(renderer, camera); comp.render(); };
+// 해가 진 뒤에는 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다. 바닥에 비친 모습은 두 장에 한 번 그린다
+const draw = () => { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shH = -9; } if (inside && turn++ % 2 === 0) hall.reflect(renderer, camera); comp.render(); };
 let last = 0; function frame(t) { const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; T += dt; U.uT.value += dt; step(dt); draw(); px.tick(dt); requestAnimationFrame(frame); }
 size(); setHour(hour); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (import.meta.env.VITE_TEST && q.has('cam')) { const c = q.get('cam').split(',').map(Number); chase = null; if (c[7]) { inside = true; ctl.enabled = false; const a = v3(c.slice(3, 6)).sub(v3(c)); yaw = Math.atan2(-a.z, a.x); pitch = Math.atan2(a.y, Math.hypot(a.x, a.z)); } else inside = false; camera.position.copy(v3(c)); ctl.target.copy(v3(c.slice(3))); minD = 1; if (c[6]) VIEWS[view] = { ...VIEWS[view], f: c[6], chase: 0 }; }
-T = U.uT.value = 3; step(.016); await warm(renderer, scene, camera, comp); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame); void std;
+T = U.uT.value = 3; step(.016); // 출국장 바닥에 비친 모습도 첫 화면 뒤에 준비한다. 멀어서 숨겨 둔 물건과 사람까지 보이게 하고 적는다
+const floor = () => { const L = [hall.root, hall.far, hall.people.root], was = L.map(o => o.visible); for (const o of L) o.visible = true; hall.reflect(renderer, camera); L.forEach((o, i) => o.visible = was[i]); };
+await warm(renderer, scene, camera, comp, { draw, more: [floor] }); turn = 0; draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame); void std;

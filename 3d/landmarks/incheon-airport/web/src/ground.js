@@ -1,13 +1,11 @@
 import * as THREE from 'three';
 import { D, site, land, aprons, pairs, hillAt, HILL, deck, onApron, onLand, inBld } from './geo.js';
-import { U, MAP, std, HEAD } from './look.js';
+import { U, MAP, std, parts, give, HEAD } from './look.js';
 import { glow as points, setGlow } from '../../../../shared/glow.js';
 import { rng } from '../../../../shared/noise.js';
 import { curve } from './ops.js';
 // 땅, 비행장의 포장과 표시선, 도로, 바다, 산, 비행장의 불빛.
 // 납작한 면은 모두 높이 0에 겹쳐 놓고 정한 순서로 그린다. 깊이는 맨 밑의 땅만 적으므로 멀어도 서로 깜박이지 않는다
-const flat = (o, p, k) => { // 달빛에 땅의 결이 조금 보이게 한다
-  const m = std({ roughness: .92, ...o }, { ...p, emit: (p.emit ?? '') + 'totalEmissiveRadiance+=pow(diffuseColor.rgb,vec3(.6))*vec3(.1,.12,.15)*uNight;' }); Object.assign(m, { depthWrite: false, polygonOffset: true, polygonOffsetFactor: -k * .5, polygonOffsetUnits: -k * 6 }); return m; };
 class Strips {      // 띠를 모은다. uv = 가운데에서 옆으로 떨어진 거리, 따라간 거리   aL = 페이지가 쓰는 넷
   constructor() { this.p = []; this.u = []; this.a = []; this.i = []; }
   add(P, w0, a = [0, 0, 0, 0], w1 = w0) {      // w0 왼쪽, w1 오른쪽으로 떨어진 거리
@@ -34,23 +32,29 @@ const GRASS = { albedo: `vec2 g=vW.xz; float d=distance(vW,cameraPosition), n0=t
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.175,.105),smoothstep(.66,.84,n1*.6+n2*.4)*.40);`, rough: 'roughnessFactor=1.;', bump: 'hs=exp(-distance(vW,cameraPosition)*.09); hg=(texture2D(uN,mat2(.6,-.8,.8,.6)*vW.xz*.61).r+.6*texture2D(uN,mat2(.28,.96,-.96,.28)*vW.xz*.37).b)*.12*hs;' };
 // 콘크리트 계류장: 7.5m 판, 이음매, 기름때와 바퀴 자국
 const APRON = { albedo: `vec2 g=vW.xz, c=g/7.5, cf=abs(fract(c)-.5)*7.5; float d=distance(vW,cameraPosition), w=max(fwidth(g.x),fwidth(g.y)); float jn=max(smoothstep(3.75-.05-w,3.75-.02,cf.x),smoothstep(3.75-.05-w,3.75-.02,cf.y))*clamp(.10/w,0.,1.); float r=h21(floor(c)), n0=texture2D(uN,g*.0043).r, n1=texture2D(uN,g*.031).g, n2=texture2D(uN,g*.37).b;
-  diffuseColor.rgb=vec3(.345,.330,.300)*(.84+.09*r+.16*n0+.10*(n1-.5)+.16*(n2-.5)*exp(-d*.03)); diffuseColor.rgb*=1.-.14*smoothstep(.55,.85,n1*.7+n0*.3); diffuseColor.rgb*=1.-.45*jn;`, rough: 'roughnessFactor=.80;' };
+  diffuseColor.rgb=vec3(.345,.330,.300)*(.84+.09*r+.16*n0+.10*(n1-.5)+.16*(n2-.5)*exp(-d*.03)); diffuseColor.rgb*=1.-.14*smoothstep(.55,.85,n1*.7+n0*.3); diffuseColor.rgb*=1.-.45*jn;`, rough: .80 };
 const ASPH = `vec2 g=vW.xz; float d=distance(vW,cameraPosition), n0=texture2D(uN,g*.0061).r, n1=texture2D(uN,g*.043+.2).g, n2=texture2D(uN,g*.71).b, n3=texture2D(uN,g*2.9).r; float tone=.80+.34*n0+.18*(n1-.5)+(.22*(n2-.5)+.45*(n3-.5)*exp(-d*.12))*exp(-d*.02);`;
-const SHOULDER = { ...VU, albedo: ASPH + 'diffuseColor.rgb=vec3(.150,.146,.138)*tone;' }, PAVE = { ...VU, albedo: ASPH + 'float cr=max(step(.995,fract(vQ.y/6.)),0.)*exp(-d*.02); diffuseColor.rgb=vec3(.108,.109,.112)*tone*(1.-.10*exp(-pow((abs(vQ.x)-5.)/1.6,2.)))*(1.-.25*cr);', rough: 'roughnessFactor=.78;' };
+const SHOULDER = { albedo: ASPH + 'diffuseColor.rgb=vec3(.150,.146,.138)*tone;' }, PAVE = { albedo: ASPH + 'float cr=max(step(.995,fract(vQ.y/6.)),0.)*exp(-d*.02); diffuseColor.rgb=vec3(.108,.109,.112)*tone*(1.-.10*exp(-pow((abs(vQ.x)-5.)/1.6,2.)))*(1.-.25*cr);', rough: .78 };
 // 활주로: 표시선, 번호, 바퀴 자국까지 한 장에 그린다. vQ.x 옆으로, vQ.y 남쪽 끝에서 잰 거리, vL.x 길이, vL.y 번호의 줄
-const RUNWAY = { ...VU, pars: VU.pars + 'uniform sampler2D uNum;\n', albedo: ASPH + `float u=vQ.x, v=vQ.y, L=vL.x; bool far=v>L*.5; float e=far?L-v:v, x=far?u:-u, wu=max(fwidth(vQ.x),1e-3), we=max(fwidth(vQ.y),1e-3), ax=abs(x);
+const RUNWAY = { albedo: ASPH + `float u=vQ.x, v=vQ.y, L=vL.x; bool far=v>L*.5; float e=far?L-v:v, x=far?u:-u, wu=max(fwidth(vQ.x),1e-3), we=max(fwidth(vQ.y),1e-3), ax=abs(x);
   vec3 c=mix(vec3(.082,.084,.088),vec3(.132,.130,.124),step(30.4,ax))*tone; float rub=exp(-pow((ax-4.6)/3.4,2.))*smoothstep(230.,420.,e)*smoothstep(1250.,600.,e)*(.55+.45*texture2D(uN,vec2(u*.30,v*.0035)).r); c*=1.-.62*rub; c*=1.-.12*exp(-pow((ax-5.)/3.,2.));
   float m=bar(ax,29.1,30.,wu)*step(0.,e); m=max(m,bar(ax,-.45,.45,wu)*step(118.,e)*bar(mod(v-118.,60.),0.,36.,we)); m=max(m,bar(e,6.,36.,we)*step(1.7,ax)*step(ax,27.2)*bar(mod(ax-1.8,3.6),0.,1.8,wu)); m=max(m,bar(e,0.,1.8,we)*step(ax,30.));
   m=max(m,bar(e,400.,460.,we)*bar(ax,9.,18.,wu)); float tz=0.; for(int i=0;i<5;i++){ float s=i==0?150.:i==1?300.:i==2?600.:i==3?750.:900., k=i<2?3.:i==2?2.:1.; tz=max(tz,bar(e,s,s+22.5,we)*step(9.,ax)*step(ax,9.+k*3.3)*bar(mod(ax-9.,3.3),0.,1.8,wu)); } m=max(m,tz);
   vec2 q=vec2(x/22.+.5,(e-46.)/44.); if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.) m=max(m,texture2D(uNum,vec2((far?.5:0.)+q.x*.5,(vL.y+q.y)/4.)).r);
-  float wear=.74+.26*smoothstep(.30,.55,n1*.5+n2*.5); diffuseColor.rgb=mix(c,vec3(.72,.72,.70)*mix(wear,.88,smoothstep(100.,600.,d)),m*(1.-.45*rub));`, rough: 'roughnessFactor=.80;' };
+  float wear=.74+.26*smoothstep(.30,.55,n1*.5+n2*.5); diffuseColor.rgb=mix(c,vec3(.72,.72,.70)*mix(wear,.88,smoothstep(100.,600.,d)),m*(1.-.45*rub));`, rough: .80 };
 // 가는 선: 화소보다 가늘어지면 그만큼 옅게. vL = 반폭, 빛깔(0 노랑, 1 흰색, 2 빨강, 3 파랑), 긋는 길이, 한 주기
-const LINE = { ...VU, albedo: `float w=max(fwidth(vQ.x),1e-4); float a=clamp((vL.x-abs(vQ.x))/w+.5,0.,1.)*clamp(vL.x*2.4/w,0.,1.); if(vL.w>0.) a*=bar(mod(vQ.y,vL.w),0.,vL.z,max(fwidth(vQ.y),1e-4))/max(1.,1.); if(a<.01) discard; float k=vL.y; diffuseColor=vec4(k<.5?vec3(.72,.45,.03):k<1.5?vec3(.74,.74,.72):k<2.5?vec3(.56,.05,.03):vec3(.05,.18,.52),a*(.82+.18*texture2D(uN,vW.xz*.4).g));` };
+const LINE = { albedo: `float w=max(fwidth(vQ.x),1e-4); float a=clamp((vL.x-abs(vQ.x))/w+.5,0.,1.)*clamp(vL.x*2.4/w,0.,1.); if(vL.w>0.) a*=bar(mod(vQ.y,vL.w),0.,vL.z,max(fwidth(vQ.y),1e-4))/max(1.,1.); if(a<.01) discard; float k=vL.y; diffuseColor=vec4(k<.5?vec3(.72,.45,.03):k<1.5?vec3(.74,.74,.72):k<2.5?vec3(.56,.05,.03):vec3(.05,.18,.52),a*(.82+.18*texture2D(uN,vW.xz*.4).g));` };
 // 도로: vL = 반폭, 차로 수, 양방향인지
-const ROAD = { ...VU, albedo: ASPH + `float x=vQ.x, ax=abs(x), H=vL.x, n=vL.y, w=max(fwidth(vQ.x),1e-3), lw=vL.z>.5?(H-.75)/n:(H-.75)*2./n; vec3 c=vec3(.074,.076,.080)*tone; float m=bar(ax,H-.80,H-.65,w); float p=vL.z>.5?ax:x+H-.75; float q=mod(p,lw); float k=floor(p/lw+.5); float dash=bar(mod(vQ.y,20.),0.,8.,max(fwidth(vQ.y),1e-3)); if(k>.5&&k<n-.5) m=max(m,bar(abs(p-k*lw),-.075,.075,w)*dash);
-  vec3 mc=vec3(.70,.70,.68); if(vL.z>.5){ float y=n>1.5?bar(ax,.10,.22,w):bar(ax,-.08,.08,w); if(y>m){ m=y; mc=vec3(.66,.42,.04); } } diffuseColor.rgb=mix(c,mc,m*.9);`, rough: 'roughnessFactor=.84;' };
-const LOT = { albedo: ASPH + `vec2 q=vec2(g.x*.94+g.y*.34,g.y*.94-g.x*.34); vec2 f=vec2(mod(q.x,2.5),mod(q.y,17.)); float w=max(fwidth(q.x),fwidth(q.y)); float in1=step(f.y,10.4); float m=clamp((.07-abs(f.x-1.25))/w+.5,0.,1.)*clamp(.14/w,0.,1.)*in1; m=max(m,clamp((.07-abs(f.y-5.2))/w+.5,0.,1.)*clamp(.14/w,0.,1.)); diffuseColor.rgb=mix(vec3(.082,.084,.088)*tone,vec3(.62),m*.8);`, rough: 'roughnessFactor=.86;' };
+const ROAD = { albedo: ASPH + `float x=vQ.x, ax=abs(x), H=vL.x, n=vL.y, w=max(fwidth(vQ.x),1e-3), lw=vL.z>.5?(H-.75)/n:(H-.75)*2./n; vec3 c=vec3(.074,.076,.080)*tone; float m=bar(ax,H-.80,H-.65,w); float p=vL.z>.5?ax:x+H-.75; float q=mod(p,lw); float k=floor(p/lw+.5); float dash=bar(mod(vQ.y,20.),0.,8.,max(fwidth(vQ.y),1e-3)); if(k>.5&&k<n-.5) m=max(m,bar(abs(p-k*lw),-.075,.075,w)*dash);
+  vec3 mc=vec3(.70,.70,.68); if(vL.z>.5){ float y=n>1.5?bar(ax,.10,.22,w):bar(ax,-.08,.08,w); if(y>m){ m=y; mc=vec3(.66,.42,.04); } } diffuseColor.rgb=mix(c,mc,m*.9);`, rough: .84 };
+const LOT = { albedo: ASPH + `vec2 q=vec2(g.x*.94+g.y*.34,g.y*.94-g.x*.34); vec2 f=vec2(mod(q.x,2.5),mod(q.y,17.)); float w=max(fwidth(q.x),fwidth(q.y)); float in1=step(f.y,10.4); float m=clamp((.07-abs(f.x-1.25))/w+.5,0.,1.)*clamp(.14/w,0.,1.)*in1; m=max(m,clamp((.07-abs(f.y-5.2))/w+.5,0.,1.)*clamp(.14/w,0.,1.)); diffuseColor.rgb=mix(vec3(.082,.084,.088)*tone,vec3(.62),m*.8);`, rough: .86 };
 const HILLS = { albedo: 'float n0=texture2D(uN,vW.xz*.0011).r, n1=texture2D(uN,vW.xz*.007+vW.y*.01).g, n2=texture2D(uN,vW.xz*.041).b; diffuseColor.rgb=mix(vec3(.030,.052,.018),vec3(.100,.105,.034),smoothstep(.3,.7,n0*.4+n1*.4+n2*.2))*(.72+.55*n2);', bump: 'hg=texture2D(uN,vW.xz*.012).r*14.+texture2D(uN,vW.xz*.05).g*5.;' };
+
+// 납작한 면의 수식을 모두 셰이더 둘(불투명, 투명)에 담는다. n: 재질의 이름, k: 겹치는 차례
+const FLAT = { Wood: { albedo: 'float n0=texture2D(uN,vW.xz*.05).g; diffuseColor.rgb=vec3(.045,.066,.024)*(.6+.8*n0);' }, Water: { rough: .06 }, LOT, APRON, SHOULDER, PAVE, RUNWAY, ROAD, Edge: { albedo: 'float a=max(clamp((.10-abs(abs(vQ.x)-11.70))/max(fwidth(vQ.x),1e-4)+.5,0.,1.),0.); diffuseColor.rgb=mix(vec3(.150,.146,.138),vec3(.66,.42,.03),a*clamp(.3/max(fwidth(vQ.x),1e-4),0.,1.));' }, Under: { albedo: ASPH + 'diffuseColor.rgb=vec3(.078,.080,.084)*tone*mix(.10,1.,smoothstep(2.,30.,vQ.y));' } };
+const MARK = { LINE, Name: { albedo: 'float a=texture2D(uNum,vec2(.5+vQ.x/vL.x,1.-vQ.y/vL.y)).r; diffuseColor=vec4(vec3(.80,.80,.78),a);' } };
+const flat = (n, k, tex, o) => { const C = MARK[n] ? MARK : FLAT, m = give(std({ roughness: C[n].rough ?? .92, transparent: C === MARK, ...o }, { ...VU, pars: VU.pars + 'uniform sampler2D uNum; uniform int uPart;\n', albedo: parts(C, 'albedo'), emit: 'totalEmissiveRadiance+=pow(diffuseColor.rgb,vec3(.6))*vec3(.1,.12,.15)*uNight;' }), { uPart: { value: Object.keys(C).indexOf(n) }, uNum: tex ?? U.uN });      // 달빛에 땅의 결이 조금 보이게 한다
+  return Object.assign(m, { depthWrite: false, polygonOffset: true, polygonOffsetFactor: -k * .5, polygonOffsetUnits: -k * 6 }); };
 
 // ── 활주로 번호 그림: 줄마다 활주로 하나, 왼쪽 반이 남쪽 끝(33L 따위), 오른쪽 반이 북쪽 끝
 function numbers() {
@@ -66,17 +70,15 @@ const letters = () => { const c = document.createElement('canvas'); c.width = 10
 
 export function buildGround(scene) {
   const root = new THREE.Group(); scene.add(root); const base = std({ roughness: 1 }, GRASS), B = shape(land, base, -20); root.add(B);
-  root.add(shape(D.wood.map(pairs), flat({}, { albedo: 'float n0=texture2D(uN,vW.xz*.05).g; diffuseColor.rgb=vec3(.045,.066,.024)*(.6+.8*n0);' }, 1), -19));
-  root.add(shape(D.park.map(pairs), flat({}, LOT, 1), -18), shape(D.water.map(pairs), flat({ roughness: .06, color: 0x0c1a1c }, {}, 1), -18));
-  root.add(shape(aprons, flat({}, APRON, 2), -17));
+  root.add(shape(D.wood.map(pairs), flat('Wood', 1), -19));
+  root.add(shape(D.park.map(pairs), flat('LOT', 1), -18), shape(D.water.map(pairs), flat('Water', 1, null, { color: 0x0c1a1c }), -18));
+  root.add(shape(aprons, flat('APRON', 2), -17));
   // 날개 옆과 앞마당의 콘크리트: 지도에 빠진 계류장을 채운다
-  root.add(shape([1, -1].map(k => [[352 * k, -70], [660 * k, -70], [660 * k, 545], [376 * k, 545], [400 * k, 470], [372 * k, 400]]).concat([[[-332, -200], [332, -200], [345, -372], [-345, -372]], [[168, -368], [345, -368], [388, -470], [388, -556], [240, -556], [168, -500]], [[-168, -368], [-345, -368], [-388, -470], [-388, -556], [-240, -556], [-168, -500]]]), flat({}, APRON, 2), -17));
+  root.add(shape([1, -1].map(k => [[352 * k, -70], [660 * k, -70], [660 * k, 545], [376 * k, 545], [400 * k, 470], [372 * k, 400]]).concat([[[-332, -200], [332, -200], [345, -372], [-345, -372]], [[168, -368], [345, -368], [388, -470], [388, -556], [240, -556], [168, -500]], [[-168, -368], [-345, -368], [-388, -470], [-388, -556], [-240, -556], [-168, -500]]]), flat('APRON', 2), -17));
   const s0 = new Strips(), s1 = new Strips(), s2 = new Strips(), s3 = new Strips(), ln = new Strips(); for (const P of taxi) { s0.road(P, 19); s1.road(P, 11.85, [.18, 0, 0, 0]); s2.road(P, 11.45); ln.add(P, 1.2, [.15, 0, 0, 0]); }
   { const seen = new Set(); for (const P of taxi) for (const [x, y] of [P[0], P[P.length - 1]]) { const k = Math.round(x) + ',' + Math.round(y); if (seen.has(k)) continue; seen.add(k); s0.disc(x, y, 19); s1.disc(x, y, 11.85, [.18, 0, 0, 0]); s2.disc(x, y, 11.45); } }
   const rw = new Strips(), rs = new Strips(), num = { value: numbers() }; D.runway.forEach((r, i) => { const [a, b, c, d] = r.p, l = Math.hypot(c - a, d - b), ux = (c - a) / l, uy = (d - b) / l; rs.add([[a - ux * 60, b - uy * 60], [c + ux * 60, d + uy * 60]], 37.5); rw.add([[a, b], [c, d]], 30.4, [l, i, 0, 0]); });
-  const rm = flat({}, RUNWAY, 6), was = rm.onBeforeCompile; rm.onBeforeCompile = (s, r) => { was(s, r); s.uniforms.uNum = num; };
-  const yellow = flat({}, { ...VU, albedo: 'float a=max(clamp((.10-abs(abs(vQ.x)-11.70))/max(fwidth(vQ.x),1e-4)+.5,0.,1.),0.); diffuseColor.rgb=mix(vec3(.150,.146,.138),vec3(.66,.42,.03),a*clamp(.3/max(fwidth(vQ.x),1e-4),0.,1.));' }, 4);
-  root.add(s0.mesh(flat({}, SHOULDER, 3), -16), rs.mesh(flat({}, SHOULDER, 3), -15), s1.mesh(yellow, -14), s2.mesh(flat({}, PAVE, 5), -13), rw.mesh(rm, -12));
+  root.add(s0.mesh(flat('SHOULDER', 3), -16), rs.mesh(flat('SHOULDER', 3), -15), s1.mesh(flat('Edge', 4), -14), s2.mesh(flat('PAVE', 5), -13), rw.mesh(flat('RUNWAY', 6, num), -12));
   // ── 주기장의 선: 들어오는 노란 선과 멈추는 곳, 붉은 테두리, 건물 앞의 흰 업무용 도로
   for (const s of site.stand) {
     const a = s.a * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), sp = site.spec[s.k], at = (u, v) => [s.px + c * u - n * v, s.py + n * u + c * v], h = sp.half + 4.5, nose = sp.xm + 6, tail = -(sp.L - sp.xm) - 5, wing = -14; ln.add([at(tail - 22, 0), at(nose - 3, 0)], 1, [.15, 0, 0, 0]); ln.add([at(nose - sp.nose - 6, -3.4), at(nose - sp.nose - 6, 3.4)], 1, [.2, 0, 0, 0]);
@@ -84,15 +86,15 @@ export function buildGround(scene) {
   }
   for (const k of [1, -1]) { const W = [[-205 * 1, -204.5], [205, -204.5]]; if (k > 0) for (const e of [-3.6, 0, 3.6]) ln.add(W.map(p => [p[0], p[1] + e]), 1, e ? [.09, 1, 0, 0] : [.09, 1, 3, 6]); const L = site.wing.map(([x, y, w]) => [x, y, w]); for (const side of [1, -1]) for (const e of [6.4, 10, 13.6]) ln.add(L.slice(1, side * k > 0 ? 16 : 16).map(([x, y, w]) => [k * x + side * (w + e), y]).filter(p => !(Math.abs(p[0]) < 336 && p[1] > -215 && p[1] < 70)), 1, e === 10 ? [.09, 1, 3, 6] : [.09, 1, 0, 0]); }
   // ── 도로
-  const rd = new Strips(); D.road.forEach(([c, n, one, br, ...q]) => { const P = pairs(q); rd.add(P, (one ? n * 1.75 : n * 3.5) + .75, [(one ? n * 1.75 : n * 3.5) + .75, n, one ? 0 : 1, 0]); }); root.add(rd.mesh(flat({}, ROAD, 7), -11));
+  const rd = new Strips(); D.road.forEach(([c, n, one, br, ...q]) => { const P = pairs(q); rd.add(P, (one ? n * 1.75 : n * 3.5) + .75, [(one ? n * 1.75 : n * 3.5) + .75, n, one ? 0 : 1, 0]); }); root.add(rd.mesh(flat('ROAD', 7), -11));
   // 유도로 밑으로 지나는 길: 옹벽 사이로 내려가며 어두워진다. 남쪽 어귀에서 고가도로가 시작된다
-  { const s = new Strips(), low = deck.filter(p => p[2] < 1.3), W = low.filter(p => p[0] < 0).map(p => [p[0], p[1]]), E = low.filter(p => p[0] > 0).map(p => [p[0], p[1]]).reverse(), P = [[[-33, 704], [-40, 678], ...W], [[29, 704], [38, 678], ...E], [[-26, 768], [-24, 796], [-24, 850]], [[14, 768], [15, 796], [15, 850]]]; P.forEach((q, i) => s.add(q, i < 2 ? 15 : 7, [i < 2 ? 15 : 7, 0, 0, 0])); root.add(s.mesh(flat({}, { ...VU, albedo: ASPH + 'diffuseColor.rgb=vec3(.078,.080,.084)*tone*mix(.10,1.,smoothstep(2.,30.,vQ.y));' }, 7), -10));
+  { const s = new Strips(), low = deck.filter(p => p[2] < 1.3), W = low.filter(p => p[0] < 0).map(p => [p[0], p[1]]), E = low.filter(p => p[0] > 0).map(p => [p[0], p[1]]).reverse(), P = [[[-33, 704], [-40, 678], ...W], [[29, 704], [38, 678], ...E], [[-26, 768], [-24, 796], [-24, 850]], [[14, 768], [15, 796], [15, 850]]]; P.forEach((q, i) => s.add(q, i < 2 ? 15 : 7, [i < 2 ? 15 : 7, 0, 0, 0])); root.add(s.mesh(flat('Under', 7), -10));
     const box = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), std({ color: 0x9a968c, roughness: .9 }, {}), 12), o = new THREE.Object3D(); let k = 0; P.forEach((q, i) => { const [a, b] = q, w = i < 2 ? 15.4 : 7.4, l = Math.hypot(b[0] - a[0], b[1] - a[1]), h = Math.atan2(b[1] - a[1], b[0] - a[0]); o.position.set(a[0], 0, -a[1]); o.rotation.set(0, h, 0); o.scale.set(1.2, 1.5, w * 2 + 1.4); o.updateMatrix(); box.setMatrixAt(k++, o.matrix); for (const e of [w, -w]) { o.position.set((a[0] + b[0]) / 2 - Math.sin(h) * e, 0, -((a[1] + b[1]) / 2 + Math.cos(h) * e)); o.scale.set(l, .95, .7); o.updateMatrix(); box.setMatrixAt(k++, o.matrix); } }); box.castShadow = box.receiveShadow = true; box.frustumCulled = false; root.add(box); }
   // 고가도로 밑의 도착층 길
-  { const L = deck.filter(p => Math.abs(p[0]) < 292 && p[1] < 230).map(p => [p[0], p[1]]), b = new Strips(), r = new Strips(), R = L.map((p, i) => { const a = L[Math.max(0, i - 1)], c = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(c[0] - a[0], c[1] - a[1]); return [p[0] + (c[1] - a[1]) / l * 6, p[1] - (c[0] - a[0]) / l * 6]; }); b.add(L, 17, [0, 0, 0, 0], 30); r.add(R, 5.85, [5.85, 3, 0, 0]); root.add(b.mesh(flat({}, APRON, 3), -16), r.mesh(flat({}, ROAD, 7), -11)); }
-  const lm = flat({ transparent: true }, LINE, 9); root.add(ln.mesh(lm, -9));
+  { const L = deck.filter(p => Math.abs(p[0]) < 292 && p[1] < 230).map(p => [p[0], p[1]]), b = new Strips(), r = new Strips(), R = L.map((p, i) => { const a = L[Math.max(0, i - 1)], c = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(c[0] - a[0], c[1] - a[1]); return [p[0] + (c[1] - a[1]) / l * 6, p[1] - (c[0] - a[0]) / l * 6]; }); b.add(L, 17, [0, 0, 0, 0], 30); r.add(R, 5.85, [5.85, 3, 0, 0]); root.add(b.mesh(flat('APRON', 3), -16), r.mesh(flat('ROAD', 7), -11)); }
+  root.add(ln.mesh(flat('LINE', 9), -9));
   // 하늘에서 읽는 공항 이름 표지. 자리는 항공 사진에서 활주로 네 귀퉁이를 맞춰 잰 값
-  { const t = letters(), m = flat({ transparent: true }, { ...VU, pars: VU.pars + 'uniform sampler2D uTx;', albedo: 'float a=texture2D(uTx,vec2(.5+vQ.x/vL.x,1.-vQ.y/vL.y)).r; diffuseColor=vec4(vec3(.80,.80,.78),a);' }, 6), w = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { w(s, r); s.uniforms.uTx = { value: t }; }; const S = new Strips(); S.add([[-1240, 2045], [-1240, 2076]], 100, [200, 31, 0, 0]); root.add(S.mesh(m, -9)); }
+  { const S = new Strips(); S.add([[-1240, 2045], [-1240, 2076]], 100, [200, 31, 0, 0]); root.add(S.mesh(flat('Name', 6, { value: letters() }), -9)); }
   // ── 산
   { const { n, m, s, x, y } = HILL, p = [], id = [], ix = new Int32Array(n * m).fill(-1); const v = (i, j) => { const k = j * n + i; if (ix[k] < 0) { ix[k] = p.length / 3; const h = hillAt(i, j); p.push(x + i * s, h > 0 ? h : -6, -(y + j * s)); } return ix[k]; }; for (let j = 0; j < m - 1; j++) for (let i = 0; i < n - 1; i++) if (hillAt(i, j) + hillAt(i + 1, j) + hillAt(i, j + 1) + hillAt(i + 1, j + 1) > 3) { const a = v(i, j), b = v(i + 1, j), c = v(i, j + 1), d = v(i + 1, j + 1); id.push(a, b, c, b, d, c); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); g.computeVertexNormals(); const M = new THREE.Mesh(g, std({ roughness: 1 }, HILLS)); M.frustumCulled = false; root.add(M); }
   root.add(sea()); return root;
