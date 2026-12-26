@@ -115,7 +115,7 @@ https://github.com/notofonts/noto-cjk
 
 ## Inter and Noto Sans CJK
 
-The lettering in 3d/landmarks/lotte-tower/, 3d/landmarks/naro-space-center/, 3d/landmarks/incheon-airport/ and 3d/landmarks/seoul-station/ is converted to outlines from the Inter and Noto Sans CJK fonts bundled with Blender.
+The lettering in 3d/landmarks/lotte-tower/, 3d/landmarks/naro-space-center/, 3d/landmarks/incheon-airport/ and 3d/landmarks/seoul-station/, and the character on the flag in 3d/objects/geobukseon/, are converted to outlines from the Inter and Noto Sans CJK fonts bundled with Blender.
 Inter © The Inter Project Authors (https://github.com/rsms/inter), Noto Sans CJK © Adobe (https://github.com/notofonts/noto-cjk),
 both licensed under the SIL Open Font License 1.1 (https://openfontlicense.org). The font files are not included.
 

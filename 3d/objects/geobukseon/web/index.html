@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>거북선</title>
+<style>/* 공통 모양은 3d/shared/page.css */
+:root{--panel-w:1080px}
+#clock{left:16px;top:12px;padding:10px 16px 11px 14px;border-radius:12px;background:#0f141c78;text-shadow:0 1px 3px #000a}#clock b{font-size:38px}#clock span{font-size:14px;margin-top:6px}
+#note{position:fixed;right:14px;top:12px;width:300px;padding:10px 14px;border-radius:12px;background:#0f141c80;font-size:12.5px;line-height:1.5;text-shadow:0 1px 3px #000a;pointer-events:none}#note p{margin:0;color:#f3efe6d8}#note p+p{margin-top:6px}#note b{color:var(--ink);font-weight:700}
+#panel{padding:11px 16px 12px}.row+.row{margin-top:8px}.group[hidden],button[hidden]{display:none}
+@media(max-width:640px){#clock{left:10px;top:10px;padding:8px 12px 9px 10px}#clock b{font-size:28px}#note{right:10px;top:10px;width:210px;font-size:11px;padding:8px 10px;line-height:1.42}#track .marks{display:none}
+  .scroll{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;max-width:100%;-webkit-mask:linear-gradient(90deg,#000 88%,#0004)}.scroll::-webkit-scrollbar{display:none}.scroll>.group{flex-wrap:nowrap}}
+</style></head><body class="compact">
+<div id="clock" aria-live="off"><b>00:00</b><span></span></div>
+<div id="note" aria-live="polite"></div>
+<div id="panel">
+  <div class="row"><button id="play" aria-pressed="true">정지</button><div id="track"><input id="hour" type="range" min="0" max="24" step="0.01" aria-label="시각"><div class="marks"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div></div></div>
+  <div class="row"><div class="group scroll" id="views"><span>시점</span></div></div>
+  <div class="row scroll"><div class="group" id="kinds"><span>배</span></div><div class="group" id="levels"><span>층</span></div><div class="group" id="opts"><span>보기</span></div></div>
+  <div class="row scroll"><div class="group" id="moves"><span>움직임</span></div><div class="group" id="turns"><span>돌기</span></div><div class="group" id="fires"><span>쏘기</span></div></div>
+</div>
+<div id="cut"></div>
+<div id="msg">배에 오르는 중입니다</div>
+<script>
+const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
+addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
+addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason).replace(/</g,'&lt;')));
+if(location.protocol==='file:'&&document.querySelector('script[src^="/src"]')||location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../geobukseon.html">geobukseon.html</a>을 열어주세요.');
+</script>
+<script type="module" src="/src/main.js"></script>
+</body></html>
