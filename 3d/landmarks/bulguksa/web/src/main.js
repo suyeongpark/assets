@@ -6,7 +6,7 @@ import aroundGlb from './around.glb.gz?inline';
 import insideGlb from './inside.glb.gz?inline';
 import ROOM from './inside.json';
 import TREES from './trees.json';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, loadGlb, warm } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, loadGlb, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, timeBar, showTime, ready } from '../../../../shared/ui.js';
 import { baseUniforms, follow, H21, haze, makePatch, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -63,6 +63,7 @@ const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vI;', wr
 // ── 하늘: 노을, 해, 달, 별, 흐르는 구름
 const skyMat = skyMaterial(U, HEAD, { moon: '.46,.42,-.62' });
 const sky = skyMesh(skyMat, 5); scene.add(sky); const envLight = skyLight(renderer, scene, sky);
+skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다
 const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -72, right: 72, top: 62, bottom: -62, near: 60, far: 640 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; sun.target.position.copy(P(-17, 14, 6)); scene.add(sun, sun.target);
 const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.35, .62, .55); scene.add(moon); let shadowH = -9;
 
@@ -125,7 +126,7 @@ const lotus = new THREE.Group(); lotus.visible = false; scene.add(lotus);
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9);
 const ctl = orbit(camera, renderer, { autoRotate: true, rotateSpeed: .55 });
 const wide = () => (keys.free ? within >= 0 : look(view) !== undefined) ? innerWidth < innerHeight ? 72 : keys.free ? 52 : VIEWS[view][5] ?? 52 : innerWidth < innerHeight ? 58 : 38;     // 집 안에서는 넓게 본다
-let within = -1, seen = -2; const { px, size } = fitWindow({ renderer, comp, camera, fov: () => wide() });
+let within = -1, seen = -2; const { px, size } = fitWindow({ renderer, comp, camera, fov: () => wide(), draw: () => draw() });
 // 시점: [카메라, 바라볼 곳, 거리 범위, 좌우로 도는 폭(도). 0 이면 한 바퀴 돈다]
 const VIEWS = {
   '석단 앞': [[-13, -42, 5.2], [-3.5, 0, 7.6], [12, 62], 22], '청운교·백운교': [[11.5, -26, 3.4], [.8, -7, 5.4], [9, 40], 40], '하늘에서': [[-58, -66, 66], [-14, 27, 5], [45, 230], 0], '두 탑': [[-24, -10, 21.5], [1.2, 18, 9.2], [12, 60], 20],
@@ -161,7 +162,7 @@ function cull() {
 function apply() {
   setHour(hour); follow(U, S, sun); const n = S.night; const [a, b] = MODES[mode]; up += (a - up) * .08; lo += (b - lo) * .08; U.uUp.value = up; U.uLotus.value = lo; lotus.visible = b > 0;
   U.uSunCol.value.copy(S.col).multiplyScalar(S.power);
-  sun.intensity = S.power * .95; sun.castShadow = S.power > .02; sun.position.copy(S.sun).multiplyScalar(320).add(sun.target.position); moon.intensity = .42 * n; if (Math.abs(hour - shadowH) > .035) { renderer.shadowMap.needsUpdate = true; shadowH = hour; }
+  sun.intensity = S.power * .95; sun.position.copy(S.sun).multiplyScalar(320).add(sun.target.position); moon.intensity = .42 * n; if (Math.abs(hour - shadowH) > .035) { renderer.shadowMap.needsUpdate = true; shadowH = hour; }
   U.uSunOn.value = S.power > .02 ? 1 : 0; U.uDay.value.copy(S.hor).lerp(S.zen, .45).addScaledVector(S.col, S.power * .10).multiplyScalar(mix(.55, 1, bright)); U.uCan.value.set(1, .60, .29).multiplyScalar(mix(.55, 1.15, S.lamp));
   bright += ((within >= 0 ? 1 : 0) - bright) * .07; renderer.toneMappingExposure = (.98 + .30 * n) * mix(1, mix(1.9, 1.25, n), bright); bloom.strength = .05 + .20 * S.lamp;
   envLight(hour, .9);   // 반사와 간접광
@@ -186,6 +187,7 @@ function life(dt) {
 }
 const keys = moveKeys({ camera, ctl, ground: (x, z) => ground(x, -z), box: [-120, 70, -120, 120, 90], walk: 1.3, max: 30, reach: 25, can: () => !fly, onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }, solid: blocked });
 size(); let last = 0, reach = 1; const keep = new THREE.Vector3(), v = new THREE.Vector3();
+function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shadowH = -9; } comp.render(); }      // 해가 진 뒤에는 나무가 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt * (playing ? 3 : 1); if (playing) hour = (hour + dt * .55) % 24; apply();
   if (fly) { glide(fly, dt, fly.secs, camera, ctl.target, d => within >= 0 || roomAt(fly.p1) >= 0 ? 0 : Math.min(24, d * .35)); if (fly.u >= 1 && fly.way.length) { const [c, d] = fly.way.shift(); fly = { ...fly, ...flight(camera, ctl.target, c, d) }; } else if (fly.u >= 1) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } }
@@ -193,12 +195,12 @@ function frame(now) {
   ctl.autoRotateSpeed = dir * (arc ? .32 : .8); ctl.maxPolarAngle = 1.88; const ar = ctl.autoRotate; if (fly) ctl.autoRotate = false; ctl.enabled = !fly; const g0 = ground(camera.position.x, -camera.position.z), low = camera.position.y - g0; keys.move(dt); ctl.update(); if (keys.free && low < 1) { const g = ground(camera.position.x, -camera.position.z) - g0; if (g && Math.abs(g) < .6) { camera.position.y += g; ctl.target.y += g; } } ctl.autoRotate = ar;
   // 바라볼 곳에서 카메라까지 가다가 막히면 그 앞에 멈춘다
   keep.copy(camera.position); if (!fly && !keys.free && !q.has('cam') && look(view) === undefined) { let ok = 1; for (let i = 14; i <= 60; i++) { v.lerpVectors(ctl.target, keep, i / 60); if (i / 60 * keep.distanceTo(ctl.target) > 3.2 && blocked(v)) { let free = false; for (let j = i + 1; j <= 60 && !free; j++) { v.lerpVectors(ctl.target, keep, j / 60); free = j === 60 && !blocked(v); } if (free) break; ok = (i - 1) / 60; break; } } reach += (ok - reach) * (ok < reach ? .5 : .06); camera.position.lerpVectors(ctl.target, keep, reach); }
-  cull(); life(dt); comp.render(); camera.position.copy(keep);
+  cull(); life(dt); draw(); camera.position.copy(keep);
   px.tick(dt);
   requestAnimationFrame(frame);
 }
 const wood = new Trees(scene, (o, p) => std(o, { ...p, roof: true }), TREES.map(([kind, x, y, z, h]) => ({ kind, at: [x, z, -y], h })), { sun, season: [0, .3, .7, 0], detail: .75 });
 wood.root.traverse(o => { o.renderOrder = 4; });     // 건물, 산, 나무, 하늘 차례로 그려 가려진 잎의 계산을 줄인다
-await Promise.all([load(templeGlb, 0), load(aroundGlb, 1), load(insideGlb, 2)]); go(VIEWS[q.get('v')] ? q.get('v') : '석단 앞', true); camera.position.copy(fly.p1); ctl.target.copy(fly.t1); if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(P(c[0], c[1], c[2])); ctl.target.copy(P(c[3], c[4], c[5])); fly = null; ctl.autoRotate = false; ctl.minDistance = .5; } [up, lo] = MODES[mode]; cull(); bright = within >= 0 ? 1 : 0; camera.fov = wide(); camera.updateProjectionMatrix(); life(0); apply(); await warm(renderer, scene, camera, comp); comp.render(); renderer.getContext().finish();
+await Promise.all([load(templeGlb, 0), load(aroundGlb, 1), load(insideGlb, 2)]); go(VIEWS[q.get('v')] ? q.get('v') : '석단 앞', true); camera.position.copy(fly.p1); ctl.target.copy(fly.t1); if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(P(c[0], c[1], c[2])); ctl.target.copy(P(c[3], c[4], c[5])); fly = null; ctl.autoRotate = false; ctl.minDistance = .5; } [up, lo] = MODES[mode]; cull(); bright = within >= 0 ? 1 : 0; camera.fov = wide(); camera.updateProjectionMatrix(); life(0); apply(); await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
 if (import.meta.env.VITE_TEST) window.__scene = { renderer, comp, scene, camera, wood, people, inner, fire, U };
 ready(); requestAnimationFrame(frame);
