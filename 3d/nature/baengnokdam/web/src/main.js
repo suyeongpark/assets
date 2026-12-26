@@ -8,7 +8,7 @@ import { bigNoise } from './big.js';
 import { Lake } from './water.js';
 import { Vapor } from './clouds.js';
 import { Life } from './life.js';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -16,13 +16,13 @@ import { moveKeys } from '../../../../shared/move-keys.js';
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, 1, 150000); scene.add(sky, dome); renderer.setClearColor(0, 1);
 const envLight = skyLight(renderer, scene, sky, envMat);
 const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; sun.castShadow = true; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x9fb8ff, 0); moon.position.set(-.35, .62, .70); scene.add(moon); U.uBig.value = bigNoise(renderer);
-const { hide, lod } = build(scene), life = new Life(scene), lake = new Lake(scene, [...hide, life.im, life.cm, life.g, dome, U.seaMesh]);
+const { hide, lod } = build(scene), life = new Life(scene), lake = new Lake(scene, [...hide, ...life.men.map(m => m.root), life.cm, life.g, dome, U.seaMesh]);
 
 // ── 화면 합성: 장면을 그린 다음 깊이를 읽어 구름을 얹는다
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .95), vapor = new Vapor(camera); for (const t of [comp.renderTarget1, comp.renderTarget2]) { t.samples = 2; t.depthTexture = new THREE.DepthTexture(4, 4); } comp.insertPass(vapor, 1);
 { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => f(w >> 1, h >> 1); }      // 빛 번짐은 흐린 그림이라 절반 크기로도 같아 보인다
 const ctl = orbit(camera, renderer, { minDistance: 6, maxDistance: 46000, rotateSpeed: .5 }), FOV = tall => tall ? 58 : 38;
-const { px, size } = fitWindow({ renderer, comp, camera, fov: FOV, lift: .4, after: (w, h, r) => { lake.size(w * r, h * r); starPx.value = r; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
+const { px, size } = fitWindow({ renderer, comp, camera, draw: () => draw(true), fov: FOV, lift: .4, after: (w, h, r) => { lake.size(w * r, h * r); starPx.value = r; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
 
 // ── 시점: 카메라 [x, y(북), 높이], 바라볼 곳, 그림자 반경, 흔들림
 const [dx, dy, dz, da] = D.deck, at = (a, b, h) => [dx + Math.cos(da) * a - Math.sin(da) * b, dy + Math.sin(da) * a + Math.cos(da) * b, dz + h], on = (x, y, h) => [x, y, height(x, y) + h], st = D.stoneAt;
@@ -66,9 +66,15 @@ function move(dt) {
   const p = camera.position, g = floor(p.x, p.z) + 1.3, tall = innerWidth < innerHeight; ctl.maxPolarAngle = fly ? Math.PI : polarAbove(camera, ctl.target, g); ctl.minDistance = V?.r === 60 ? 2.5 : 6; ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = (V?.sway ?? .05) * Math.cos(T * .16); ctl.enabled = !fly; keys.move(dt); ctl.update(dt); if (!keys.free && !fly) { const h = floor(p.x, p.z) + 1.2; if (p.y < h) p.y = h; }
   camera.near = Math.min(120, Math.max(.3, (p.y - g) * .12)); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
-size(); let last = 0; const draw = () => { lake.render(renderer, camera); comp.render(); };
+size(); let last = 0; const draw = all => { if (all) lake.n = 0; lake.render(renderer, camera); comp.render(); };
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * (.05 + .25 * Math.min(1, Math.max(0, Math.abs(S.elev - 1) - 3) / 10))) % 24;       // 해가 뜨고 질 때는 천천히
-  life.update(dt, T, hour); move(dt); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
+  life.update(dt, T, hour, camera.position); move(dt); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
 }
-setSeason(season, true); if (q.get('v') === '별 보기') stars(true); else go(VIEWS[q.get('v')] ? q.get('v') : '하늘에서', true); T = U.uT.value = 3; life.update(.01, 3, hour); move(.016); apply(.016); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+setSeason(season, true); if (q.get('v') === '별 보기') stars(true); else go(VIEWS[q.get('v')] ? q.get('v') : '하늘에서', true); T = U.uT.value = 3; life.update(.01, 3, hour, camera.position); move(.016); apply(.016); await warm(renderer, scene, camera, comp); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+// 밤의 빛 번짐과 구름의 셰이더는 첫 화면을 보인 뒤에 미리 맡겨 둔다. 그러지 않으면 해가 지거나 날씨를 바꿀 때 잠깐 멈춘다
+setTimeout(() => { const P = new THREE.Scene(), g = bloom._fsQuad._mesh.geometry; for (const m of [bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial, vapor.march.material, vapor.mixer.material]) P.add(new THREE.Mesh(g, m)); warm(renderer, P, camera, comp);
+  // 처음 화면의 그림자 지도에 들지 않은 사람과 나무의 그림자 셰이더. three.js가 그림자를 그릴 때와 같은 재질로 맡긴다
+  const Q = new THREE.Scene(), to = renderer.getRenderTarget(); scene.traverse(o => { if (!o.isMesh || !o.castShadow || Array.isArray(o.material)) return; const M = o.material, m = o.customDepthMaterial ?? new THREE.MeshDepthMaterial(M.alphaTest ? { map: M.map, alphaTest: M.alphaToCoverage ? .5 : M.alphaTest } : {}), q = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, m, 1) : new THREE.Mesh(o.geometry, m); m.side = M.side === THREE.DoubleSide ? THREE.DoubleSide : THREE.BackSide; if (o.isInstancedMesh) q.instanceColor = o.instanceColor; Q.add(q); });
+  renderer.setRenderTarget(sun.shadow.map); renderer.compile(Q, camera, scene); renderer.setRenderTarget(to); }, 300);
+if (import.meta.env.VITE_TEST) window.__dbg = { renderer, scene, camera, ctl, px, draw, comp, water: lake, life, sun, U, D };
