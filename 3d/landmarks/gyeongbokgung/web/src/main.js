@@ -11,6 +11,7 @@ import { q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, rea
 import { baseUniforms, follow, H21, haze, makePatch, skyMaterial, skyMesh, FACES } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Trees } from '../../../../shared/trees.js';
+import { Batch } from '../../../../shared/batch.js';
 import { ROOM, ROOM_EMIT, ROOM_OCC, roomOf } from './room.js';
 import { HYANG, EYE, floorAt, blocked, addSolids } from './walk.js';
 import { buildCity, BOUND } from './city.js';
@@ -138,7 +139,7 @@ async function loadPalace() {
   const home = new Map(), box = new THREE.Box3(), mid = V3(), farParts = new Map(); fg.scene.traverse(m => { const t = /F([HW]\d+)_/.exec(m.name || '')?.[1]; if (!t || home.has(t)) return; box.setFromObject(m).getCenter(mid); const k = Math.round(mid.x / 80) + ',' + Math.round(mid.z / 80); home.set(t, k); if (!lods.has(k)) lods.set(k, { box: new THREE.Box3(), near: [], far: [], on: true }); lods.get(k).box.union(box); });
   fg.scene.traverse(m => { if (!m.isMesh) return; const t = /F([HW]\d+)_/.exec(nameOf(m))[1], k = home.get(t) + '/' + m.material.name.split('.')[0]; if (!farParts.has(k)) farParts.set(k, []); farParts.get(k).push(m.geometry.clone().applyMatrix4(m.matrixWorld)); });
   g.scene.traverse(m => { if (!m.isMesh) return; const neg = m.matrixWorld.determinant() < 0, e = m.matrixWorld.elements, lod = home.get(/([HW]\d+)_/.exec(nameOf(m))?.[1]), k = m.geometry.uuid + m.material.uuid + neg + (lod ?? Math.round(e[12] / 90) + ',' + Math.round((e[14] + 30) / 90)); if (!groups.has(k)) groups.set(k, { m, neg, lod, list: [] }); groups.get(k).list.push(neg ? m.matrixWorld.clone().multiply(flip) : m.matrixWorld.clone()); });
-  const flipped = new Map();
+  const flipped = new Map();      // 넓은 땅은 먼저 그린다(renderOrder -1). 멀리서 깊이가 같아지는 박석과 길이 땅을 덮는다
   const mats = {};
   for (const { m, neg, list, lod } of groups.values()) {
     const t = m.material, n = t.name.split('.')[0]; let geo = m.geometry;
@@ -148,7 +149,7 @@ async function loadPalace() {
       // 처마 밑과 건물 안쪽은 하늘빛이 덜 닿는다
       const ao = `{ vec3 an=normalize(vN0)*(gl_FrontFacing?1.:-1.); float a=mix(.52,1.,smoothstep(-1.,.55,an.y)); for(int i=0;i<10;i++){ vec4 A=uRA[i]; vec2 d=A.zw+2.4-abs(vW.xz-A.xy); if(vW.y>uRB[i].x-.6&&vW.y<uRB[i].y&&min(d.x,d.y)>0.&&an.y<.5${/Tile|Plaster|Granite|Stone/.test(n) ? '&&false' : ''}) { a*=.78; break; } } reflectedLight.indirectDiffuse*=a; reflectedLight.indirectSpecular*=a; }`;
       patch(t, { pars: RINGF + ROOM, albedo: tint, emit: (EMIT[n] ?? LIT) + ROOM_EMIT(n), occ: ao + ROOM_OCC }); }
-    const nm = nameOf(m), hall = /In(Hall|Bracket|Throne|Stand|Staff|Bench|Tables)/.test(nm), loft = /InGyeong|GyeonghoeruFloor/.test(nm), im = new THREE.InstancedMesh(geo, t, list.length); list.forEach((x, i) => im.setMatrixAt(i, x)); im.castShadow = !/Soil|Grass|Slab|Water|Paving/.test(n) && !/InBracket|InStaff|InTables/.test(nm); im.receiveShadow = true; im.name = nm; im.computeBoundingSphere(); if (!geo.boundingSphere) geo.computeBoundingSphere(); const e0 = list[0].elements, c = im.boundingSphere.center, R = im.boundingSphere.radius, p = { im, c, R, r: geo.boundingSphere.radius * Math.hypot(e0[0], e0[1], e0[2]), near: hall ? 95 : loft ? 210 : 0, lod: lods.get(lod) }; parts.push(p); p.lod?.near.push(im); scene.add(im); if (n === 'Water') { if (/Pond/.test(nm)) water = im; else if (/Hyangwonji/.test(nm)) water2.push(im); }
+    const nm = nameOf(m), hall = /In(Hall|Bracket|Throne|Stand|Staff|Bench|Tables)/.test(nm), loft = /InGyeong|GyeonghoeruFloor/.test(nm), im = new THREE.InstancedMesh(geo, t, list.length); list.forEach((x, i) => im.setMatrixAt(i, x)); im.castShadow = !/Soil|Grass|Slab|Water|Paving/.test(n) && !/InBracket|InStaff|InTables/.test(nm); im.receiveShadow = true; im.renderOrder = /Soil|Grass/.test(n) ? -1 : 0; im.name = nm; im.computeBoundingSphere(); if (!geo.boundingSphere) geo.computeBoundingSphere(); const e0 = list[0].elements, c = im.boundingSphere.center, R = im.boundingSphere.radius, p = { im, c, R, r: geo.boundingSphere.radius * Math.hypot(e0[0], e0[1], e0[2]), near: hall ? 95 : loft ? 210 : 0, lod: lods.get(lod) }; parts.push(p); p.lod?.near.push(im); scene.add(im); if (n === 'Water') { if (/Pond/.test(nm)) water = im; else if (/Hyangwonji/.test(nm)) water2.push(im); }
     if (n === 'Water' || !(Math.max(Math.abs(c.x + 118) - 100, Math.abs(c.z + 425) - 100) < R || /^(Geunj|Gyeongh|SignGyeongh)/.test(nm))) im.layers.set(1); else if (/^(Gyeongh|SignGyeongh|InGyeongh)/.test(nm)) im.layers.set(2); else if (p.r < 1.3) im.layers.set(1);      // 연못에 비칠 만한 것만 0번 층에 둔다
     if (n !== 'Water' && (/^(Hyang|Chwi)/.test(nm) || p.r > 1.3 && Math.hypot(c.x + 11, c.z + 712) < R + 95 || /^FolkTower/.test(nm))) im.layers.enable(3);
   }
@@ -194,11 +195,11 @@ const COL = { 금빛: [1, .56, .16], 노을빛: [1, .40, .14], 한지빛: [1, .7
 colorChips(COL, n => { color = n; markColor(n); if (n && S.lamp < .5) hour = 20.5; }); markColor(color);
 let hour = q.has('t') ? +q.get('t') : 16.2, playing; timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 
-// 가까운 묶음부터 그려 가려진 픽셀을 건너뛰고(비슷한 거리끼리는 같은 재질을 이어 그린다), 화면에서 두 픽셀이 안 되는 조각은 그리지 않는다
+// 화면에서 두 픽셀이 안 되는 조각은 그리지 않는다. 남은 것은 batch가 재질마다 모아 가까운 것부터 그린다
 let room = null, dark = 0;      // 카메라가 있는 방과 그 안에 익은 눈
 function sortParts() {
   const ppu = innerHeight * px.ratio / 2 / Math.tan(camera.fov * Math.PI / 360), P = camera.position; for (const l of lods.values()) { const d = l.box.distanceToPoint(P), on = d < (l.on ? 118 : 104); if (on !== l.on) { l.on = on; renderer.shadowMap.needsUpdate = true; } }
-  for (const { im, c, R, r, near, lod, isFar } of parts) { const d = Math.max(1, P.distanceTo(c) - R); im.renderOrder = d < 48 ? Math.floor(d / 8) : Math.min(800, 6 + Math.floor(d / 64)); if (im !== water && !water2.includes(im)) im.visible = r * ppu / d > (room === 'hall' && d > 30 ? 7 : 1.6) && !(near && d > near) && !(lod && lod.on === !!isFar); }
+  for (const { im, c, R, r, near, lod, isFar } of parts) { const d = Math.max(1, P.distanceTo(c) - R); if (im !== water && !water2.includes(im)) im.visible = r * ppu / d > (room === 'hall' && d > 30 ? 7 : 1.6) && !(near && d > near) && !(lod && lod.on === !!isFar); }
 }
 function apply(dt) {
   room = roomOf(camera.position.x, camera.position.y, camera.position.z); dark += ((room === 'hall' ? 1 : 0) - dark) * (1 - Math.exp(-dt * 3)); const near = room ? .12 : .5; if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
@@ -211,6 +212,7 @@ function apply(dt) {
   moon.intensity = .32 * n; renderer.toneMappingExposure = .92 + n * (.16 + .55 * smooth(70, 300, camera.position.y)); renderer.toneMappingExposure *= 1 + dark * (1.25 - .55 * S.lamp); bloom.strength = .05 + .20 * S.lamp + .05 * dark;
   envLight(hour, .92);   // 반사와 간접광
   want.set(...COL[color ?? (hour > 12 && hour < 19 ? '노을빛' : hour < 7 ? '달빛' : '금빛')]); tw.lerp(want, 1 - Math.exp(-dt * 2)); if (pond) { const P = camera.position, d1 = P.distanceTo(pond.position), d2 = Math.hypot(P.x + 11, P.y, P.z + 712); pond.visible = room !== 'hall' && d1 < d2 && d1 < (P.y < 9 ? 165 : 340); pond2.visible = !room && d2 < d1 && d2 < 170; const rc = pond.getReflectionCamera(camera); rc.layers.set(0); if (room !== 'loft') rc.layers.enable(2); pond2.getReflectionCamera(camera).layers.set(3); if (water) water.visible = !pond.visible; for (const m of water2) m.visible = !pond2.visible; garden(P); }
+  batch.update(camera);
   for (const w of woods) if (w.update(dt, camera)) renderer.shadowMap.needsUpdate = true;
   city.drive(dt, camera, S, hour); walk(dt, camera.position, n); showTime(hour, phase(hour));
 }
@@ -235,6 +237,6 @@ function frame(now) {
   px.tick(dt);
   requestAnimationFrame(frame);
 }
-const plan = await loadPalace(); plant(plan); garden = buildGarden({ std, scene, plan: { keep: plan.keep.slice(0, -1) }, water: HYANG, inside: inPoly }); addSolids(plan.solid); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); fly.end(); fly = null; ctl.update(); apply(10); await warm(renderer, scene, camera, comp); comp.render(); renderer.getContext().finish();
-if (import.meta.env.VITE_TEST) { window.__cam = ([x, y, z, a, b, c, h]) => { if (h !== undefined) hour = h; auto = false; fly = null; ctl.minDistance = .01; ctl.maxDistance = 1e5; ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; view = '전체'; camera.position.set(x, y, z); ctl.target.set(a, b, c); window.__free = true; }; window.__top = () => { const f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), m = {}; let calls = 0; scene.traverse(q => { if (!q.isMesh || !q.visible || q.frustumCulled && !f.intersectsObject(q)) return; const g = q.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3 * (q.isInstancedMesh ? q.count : 1), k = (q.name || '?').replace(/[\d_.]+/g, '#').split('|')[0] || q.name; const e = m[k] ??= [0, 0]; e[0] += n; e[1]++; calls++; }); return [calls, Object.entries(m).sort((a, b) => b[1][0] - a[1][0]).slice(0, 22).map(([k, v]) => k + ':' + Math.round(v[0] / 1000) + 'k/' + v[1])]; }; window.__info = () => { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, px: px.ratio }; }; }
+const plan = await loadPalace(), batch = new Batch(scene, parts.map(p => p.im)); plant(plan); garden = buildGarden({ std, scene, plan: { keep: plan.keep.slice(0, -1) }, water: HYANG, inside: inPoly }); addSolids(plan.solid); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); fly.end(); fly = null; ctl.update(); apply(10); await warm(renderer, scene, camera, comp); comp.render(); renderer.getContext().finish();
+if (import.meta.env.VITE_TEST) { window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, frame, batch }; window.__cam = ([x, y, z, a, b, c, h]) => { if (h !== undefined) hour = h; auto = false; fly = null; ctl.minDistance = .01; ctl.maxDistance = 1e5; ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; view = '전체'; camera.position.set(x, y, z); ctl.target.set(a, b, c); window.__free = true; }; window.__top = () => { const f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), m = {}; let calls = 0; scene.traverse(q => { if (!q.isMesh || !q.visible || q.frustumCulled && !f.intersectsObject(q)) return; const g = q.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3 * (q.isInstancedMesh ? q.count : 1), k = (q.name || '?').replace(/[\d_.]+/g, '#').split('|')[0] || q.name; const e = m[k] ??= [0, 0]; e[0] += n; e[1]++; calls++; }); return [calls, Object.entries(m).sort((a, b) => b[1][0] - a[1][0]).slice(0, 22).map(([k, v]) => k + ':' + Math.round(v[0] / 1000) + 'k/' + v[1])]; }; window.__info = () => { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, px: px.ratio }; }; }
 ready(); requestAnimationFrame(frame);

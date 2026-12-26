@@ -31,7 +31,7 @@
 - 주소 끝에 `?t=21&play=0&v=경회루`처럼 붙이면 그 시각과 시점으로 열립니다.
 - 소스는 `web/`에 있습니다. 하늘과 빛, 조작판, 키보드 이동처럼 다른 페이지와 같은 부분은 [`3d/shared/`](../../shared/)에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `gyeongbokgung.html`이 갱신됩니다. 이때 `gyeongbokgung.glb`가 없으면 Releases에서 자동으로 받습니다.
 - 북악산, 인왕산, 남산은 봉우리의 위치와 높이만 실제에 맞췄고 산세는 만든 것입니다. 담 밖의 건물과 길, 궁궐 가까이의 한옥은 지도 자료(© OpenStreetMap 기여자, ODbL)의 윤곽을 세운 것이고, 그보다 먼 시가지는 분위기를 위한 것입니다.
-- 관람객과 한복 입은 사람, 수문장은 [`3d/shared/people.js`](../../shared/people.js), 나무는 [`3d/shared/trees.js`](../../shared/trees.js), 자동차는 [`3d/shared/cars.js`](../../shared/cars.js)를 씁니다. 자동차는 지도의 길과 차로 수를 따라 다니고, 출퇴근 때 붐빕니다.
+- 관람객과 한복 입은 사람, 수문장은 [`3d/shared/people.js`](../../shared/people.js), 나무는 [`3d/shared/trees.js`](../../shared/trees.js), 자동차는 [`3d/shared/cars.js`](../../shared/cars.js)를 씁니다. 자동차는 지도의 길과 차로 수를 따라 다니고, 출퇴근 때 붐빕니다. 전각과 담, 시가지의 조각 2,456개는 [`3d/shared/batch.js`](../../shared/batch.js)로 재질마다 묶어 그립니다.
 
 ## 치수의 근거
 
