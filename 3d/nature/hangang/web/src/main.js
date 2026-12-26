@@ -18,6 +18,7 @@ import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, 
 import { $, q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
+import { Batch } from '../../../../shared/batch.js';
 
 const still = q.get('play') === '0', clamp = THREE.MathUtils.clamp;
 const renderer = makeRenderer();
@@ -28,22 +29,26 @@ const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096
 // ── 모형 읽기: 다리와 랜드마크는 꼭짓점에 적힌 밤 조명 색(_light)으로 빛난다
 const THIN = { Cable: .0010, Red: .0045, Orange: .0045, Green: .004, Amber: .004, Sky: .0045, White: .006, Dark: .0011, Grey: .0045 }, FADE = { Cable: 1, Dark: 1 }, hidden = [];
 const LIT = 'totalEmissiveRadiance+=lightOf(vL)*(.55*diffuseColor.rgb+.26)*uLamp*1.25+diffuseColor.rgb*(vec3(.5,.55,.8)*.14)*uNight;';
-let water;
+// 반투명한 가는 부재(케이블, 검은 철물)는 재질마다 한 덩이로 그린다. 자리는 정점에 새겨 넣고, 화면 밖의 것을 빼고 먼 것부터 그리는 일은 three의 BatchedMesh가 한다
+const lit0 = g => { if (!g.attributes._light) g.setAttribute('_light', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3)); return g; };
+function thinMesh(L, mat) { const G = L.map(m => lit0(m.geometry.clone().applyMatrix4(m.matrixWorld))), n = f => G.reduce((a, g) => a + f(g), 0), b = new THREE.BatchedMesh(G.length, n(g => g.attributes.position.count), n(g => g.index.count), mat); for (const g of G) b.addInstance(b.addGeometry(g)); for (const m of L) m.removeFromParent(); b.castShadow = b.receiveShadow = true; scene.add(b); }
+let water, batch; camera.layers.enable(1);      // 1번 층은 물에 비치지 않는 것
 async function build() {
   const [gltf, cb, tex] = await Promise.all([loadGlb(glb, true), gunzip(bytes(cityBin)), coverTex(coverPng)]), g = gltf.scene, seen = new Map(), L = []; g.updateMatrixWorld(true); g.traverse(m => m.isMesh && L.push(m)); water = new Water(scene, hidden);
-  const land = landMat(tex);
+  const land = landMat(tex), solid = [], thin = {};
   for (const m of L) {
-    const t = m.material.name.split('.')[0]; if (t === 'Building' || t === 'Road') continue; m.receiveShadow = true; m.castShadow = !/Asphalt|Land|Bank/.test(t); scene.attach(m);
+    const t = m.material.name.split('.')[0]; if (t === 'Building' || t === 'Road') continue; m.receiveShadow = true; m.castShadow = !/Asphalt|Land|Bank/.test(t); scene.attach(m); if (t !== 'Water' && t !== 'Stream') (FADE[t] ? thin[t] ??= [] : solid).push(m);
     if (t === 'Land') { m.material = land; m.castShadow = true; continue; } if (t === 'Water' || t === 'Stream') { water.add(m); continue; }
     if (!seen.has(t)) { const a = new THREE.MeshStandardMaterial({ color: m.material.color, roughness: m.material.roughness, metalness: m.material.metalness, side: THREE.DoubleSide, transparent: !!FADE[t] }); seen.set(t, a);
       const al = t === 'Bank' ? 'diffuseColor.rgb*=.7+.5*texture2D(uN,vec2((vW.x+vW.z)*.9,vW.y*3.)).r;' : t === 'Glass' ? 'float gy=fract(vW.y/.05), gx=fract((vW.x+vW.z)/.035); diffuseColor.rgb*=mix(1.,.72+.5*step(.25,gy)*step(.2,gx),smoothstep(26.,9.,distance(vW,cameraPosition)));' : '';
       const em = t === 'Glass' ? LIT.replace('*1.25', '*.42*(.55+.45*step(.3,fract(vW.y/.12)))') + 'if(abs(vN0.y)<.5){ float o=step(h21(floor(vec2((vW.x+vW.z)/.035,vW.y/.05))),.42); totalEmissiveRadiance+=vec3(1.,.82,.55)*uCity*mix(.24,o*.75,smoothstep(26.,9.,distance(vW,cameraPosition))); }' : LIT;
       patch(a, { vpars: 'attribute vec3 _light; varying vec3 vL;', vert: 'vL=_light;', pars: 'varying vec3 vL;', albedo: al, emit: em, thin: THIN[t] || 0, fade: FADE[t] || 0 }); }
-    m.material = seen.get(t);
+    m.material = seen.get(t); lit0(m.geometry);
   }
-  buildRoads(scene); bridgeRibbons(scene); buildDecks(scene, hidden); const city = buildCity(scene, cb); hidden.push(...city.low, buildTrees(scene, tex, rng(4))); scene.add(lamps()); return city;
+  for (const t in thin) thinMesh(thin[t], seen.get(t));
+  buildRoads(scene); bridgeRibbons(scene); solid.push(...buildDecks(scene, hidden), ...buildCity(scene, cb), ...buildTrees(scene, tex, rng(4))); scene.add(lamps()); batch = new Batch(scene, solid);
 }
-const city = await build(), traffic = new Traffic(scene, hidden), trains = new Trains(scene), boats = new Boats(scene), fount = fountain(scene);
+await build(); const traffic = new Traffic(scene, hidden), trains = new Trains(scene), boats = new Boats(scene), fount = fountain(scene);
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .9);
@@ -105,7 +110,7 @@ function move(dt) {
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 size(); let last = 0, frames = 0;
-function draw() { deckLOD(camera); water.render(renderer, camera); comp.render(); }
+function draw() { deckLOD(camera); batch.update(camera); water.render(renderer, camera); comp.render(); }
 function life(dt) { traffic.update(dt, hour, camera.position, Math.min(1, S.power / 1.5)); trains.update(dt); boats.update(dt); }
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .16) % 24; life(dt); move(dt); apply(dt); draw(); if (frames++ % 6 === 0) labels.layout(camera, V, $('#panel').getBoundingClientRect().top); labels.place(camera);
@@ -113,4 +118,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 T = U.uT.value = 3; go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (!VIEWS[q.get('v')] && BR.some(b => b.n === q.get('v'))) jump(q.get('v'), true); setHour(hour); life(.01); move(.016); apply(0); fount.visible = true; renderer.compile(scene, camera); draw(); renderer.getContext().finish(); apply(0);
+if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, batch, water, traffic, trains, boats, fount };
 ready(); requestAnimationFrame(frame);
