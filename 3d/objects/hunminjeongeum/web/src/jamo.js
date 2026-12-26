@@ -6,7 +6,7 @@ const W = .098, R = .083;
 const CHO = 'ㄱ ㄲ ㄴ ㄷ ㄸ ㄹ ㅁ ㅂ ㅃ ㅅ ㅆ ㅇ ㅈ ㅉ ㅊ ㅋ ㅌ ㅍ ㅎ'.split(' '), JUNG = 'ㅏ ㅐ ㅑ ㅒ ㅓ ㅔ ㅕ ㅖ ㅗ ㅘ ㅙ ㅚ ㅛ ㅜ ㅝ ㅞ ㅟ ㅠ ㅡ ㅢ ㅣ'.split(' '), JONG = 'ㄱ ㄲ ㄳ ㄴ ㄵ ㄶ ㄷ ㄹ ㄺ ㄻ ㄼ ㄽ ㄾ ㄿ ㅀ ㅁ ㅂ ㅄ ㅅ ㅆ ㅇ ㅈ ㅊ ㅋ ㅌ ㅍ ㅎ'.split(' ');
 // 겹친 글자를 홑글자로
 const SPLIT = { ㄲ: 'ㄱㄱ', ㄸ: 'ㄷㄷ', ㅃ: 'ㅂㅂ', ㅆ: 'ㅅㅅ', ㅉ: 'ㅈㅈ', ㆅ: 'ㅎㅎ', ㆀ: 'ㅇㅇ', ㄳ: 'ㄱㅅ', ㄺ: 'ㄹㄱ', ㄻ: 'ㄹㅁ', ㄼ: 'ㄹㅂ', ㄽ: 'ㄹㅅ', ㅀ: 'ㄹㅎ', ㅄ: 'ㅂㅅ', ㄵ: 'ㄴㅈ', ㄶ: 'ㄴㅎ', ㄾ: 'ㄹㅌ', ㄿ: 'ㄹㅍ' };
-const OLD_CHO = { 0x111e: 'ㅂㄱ', 0x1120: 'ㅂㄷ', 0x1121: 'ㅂㅅ', 0x1122: 'ㅂㅅㄱ', 0x1123: 'ㅂㅅㄷ', 0x1127: 'ㅂㅈ', 0x112b: 'ㅸ', 0x112d: 'ㅅㄱ', 0x112f: 'ㅅㄷ', 0x1132: 'ㅅㅂ', 0x1140: 'ㅿ', 0x1147: 'ㅇㅇ', 0x114c: 'ㆁ', 0x1158: 'ㅎㅎ', 0x1159: 'ㆆ' };
+const OLD_CHO = { 0x1114: 'ㄴㄴ', 0x113c: 'ᄼ', 0x113d: 'ᄼᄼ', 0x113e: 'ᄾ', 0x113f: 'ᄾᄾ', 0x114e: 'ᅎ', 0x114f: 'ᅎᅎ', 0x1150: 'ᅐ', 0x1151: 'ᅐᅐ', 0x1154: 'ᅔ', 0x1155: 'ᅕ', 0x111e: 'ㅂㄱ', 0x1120: 'ㅂㄷ', 0x1121: 'ㅂㅅ', 0x1122: 'ㅂㅅㄱ', 0x1123: 'ㅂㅅㄷ', 0x1127: 'ㅂㅈ', 0x112b: 'ㅸ', 0x112d: 'ㅅㄱ', 0x112f: 'ㅅㄷ', 0x1132: 'ㅅㅂ', 0x1140: 'ㅿ', 0x1147: 'ㅇㅇ', 0x114c: 'ㆁ', 0x1158: 'ㅎㅎ', 0x1159: 'ㆆ' };
 const OLD_JUNG = { 0x1184: 'ㆇ', 0x1185: 'ㆈ', 0x1188: 'ㆉ', 0x1191: 'ㆊ', 0x1192: 'ㆋ', 0x1194: 'ㆌ', 0x119d: 'ㅣㆍ', 0x119c: 'ㅣㅡ', 0x119e: 'ㆍ', 0x11a1: 'ㆎ' };
 const OLD_JONG = { 0x11cc: 'ㄹㄱㅅ', 0x11d9: 'ㄹㆆ', 0x11e2: 'ㅱ', 0x11eb: 'ㅿ', 0x11f0: 'ㆁ', 0x11f9: 'ㆆ', 0x11dd: 'ㅁㅅ' };
 // 가운뎃소리를 가로로 놓는 것과 세로로 놓는 것으로
@@ -16,6 +16,7 @@ const V = { ㅏ: 'ㅏ', ㅐ: 'ㅏㅣ', ㅑ: 'ㅑ', ㅒ: 'ㅑㅣ', ㅓ: 'ㅓ', �
 function con(c, [x0, y0, x1, y1], w) {
   const h = w / 2, l = x0 + h, r = x1 - h, t = y0 + h, b = y1 - h, cx = (l + r) / 2, cy = (t + b) / 2, B = (...a) => ['b', ...a, w], lip = Math.min(.045, (r - l) * .1);
   const ring = (y, yb) => { const ry = (yb - y) / 2, rx = Math.min((r - l) / 2, ry * 1.12); return ['o', cx, (y + yb) / 2, rx, Math.min(ry, rx * 1.12), Math.min(w, rx * .66, ry * .66)]; };
+  const legs = y => { const L = 'ᄼᅎᅔ'.includes(c), k = (r - l) * .13, x = cx + (L ? k : -k), s = y + (b - y) * .70; return L ? [B(x, y, l, b), B(x, y, r, s)] : [B(x, y, l, s), B(x, y, r, b)]; };
   switch (c) {
     case 'ㄱ': return [B(l, t, r, t), B(r, t, r, b)];
     case 'ㅋ': return [B(l, t, r, t), B(r, t, r, b), B(l, t + (b - t) * .46, r, t + (b - t) * .46)];
@@ -29,6 +30,10 @@ function con(c, [x0, y0, x1, y1], w) {
     case 'ㅅ': return [B(cx, t, l, b), B(cx, t, r, b)];
     case 'ㅈ': return [B(l, t, r, t), B(cx, t, l, b), B(cx, t, r, b)];
     case 'ㅊ': { const m = t + (b - t) * .26; return [B(cx, t, cx, m), B(l, m, r, m), B(cx, m, l, b), B(cx, m, r, b)]; }
+    // 언해본의 잇소리: 치두음(ᄼ ᅎ ᅔ)은 왼쪽 다리가, 정치음(ᄾ ᅐ ᅕ)은 오른쪽 다리가 길다
+    case 'ᄼ': case 'ᄾ': return legs(t);
+    case 'ᅎ': case 'ᅐ': return [B(l, t, r, t), ...legs(t)];
+    case 'ᅔ': case 'ᅕ': { const m = t + (b - t) * .26; return [B(cx, t, cx, m), B(l, m, r, m), ...legs(m)]; }
     case 'ㅿ': return [B(cx, t, l, b), B(cx, t, r, b), B(l, b, r, b)];
     case 'ㅇ': return [ring(t, b)];
     case 'ㆁ': { const m = t + (b - t) * .2; return [B(cx, t, cx, m + h * .4), ring(m, b)]; }
@@ -77,11 +82,15 @@ export const strokes = ch => compose(typeof ch === 'string' ? parse(ch) : ch);
 // 언해본(1459)의 꼴: 가운뎃소리의 점이 짧은 획으로 바뀌었다(ㆍ는 점 그대로)
 export function ticks(ch) {
   const p = parse(ch), a = compose(p); if (!p.jung) return a; const bars = a.filter(q => q[0] === 'b' && q.part === 1);
-  return a.map(q => {
+  const o1 = a.map(q => {
     if (q[0] !== 'd' || q.part !== 1) return q; let best = null, bd = 9;           // 가장 가까운 획에 붙인다
     for (const b of bars) { const v = b[1] === b[3], d = v ? (q[2] >= b[2] - .02 && q[2] <= b[4] + .02 ? Math.abs(q[1] - b[1]) : 9) : (q[1] >= b[1] - .02 && q[1] <= b[3] + .02 ? Math.abs(q[2] - b[2]) : 9); if (d < bd) { bd = d; best = b; } }
     if (!best || bd > .17) return q; const w = best[5] * .92, v = best[1] === best[3], r = q[3] * .55, o = v ? ['b', best[1], q[2], q[1] + Math.sign(q[1] - best[1]) * r, q[2], w] : ['b', q[1], best[2], q[1], q[2] + Math.sign(q[2] - best[2]) * r, w]; o.part = 1; return o;
   });
+  // 큰 글자의 굵은 획이 서로 붙지 않게, 세로획 왼쪽에 놓인 첫소리를 조금 좁혀 틈을 둔다
+  const ex = q => q[0] === 'b' ? [Math.min(q[1], q[3]) - q[5] / 2, Math.max(q[1], q[3]) + q[5] / 2] : q[0] === 'o' ? [q[1] - q[3] - q[5] / 2, q[1] + q[3] + q[5] / 2] : [q[1] - q[3], q[1] + q[3]], up = o1.filter(q => q.part === 1 && q[0] === 'b' && q[1] === q[3] && q[4] - q[2] > .3); if (!up.length || !p.cho) return o1;
+  const c0 = o1.filter(q => q.part === 0), xb = Math.min(...up.map(q => ex(q)[0])), tk = o1.filter(q => q.part === 1 && q[0] === 'b' && q[2] === q[4] && ex(q)[1] < xb + .12 && ex(q)[1] > xb - .02 && ex(q)[1] - ex(q)[0] < .26).map(q => ex(q)[0]), L = Math.min(...c0.map(q => ex(q)[0])), hi = Math.max(...c0.map(q => ex(q)[1])), to = Math.min(xb - .13, ...tk.map(x => x - .05)); if (hi <= to) return o1; const k = (to - L) / (hi - L);
+  return o1.map(q => { if (q.part !== 0) return q; const n = [...q]; n.part = 0; const f = x => L + (x - L) * k; if (q[0] === 'b') { const v = q[1] === q[3], h = q[5] / 2; if (v) n[1] = n[3] = f(q[1] - h + (q[1] > (L + hi) / 2 ? 2 * h : 0)) + (q[1] > (L + hi) / 2 ? -h : h); else { const s = q[1] < q[3] ? 1 : -1; n[1] = f(q[1] - s * h) + s * h; n[3] = f(q[3] + s * h) - s * h; } } else if (q[0] === 'o') { n[1] = f(q[1]); n[3] = q[3] * k; } return n; });
 }
 export function compose({ cho, jung, jong, tone = 0, solo }) {
   const w = W, r = R, out = [];

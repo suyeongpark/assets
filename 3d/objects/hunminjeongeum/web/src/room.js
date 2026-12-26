@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { noiseTex } from '../../../../shared/noise.js';
-import { GLYPH, PAPER } from './paper.js';
 // 책이 놓이는 자리: 서안(책상)과 촛대, 벼루, 창호가 있는 방, 그리고 전시 받침. 서안의 윗면이 y = 0
 const FLOOR = -.29, std = o => new THREE.MeshStandardMaterial(o), lathe = (pts, n = 48) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), n);
 const put = (g, geo, mat, x = 0, y = 0, z = 0, sh = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = sh; m.receiveShadow = true; g.add(m); return m; };
@@ -11,19 +10,19 @@ function tex(m, code, U = {}, head = '') {
 }
 const WOOD = (a, b, k) => `vec3 A=abs(vPN); vec2 u=A.y>.6?P.xz:A.z>.6?P.xy:P.zy; vec4 n=texture2D(uNz,u*vec2(.8,2.1)+${k}), m=texture2D(uNz,u*vec2(5.,58.)+${k}), f=texture2D(uNz,u*vec2(16.,300.)), f2=texture2D(uNz,u.yx*vec2(730.,41.)); float r0=u.y*30.+n.r*9.+n.g*3.; r0=fract(r0); r0=smoothstep(0.,.75,r0)*smoothstep(1.,.88,r0); vec3 c=mix(${a},${b},clamp(.25+(r0-.4)*.42+(n.b-.5)*.9+(m.r-.5)*.5,0.,1.)); c*=1.-.32*smoothstep(.54,.70,f.g)-.16*smoothstep(.55,.7,f2.r); diffuseColor.rgb=c; rg=.46+.10*m.g+.08*f.g;`;
 
-export function makeRoom(P) {
-  const room = new THREE.Group(), desk = new THREE.Group(), show = new THREE.Group(), all = new THREE.Group(); all.add(room, desk, show);
+export function makeRoom() {
+  const room = new THREE.Group(), desk = new THREE.Group(), table = new THREE.Group(), show = new THREE.Group(), all = new THREE.Group(); all.add(room, desk, show);
   // ── 서안: 두 장을 나란히 놓을 수 있게 보통보다 조금 넓게 했다
-  const wood = tex(std({ roughness: .5 }), WOOD('vec3(.115,.050,.020)', 'vec3(.205,.098,.040)', '.13')), DW = .90, DD = .40;
-  put(desk, new RoundedBoxGeometry(DW, .020, DD, 3, .004), wood, 0, -.010, 0);
+  desk.add(table); const wood = tex(std({ roughness: .5 }), WOOD('vec3(.115,.050,.020)', 'vec3(.205,.098,.040)', '.13')), DW = .90, DD = .40;
+  put(table, new RoundedBoxGeometry(DW, .020, DD, 3, .004), wood, 0, -.010, 0);
   for (const s of [-1, 1]) {
-    put(desk, new RoundedBoxGeometry(.018, .030, DD + .004, 3, .006), wood, s * (DW / 2 - .004), -.006, 0);      // 옆막이
+    put(table, new RoundedBoxGeometry(.018, .030, DD + .004, 3, .006), wood, s * (DW / 2 - .004), -.006, 0);      // 옆막이
     const w = .32, h = -FLOOR - .02, q = new THREE.Shape(); q.moveTo(-w / 2, 0); q.lineTo(w / 2, 0); q.lineTo(w / 2, h); q.lineTo(-w / 2, h); q.closePath();
     const o = new THREE.Path(), hy = h * .52, a = .095, b = .055; o.moveTo(-a, hy); o.bezierCurveTo(-a, hy + b, -a * .45, hy + b * .9, -a * .3, hy + b * 1.02); o.quadraticCurveTo(-a * .1, hy + b * 1.05, 0, hy + b * 1.35); o.quadraticCurveTo(a * .1, hy + b * 1.05, a * .3, hy + b * 1.02); o.bezierCurveTo(a * .45, hy + b * .9, a, hy + b, a, hy); o.bezierCurveTo(a, hy - b, a * .3, hy - b, 0, hy - b); o.bezierCurveTo(-a * .3, hy - b, -a, hy - b, -a, hy); q.holes.push(o);
-    const G = new THREE.ExtrudeGeometry(q, { depth: .014, bevelSize: .0015, bevelThickness: .0015, bevelSegments: 2, curveSegments: 20 }); G.rotateY(Math.PI / 2); put(desk, G, wood, s * (DW / 2 - .07) - .007, FLOOR, 0); put(desk, new RoundedBoxGeometry(.026, .016, DD - .03, 3, .004), wood, s * (DW / 2 - .07), FLOOR + .008, 0);
+    const G = new THREE.ExtrudeGeometry(q, { depth: .014, bevelSize: .0015, bevelThickness: .0015, bevelSegments: 2, curveSegments: 20 }); G.rotateY(Math.PI / 2); put(table, G, wood, s * (DW / 2 - .07) - .007, FLOOR, 0); put(table, new RoundedBoxGeometry(.026, .016, DD - .03, 3, .004), wood, s * (DW / 2 - .07), FLOOR + .008, 0);
   }
-  put(desk, new RoundedBoxGeometry(DW - .16, .075, .30, 3, .003), wood, 0, -.058, 0); const brass = std({ color: 0xa88a55, metalness: 1, roughness: .34 }), iron = std({ color: 0x2c2723, metalness: .7, roughness: .55 });
-  for (const s of [-1, 1]) { const x = s * .18; put(desk, new RoundedBoxGeometry(.345, .056, .006, 2, .002), wood, x, -.058, .151); put(desk, new THREE.CylinderGeometry(.012, .012, .002, 24).rotateX(Math.PI / 2), brass, x, -.054, .1545); const h = put(desk, new THREE.TorusGeometry(.011, .0014, 8, 28, Math.PI), brass, x, -.056, .157); h.rotation.z = Math.PI; }
+  put(table, new RoundedBoxGeometry(DW - .16, .075, .30, 3, .003), wood, 0, -.058, 0); const brass = std({ color: 0xa88a55, metalness: 1, roughness: .34 }), iron = std({ color: 0x2c2723, metalness: .7, roughness: .55 });
+  for (const s of [-1, 1]) { const x = s * .18; put(table, new RoundedBoxGeometry(.345, .056, .006, 2, .002), wood, x, -.058, .151); put(table, new THREE.CylinderGeometry(.012, .012, .002, 24).rotateX(Math.PI / 2), brass, x, -.054, .1545); const h = put(table, new THREE.TorusGeometry(.011, .0014, 8, 28, Math.PI), brass, x, -.056, .157); h.rotation.z = Math.PI; }
 
   // ── 촛대와 초
   const candle = new THREE.Group(), CX = .355, CZ = -.105, CH = .235; candle.position.set(CX, 0, CZ); desk.add(candle);
@@ -59,16 +58,7 @@ export function makeRoom(P) {
 
   // ── 전시 받침: 어두운 전시실의 낮은 대
   const felt = tex(std({ roughness: 1 }), 'vec2 u=P.xz, v=mat2(.8,.6,-.6,.8)*u; float n=texture2D(uNz,u*23.).r+texture2D(uNz,v*31.7).g, m=texture2D(uNz,v*2.3).b; diffuseColor.rgb=vec3(.052,.050,.054)*(.55+.34*n+.22*m);'), dark = std({ color: 0x17161a, roughness: .7 });
-  put(show, new RoundedBoxGeometry(.98, .03, .50, 3, .004), felt, 0, -.015, 0); put(show, new RoundedBoxGeometry(.94, 1.0, .46, 3, .004), dark, 0, -.53, 0); { const m = put(show, new THREE.CircleGeometry(6, 40).rotateX(-Math.PI / 2), tex(std({ roughness: .55 }), 'float n=texture2D(uNz,P.xz*.7).r; diffuseColor.rgb=vec3(.020,.020,.023)*(.7+.6*n); rg=.45+.2*n;'), 0, -1.03, 0, false); m.name = 'floor'; }
-
-  // ── 언해본 첫 면: 낱장 하나. 해례본과 다른 책이다
-  const { D, A } = P, eon = new THREE.Group(), EW = 18.6, EH = 26.4, E = A('eonGl'), n = E.length / 4, HU = { uAtlas: P.U.uAtlas, uFib: P.U.uFib, uNz: P.U.uNz, uRows: P.U.uRows, uCol: { value: new THREE.Vector2(-9, -9) } }; eon.position.set(-.328, 0, .0); eon.rotation.y = .035; all.add(eon);
-  const sheet = new THREE.PlaneGeometry(EW / 100, EH / 100, 24, 24).rotateX(-Math.PI / 2), wave = (x, z) => .0021 + .0008 * Math.sin(x * 31 + z * 9) * Math.sin(z * 21 + 1.) * Math.max(0, Math.abs(x) - .03) / .06 + .0011 * Math.max(0, Math.abs(z) / .13 - .55) ** 2; { const p = sheet.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, wave(p.getX(i), p.getZ(i))); sheet.computeVertexNormals(); }
-  const HEAD = GLYPH(D) + '#define FOX .5\n' + PAPER + 'uniform vec2 uCol;\n', FY = 2.9, FX = .45;
-  const pm = tex(std({ side: THREE.DoubleSide }), `vec2 q=vec2(vP.x*100.+${EW / 2},vP.z*100.+${EH / 2}); float hg; vec3 c=hanji(q,51.,min(min(q.x,${EW}-q.x),min(q.y,${EH}-q.y)),hg)*vec3(1.02,1.03,1.05); float w=clamp(.7*(fwidth(q.x)+fwidth(q.y)),.0008,.2), jt=(texture2D(uNz,q/3.1).g-.5)*.03, br=.7+.5*texture2D(uNz,q/5.3).b; vec2 z=q-vec2(${FX},${FY}); float X=${(D.eon.w).toFixed(2)}, Y=${(D.eon.h).toFixed(2)}, k=0.; if(z.y>-.4&&z.y<Y+.4&&z.x<X+.4){ k=max(cover(.09+jt-abs(z.y+.12),w),cover(.09+jt-abs(z.y-Y-.12),w)); k=max(k,cover(.09+jt-abs(z.x-X-.12),w)*step(-.2,z.y)*step(z.y,Y+.2)); float cw=X/7.12, a=(X-z.x)/cw, l=round(a); if(z.y>0.&&z.y<Y&&l<7.5&&l>.5) k=max(k,cover(.012+jt*.6-abs(a-l)*cw,w)*smoothstep(.72,.95,br)); if(floor(a)>=uCol.x&&floor(a)<=uCol.y&&z.y>0.&&z.y<Y) c*=vec3(1.,.86,.58); } diffuseColor.rgb=mix(c,vec3(.03,.026,.022),k*.86); rg=.93;`, HU, HEAD); put(eon, sheet, pm);
-  { const g = new THREE.InstancedBufferGeometry(), b = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); g.index = b.index; g.setAttribute('position', b.attributes.position); g.setAttribute('normal', b.attributes.normal); g.setAttribute('e', new THREE.InstancedBufferAttribute(new Float32Array(E), 4)); g.instanceCount = n; const ys = new Float32Array(n); for (let i = 0; i < n; i++) ys[i] = wave((E[i * 4 + 1] + FX - EW / 2) / 100, (E[i * 4 + 2] + FY - EH / 2) / 100); g.setAttribute('ey', new THREE.InstancedBufferAttribute(ys, 1));
-    const m = std({ transparent: true, depthWrite: false, roughness: .85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }); m.onBeforeCompile = s => { Object.assign(s.uniforms, HU); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 e; attribute float ey; varying vec2 vG; flat varying int vI; varying vec2 vC;').replace('#include <begin_vertex>', `float K=1.28*e.w; vG=vec2(position.x,position.z)*1.28+.5; vI=int(e.x); vec3 transformed=vec3((e.y+${FX}-${EW / 2}+position.x*K)/100.,ey+.00025,(e.z+${FY}-${EH / 2}+position.z*K)/100.); vC=transformed.xz*100.;`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; flat varying int vI; varying vec2 vC;\n' + GLYPH(D)).replace('#include <map_fragment>', 'vec2 dx=dFdx(vG),dy=dFdy(vG); float d=glyphD(vI,vG,dx,dy)+(texture2D(uNz,vC/3.1).g-.5)*.02+.006; float a=cover(d,clamp(.6*length(vec2(length(dx),length(dy))),.002,.3)); if(a<.01) discard; diffuseColor=vec4(vec3(.028,.024,.02),a*clamp(.72+.5*texture2D(uNz,vC/8.).r-.12*smoothstep(.55,.8,texture2D(uFib,vC/3.7).r),.5,.97));'); }; const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.receiveShadow = true; eon.add(q); }
-  for (const s of [-1, 1]) put(eon, new RoundedBoxGeometry(.13, .008, .012, 3, .0025), brass, 0, .0046, s * .1235);                            // 문진
+  const stand = new THREE.Group(); show.add(stand); put(stand, new RoundedBoxGeometry(.98, .03, .50, 3, .004), felt, 0, -.015, 0); put(stand, new RoundedBoxGeometry(.94, 1.0, .46, 3, .004), dark, 0, -.53, 0); { const m = put(show, new THREE.CircleGeometry(6, 40).rotateX(-Math.PI / 2), tex(std({ roughness: .55 }), 'float n=texture2D(uNz,P.xz*.7).r; diffuseColor.rgb=vec3(.020,.020,.023)*(.7+.6*n); rg=.45+.2*n;'), 0, -1.03, 0, false); m.name = 'floor'; }
 
   // ── 빛. 그림자를 드리우는 빛 하나를 자리만 바꿔 쓴다
   const spot = new THREE.SpotLight(0xffffff, 1, 0, .8, .6, 2); spot.castShadow = true; spot.shadow.mapSize.set(4096, 4096); spot.shadow.bias = -.0003; spot.shadow.normalBias = .0009; spot.shadow.radius = 3; all.add(spot, spot.target); const fill = new THREE.PointLight(0xffa860, 0, 0, 2); all.add(fill);
@@ -79,11 +69,14 @@ export function makeRoom(P) {
     낮: { pos: [-1.05, 1.15, -.72], at: [-.02, 0, .0], col: [1, .93, .80], power: 9.2, ang: .40, pen: .7, near: .5, far: 3, map: lattice, fill: 0, env: .62, exp: 1.0, room: 1, day: 1, flame: 0, rad: 2.2 },
     전시: { pos: [.30, 1.12, .55], at: [0, 0, 0], col: [1, .95, .86], power: 5.0, ang: .50, pen: .85, near: .4, far: 2.4, map: plain, fill: 0, env: .52, exp: 1.0, room: 0, day: 0, flame: 0, rad: 3 },
   };
-  let mode = '촛불'; function light(m) {
-    mode = m; const o = MODES[m]; spot.position.set(...o.pos); spot.target.position.set(...o.at); spot.color.setRGB(...o.col); spot.angle = o.ang; spot.penumbra = o.pen; spot.shadow.camera.near = o.near; spot.shadow.camera.far = o.far; spot.shadow.radius = o.rad; spot.map = o.map; spot.intensity = o.power; fill.position.set(CX, CH + .03, CZ); fill.intensity = o.fill; room.visible = desk.visible = !!o.room; show.visible = !o.room; PU.uDay.value = o.day; FU.uOn.value = o.flame; flame.visible = !!o.flame; wax.emissiveIntensity = o.flame * 1.1; spot.updateMatrixWorld(); spot.target.updateMatrixWorld(); return o;
+  // 놓는 자리. one: 책 한 권, eon: 조금 큰 언해본 한 권(촛대를 그만큼 뒤로 뺀다), side: 두 책을 나란히(넓은 화면), stack: 위아래로(좁은 화면). 두 권일 때는 상을 넓히고 촛대를 두 책 사이의 뒤로 옮긴다. 촛불은 두 책에 고루 닿게 빛의 자리를 불꽃보다 높인다
+  const LAY = { one: { s: [1, 1], r: 0, c: [CX, CZ], half: [.46, .21], w: 1 }, eon: { s: [1, 1], r: 0, c: [.395, -.138], half: [.46, .21], w: 1 }, side: { s: [1.18, 1.36], r: 0, c: [.018, -.232], half: [.54, .285], w: 1.12, stand: [1.12, 1.2] }, stack: { s: [1.04, 1.36], r: Math.PI / 2, c: [0, -.415], half: [.285, .48], w: 1.2, stand: [1, 1.2] } };
+  let lay = 'one', mode = '촛불'; const layout = n => { lay = n; const l = LAY[n]; table.scale.set(l.s[0], 1, l.s[1]); table.rotation.y = l.r; stand.scale.set(...(l.stand ? [l.stand[0], 1, l.stand[1]] : [1, 1, 1])); stand.rotation.y = l.r; candle.position.set(l.c[0], 0, l.c[1]); tools.visible = n === 'one' || n === 'eon'; light(mode); };
+  function light(m) {
+    mode = m; const o = { ...MODES[m] }, l = LAY[lay]; if (lay === 'eon') { if (m === '촛불') Object.assign(o, { pos: [l.c[0], CH + .035, l.c[1]], power: .56 }); } else if (lay !== 'one') { if (m === '촛불') Object.assign(o, { pos: [l.c[0], lay === 'stack' ? .60 : .50, l.c[1] + .03], at: [l.c[0], 0, lay === 'stack' ? .02 : .06], ang: 1.02, pen: .8, power: lay === 'stack' ? 1.15 : .98, fill: .12, rad: 2.4 }); else Object.assign(o, { ang: o.ang * l.w, power: o.power * (m === '전시' ? 1.1 : 1) }); } spot.position.set(...o.pos); spot.target.position.set(...o.at); spot.color.setRGB(...o.col); spot.angle = o.ang; spot.penumbra = o.pen; spot.shadow.camera.near = o.near; spot.shadow.camera.far = o.far; spot.shadow.radius = o.rad; spot.map = o.map; spot.intensity = o.power; fill.position.set(l.c[0], CH + .03, l.c[1]); cur = o; fill.intensity = o.fill; room.visible = desk.visible = !!o.room; show.visible = !o.room; PU.uDay.value = o.day; FU.uOn.value = o.flame; flame.visible = !!o.flame; wax.emissiveIntensity = o.flame * 1.1; spot.updateMatrixWorld(); spot.target.updateMatrixWorld(); return o;
   }
-  const tick = (t, away) => { FU.uT.value = t; if (away) return; const o = MODES[mode]; if (o.flame) { const f = 1 + .035 * Math.sin(t * 7.3) * Math.sin(t * 3.1) + .03 * Math.sin(t * 12.7 + 1) * Math.sin(t * 1.7); spot.intensity = o.power * f; fill.intensity = o.fill * f; } };
-  return { group: all, room, desk, show, eon, spot, fill, light, tick, MODES, eonHi: (a, b) => HU.uCol.value.set(a, b), get mode() { return mode; } };
+  let cur = MODES.촛불; const tick = (t, away) => { FU.uT.value = t; if (away) return; const o = cur; if (o.flame) { const f = 1 + .035 * Math.sin(t * 7.3) * Math.sin(t * 3.1) + .03 * Math.sin(t * 12.7 + 1) * Math.sin(t * 1.7); spot.intensity = o.power * f; fill.intensity = o.fill * f; } };
+  return { group: all, room, desk, show, spot, fill, light, layout, half: () => LAY[lay].half, tick, MODES, get mode() { return mode; } };
 }
 // 물체에 비치는 둘레: 빛마다 작은 장면을 구워 환경 조명으로 쓴다
 export function makeEnv(renderer) {

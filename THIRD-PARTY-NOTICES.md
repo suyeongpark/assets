@@ -124,7 +124,7 @@ both licensed under the SIL Open Font License 1.1 (https://openfontlicense.org).
 The Chinese characters in 3d/objects/hunminjeongeum/ are converted to distance fields from TW-Kai (全字庫正楷體),
 © 2026 Ministry of Digital Affairs, Taiwan (https://data.cns11643.gov.tw). The font is offered under the Open Government
 Data License 1.0 or the SIL Open Font License 1.1; it is used here under the SIL Open Font License 1.1
-(https://openfontlicense.org). Only the shapes of the 740 characters needed are included; the font file is not.
+(https://openfontlicense.org). Only the shapes of the 751 characters needed are included; the font file is not.
 The names of the solar terms in 3d/objects/angbuilgu/ are converted from the same font under the same licence.
 
 ## Seal script characters

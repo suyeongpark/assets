@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); G = 128; LO, HI = -.14, 1.14;
 tok = lambda s: re.findall(r'[\u1100-\u115f\ua960-\ua97f][\u1160-\u11a7\ud7b0-\ud7c6]*[\u11a8-\u11ff\ud7cb-\ud7fb]*[\u302e\u302f]?|[가-힣][\u11a8-\u11ff]*[\u302e\u302f]?|[\u1160-\u11ff]+[\u302e\u302f]?|[ㄱ-ㆎ][\u302e\u302f]?|.', s)
 isH = lambda t: re.match(r'[\u1100-\u11ff\u3130-\u318f가-힣]', t) is not None
 # 뜻풀이와 짝지을 때만 쓰는 이체자 표
-SAME = dict(['彂發', '㸃點', '軽輕', '為爲', '隂陰', '頋顧', '静靜', '𢨾戾', '虗虛', '𡈽土', '㝎定', '清淸', '㝡最', '𠕅再', '真眞', '㦲哉', '畫劃', '廿卄', '曽曾', '䨱覆', '蔵藏', '𨘢邊', '聡聰', '㑹會', '雞鷄', '槩槪', '欤歟', '曺曹', '𫟛覃', '即卽', '歩步', '頼賴', '𠤷匜', '墙牆', '冰氷', '敍叙'])
+SAME = dict(['彂發', '㸃點', '軽輕', '為爲', '隂陰', '頋顧', '静靜', '𢨾戾', '虗虛', '𡈽土', '㝎定', '清淸', '㝡最', '𠕅再', '真眞', '㦲哉', '畫劃', '廿卄', '曽曾', '䨱覆', '蔵藏', '𨘢邊', '聡聰', '㑹會', '雞鷄', '槩槪', '欤歟', '曺曹', '𫟛覃', '即卽', '歩步', '頼賴', '𠤷匜', '墙牆', '冰氷', '敍叙', '扵於'])
 key = lambda t: U.normalize('NFD', SAME.get(t, t))
 rd = lambda n: open(f'{HERE}/text/{n}.txt', encoding='utf8').read()
 
@@ -43,31 +43,62 @@ for l in rd('gloss').split('\n'):
 assert at == len(where), at
 for s in secs: s.append(where[segs[s[1]][0]][0])
 
-# ── 언해본: 첫 면의 배치와 구절 비교. 't:'는 점이 짧은 획으로 바뀐 꼴
-A, B = rd('eonhae').split('@\n'); lines = [l for l in A.split('\n') if l and l[0] not in ';#']; E = []
-PH, PW = 21.0, 17.6; CW = PW / 7.12; UN = PH / 18.15                          # 테두리 안의 높이와 너비, 줄 너비, 작은 글자 한 칸
+# ── 언해본: 글자마다 자리와 크기를 적는다. 't:'는 점이 짧은 획으로 바뀐 꼴. 자리는 테두리 안 오른쪽 위에서 잰 cm
 tg = lambda t: gid('t:' + t if isH(t) else t)
-KEYSEG = {2: 1, 4: 0}
-for c, l in enumerate(lines):
-    x = PW - (c + .5) * CW; y = .25; its = list(re.finditer(r'\{(.*?)\|(.*?)\}|\[(.*?)\]|(　)|([^{}\[\]　]+)', l)); small = max([len(tok(m[k])) for m in its if m[1] for k in (1, 2)] or [0]) * UN
-    big = sum(UN * .86 if m[3] else UN * 1.12 if m[4] else 0 if m[1] else sum(UN * (1.224 if isH(t) else 1.377) for t in tok(m[5])) for m in its); k = min(1, (PH - .35 - small) / big) if big else 1    # 큰 글자의 간격. 줄이 넘치면 줄인다
-    for m in its:
-        if m[1]:
-            for d, s in ((.235, m[1]), (-.235, m[2])):
-                yy = y
-                for t in tok(s):
-                    if t != '　': E.append([tg(t), x + d * CW, yy + UN / 2, UN * .9])
-                    yy += UN
-        elif m[3]: E.append([tg(m[3]), x + CW * .29, y - .12 * k, UN * .84]); y += UN * .86 * k
-        elif m[4]: y += UN * 1.12 * k
-        else:
-            for t in tok(m[5]):
-                b = UN * (1.2 if isH(t) else 1.42); st = b * (1.02 if isH(t) else .97) * k; E.append([tg(t), x - (0 if isH(t) else CW * .1), y + st / 2, b]); y += st
-rows = [[c.strip() for c in l.split(' | ')] for l in B.strip().split('\n')]
-for r in rows:
-    for t in tok(r[1] + r[2]): tg(t)
-eon = {'rows': rows, 'w': PW, 'h': PH}
-for t in '正音解例訓民正音一二三四五六七八九十廿世宗御製訓民正音': gid(t)
+EW, EH, ER = 2.396, 20.7, 16; E = []; EK = []; ET = []; ES = ''; epages = []  # 줄 너비, 줄 길이, 칸 수
+for l in rd('eonhae').split('\n'):
+    if l.startswith('#'): epages.append([])
+    elif l and l[0] != ';': epages[-1].append(l)
+assert len(epages) == 30
+def put(p, c, t, x, y, sx, sy, side, half, kind, small=0): global ES; E.append([p, c, tg(t), x, y, sx, sy, side, half]); EK.append(kind); ET.append(t); ES += str(small)   # ES: 1은 한자의 소리
+for p, L in enumerate(epages):
+    assert len(L) <= 7, p
+    for c, l in enumerate(L):
+        m = re.match(r'<(\d+)>', l); l = l[m.end():] if m else l; its = list(re.finditer(r'\{(.*?)\|(.*?)\}|\[(.*?)\]|(　)|([^{}\[\]　]+)', l)); kind = 2 if l[0] == '　' else 0
+        n = sum(max(len(tok(m2[1])), len(tok(m2[2]))) if m2[1] is not None else 1 if m2[3] or m2[4] else len(tok(m2[5])) for m2 in its); h = EH / (int(m[1]) if m else ER); assert n <= (int(m[1]) if m else ER), (p, l, n); y = 0; k = h / (EH / ER); q = .5 + .5 * k
+        for i in its:
+            if i[1] is not None:
+                for s, d in ((i[1], .25), (i[2], .755)):
+                    for r, t in enumerate(tok(s)):
+                        if t != '　': put(p, c, t, (c + d) * EW, y + (r + .5) * h, 1.03 * q, (.98 if isH(t) else 1.05) * k, 1 if d < .5 else 2, h / 2, 1)
+                y += max(len(tok(i[1])), len(tok(i[2]))) * h
+            elif i[3]: put(p, c, i[3], (c + .29) * EW, y + h * .47, .87 * q, .88 * k, 0, h / 2, kind, 1); y += h
+            elif i[4]: y += h
+            else:
+                for t in tok(i[5]): put(p, c, t, (c + (.5 if isH(t) else .52)) * EW, y + h / 2, (1.58 if isH(t) else 1.72) * q, (1.2 if isH(t) else 1.38) * k, 0, h / 2, kind); y += h
+print('언해본', len(E), '자')
+# 셰이더가 읽는 표: 글자마다 두 칸씩의 자리(rec), 면·줄·높이마다 걸치는 글자의 번호(grid)
+NB = 64; rec = np.zeros((len(E), 2, 4), 'u2'); grid = np.zeros((30, NB, 7, 8), 'u2'); full = (HI - LO) / 2
+for i, (p, c, g, x, y, sx, sy, side, half) in enumerate(E):
+    rec[i] = [[g, round(x * 3000), round(y * 3000), i], [round(sx * 20000), round(sy * 20000), side, round(half * 3000)]]
+    for b in range(max(0, int((y - sy * full) / EH * NB)), min(NB - 1, int((y + sy * full) / EH * NB)) + 1):
+        z = grid[p, b, c]; j = int((z > 0).sum()); assert j < 8, (p, c, b); z[j] = i + 1
+rec = np.concatenate([rec, np.zeros((-len(rec) % 256, 2, 4), 'u2')])
+# ── 언해본의 구절과 두 책의 짝
+esegs = []; esecs = []; GL = [l for l in rd('eonhae_gloss').split('\n') if l.strip() and l[0] != '#']; a = 0; strip = lambda t: re.sub('[\u302e\u302f]', '', t)
+for i in range(1, len(E) + 1):
+    if i < len(E) and EK[i] == EK[a]: continue
+    if GL[0][0] == '@': esecs.append([GL.pop(0)[1:], len(esegs), E[a][0]])
+    h, g = GL.pop(0).split(' | ', 1); assert h[0] == '한풀우'[EK[a]] and strip(''.join(ET[a:i])).startswith(h[2:]), (h, ''.join(ET[a:i])); g, _, note = g.partition(' // '); esegs.append([a, i, g.strip(), note.strip(), 0, EK[a]]); a = i
+assert not GL
+# 짝: 언해본의 한문 구절에 든 한자를 해례본에서 차례로 찾는다. 앞 짝이 끝난 곳부터 마지막 한자까지가 해례본의 구절이다
+pairs = []; hp = 0; heads = [i for i, s in enumerate(esegs) if s[5] == 0]; free = next(s[1] for s in esecs if '잇소리' in s[0]); miss = []
+for a, b in zip(heads, heads[1:] + [len(esegs)]):
+    r = [esegs[a][0], esegs[b - 1][1]]
+    if a >= free: pairs.append(r + [-1, -1]); continue
+    w = [key(ET[i]) for i in range(*esegs[a][:2]) if not isH(ET[i])]; w = w[4:] if a == 0 else w; j = hp
+    for t in w:
+        k = next((k for k in range(j, min(j + 8, len(keys))) if keys[k] == t), None)
+        if k is None: miss.append((t, where[j], keys[j])); k = j
+        j = k + 1
+    pairs.append(r + [hp, j]); hp = j
+print('짝', len(pairs), '해례본과 다른 글자', miss, '짝이 끝난 곳', where[hp - 1], '예의의 끝', segs[secs[2][1]][0], hp)
+assert hp == segs[secs[2][1]][0]
+# 해례본에만 있는 절들. 두 책 모두 끝에 '訓民正音'을 다시 적었으므로 그 넉 자는 짝지어 맨 뒤에 둔다
+assert keys[-4:] == list('訓民正音') and pairs[-1][0] == esegs[-1][0]; last = pairs.pop()
+for i in range(2, len(secs)): pairs.append([-1, -1, segs[secs[i][1]][0], segs[secs[i + 1][1]][0] if i + 1 < len(secs) else len(where) - 4])
+pairs.append(last[:2] + [len(where) - 4, len(where)])
+for t in '正音解例訓民正音一二三四五六七八九十廿諺': gid(t)
 CHO, JUNG = 'ㄱㅋㆁㄷㅌㄴㅂㅍㅁㅈㅊㅅㆆㅎㅇㄹㅿ', 'ㆍㅡㅣㅗㅏㅜㅓㅛㅑㅠㅕ'
 for t in CHO + JUNG: gid(t)
 
@@ -118,8 +149,8 @@ print('글자 모양', len(T), '한글', len(hg), '한자', len(T) - len(hg), '�
 cells = cells.transpose(0, 2, 1, 3)                                       # 면, 칸(아래로), 줄
 
 # ── 묶기 (3d/shared/stage.js의 readPack이 읽는 꼴)
-D = {'glyphs': T, 'G': G, 'cols': COLS, 'lo': LO, 'hi': HI, 'spread': SPREAD, 'segs': segs, 'secs': secs, 'eon': eon}; blob = b''
-for n, a in {'atlas': atlas, 'cells': cells, 'eonGl': np.array(E, 'f4')}.items():
+D = {'glyphs': T, 'G': G, 'cols': COLS, 'lo': LO, 'hi': HI, 'spread': SPREAD, 'segs': segs, 'secs': secs, 'eon': {'n': len(E), 'cw': EW, 'h': EH, 'nb': NB, 'segs': esegs, 'secs': esecs, 'pairs': pairs, 'small': ES}}; blob = b''
+for n, a in {'atlas': atlas, 'cells': cells, 'eonRec': rec, 'eonGrid': grid}.items():
     blob += b'\0' * (-len(blob) % 4); D[n] = [a.dtype.str[1:], len(blob), int(a.size)]; blob += a.tobytes()
 j = json.dumps(D, ensure_ascii=False).encode(); j += b' ' * (-len(j) % 4); out = f'{HERE}/web/src/book.bin.gz'
 open(out, 'wb').write(gzip.compress(struct.pack('<I', len(j)) + j + blob, 9, mtime=0)); print(out.split('/')[-1], os.path.getsize(out))

@@ -19,7 +19,8 @@ export function fiberTex(S = 1024) {
 export function paperUniforms(P) {
   const { D, A } = P, atlas = new THREE.DataTexture(A('atlas'), D.cols * D.G, A('atlas').length / (D.cols * D.G), THREE.RedFormat); Object.assign(atlas, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true });
   const cells = new THREE.DataTexture(A('cells'), 8, 13 * 66, THREE.RGBAIntegerFormat, THREE.UnsignedShortType); Object.assign(cells, { internalFormat: 'RGBA16UI', needsUpdate: true });
-  return { uAtlas: { value: atlas }, uCells: { value: cells }, uFib: { value: fiberTex() }, uNz: { value: noiseTex }, uRows: { value: atlas.image.height / D.G } };
+  const u16 = (n, w, F, I) => { const a = A(n), t = new THREE.DataTexture(a, w, a.length / w / (F === THREE.RGBAIntegerFormat ? 4 : 1), F, THREE.UnsignedShortType); return Object.assign(t, { internalFormat: I, needsUpdate: true }); };                      // 언해본: 글자마다의 자리와, 자리마다 걸치는 글자
+  return { uERec: { value: u16('eonRec', 512, THREE.RGBAIntegerFormat, 'RGBA16UI') }, uEGrid: { value: u16('eonGrid', 56, THREE.RedIntegerFormat, 'R16UI') }, uAtlas: { value: atlas }, uCells: { value: cells }, uFib: { value: fiberTex() }, uNz: { value: noiseTex }, uRows: { value: atlas.image.height / D.G } };
 }
 // 길이는 cm. dx, dy는 이웃 화소까지의 거리
 export const GLYPH = (D) => `
