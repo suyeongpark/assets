@@ -12,9 +12,9 @@ import { glow, setGlow } from './glow.js';
 import { Boats } from './boats.js';
 import { Fireworks } from './fireworks.js';
 import glb from '../../gwangan_bridge.glb?inline';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, loadGlb, warm } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, loadGlb, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
-import { follow } from '../../../../shared/shader.js';
+import { follow, thicken } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { lightField, lit } from '../../../../shared/street.js';
 
@@ -22,7 +22,8 @@ const still = q.get('play') === '0';
 const renderer = makeRenderer();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 40000); scene.add(sky);
 const envMat = skyMat.clone(); envMat.uniforms = U; envMat.fragmentShader = envMat.fragmentShader.replace('gl_FragColor=vec4(c,1.);', 'c=mix(vec3(dot(c,vec3(.3,.5,.2))),c,.55); if(d.y<0.) c*=.62; gl_FragColor=vec4(c,1.);'); const envLight = skyLight(renderer, scene, sky, envMat);
-const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(.52, .44, .62); scene.add(moon); const flash = new THREE.HemisphereLight(0xffffff, 0x223344, 0); flash.position.set(0, 1, 0); scene.add(flash);
+skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 10초 넘게 멈춘다
+const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; sun.castShadow = true; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(.52, .44, .62); scene.add(moon); const flash = new THREE.HemisphereLight(0xffffff, 0x223344, 0); flash.position.set(0, 1, 0); scene.add(flash);
 
 // ── 땅과 도시
 buildLand(scene); buildCity(scene); const light = lightField(), L = lit(std, light), shore = buildShore(scene, L), town = new Town(scene, std, L, light, sun, shore), folk = new Folk(scene, L, town), woods = buildWoods(scene, std, sun), boats = new Boats(scene);
@@ -49,14 +50,20 @@ const EMIT = {
   Lamp: 'totalEmissiveRadiance+=vec3(1.,.74,.42)*uLamp*7.;', Beacon: 'totalEmissiveRadiance+=vec3(1.,.05,.02)*uBeacon;', Sign: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*1.4;', Dark: ''
 };
 const THIN = { Cable: .30, Hanger: .031, Rail: .045, Pole: .085, TrussLED: .24, Truss: .26 };
+// 콘크리트의 얼룩과 물때, 도장면의 옅은 때
+const STAIN = 'float st=texture2D(uN,vec2((vW.x+vW.z)*.09,vW.y*.012)).r, sp=texture2D(uN,vW.xz*.05+vW.y*.03).g; diffuseColor.rgb*=.78+.26*st+.14*sp; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.11,.08),smoothstep(2.6,.6,vW.y+st*1.6)*.75);', CLEAR = 'diffuseColor.a=smoothstep(.10,.55,vThin);';
+const ALB = { Concrete: STAIN, Pier: STAIN, Anchor: STAIN, Asphalt: 'float a0=texture2D(uN,vec2(vW.x*.012,vW.z*.35)).r, a1=texture2D(uN,vW.xz*.7).g; diffuseColor.rgb*=.72+.34*a0+.30*a1;', Tower: 'diffuseColor.rgb*=.93+.12*texture2D(uN,vec2((vW.x+vW.z)*.11,vW.y*.016)).r;', Frame: SHADE, DeckSteel: SHADE, Truss: SHADE, TrussLED: SHADE,
+  Facade: 'if(abs(vN0.z)<.5){ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.36,.40),step(.62,h21(floor(vec2(vW.y/2.42,vW.z/2.2))))*.5); }', Hanger: 'diffuseColor.a=clamp(pow(vThin,.5)*(1.+.5*uLamp),0.,1.);', Rail: CLEAR, Pole: CLEAR };
+// 다리의 재질 스물을 셰이더 넷에 나눠 담고, 어느 것인지는 재질마다의 값(uPart)으로 고른다. 처음 열 때 만들 셰이더가 22개에서 6개로 준다. 하나로 다 합치면 화면을 채우는 주탑이 느려진다
+const PART = 'uniform int uPart;\n', KITS = [['Tower'], ['Concrete', 'Pier', 'Anchor', 'Facade'], ['Hanger', 'Rail', 'Pole']], KIT = {};
+const kit = n => { const L = KITS.find(k => k.includes(n)) ?? [...new Set([...Object.keys(EMIT), ...Object.keys(ALB)])].filter(n => !KITS.flat().includes(n)), pick = C => L.map((n, i) => C[n] ? `if(uPart==${i}){ ${C[n]} }` : '').filter(Boolean).join('\n else ');
+  return KIT[L[0]] ??= { L, code: { pars: PART, vpars: PART, emit: pick(EMIT), albedo: pick(ALB), parts: pick(Object.fromEntries(Object.entries(THIN).map(([n, r]) => [n, thicken(r, n === 'Cable' ? .85 : n === 'Truss' || n === 'TrussLED' ? .5 : .62)]))) } }; };
 async function loadBridge() {
   const g = await loadGlb(glb), seen = new Set(), bins = new Map(); g.scene.updateMatrixWorld(true);
   g.scene.traverse(m => { if (!m.isMesh) return; const k = m.geometry.uuid + m.material.uuid; if (!bins.has(k)) bins.set(k, { g: m.geometry, t: m.material, l: [] }); bins.get(k).l.push(m.matrixWorld.clone()); });
   for (const { g, t, l } of bins.values()) {
     const n = t.name.split('.')[0]; if (!seen.has(t)) { seen.add(t); t.emissive.set(0); t.side = THREE.DoubleSide; if (n === 'Marking') { t.polygonOffset = true; t.polygonOffsetFactor = -1; t.polygonOffsetUnits = -8; } const fade = n === 'Hanger' || n === 'Rail' || n === 'Pole'; if (fade) t.transparent = true;
-      // 콘크리트의 얼룩과 물때, 도장면의 옅은 때
-      const al = /Concrete|Pier|Anchor/.test(n) ? `float st=texture2D(uN,vec2((vW.x+vW.z)*.09,vW.y*.012)).r, sp=texture2D(uN,vW.xz*.05+vW.y*.03).g; diffuseColor.rgb*=.78+.26*st+.14*sp; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.11,.08),smoothstep(2.6,.6,vW.y+st*1.6)*.75);` : n === 'Asphalt' ? 'float a0=texture2D(uN,vec2(vW.x*.012,vW.z*.35)).r, a1=texture2D(uN,vW.xz*.7).g; diffuseColor.rgb*=.72+.34*a0+.30*a1;' : n === 'Tower' ? 'diffuseColor.rgb*=.93+.12*texture2D(uN,vec2((vW.x+vW.z)*.11,vW.y*.016)).r;' : /Frame|DeckSteel|Truss/.test(n) ? SHADE : n === 'Facade' ? 'if(abs(vN0.z)<.5){ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.36,.40),step(.62,h21(floor(vec2(vW.y/2.42,vW.z/2.2))))*.5); }' : '';
-      patch(t, { emit: EMIT[n] ?? '', albedo: al + (fade ? (n === 'Hanger' ? 'diffuseColor.a=clamp(pow(vThin,.5)*(1.+.5*uLamp),0.,1.);' : 'diffuseColor.a=smoothstep(.10,.55,vThin);') : ''), thin: THIN[n] || 0, px: n === 'Cable' ? .85 : n === 'Truss' || n === 'TrussLED' ? .5 : .62 }); }
+      const { L, code } = kit(n); patch(t, code); const was = t.onBeforeCompile; t.onBeforeCompile = s => { was(s); s.uniforms.uPart = { value: L.indexOf(n) }; }; }
     const m = new THREE.InstancedMesh(g, t, l.length); l.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = !/Marking|Asphalt|Lamp|Beacon/.test(n); m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
   }
 }
@@ -72,7 +79,7 @@ const fire = new Fireworks(scene);
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .9);
 const ctl = orbit(camera, renderer, { minDistance: 30, maxDistance: 3200, rotateSpeed: .5 });
-const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 58 : 36, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
+const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 58 : 36, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); }, draw: () => draw() });
 // 시점: 카메라 [x, 높이, y(해변 쪽 +)], 바라볼 곳, 흔들림 폭, 그림자 반경. ride는 차를 타고 달린다
 const VIEWS = {
   '광안리 해변': { p: [-70, 7.4, 1216], t: [20, 40, 0], sway: .10, r: 620 }, '하늘에서': { p: [900, 235, -610], t: [40, 30, 40], sway: .5, r: 640 }, '해변 산책로': { walk: 1046, r: 110, sway: 0 }, '주탑': { p: [88, 74, -232], t: [246, 56, 0], sway: .8, r: 260 },
@@ -100,7 +107,7 @@ let drag = null; renderer.domElement.addEventListener('pointerdown', e => drag =
 const o3 = [0, 0, 0], w1 = new THREE.Vector3(), w2 = new THREE.Vector3(); let init = true;
 function apply(dt) {
   setHour(hour); follow(U, S, sun); const n = S.night; U.uBeacon.value = S.lamp * (1.5 + 12 * Math.pow(Math.max(0, Math.sin(U.uT.value * 2.2)), 6));
-  sun.intensity = S.power * 1.0; sun.castShadow = S.power > .02; sea.u.uSunC.value.copy(S.col).multiplyScalar(S.power); moon.intensity = .22 * n; const F = U.uFlash.value; flash.intensity = Math.min(1.2, (F.x + F.y + F.z) * .10) * n; flash.color.setRGB(F.x + .01, F.y + .01, F.z + .01).multiplyScalar(1 / Math.max(.01, F.x, F.y, F.z));
+  sun.intensity = S.power * 1.0; sea.u.uSunC.value.copy(S.col).multiplyScalar(S.power); moon.intensity = .22 * n; const F = U.uFlash.value; flash.intensity = Math.min(1.2, (F.x + F.y + F.z) * .10) * n; flash.color.setRGB(F.x + .01, F.y + .01, F.z + .01).multiplyScalar(1 / Math.max(.01, F.x, F.y, F.z));
   renderer.toneMappingExposure = 1.0 + .12 * n; bloom.strength = .04 + .26 * S.lamp;
   envLight(hour, .72 + .28 * S.lamp);
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
@@ -130,11 +137,11 @@ size(); let last = 0;
 function around(dt) {
   if (town.update(dt, camera, S.lamp, hour)) renderer.shadowMap.needsUpdate = true; if (woods.update(dt, camera)) renderer.shadowMap.needsUpdate = true; folk.update(dt, camera, hour, S.lamp, T); shore.userData.lit.uLit.value = S.lamp; for (const [m, far, c, r] of distant) m.visible = c.distanceTo(camera.position) - r < far;
 }
-function draw() { sea.render(renderer, camera); comp.render(); }
+function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shH = -9; } sea.render(renderer, camera); comp.render(); }      // 해가 진 뒤에는 나무와 차가 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .35) % 24; boats.update(dt, T); fire.update(dt, S.lamp); move(dt); apply(dt); around(dt); draw();
   px.tick(dt);
   requestAnimationFrame(frame);
 }
-await loadBridge(); go(VIEWS[q.get('v')] ? q.get('v') : '광안리 해변', true); T = U.uT.value = 3; for (let i = 0; i < 90 && fire.on; i++) { setHour(hour); fire.update(.05, S.lamp); } boats.update(.01, 0); setHour(hour); around(.001); move(.016); apply(.016); around(.016); await warm(renderer, scene, camera, comp); draw(); renderer.getContext().finish();
+await loadBridge(); go(VIEWS[q.get('v')] ? q.get('v') : '광안리 해변', true); T = U.uT.value = 3; for (let i = 0; i < 90 && fire.on; i++) { setHour(hour); fire.update(.05, S.lamp); } boats.update(.01, 0); setHour(hour); around(.001); move(.016); apply(.016); around(.016); await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
 ready(); requestAnimationFrame(frame);
