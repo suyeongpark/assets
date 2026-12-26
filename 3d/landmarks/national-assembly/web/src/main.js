@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { smooth } from '../../../../shared/noise.js';
 import { S, setHour, phase } from './day.js';
 import { U, HEAD } from './look.js';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -22,6 +22,7 @@ import { glow, setGlow } from '../../../../shared/glow.js';
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 42000);
 // ── 하늘: 노을, 해, 달, 별, 흐르는 구름
 const sky = skyMesh(skyMaterial(U, HEAD, { moon: '-.62,.42,-.40' })); scene.add(sky); const envLight = skyLight(renderer, scene, sky);
+skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 10초 넘게 멈춘다
 const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -260, right: 260, top: 230, bottom: -230, near: 100, far: 1500 }); sun.shadow.bias = -.0005; sun.shadow.normalBias = .25; sun.target.position.set(0, 10, 95); scene.add(sun, sun.target);
 const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.62, .6, .5); scene.add(moon); let shadowH = -9;
 
@@ -41,9 +42,12 @@ const ctl = orbit(camera, renderer, { maxDistance: 1500, autoRotate: true, autoR
 const VIEWS = { '정면': [[-46, 14, 300], [0, 23, 30], 120], '하늘에서': [[-205, 178, 292], [0, 14, 28], 130], '기둥 아래': [[-37.4, 6.9, 58.6], [-6, 21.5, 46], 26, .09, 60], '돔 가까이': [[70, 88, 112], [0, 54, 0], 62], '강변에서': [[120, 34, -960], [6, 40, 0], 170, .3, 25], '해태': [[-8.2, 3.4, 317], [-15.2, 5.2, 301], 8, .45],
   '로텐더홀': [[12.4, 11.8, 12.6], [-9, 17.2, -8.4], 0, .30, 68, 'in'], '본회의장': [[-31.1, 16.6, 4.9], [-52, 13.6, -.9], 0, .22, 70, 'in'] };
 let fly = null, view = '정면', az0 = 0;
-const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => (VIEWS[view]?.[4] ?? 36) + (tall ? 18 : 0), after: (w, h, k) => { rooms.mirror.size(w * k, h * k); river.size(w * k, h * k); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * k); } });
+// 실내는 첫 화면이 나온 뒤에 준비한다. 그 전에(open이 거짓) 실내나 실내가 문으로 들여다보이는 '기둥 아래'로 가려고 하면 서둘러 마치고 간다(goal)
+let open = false, goal = null, w = null; const early = () => { open = true; if (goal) go(goal); };
+const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => (VIEWS[view]?.[4] ?? 36) + (tall ? 18 : 0), after: (w, h, k) => { rooms.mirror.size(w * k, h * k); river.size(w * k, h * k); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * k); }, draw: () => { turn = 2; look(); comp.render(); } });
 const inView = () => VIEWS[view][5] && !keys.free;
 function go(n, instant) {
+  goal = null; if ((VIEWS[n][5] || n === '기둥 아래') && !open && !instant) { goal = n; markView(n); w?.rush(); return; }
   const [p, t, md, lim, , room] = VIEWS[n], was = zone(), cut = !instant && (room || was !== 'out'); const start = () => {
     view = n; keys.stop(); size(); fly = flight(camera, ctl.target, new THREE.Vector3(...p), new THREE.Vector3(...t), instant || cut); if (innerWidth < innerHeight && !lim) fly.p1.sub(fly.t1).multiplyScalar(1.45).add(fly.t1);
     if (room) { fly.t1.sub(fly.p1).normalize().multiplyScalar(.4).add(fly.p1); } az0 = Math.atan2(fly.p1.x - fly.t1.x, fly.p1.z - fly.t1.z); if (instant || cut) { camera.position.copy(fly.p1); ctl.target.copy(fly.t1); fly = null; } }; ctl.autoRotateSpeed = -Math.abs(ctl.autoRotateSpeed); cut ? cutTo(start) : start(); markView(n);
@@ -60,7 +64,7 @@ let hour = q.has('t') ? +q.get('t') : 10.2, playing; timeBar({ playing: q.get('p
 const treeS = new THREE.Vector3(1, 0, 0); let meet = show ? 1 : 0;
 function apply(dt) {
   setHour(hour); follow(U, S, sun); const n = S.night, i = U.uIn.value; U.uLate.value = smooth(21.5, 24, hour) + (hour < 6 ? 1 : 0);
-  sun.intensity = S.power * .95; sun.castShadow = S.power > .02; sun.position.copy(S.sun).multiplyScalar(700).add(sun.target.position); moon.intensity = .16 * n; if (Math.abs(hour - shadowH) > .02) { renderer.shadowMap.needsUpdate = true; shadowH = hour; }
+  sun.intensity = S.power * .95; sun.position.copy(S.sun).multiplyScalar(700).add(sun.target.position); moon.intensity = .16 * n; if (S.power <= .02) shadowH = -9; else if (Math.abs(hour - shadowH) > .02) { renderer.shadowMap.needsUpdate = true; shadowH = hour; }
   U.uSunC.value.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(S.power * .95); U.uSkyC.value.copy(S.zen).multiplyScalar(.55).addScaledVector(S.hor, .45).addScaledVector(U.uSunC.value, .06 * Math.max(0, S.sun.y));
   renderer.toneMappingExposure = (.84 + .26 * n) * (1 - i) + 1.2 * i; bloom.strength = (.05 + .20 * S.lamp) * (1 - i) + .13 * i;
   envLight(hour, .82);   // 반사와 간접광
@@ -81,7 +85,7 @@ function walkY(x, z) {
 }
 const rail = (x, z) => Math.abs(z) > 19.9 && Math.abs(z) < 31.4 && [1.667, 5.35].some(r => Math.abs(Math.abs(x) - r) < .22);
 function wall(p) {
-  const { x, y, z } = p, X = Math.abs(x), Z = Math.abs(z);
+  const { x, y, z } = p, X = Math.abs(x), Z = Math.abs(z); if (!open && zone(p) !== 'out') { w?.rush(); return true; }
   if (z > 33 && z < 42 && y < 13.2 && X < 7.2) return z > H.DOOR - .15 && z < H.DOOR + .15 ? X > .95 || y > 7.4 : z >= H.DOOR + .15 && z < H.DOOR + 1.3 && Math.abs(X - 1.16) < .18 && y < 7.6;       // 정문: 가운데 문만 열려 있다
   if (z > 0 ? z < H.DOOR && Z > 20 : Z < H.DOOR && Z > 20) if (X < 7.6 && y < 14.4) return X > 7.05 || y > 13.7 || y < H.stairY(z) + .4 || rail(x, z) && y < H.stairY(z) + 2 || z < -H.DOOR + .3;
   if (X < 20.2 && Z < 20.2 && y > 9 && y < 40) { if (z > 19.3 || z < -19.3) if (X < 7 && y < 13.7) return false; if (x < -19.3 && Z < 1.9 && y < 13) return false; if (y < 13.85) return X > 19.45 || Z > 19.45; return X > 13.6 || Z > 13.6 || X + Z > 25.2; }
@@ -90,17 +94,18 @@ function wall(p) {
   if (H.inShell(x, z)) { if (!H.inShell(x, z, .7)) return !(x > -31.6 && Z < 1.8 && y < 13); const r = H.fanR(x, z), front = x > H.OX; if (y > 21) return true; if (front && r > H.RB - .85 && y > 13.55) return y < tier(x, z) + 1.15 && !(y < 13.6); if (front && r > H.RB - .85 && y > 13.0) return true; if (front && Math.abs(r - H.RB) < .5 && Z > 1.8) return true; if (x < -57.6) return true; if (y < H.chamberY(r) + 1.95 && (rooms.hit(x, z) || x < -52.3 && x > -57 && Z < 6.4 || Math.abs(Math.hypot(x + 52.6, z) - 3.15) < .7 && x > -52.6)) return true; return false; }
   const h = Math.hypot(x, z); return X < 65 && Z < 42 && y < 53 || X < 71 && Z < 58 && y > 33 && y < 53 || h < (y < 63 ? 30.5 : 23) && y < 80 || blocked(x, -z, y - .6) || trees.hit(p) || traffic.cars.hit(p);
 }
-const keys = moveKeys({ camera, ctl, ground: walkY, solid: wall, box: [-700, 700, -1050, 400, 500], walk: 3.2, max: 120, reach: 140, can: () => !fly, onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); } });
+const keys = moveKeys({ camera, ctl, ground: walkY, solid: wall, box: [-700, 700, -1050, 400, 500], walk: 3.2, max: 120, reach: 140, can: () => !fly, onStart: () => { goal = null; w?.rush(); ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); } });
 // 걷다가 바닥이 낮아지면 따라 내려간다. 위로 떠올랐을 때(E)는 그대로 둔다
 let foot = false; function walkDown(dt) { const y = camera.position.y; keys.move(dt); if (!keys.free) { foot = false; return; } const p = camera.position, gap = p.y - walkY(p.x, p.z); if (p.y > y + .001 && gap > .02) foot = false; else if (gap < .05) foot = true; if (!foot || gap < .002) return; if (gap > 1.6) { foot = false; return; } const d = Math.min(gap, dt * Math.max(1.2, gap * 9)); p.y -= d; if (wall(p)) p.y += d; else ctl.target.y -= d; }
-let turn = 0;      // 강물에 비친 모습은 세 장에 한 번만 다시 그린다
+let turn = 0;      // 강물에 비친 모습은 세 장에 한 번만 다시 그린다. 강이 다시 보이기 시작하는 장에서는 꼭 그린다
 function look() {
   const z = zone(), p = camera.position, d = ctl.target; U.uIn.value = z === 'out' ? 0 : 1; const fz = d.z - p.z;
-  rooms.hall.visible = z === 'hall' || z === 'chamber' && Math.abs(p.z) < 9 || z === 'out' && p.z > 30 && Math.hypot(p.x, p.z - 35) < 170; rooms.chamber.visible = z === 'chamber' || z === 'hall' && p.y < 15; const out = z === 'out' || z === 'hall' && fz > -.45 * p.distanceTo(d); for (const o of outside) o.visible = out;
+  rooms.hall.visible = z === 'hall' || z === 'chamber' && Math.abs(p.z) < 9 || z === 'out' && p.z > 30 && Math.hypot(p.x, p.z - 35) < 170 && open; rooms.chamber.visible = z === 'chamber' || z === 'hall' && p.y < 15; const out = z === 'out' || z === 'hall' && fz > -.45 * p.distanceTo(d); for (const o of outside) o.visible = out;
   const m = z === 'hall' && p.y > H.F3; rooms.uM.value = m ? 1 : 0; if (m) { const was = outside.map(o => o.visible), c = rooms.chamber.visible; outside.forEach(o => o.visible = false); rooms.chamber.visible = false; rooms.mirror.aim(camera, H.F3, .02); rooms.mirror.draw(renderer, { hide: rooms.stone.map(s => s[0]), shadow: 'keep' }); outside.forEach((o, i) => o.visible = was[i]); rooms.chamber.visible = c; }
   const back = z === 'out' && p.z < -330 && p.y < 60; for (const m of yard) m.visible = !back; life.out.root.visible = out && !back;
   // 강물에 비친 모습은 강이 보일 만한 곳에서만 다시 그린다
-  if (z === 'out') { const l = p.distanceTo(d), dz = (d.z - p.z) / l, dy = (d.y - p.y) / l; if ((p.z < -330 ? true : (p.z < -140 || p.y > 24) && dz < .8) && dy < .45 && !(turn = (turn + 1) % 3)) { river.render(renderer, camera); } }
+  let wet = false; if (z === 'out') { const l = p.distanceTo(d), dz = (d.z - p.z) / l, dy = (d.y - p.y) / l; wet = (p.z < -330 ? true : (p.z < -140 || p.y > 24) && dz < .8) && dy < .45; }
+  if (!wet) turn = 2; else if (!(turn = (turn + 1) % 3)) river.render(renderer, camera);
 }
 const outside = scene.children.filter(o => o !== rooms.hall && o !== rooms.chamber && !o.isLight && !o.isObject3D === false && o !== sun.target);
 function frame(now) {
@@ -108,8 +113,12 @@ function frame(now) {
   if (fly) { const k = glide(fly, dt, 2.4, camera, ctl.target), p = camera.position; if (fly.u < 1) { let g = roofAt(p.x, -p.z) + 6; const X = Math.abs(p.x), Z = Math.abs(p.z); if (X < 84 && Z < 64) g = Math.max(g, X < 34 && Z < 34 ? 76 : 48); p.y = Math.max(p.y, g * Math.min(1, 2.6 * Math.sin(Math.PI * k))); } if (fly.u >= 1) fly = null; }
   const ar = ctl.autoRotate; if (fly || inView()) ctl.autoRotate = ar && !!inView(); ctl.enabled = !fly; ctl.minDistance = inView() ? .1 : fly ? .1 : VIEWS[view][2]; ctl.maxDistance = inView() ? .4 : 1500; walkDown(zone() === 'out' ? dt : dt * .62); ctl.update(); ctl.autoRotate = ar;
   const near = zone() !== 'out' ? .12 : .8; if (Math.abs(near - camera.near) > camera.near * .1) { camera.near = near; camera.updateProjectionMatrix(); }
-  camera.updateMatrixWorld(); if (trees.update(dt, camera)) renderer.shadowMap.needsUpdate = true; const z = zone(); if (z !== 'chamber') traffic.update(dt * (playing ? 1.6 : 1), hour, camera); life.update(dt, hour, camera.position, z, show > 0); look(); comp.render(); px.tick(dt); requestAnimationFrame(frame);
+  camera.updateMatrixWorld(); if (trees.update(dt, camera) && S.power > .02) renderer.shadowMap.needsUpdate = true; const z = zone(); if (z !== 'chamber') traffic.update(dt * (playing ? 1.6 : 1), hour, camera); life.update(dt, hour, camera.position, z, show > 0); look(); comp.render(); px.tick(dt); requestAnimationFrame(frame);
 }
-go(VIEWS[q.get('v')] ? q.get('v') : '정면', true); apply(9); if (fly) { camera.position.copy(fly.p1); ctl.target.copy(fly.t1); } await warm(renderer, scene, camera, comp); comp.render(); renderer.getContext().finish();
+go(VIEWS[q.get('v')] ? q.get('v') : '정면', true); apply(9); if (fly) { camera.position.copy(fly.p1); ctl.target.copy(fly.t1); } open = !!inView() || camera.position.z > 30 && Math.hypot(camera.position.x, camera.position.z - 35) < 170;
+// 로텐더홀 바닥에 비친 모습도 첫 화면 뒤에 준비한다
+const floor = () => { const was = outside.map(o => o.visible), h = rooms.hall.visible; for (const o of outside) o.visible = false; rooms.hall.visible = true; rooms.mirror.aim(camera, H.F3, .02); rooms.mirror.draw(renderer, { hide: rooms.stone.map(s => s[0]), shadow: 'keep' }); outside.forEach((o, i) => o.visible = was[i]); rooms.hall.visible = h; };
+w = await warm(renderer, scene, camera, comp, { draw: () => { turn = 0; look(); river.render(renderer, camera); comp.render(); }, later: open ? [] : [rooms.hall, rooms.chamber], more: [floor] }); w.rest.then(early);
+turn = 2; look(); comp.render(); renderer.getContext().finish();
 ready(); requestAnimationFrame(frame);
 if (import.meta.env.VITE_TEST) window.__na = { scene, renderer, trees, traffic, life, rooms, river, comp, bloom, px, VIEWS };

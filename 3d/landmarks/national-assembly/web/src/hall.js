@@ -73,8 +73,10 @@ const LOOKS = {
   InFlagWhite: {}, InFlagRed: {}, InFlagBlue: {}, InFlagBlack: {}
 };
 // ── 본회의장 바닥에 지는 책상과 의자의 그늘
-const shadeMap = seats => sheet(1024, 1024, c => { const k = 1024 / 48, X = x => (x + 64) * k, Y = z => (z + 24) * k; c.fillStyle = '#fff'; c.fillRect(0, 0, 1024, 1024); c.filter = 'blur(4px)'; c.strokeStyle = 'rgba(0,0,0,.72)'; c.fillStyle = 'rgba(0,0,0,.62)';
+// 그늘을 다 그린 뒤 한 번만 흐린다. 하나씩 흐리면 자리 수백 개에 1초가 넘게 걸린다
+const shadeMap = seats => { const k = 1024 / 48, X = x => (x + 64) * k, Y = z => (z + 24) * k, all = sheet(1024, 1024, c => { c.fillStyle = 'rgba(0,0,0,.62)';
   for (const [x, z, a, desk] of seats) { c.save(); c.translate(X(x), Y(z)); c.rotate(a); desk ? c.fillRect(-.30 * k, -.55 * k, .62 * k, 1.1 * k) : c.fillRect(-.27 * k, -.30 * k, .60 * k, .60 * k); c.restore(); } });
+  return sheet(1024, 1024, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, 1024, 1024); c.filter = 'blur(4px)'; c.drawImage(all.image, 0, 0); }); };
 
 export const NAMES = Object.keys(LOOKS);
 export class Rooms {
