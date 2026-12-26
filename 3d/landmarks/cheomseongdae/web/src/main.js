@@ -7,7 +7,7 @@ import { S, DATES, setHour, phase, elevation } from './day.js';
 import LAY from './layout.json';
 import glb from '../../cheomseongdae.glb?gz';
 import props from './props.glb?gz';
-import { makeRenderer, orbit, autoRatio, skyLight, flight, glide, polarAbove, loadGlb } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, autoRatio, skyLight, flight, glide, polarAbove, loadGlb, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, ready } from '../../../../shared/ui.js';
 import { baseUniforms, follow, H21, haze, cloud, milkyWay, makePatch, skyShader, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -26,7 +26,7 @@ ${H21}${haze('10500.', '1.2')}
 float pools(vec3 w){ float s=0.; if(uLamp<.001) return s; for(int i=0;i<${lamps.length};i++){ vec2 d=w.xz-uLp[i]; s+=1./(1.+dot(d,d)*.09+pow(w.y-3.9,2.)*.05); } return s; }
 `, POOLV = 'uniform float uLamp; uniform vec2 uLp[' + lamps.length + ']; varying float vP;\n' + HEAD.slice(HEAD.indexOf('float pools'));
 // 투광기 넷은 마당 안(반지름 30m)만 비춘다. 그 밖의 점과 돌의 등진 면에서는 그림자를 찾지 않고, 멀리 있는 재질(far)은 아예 계산을 뺀다.
-const LB = THREE.ShaderChunk.lights_fragment_begin, SA = LB.indexOf('#if ( NUM_SPOT_LIGHTS > 0 )'), SB = LB.indexOf('#if ( NUM_SUN_LIGHTS > 0 )'), SPOT = LB.slice(SA, SB), LOOP = '#pragma unroll_loop_start', LEND = '#pragma unroll_loop_end';
+skipDark(); const LB = THREE.ShaderChunk.lights_fragment_begin, SA = LB.indexOf('#if ( NUM_SPOT_LIGHTS > 0 )'), SB = LB.indexOf('#if ( NUM_SUN_LIGHTS > 0 )'), SPOT = LB.slice(SA, SB), LOOP = '#pragma unroll_loop_start', LEND = '#pragma unroll_loop_end';
 const LNEAR = LB.slice(0, SA) + SPOT.replace(LOOP, 'if(dot(vW.xz,vW.xz)<900.){\n' + LOOP).replace(LEND, LEND + '\n}').replace('directLight.visible && receiveShadow', 'directLight.visible && receiveShadow && dot(geometryNormal,directLight.direction)>0.') + LB.slice(SB), LFAR = LB.slice(0, SA) + LB.slice(SB);
 // 꽃밭의 낮은 정원등: 8m 간격으로 엇갈려 놓는다. 셰이더(garden)와 기구 위치(gardenAt)가 같은 식을 쓴다.
 const GS = 8, gardenAt = (i, j) => [FX + (i + .5 + .5 * (((j % 2) + 2) % 2) + .13 * Math.sin(i * 1.7 + j * 2.3)) * GS, -FY + (j + .5 + .13 * Math.cos(i * 2.9 + j * 1.3)) * GS];
@@ -97,13 +97,13 @@ async function build() {
   const seen = new Set(), RAD = [2.585, 2.575, 2.555, 2.53, 2.49, 2.435, 2.375, 2.3, 2.22, 2.15, 2.08, 2.01, 1.94, 1.875, 1.82, 1.75, 1.68, 1.61, 1.545, 1.505, 1.485, 1.475, 1.475, 1.475, 1.47, 1.46, 1.445, 1.445];
   const rad = `float rad(float y){ float R[28]=float[28](${RAD.map(v => v.toFixed(3)).join(',')}); float k=clamp((y-.435)/.299-.5,0.,26.99); int i=int(k); return mix(R[i],R[min(i+1,27)],k-float(i)); } float inw(){ return length(vW.xz+vec2(0.,(vW.y-.04)*.0257)); }`;
   tower.traverse(m => {
-    if (!m.isMesh) return; m.renderOrder = -2; m.castShadow = m.receiveShadow = true; if (m.name === 'Yard') { m.visible = false; return; } const t = m.material; if (seen.has(t)) return; seen.add(t);
+    if (!m.isMesh) return; m.renderOrder = -2; m.castShadow = m.receiveShadow = true; if (m.name === 'Yard') return; const t = m.material; if (seen.has(t)) return; seen.add(t);
     if (t.map) for (const x of [t.map, t.normalMap]) x.anisotropy = 8; if (t.normalScale) t.normalScale.setScalar(.8); t.side = t.name === 'Core' ? THREE.DoubleSide : THREE.FrontSide; if (t.name === 'Rubble') t.roughness = 1;
     patch(t, { pars: rad, albedo: t.name === 'Granite' ? `{ vec2 a=vec2(atan(vW.z,vW.x)*2.2,vW.y); if(abs(vN0.y)>.7) a=vW.xz; a+=vec2(texture2D(uN,a.yx*.23).g,texture2D(uN,a*.27).b)*.9; vec2 a1=mat2(.8,.6,-.6,.8)*a, a2=mat2(.28,.96,-.96,.28)*a; float s0=texture2D(uN,a*.31).r, s1=texture2D(uN,a1*.83).g, s2=texture2D(uN,a2*2.1).b, low=smoothstep(6.6,4.2,vW.y);
         float li=smoothstep(.60,.70,s2*.65+s1*.35)*smoothstep(.45,.65,s0); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.44,.42,.33),vec3(.50,.27,.08),step(.55,texture2D(uN,a*.9).r)*low),li*.42); float dk=smoothstep(.58,.76,texture2D(uN,a1*1.47+.4).r); diffuseColor.rgb*=1.-.26*dk; diffuseColor.rgb*=.97+.16*s1; }` : '',
       emit: 'totalEmissiveRadiance+=diffuseColor.rgb*(uTw*.030+vec3(.010,.011,.013))*uLamp*uDim;',
       occ: `{ float d=rad(vW.y)-inw(), in0=smoothstep(.05,.15,d)*step(vW.y,8.75); float o=mix(1.,.13+.5*smoothstep(6.8,8.5,vW.y)+.45*exp(-2.2*distance(vW,vec3(.45,5.2,1.55))),in0); reflectedLight.indirectDiffuse*=o*mix(.55,1.,smoothstep(-.1,1.3,vW.y+max(0.,abs(d)-.5))); reflectedLight.indirectSpecular*=o*.6; }` });
-  }); scene.add(tower);
+  }); tower.getObjectByName('Yard')?.removeFromParent(); scene.add(tower);
 
   // 나무
   const bark = std({ vertexColors: true, roughness: 1 }, { emit: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.62,.28)*pools(vW)*.8+vec3(1.,.55,.2)*1.1*smoothstep(75.,30.,length(vW.xz))*exp(-vW.y*.22))*uLamp*uDim;', far: true });
@@ -181,8 +181,8 @@ const ctl = orbit(camera, renderer, { minDistance: 3, maxDistance: 160, autoRota
 // 시점: [카메라, 바라볼 곳, 화각]. '별 보기'는 제자리에서 고개만 돌린다.
 const NEAR = { '창 앞': 3, '올려다보기': 4, '정자석': 3.4, '고분': 16, '꽃밭': 9, '전체': 5.5 }, VIEWS = { '전체': [[8.6, 1.75, 15.4], [0, 4.45, 0], 43], '창 앞': [[2.35, 3.9, 6.6], [.25, 5.05, 1.0], 36], '올려다보기': [[-2.6, .75, 5.7], [-.1, 6.9, .2], 54], '정자석': [[3.7, 13.1, 5.0], [0, 8.75, 0], 34], '고분': [[15.5, 2.4, -23], [-9.5, 4.7, 3.2], 42], '꽃밭': [[EYE[0], 2.1, -EYE[1]], [0, 6.6, 0], 21], '별 보기': [[4.9, 1.45, 14.2], [1.0, 9.6, 1.2], 68] };
 const STAR = '별 보기'; let consB = null, fly = null, view = '전체', fovNow = 34, zoomF = 1, seen = false;
-// 캔버스 크기는 그대로 두고 장면 버퍼만 ratio에 맞춘다. 캔버스까지 바꾸면 그 순간 화면이 0.1초쯤 멈춘다.
-const px = autoRatio(() => size()), PR = px.ratio; function size() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; lens(); if (renderer.domElement.width !== Math.floor(w * PR) || renderer.domElement.height !== Math.floor(h * PR)) { renderer.setPixelRatio(PR); renderer.setSize(w, h, false); } rt.setSize(Math.round(w * px.ratio), Math.round(h * px.ratio)); bloom.setSize(w * px.ratio / 2, h * px.ratio / 2); starPx.value = px.ratio * Math.min(1.25, Math.max(.9, h / 850)); }
+// 느린 컴퓨터에서는 해상도를 낮춘다. 크기를 바꾸면 그린 화면이 지워지므로 바로 다시 그린다(안 그리면 한 프레임이 까맣게 깜빡인다)
+const px = autoRatio(() => { size(); draw(); }); function size() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; lens(); renderer.setPixelRatio(px.ratio); renderer.setSize(w, h, false); rt.setSize(Math.round(w * px.ratio), Math.round(h * px.ratio)); bloom.setSize(w * px.ratio / 2, h * px.ratio / 2); starPx.value = px.ratio * Math.min(1.25, Math.max(.9, h / 850)); }
 function lens() { const w = innerWidth, h = innerHeight, t = Math.tan(fovNow * zoomF * Math.PI / 360); camera.fov = 2 * Math.atan(w < h ? Math.min(t * 1.55, 1.1) : t) * 180 / Math.PI; camera.setViewOffset(w, h, 0, $('#panel').offsetHeight * (view === STAR ? .2 : .42), w, h); camera.updateProjectionMatrix(); } addEventListener('resize', size);
 renderer.domElement.addEventListener('wheel', e => { if (view === STAR) { zoomF = clamp(zoomF * Math.exp(e.deltaY * .001), .35, 1.25); lens(); } }, { passive: true });
 function go(n, instant) {
@@ -203,12 +203,15 @@ for (const n in DATES) btn('#seasons', n, () => setSeason(n), '', `${DATES[n][1]
 let hour = q.has('t') ? +q.get('t') % 24 : 16.6, playing; const setPlay = timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 
 const tmp = new THREE.Vector3();
+// 다른 쪽 빛의 셰이더가 아직 덜 되었을 때(both가 거짓) 해가 지거나 뜨면, 될 때까지 처음 쪽에 머물렀다가 서서히 밝힌다(late)
+let both = false, first = null, late = 1, w;
 function apply(dt) {
   setHour(hour, season); follow(U, S, sun); const n = S.night; const ease = 1 - Math.exp(-dt * 3); U.uDim.value += ((view === STAR ? .16 : 1) - U.uDim.value) * ease;
-  sun.intensity = S.power * .95; sun.visible = S.elev >= 0; sun.position.copy(S.sun).multiplyScalar(200).add(sun.target.position); moon.intensity = .11 * n; if (sun.visible ? Math.abs(hour - shadowH) > .03 : !spotDone) { renderer.shadowMap.needsUpdate = true; if (sun.visible) shadowH = hour; else spotDone = true; }      // 투광기 그림자는 움직이지 않으니 한 번만 그린다
+  const day = S.elev >= 0, byDay = both ? day : first ??= day; if (byDay !== day) { late = 0; w?.rush(); } else late += (1 - late) * (1 - Math.exp(-dt * 2));
+  sun.intensity = S.power * .95 * late; sun.visible = byDay; sun.position.copy(S.sun).multiplyScalar(200).add(sun.target.position); moon.intensity = .11 * n; if (sun.visible ? Math.abs(hour - shadowH) > .03 : !spotDone) { renderer.shadowMap.needsUpdate = true; if (sun.visible) shadowH = hour; else spotDone = true; }      // 투광기 그림자는 움직이지 않으니 한 번만 그린다
   renderer.toneMappingExposure = 1.0 + .15 * n; bloom.strength = .05 + .17 * S.lamp;
   envLight(hour, 1);
-  want.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2) % 6]]); tw.lerp(want, ease); for (const l of spots) { l.visible = S.elev < 0; l.color.setRGB(tw.x, tw.y, tw.z, THREE.LinearSRGBColorSpace); l.intensity = 88 * S.spot * U.uDim.value / (.32 + .68 * (tw.x * .2126 + tw.y * .7152 + tw.z * .0722)); }
+  want.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2) % 6]]); tw.lerp(want, ease); for (const l of spots) { l.visible = !byDay; l.color.setRGB(tw.x, tw.y, tw.z, THREE.LinearSRGBColorSpace); l.intensity = 88 * late * S.spot * U.uDim.value / (.32 + .68 * (tw.x * .2126 + tw.y * .7152 + tw.z * .0722)); }
   turn(n > .01); lineK += ((cons ? 1 : 0) - lineK) * ease; consMat.opacity = .42 * lineK * n; const fv = camera.fov / 66;
   for (const s of labels) { tmp.copy(s.userData.dir).applyMatrix3(S.eq); s.material.opacity = (s.userData.star ? .85 : .72) * lineK * n * clamp((tmp.y - .05) * 8, 0, 1); s.visible = s.material.opacity > .01; if (s.visible) { s.position.copy(tmp).multiplyScalar(FAR * .9).add(camera.position); const k = .030 * fv * (s.userData.star ? .88 : 1) * (innerHeight > innerWidth ? .72 : 1); s.scale.set(k * s.userData.w, k, 1); } }
   for (const m of seasonal) if (m.visible) { const d = camera.position.distanceTo(m.boundingSphere.center), u = m.userData; m.count = Math.ceil(u.n * clamp(1.5 - d / 52, .22, 1)); m.geometry = u.lite && d > 24 ? u.lite : u.full; }      // 먼 꽃은 성기게 그리고 바탕색에 맡긴다
@@ -227,11 +230,7 @@ function frame(now) {
   px.tick(dt);
   requestAnimationFrame(frame);
 }
-// 낮과 밤을 실제 화면과 같은 버퍼에 한 번씩 그려, 셰이더와 그림자 버퍼, 모든 계절의 꽃을 미리 준비한다. 해 질 때 끊기지 않게.
-function warm() {
-  const keep = []; scene.traverse(m => { if (m.isLight || m.name === 'Yard') return; keep.push([m, m.visible, m.frustumCulled]); m.visible = true; m.frustumCulled = false; }); const h0 = hour;
-  const both = () => { for (const h of [0, 12.4, 0]) { setHour(h, season); sun.visible = S.elev >= 0; spots.forEach(l => l.visible = !sun.visible); renderer.shadowMap.needsUpdate = true; draw(); } }; both();
-  for (const [m, v, f] of keep) { m.visible = v; m.frustumCulled = f; } both(); setHour(h0, season); shadowH = -9; spotDone = false;
-}
-await build(); setSeason(season); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); fovNow = VIEWS[view][2]; camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); size(); if (view === STAR) U.uDim.value = .16; if (cons) lineK = 1; setHour(hour, season); tw.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2) % 6]]); apply(.016); warm(); apply(.016); renderer.shadowMap.needsUpdate = true; draw(); renderer.getContext().finish();    // 낮과 밤의 셰이더를 미리 만들어 해 질 때 끊기지 않게
+// 해가 비추는 때와 투광기가 비추는 때는 빛의 수가 달라 셰이더가 따로 필요하다. 첫 화면에 쓰는 쪽을 먼저 만들고, 다른 쪽은 화면이 나온 뒤에 만든다
+const swap = () => { const was = [sun, ...spots].map(l => [l, l.visible]), night = sun.visible; sun.visible = !night; for (const l of spots) l.visible = night; return () => was.forEach(([l, v]) => { l.visible = v; }); };
+await build(); setSeason(season); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); fovNow = VIEWS[view][2]; camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); size(); if (view === STAR) U.uDim.value = .16; if (cons) lineK = 1; setHour(hour, season); tw.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2) % 6]]); apply(.016); renderer.shadowMap.needsUpdate = true; w = await warm(renderer, scene, camera, { readBuffer: rt }, { draw, states: [swap] }); w.rest.then(() => { both = true; }); apply(.016); renderer.shadowMap.needsUpdate = true; draw(); renderer.getContext().finish();    // 낮과 밤의 셰이더를 미리 만들어 해 질 때 끊기지 않게
 ready(); requestAnimationFrame(frame);
