@@ -7,14 +7,14 @@ import { D, build, height, tallest } from './land.js';
 import { spray } from './spray.js';
 import { lava, STEPS } from './lava.js';
 import { Life } from './life.js';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, cleanPass } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, cleanPass, warm } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, .3, 70000); sky.renderOrder = 2; dome.traverse(o => o.renderOrder = 2.5); scene.add(sky, dome); const envLight = skyLight(renderer, scene, sky, envMat);
 const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0007; sun.castShadow = true; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x9fb8ff, 0); moon.position.set(-.35, .62, .70); scene.add(moon);
-const land = await build(scene), drops = spray(scene), old = lava(scene), hidden = [...land.hide, land.path, drops, old.st, dome], sea = new Sea(scene, hidden), life = new Life(scene, sea); hidden.push(life.im, life.gulls);
+const land = await build(scene), drops = spray(scene), old = lava(scene), hidden = [...land.hide, land.path, drops, old.st, dome], sea = new Sea(scene, hidden), life = new Life(scene, sea, land); hidden.push(life.men.root, life.gulls);
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .92);
@@ -22,7 +22,8 @@ const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .92);
 const clean = cleanPass(); comp.insertPass(clean, 1);
 comp.renderTarget1.samples = 0; comp.renderTarget1.resolveDepthBuffer = comp.renderTarget2.resolveDepthBuffer = false;       // 장면은 renderTarget2에 그린다. 뒤의 효과만 쓰는 쪽은 여러 점을 재지 않아도 된다
 const ctl = orbit(camera, renderer, { minDistance: 4, maxDistance: 900, rotateSpeed: .5 });
-const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 60 : 42, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); starPx.value = r; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
+// 배율이 바뀌면 물에 비친 그림도 지워지므로 comp.render 대신 draw로 비침부터 다시 그린다. 안 그러면 바다가 한 프레임 까맣게 깜빡인다
+const { px, size } = fitWindow({ renderer, comp: { setPixelRatio: r => comp.setPixelRatio(r), setSize: (w, h) => comp.setSize(w, h), render: () => { turnN = 0; draw(); } }, camera, fov: tall => tall ? 60 : 42, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); starPx.value = r; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
 // 시점: 카메라 [x, y(북), 높이], 바라볼 곳, 흔들림, 그림자 반경
 const VIEWS = {
   '전망 데크': { p: [-15.8, -73.2, 22.3], t: [-51, -58, 12.5], sway: .10, r: 95 }, '육각 무늬': { p: [-9, -116, 33], t: [-10.5, -98.5, 3], sway: .16, r: 60, hex: true }, '기둥 벽': { p: [-27, -64, 6.6], t: [-43.5, -53, 6.8], sway: .10, r: 50 }, '파도 앞': { p: [-49, -98, 6.2], t: [-32, -50, 7.5], sway: .10, r: 80 },
@@ -69,10 +70,10 @@ const RATE = [.19, .20, .17, .12];      // 용암 장면의 단계마다 빠르�
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing && form < 0) hour = (hour + dt * (.035 + .14 * Math.min(1, Math.max(0, Math.abs(S.elev - 1) - 6) / 14))) % 24;       // 해가 뜨고 질 때는 천천히
   if (form >= 0 && !(still && q.has('form'))) { form += dt * (RATE[Math.floor(form)] ?? .25); if (form > 5.2) endLava(); }
-  life.update(dt, T, hour, U.uWave.value, form >= 0 && form < 4); move(dt); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
+  life.update(dt, T, hour, U.uWave.value, form >= 0 && form < 4, camera.position); move(dt); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
 }
 if (form >= 0) { camera.position.copy(v3(SPOT.p)); ctl.target.copy(v3(SPOT.t)); hour = q.has('t') ? hour : 19.35; } else go(VIEWS[q.get('v')] ? q.get('v') : '전망 데크', true);
 if (import.meta.env.VITE_TEST && q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(v3(c)); ctl.target.copy(v3(c.slice(3))); }
 const OFF = import.meta.env.VITE_TEST ? (q.get('off') || '') : ''; if (OFF.includes('s')) drops.visible = false; if (OFF.includes('c')) land.col.visible = false; if (OFF.includes('w')) sea.mesh.material.visible = false; if (OFF.includes('k')) land.clk.visible = false; if (OFF.includes('r')) sea.render = () => {}; if (OFF.includes('l')) land.hide.forEach(o => o.visible = false);
 if (import.meta.env.VITE_TEST) window.__b = { scene, renderer, camera, sea, land, comp, drops, draw, sun, go, THREE, U };
-T = U.uT.value = q.has('at') ? +q.get('at') : 3; life.update(.01, T, hour, U.uWave.value, form >= 0); move(.016); apply(.016); U.uHex.value = +hex; draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+T = U.uT.value = q.has('at') ? +q.get('at') : 3; life.update(.01, T, hour, U.uWave.value, form >= 0, camera.position); move(.016); apply(.016); U.uHex.value = +hex; await warm(renderer, scene, camera, comp); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
