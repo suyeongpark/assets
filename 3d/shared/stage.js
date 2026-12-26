@@ -19,11 +19,81 @@ export function makeComposer(renderer, scene, camera, strength, radius, threshol
   comp.addPass(new RenderPass(scene, camera)); comp.addPass(bloom); comp.addPass(new OutputPass()); return { comp, bloom };
 }
 
-// 처음 여는 사람의 컴퓨터는 셰이더를 모두 새로 만들어야 한다. 첫 그림을 그리기 전에 await warm(...)을 부르면 하나씩 기다리지 않고 한꺼번에 맡겨 절반쯤으로 줄어든다
-// 빛, 안개, 환경광(skyLight)을 모두 붙인 뒤에 부른다. 숨겨 둔 물체의 셰이더도 만들므로 나중에 처음 보일 때 끊기지 않는다
-export async function warm(renderer, scene, camera, comp) {
-  const to = renderer.getRenderTarget(), t0 = performance.now(); renderer.setRenderTarget(comp.readBuffer); renderer.compile(scene, camera); renderer.setRenderTarget(to);
-  while (performance.now() - t0 < 6e4 && renderer.info.programs.some(p => !p.isReady())) await new Promise(r => setTimeout(r, 30));
+// 처음 여는 사람의 컴퓨터는 셰이더를 모두 새로 만들어야 한다. 첫 그림을 그리기 전에 await warm(renderer, scene, camera, comp)를 부르면 셰이더를 한꺼번에 맡기고, 되는 것부터 작은 그림(4x4)에 그려 본다. 처음 그릴 때 드는 준비도 셰이더를 만드는 동안 끝난다
+// 빛, 안개, 환경광(skyLight)을 모두 붙이고 첫 화면의 모습으로 맞춘 뒤에 부른다. 화면 밖에 있거나 숨겨 둔 물체, 꺼 둔 합성 단계(밤의 빛 번짐 등)는 첫 화면이 나온 뒤에 조금씩 알아서 준비한다
+// 옵션은 README의 '처음 열 때 셰이더 준비' 참고.   comp: 다 그린 장면이 들어가는 버퍼를 readBuffer로 가진 것   draw: 한 화면을 그리는 함수(물에 비친 모습도 그리는 페이지)   later: 첫 화면에 나오지 않는 묶음들(실내 등)
+//   more: 첫 화면에서는 하지 않는 그리기 함수들(다른 시점에서만 쓰는 거울 등)   states: 빛의 수가 달라지는 때로 바꾸고, 되돌리는 함수를 돌려주는 함수들
+// 돌려주는 것: rest는 이 모두가 준비되면 끝나는 약속, rush()는 남은 것을 서두르게 한다
+const SOLO = 31, tick = ms => new Promise(r => setTimeout(r, ms)), nextFrame = () => new Promise(requestAnimationFrame), begun = new WeakSet(); let REAL = null;
+export async function warm(renderer, scene, camera, comp, { draw = () => comp.render(), later = [], more = [], states = [] } = {}) {
+  const t0 = performance.now(), main = comp.readBuffer, all = () => renderer.info.programs.every(p => p.isReady());
+  // 두 번째부터는 지금 상태의 셰이더를 맡기고 기다리기만 한다
+  if (begun.has(renderer)) { const to = renderer.getRenderTarget(); renderer.setRenderTarget(main); renderer.compile(scene, camera); renderer.setRenderTarget(to); while (performance.now() - t0 < 6e4 && !all()) await tick(30); return { rest: Promise.resolve(), rush() {} }; }
+  begun.add(renderer); const real = renderer.render, sm = renderer.shadowMap, small = new Map(), done = new Set(), F = new THREE.Frustum(), M = new THREE.Matrix4(), idle = new THREE.Group(), late = () => performance.now() - t0 > 6e4; let shaded = false, gap = 60, L = [];
+  const kind = rt => rt ? `${rt.samples},${rt.texture.type},${rt.texture.format}` : 'screen', key = (o, rt, st = 0) => [[o.material].flat().map(m => m.uuid), Object.keys(o.geometry.attributes), !!o.instanceColor, kind(rt), st].join(), drawn = o => (o.isMesh || o.isLine || o.isPoints || o.isSprite) && o.material && o.geometry;
+  const ok = ({ m }) => [m].flat().every(m => [...(renderer.properties.get(m).programs?.values() ?? [])].every(p => p.isReady()));
+  const lights = s => { const L = []; s.traverseVisible(o => { if (o.isLight) L.push(o); }); return L; };
+  const own = o => Object.hasOwn(o, 'onAfterRender');      // 뒤따르는 일에서 스스로 그리는 물체(batch.js)
+  // 고른 물체만 작은 그림에 그린다. 빛은 그대로 두어야 같은 셰이더를 쓴다. 합성 단계의 네모(quad)는 그때의 재질로 그린다
+  const solo = ({ s, c, rt }, list, on = [...lights(s), ...list]) => {
+    const to = renderer.getRenderTarget(), need = sm.needsUpdate, k = kind(rt); if (rt && !small.has(k)) { const t = rt.clone(); t.setSize(4, 4); small.set(k, t); } sm.needsUpdate = false; renderer.setRenderTarget(rt ? small.get(k) : null);
+    const cam = c.clone(false), see = c.layers.mask, hook = []; cam.layers.set(SOLO); for (const o of on) o.layers.enable(SOLO);
+    for (const o of list) if (Object.hasOwn(o, 'onBeforeRender')) { const f = o.onBeforeRender; hook.push([o, f]); o.onBeforeRender = own(o) ? function (R, S, C, ...a) { C.layers.mask = see; f.call(this, R, S, C, ...a); C.layers.set(SOLO); } : () => {}; }      // 스스로 그리는 물체는 카메라의 층을 보고 무엇을 그릴지 정한다. 거울(Reflector 등)이 비친 모습을 그리는 일은 하지 않는다
+    try { real.call(renderer, s, cam); } finally { for (const o of on) o.layers.disable(SOLO); for (const [o, f] of hook) o.onBeforeRender = f; renderer.setRenderTarget(to); sm.needsUpdate = need; }
+  };
+  const quad = ({ s, c, rt, m }) => { const to = renderer.getRenderTarget(), was = s.material, k = kind(rt), cut = renderer.getScissorTest(), box = renderer.getScissor(new THREE.Vector4()); if (rt && !small.has(k)) { const t = rt.clone(); t.setSize(4, 4); small.set(k, t); } s.material = m; renderer.setRenderTarget(rt ? small.get(k) : null); if (!rt) { renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); } try { real.call(renderer, s, c); } finally { s.material = was; if (!rt) { renderer.setScissor(box); renderer.setScissorTest(cut); } renderer.setRenderTarget(to); } };
+  // 물체들을 잠깐 보이게 하고 일한다. 숨긴 묶음 안의 빛은 켜지 않는다
+  const reveal = (list, f) => {
+    const was = new Map(), on = new Set(lights(scene)), keep = list.map(o => [o, o.frustumCulled, o.boundingSphere, o.count]); scene.traverse(o => { if (o.isLight && !on.has(o)) { was.set(o, o.visible); o.visible = false; } });
+    for (const o of list) { for (let p = o; p; p = p.parent) if (!p.visible && !was.has(p)) { was.set(p, false); p.visible = true; } o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; }
+    try { f(); } finally { for (const [o, v] of was) o.visible = v; for (const [o, c, b, n] of keep) { o.frustumCulled = c; if (b !== undefined) o.boundingSphere = b; if (o.isInstancedMesh) o.count = n; } }
+  };
+  const wide = new THREE.OrthographicCamera(-1e6, 1e6, 1e6, -1e6, -1e6, 1e6), paint = j => j.o ? reveal([j.o], () => solo(own(j.o) ? { ...j, c: wide } : j, [j.o])) : quad(j);
+  // 그림자를 그릴 때 쓰는 셰이더도 그리지 않고 맡기기만 한다. any: 그림자 지도 밖에 있거나 숨은 것까지
+  const cast = new Set(), shade = (st, any) => {
+    if (!sm.enabled) return; const S = lights(scene).filter(l => l.castShadow).map(l => [l, l.shadow.needsUpdate]), { renderBufferDirect, clear } = renderer, need = sm.needsUpdate, list = []; if (any) scene.traverse(o => { if (o.isMesh && o.castShadow && drawn(o)) list.push(o); }); sm.needsUpdate = true; renderer.clear = () => {};
+    const hooks = []; scene.traverse(o => { for (const k of ['onBeforeShadow', 'onAfterShadow']) if (Object.hasOwn(o, k)) { hooks.push([o, k, o[k]]); o[k] = () => {}; } });      // 여기서 스스로 그리는 물체(batch.js)가 있다
+    renderer.renderBufferDirect = (_, __, g, m, o) => { const k = [st, m.uuid, m.side, !!m.map, !!m.alphaMap, m.alphaTest > 0, !!o.isInstancedMesh, !!o.instanceColor, !!o.isBatchedMesh, !!o.isSkinnedMesh, Object.keys(g.attributes)].join(); if (cast.has(k)) return; cast.add(k); const { material } = o; o.material = m; try { one({ o, c: camera, s: scene }); } finally { o.material = material; } };
+    try { reveal(list, () => sm.render(S.map(l => l[0]), scene, camera)); } finally { for (const [o, k, f] of hooks) o[k] = f; renderer.renderBufferDirect = renderBufferDirect; renderer.clear = clear; sm.needsUpdate = need; for (const [l, n] of S) l.shadow.needsUpdate = n; }
+  };
+  const one = ({ o, c, s }) => { const { children } = o; o.children = []; try { renderer.compile(o, c, s); } finally { o.children = children; } };
+  // 그리는 대신 셰이더만 맡기고, 무엇이 어디에 그려질지 적어 둔다. any: 화면 밖에 있는 것도 적는다
+  const record = (f, any) => {
+    const jobs = []; REAL = real; renderer.render = (s, c) => {
+      const rt = renderer.getRenderTarget(); if (!s.isScene) { if (!drawn(s)) return; const k = key(s, rt); if (done.has(k)) return; done.add(k); renderer.compile(s, c); jobs.push({ s, c, rt, m: s.material }); return; }
+      if (!any) renderer.compile(s, c); if (s === scene && !shaded) { shaded = true; shade(0); } if (c.parent === null) c.updateMatrixWorld(); F.setFromProjectionMatrix(M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); const cam = c.clone(false);
+      s.traverseVisible(o => { if (!drawn(o) || !o.layers.test(c.layers)) return; const k = key(o, rt); if (done.has(k) || !any && o.frustumCulled && !(o.isSprite ? F.intersectsSprite(o) : F.intersectsObject(o))) return; done.add(k); jobs.push({ s, c: cam, rt, o, m: o.material }); });
+    }; try { f(); } finally { renderer.render = real; REAL = null; } return jobs;
+  };
+  await nextFrame(); await tick(30);     // 글자와 단추부터 그리게 한다
+  const kids = new Map(later.map(o => [o.parent, o.parent.children])); for (const [p, c] of kids) p.children = c.filter(o => !later.includes(o)); let jobs; try { jobs = record(draw); } finally { for (const [p, c] of kids) p.children = c; }
+  while (!late() && (jobs.length || !all())) {
+    const now = new Map(), Q = []; jobs = jobs.filter(j => { if (!ok(j)) return true; if (!j.o) { Q.push(j); return; } const k = [j.s.uuid, kind(j.rt)].join(); if (!now.has(k)) now.set(k, [j, []]); now.get(k)[1].push(j.o); });
+    const seen = later.map(o => [o, o.visible]); for (const o of later) o.visible = false; for (const [j, list] of now.values()) solo(j, list); Q.forEach(quad); for (const [o, v] of seen) o.visible = v; await tick(now.size ? 5 : 20);
+  }
+  // 첫 화면 뒤: 아직 그린 적 없는 것을 하나씩 만들고 그려 본다. 한꺼번에 맡기면 그사이 새로 보이는 것이 그 뒤에 줄을 서서 화면이 멈춘다
+  const inState = (st, f) => { const undo = st ? states[st - 1]() : null; try { f(); } finally { undo?.(); } if (st) renderer.compile(idle, camera, scene); }, first = () => L.sort((a, b) => b.deep - a.deep), rest = (async () => {
+    for (let i = 0; i < 6; i++) await nextFrame(); await tick(60); const inside = new Set(), wait = []; for (const g of later) g.traverse(o => inside.add(o)); let end; const main_ = new Promise(r => { end = r; });
+    const add = (st, deep) => scene.traverse(o => { if (!drawn(o) || inside.has(o) !== deep) return; const k = key(o, main, st || undefined); if (!done.has(k)) { done.add(k); L.push({ s: scene, c: camera, rt: main, o, m: o.material, st, deep: +(deep || st > 0) }); } }), also = f => { for (const j of record(f, true)) L.push({ ...j, st: 0, deep: 1 }); };
+    // 꺼 둔 합성 단계(밤의 빛 번짐, 안개 등)를 잠깐 켜고 적는다
+    const off = comp.passes?.filter(p => !p.enabled) ?? []; add(0, false); if (off.length) { for (const p of off) p.enabled = true; try { also(() => comp.render()); } finally { for (const p of off) p.enabled = false; } }
+    for (const f of more) also(f); add(0, true); L.push({ st: 0, deep: 1 }); states.forEach((_, i) => { add(i + 1, false); add(i + 1, true); L.push({ st: i + 1, deep: 1 }); }); if (!gap) first();
+    const issue = j => { const to = renderer.getRenderTarget(); renderer.setRenderTarget(j.rt ?? null); inState(j.st, () => { if (!j.m) shade(j.st, true); else if (j.o) one(j); }); renderer.setRenderTarget(to); };
+    (async () => {
+      while (L.length || wait.length) {
+        if (![...L, ...wait].some(j => j.deep) && all()) end();
+        while (L.length && wait.length < (gap ? 2 : 6)) { const j = L.shift(); issue(j); if (j.m) wait.push(j); }
+        await tick(gap || 1); const i = wait.findIndex(ok); if (i < 0) continue; const [j] = wait.splice(i, 1); await nextFrame(); inState(j.st, () => paint(j));
+      }
+      while (!all()) await tick(30); end(); for (const t of small.values()) t.dispose();
+    })(); return main_;
+  })();
+  return { rest, rush() { if (gap) { gap = 0; first(); } } };
+}
+
+// 빛이 0인 해나 달(밤의 해, 낮의 달)을 셰이더에서 건너뛴다. 해의 castShadow를 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈추므로, 늘 켜 두고 이것을 부른다. 재질을 만들기 전에(페이지 맨 앞에서) 한 번 부른다
+export function skipDark() {
+  const C = THREE.ShaderChunk, k = 'lights_fragment_begin'; if (!C[k].includes('/*dark*/')) C[k] = C[k].replace(/(getDirectionalLightInfo\( directionalLight, directLight \);)([^]*?)(RE_Direct\([^;]*;)/, '$1\n/*dark*/ if( directLight.color != vec3( 0. ) ){$2$3 }');
 }
 
 // 숫자가 아닌 값(NaN, 무한대)이 빛 번짐을 타고 화면 전체를 검게 만들지 않게 거르는 단계. comp.insertPass(cleanPass(), 1)로 장면 바로 뒤에 넣는다
@@ -50,7 +120,7 @@ export function fitWindow({ renderer, comp, camera, fov, lift = .42, after, draw
 // 하늘에서 오는 반사와 간접광. light(시각, 세기)는 시각이 step보다 바뀌었을 때만 다시 굽는다. reset()은 다음 번에 꼭 굽게 한다
 export function skyLight(renderer, scene, sky, mat = sky.material, opt) {
   const S = new THREE.Scene(), m = new THREE.Mesh(sky.geometry, mat), gen = new THREE.PMREMGenerator(renderer); m.frustumCulled = false; S.add(m); let env = null, at = -99;
-  const light = (hour, intensity, step = .25) => { if (Math.abs(hour - at) <= step) return; const e = gen.fromScene(S, .02, .1, 10, opt); env?.dispose(); env = e; scene.environment = e.texture; scene.environmentIntensity = intensity; at = hour; };
+  const light = (hour, intensity, step = .25) => { if (Math.abs(hour - at) <= step) return; const r = renderer.render; if (REAL) renderer.render = REAL; const e = gen.fromScene(S, .02, .1, 10, opt); renderer.render = r; env?.dispose(); env = e; scene.environment = e.texture; scene.environmentIntensity = intensity; at = hour; };
   light.reset = () => { at = -99; }; return light;
 }
 
@@ -64,7 +134,7 @@ export function glide(f, dt, secs, camera, target, hop) {
 export const polarAbove = (camera, target, g) => Math.acos(Math.max(-.98, Math.min(.98, (g - target.y) / camera.position.distanceTo(target))));
 
 // ── HTML에 base64로 넣은 자료
-export const bytes = s => Uint8Array.from(atob(s.slice(s.indexOf(',') + 1)), c => c.charCodeAt(0));
+export const bytes = s => { s = s.slice(s.indexOf(',') + 1); if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < u.length; i++) u[i] = t.charCodeAt(i); return u; };
 export const gunzip = u => new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 export const loadGlb = async (s, zipped) => new GLTFLoader().parseAsync(zipped ? await gunzip(bytes(s)) : bytes(s).buffer, '');
 // 파이썬이 묶은 자료(scene.bin.gz)를 읽는다. 앞의 4바이트는 목록(JSON)의 길이, 목록의 [형, 자리, 개수]가 뒤에 이어진 배열을 가리킨다
