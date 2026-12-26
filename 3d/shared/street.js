@@ -21,7 +21,7 @@ function fill(F, heads) {      // 등마다 바닥에 떨어지는 빛을 그림
   const t = new THREE.DataTexture(Uint16Array.from(T, v => THREE.DataUtils.toHalfFloat(v)), W, D, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; F.uLmT.value.dispose(); F.uLmT.value = t; F.uLmB.value.set(a, b, W * px, D * px);
 }
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), TAU = Math.PI * 2, KERB = .15;
-const extent = d => { const n = d.lanes ?? 1, lw = d.lw ?? 3.2, off = d.off ?? (d.two ? 0 : -n * lw / 2), r = off + n * lw + .4; return { n, lw, off, r, l: d.two ? r : -off + .4, wl: Array.isArray(d.walk) ? d.walk[0] : d.walk ?? 3.5, wr: Array.isArray(d.walk) ? d.walk[1] : d.walk ?? 3.5 }; };
+export const extent = d => { const n = d.lanes ?? 1, lw = d.lw ?? 3.2, off = d.off ?? (d.two ? 0 : -n * lw / 2), r = off + n * lw + .4; return { n, lw, off, r, l: d.two ? r : -off + .4, wl: Array.isArray(d.walk) ? d.walk[0] : d.walk ?? 3.5, wr: Array.isArray(d.walk) ? d.walk[1] : d.walk ?? 3.5 }; };
 
 // ── 재질. aR = 가운데에서 옆으로 떨어진 거리(보도는 연석에서 떨어진 거리), 칸의 처음과 끝까지의 거리, 종류   aS = 첫 차로의 왼쪽 끝, 차로의 폭과 수, 양쪽인지   aF = 처음과 끝에 정지선이 있는지, 가운데 화단의 폭, 버스 차로
 const NOISE = 'float sh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); } float sn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(sh(i),sh(i+vec2(1.,0.)),f.x),mix(sh(i+vec2(0.,1.)),sh(i+vec2(1.,1.)),f.x),f.y); }\n';
