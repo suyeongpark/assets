@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { S, setHour, phase } from './day.js';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -16,6 +16,7 @@ import { Market } from './market.js';
 import { Traffic, stops, signal } from './traffic.js';
 import { Guards, Walkers } from './people.js';
 
+skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 10초 가까이 멈춘다
 // x는 앞에서 보아 오른쪽(남동), z는 앞(남서). 석축 한가운데가 원점이고 광장 바닥이 0m
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, .25, 30000), parts = [];
 const skyMat = skyMaterial(U, HEAD, { clouds: ['.50', '.80'], moon: '.45,.40,.80' }), sky = skyMesh(skyMat, 1000); scene.add(sky); const envLight = skyLight(renderer, scene, sky);
@@ -29,7 +30,7 @@ const flakes = (() => { const n = 5200, p = new Float32Array(n * 3); for (let i 
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9), ctl = orbit(camera, renderer, { rotateSpeed: .5 });
-const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 62 : INSIDE[view] ?? 38, after: (w, h, r) => { flakes.material.uniforms.uPx.value = h * r * 1.4; } });
+const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 62 : INSIDE[view] ?? 38, after: (w, h, r) => { flakes.material.uniforms.uPx.value = h * r * 1.4; }, draw: () => draw() });
 let fly = null, view = '전체', base = 0, dir = -1;
 function go(n, instant) {
   const [p, t] = VIEWS[n], cut = !instant && (INSIDE[n] || INSIDE[view] || (n === '시장 입구') !== (view === '시장 입구') || inUpper(camera.position) || inLower(camera.position)); view = n; keys.stop(); if (byView) setDoor(!!INSIDE[n]); if (cut) return cutTo(() => { size(); place(p, t); leaf = leafTo; fly.end(); fly = null; }); place(p, t, instant);
@@ -61,7 +62,7 @@ function apply(dt) {
   market.update(camera, U.uLamp.value);
   // 그림자 범위를 보고 있는 곳에 맞춘다
   const dist = camera.position.distanceTo(ctl.target), Rr = Math.min(300, Math.max(34, dist * .92)); if (Math.abs(Rr - shadowR) > shadowR * .18 || shadowC.distanceTo(ctl.target) > Rr * .15) { shadowR = Rr; shadowC.copy(ctl.target); const c = sun.shadow.camera; c.left = c.bottom = -Rr; c.right = c.top = Rr; c.near = 20; c.far = 1500; c.updateProjectionMatrix(); sun.shadow.bias = -.00015 - Rr * 1.2e-6; renderer.shadowMap.needsUpdate = true; }
-  sun.target.position.copy(shadowC); sun.intensity = S.power * .98; sun.castShadow = S.power > .02; if (Math.abs(hour - shadowH) > .03) { renderer.shadowMap.needsUpdate = true; shadowH = hour; } if (renderer.shadowMap.needsUpdate) sun.position.copy(S.sun).multiplyScalar(700).add(shadowC);
+  sun.target.position.copy(shadowC); sun.intensity = S.power * .98; if (Math.abs(hour - shadowH) > .03) { renderer.shadowMap.needsUpdate = true; shadowH = hour; } if (renderer.shadowMap.needsUpdate) sun.position.copy(S.sun).multiplyScalar(700).add(shadowC);
   moon.intensity = .30 * n; U.uIn.value += ((inUpper(camera.position) ? 1 : inLower(camera.position) ? .45 : 0) - U.uIn.value) * (1 - Math.exp(-dt * 3)); renderer.toneMappingExposure = (.92 + n * .20) * (1 + U.uIn.value * (1.5 - n * .8) * (Math.abs(camera.position.x) > 9.6 ? .35 : 1)); bloom.strength = .05 + .17 * S.lamp; envLight(hour + Math.round(w * 4), .92);
   want.set(...COL[color ?? (hour > 12 && hour < 19 ? '노을빛' : hour < 5 && hour > .5 ? '달빛' : '금빛')]); tw.lerp(want, 1 - Math.exp(-dt * 2)); showTime(hour, phase(hour) + (snow ? ' · 눈' : ''));
 }
@@ -76,6 +77,7 @@ const solid = p => { const x = Math.abs(p.x), z = Math.abs(p.z), y = p.y, m = .3
   if (Math.hypot(p.x, p.z) > 60) for (const b of blocks) if (y < b.g + b.h + 1.6 && Math.abs(b.c[0] - p.x) < 130 && Math.abs(b.c[1] + p.z) < 130 && inPoly(b.P, p.x, -p.z)) return true; return false; };
 const floor = (x, z) => (inPoly(PLAZA, x, -z) ? 0 : GY(x, z)), steps = walker({ camera, ctl, out: floor }), keys = moveKeys({ camera, ctl, ground: steps.ground, solid, box: [-430, 430, -430, 430, 330], walk: 3, max: 90, reach: 90, can: () => !fly, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
 let idle = 0;
+function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shadowH = -9; } comp.render(); }      // 해가 진 뒤에는 나무와 판문이 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
 function frame(now) {
   const real = Math.min(.5, (now - last) / 1000 || .016), dt = Math.min(.05, real); last = now; U.uT.value += dt; if (playing) hour = (hour + dt * .22) % 24;
   U.uClear.value = +!keys.free; traffic.update(dt, hour, camera); walkers.update(dt, hour, camera); const busy = guards.update(dt);
@@ -87,9 +89,9 @@ function frame(now) {
   const p = camera.position, high = view === '남산 쪽' ? 24 : view === '전체' ? 13.5 : 0; ctl.maxPolarAngle = polarAbove(camera, ctl.target, (deck(p.x, p.z, p.y - .8) ?? floor(p.x, p.z)) + (high || .8));
   // 땅에 선 시점은 좌우로 오가고, 높은 시점은 한 바퀴 돈다
   const lim = VIEWS[view][4]; ctl.autoRotate = auto && !fly && !drag; if (lim) { let a = ctl.getAzimuthalAngle() - base; a = Math.atan2(Math.sin(a), Math.cos(a)); if (a > lim * .7) dir = 1; if (a < -lim * .7) dir = -1; } else dir = -1; ctl.autoRotateSpeed = dir * (lim ? .32 : .5); ctl.enabled = !fly; if (!fly) { steps.move(dt, keys); ctl.update(); } else camera.lookAt(ctl.target);
-  comp.render(); px.tick(dt); requestAnimationFrame(frame);
+  draw(); px.tick(dt); requestAnimationFrame(frame);
 }
 const gate = await loadGate(scene, parts), guards = new Guards(scene, gate.man); guards.done = () => { idle = 0; swap.setAttribute('aria-pressed', false); }; for (let i = 0; i < 1040; i++) traffic.update(.05, hour);
-go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); fly.end(); fly = null; ctl.update(); camera.updateMatrixWorld(); traffic.update(.01, hour, camera); walkers.update(.01, hour, camera); size(); U.uSnow.value = +snow; apply(10); await warm(renderer, scene, camera, comp); comp.render(); renderer.getContext().finish();
+go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); fly.end(); fly = null; ctl.update(); camera.updateMatrixWorld(); traffic.update(.01, hour, camera); walkers.update(.01, hour, camera); size(); U.uSnow.value = +snow; apply(10); await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
 if (import.meta.env.VITE_TEST) window.__pg = { scene, onRoad, roads, inPoly, blocks, walkers, signal, town, forest, lights, things, market, parts, px, solid, flakes, sun, camera, ctl, guards, traffic, renderer, stopSpin: () => { auto = false; }, step: n => { for (let i = 0; i < n; i++) { traffic.update(.05, hour, camera); walkers.update(.05, hour, camera); guards.update(.05); } } };
 ready(); requestAnimationFrame(frame);

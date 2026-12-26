@@ -20,7 +20,7 @@ float upl(vec3 w, vec3 n){ float s=0.; if(uLamp<.002||w.y>21.||dot(w.xz,w.xz)>52
   return s; }
 `;
 // 눈: 위를 보는 면에 얇게 쌓인다. snow: 얼마나 잘 쌓이는지
-const wrap = ({ snow = 1, bare = '1.', ...o }) => snow ? { ...o, occ: (o.occ ?? ''), albedo: (o.albedo ?? '') + `{ float sn=uSnow*${snow.toFixed(2)}*smoothstep(.35,.80,normalize(vN0).y*(gl_FrontFacing?1.:-1.)+(texture2D(uN,vW.xz*.21).r-.5)*.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.83,.88),clamp(sn*open(vW)*(${bare}),0.,1.)*.93); }` } : o;
+const wrap = ({ snow = 1, bare = '1.', ...o }) => snow ? { ...o, occ: (o.occ ?? ''), albedo: (o.albedo ?? '') + `{ float sn=uSnow*${snow.toFixed?.(2) ?? snow}*smoothstep(.35,.80,normalize(vN0).y*(gl_FrontFacing?1.:-1.)+(texture2D(uN,vW.xz*.21).r-.5)*.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.83,.88),clamp(sn*open(vW)*(${bare}),0.,1.)*.93); }` } : o;
 export const patch = makePatch({ uniforms: U, head: HEAD, at: { albedo: 'color_fragment' }, wrap }), std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
 export const V3 = (...a) => new THREE.Vector3(...a);
 // 가로등이 바닥에 떨어뜨리는 빛(shared/street.js). LF를 가로등에 넘기면 땅, 차, 사람, 나무가 그 빛을 받는다
