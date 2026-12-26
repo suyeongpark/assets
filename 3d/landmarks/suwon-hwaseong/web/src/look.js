@@ -3,7 +3,7 @@ import { S } from './day.js';
 import { baseUniforms, H21, haze, makePatch, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { glow as points, setGlow as put } from '../../../../shared/glow.js';
 // 모든 재질이 함께 쓰는 값. uLM: 땅에 떨어지는 등빛 그림(R 성곽등, G 가로등), uShow: 성곽 조명 연출(0 은은하게, 1 물결, 2 미디어아트)
-export const U = { ...baseUniforms(S), uPx: { value: .001 }, uLM: { value: null }, uMap: { value: new THREE.Vector4() }, uShow: { value: new THREE.Vector2(0, 0) }, uDay: { value: 0 } };
+export const U = { ...baseUniforms(S), uPx: { value: .001 }, uLM: { value: null }, uMap: { value: new THREE.Vector4() }, uShow: { value: new THREE.Vector2(0, 0) }, uDay: { value: 0 }, uFac: { value: null } };
 export const HEAD = `uniform sampler2D uN,uLM; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol; uniform vec4 uMap; uniform vec2 uShow; uniform float uNight,uLamp,uCity,uT,uPx,uDay;
 ${H21}${haze('(14000.+20000.*uDay)', '1.35')}
 vec3 hue(float h){ vec3 c=clamp(abs(fract(h+vec3(0.,.6667,.3333))*6.-3.)-1.,0.,1.); return mix(c*c,vec3(1.),.05); }
