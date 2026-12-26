@@ -21,5 +21,5 @@ vec3 led(vec3 w){ vec3 b=ledP(uPatB,w); return uPatMix<.999?mix(ledP(uPatA,w),b,
 float ztop(float x){ float d=abs(x), m=min(d,450.)/250.; return 48.1-.9*m*m-.01296*max(0.,min(d,900.)-450.); }
 `;
 // thin: 부재 반지름. 멀리서 한 화소보다 가늘어지면 법선 쪽으로 부풀리고 그만큼 옅게(vThin) 해서 깜박임을 막는다
-export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx;', wrap: ({ thin = 0, px = .62, ...o }) => ({ ...o, pre: thicken(thin, px) }) });
+export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx;', wrap: ({ thin = 0, px = .62, parts = '', ...o }) => ({ ...o, pre: thicken(thin, px) + parts }) });
 export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
