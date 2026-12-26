@@ -107,6 +107,9 @@ const G1 = [[.045, .098, .026], [.080, .150, .036]], TINT = {
 const VERT = `attribute vec4 aL,aT,aU; attribute vec3 aC; uniform float uWT,uTreeWind; uniform vec3 uToSun; varying vec4 vLf,vTn; varying vec3 vBk,vTW; varying vec2 vLu,vLc;\n`, SWAY = `{ vec4 o=instanceMatrix*vec4(0.,0.,0.,1.); float g=uWT*1.1+o.x*.06+o.z*.04, w=sin(g)*.6+sin(g*2.3+position.y*.6)*.3; transformed.xz+=vec2(w,w*.6)*uTreeWind*aL.w*aL.w*.09; if(aL.x>.5&&aL.x<1.5) transformed+=normal*sin(uWT*3.1+aL.z*40.+o.x)*uTreeWind*.018;
   vLf=aL; vTn=aT; vBk=aC; vLu=uv; vLc=aU.xy; vTW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz; }`;
 const HEAD = `uniform sampler2D uLeafT; uniform float uSnowT; varying vec4 vLf,vTn; varying vec3 vBk,vTW; varying vec2 vLu,vLc; float th(vec3 p){ return fract(sin(dot(floor(p),vec3(12.99,78.23,37.72)))*43758.55); }
+// 껍질: 세로로 길게 갈라진 골과 잔결. 이어지는 무늬라 가까이서도 칸이 보이지 않는다. 멀면 셈을 건너뛴다
+float bn(vec3 p){ vec3 i=floor(p)+.5, f=fract(p); f*=f*(3.-2.*f); vec2 o=vec2(0.,1.); return mix(mix(mix(th(i),th(i+o.yxx),f.x),mix(th(i+o.xyx),th(i+o.yyx),f.x),f.y),mix(mix(th(i+o.xxy),th(i+o.yxy),f.x),mix(th(i+o.xyy),th(i+o.yyy),f.x),f.y),f.z); }
+float rind(vec3 p){ float k=1.-smoothstep(14.,46.,distance(p,cameraPosition)); if(k<=0.) return 1.; float a=bn(p*vec3(2.1,.9,2.1)), g=abs(bn(p*vec3(15.,2.3,15.)+a*2.2)*2.-1.), h=bn(p*vec3(52.,13.,52.)); return mix(1.,(.50+.66*smoothstep(.03,.42,g))*(.80+.40*h)*(.86+.28*a),k); }
 float leafA(out float lum){ vec2 z=vLu, k=vec2(.25,.5); float edge=1.;
   #ifdef FAR
     if(vTn.w<4.5||vTn.w>6.5){ float g=vLf.z*61.; vec2 c=vLu-.5; edge=1.45-1.45*smoothstep(.42,.66,length(c)+.08*sin(atan(c.y,c.x)*3.+g)); z=mat2(cos(g),-sin(g),sin(g),cos(g))*c*1.8+vLf.z*vec2(7.3,3.1); }      // 먼 단계의 조각은 크다. 잎 무늬를 잘게 되풀이하고 조각마다 돌려 놓는다
@@ -119,7 +122,7 @@ const COLOR = `if(vLf.x>.5){ float lum=.66, a=leafA(lum);
     diffuseColor.a=a; if(distance(vTW,cameraPosition)<.55) discard;
   #endif
     diffuseColor.rgb=vTn.rgb*(.22+1.45*lum)*(.78+.44*fract(vLf.z*7.13))*vLf.y*1.12; }
-  else { float s=th(vec3(vLu.x*22.,vLu.y*90.,1.))*.35+th(vec3(vLu.x*9.,vLu.y*34.,5.))*.35; diffuseColor.rgb=vBk*(.72+.8*s)*vLf.y; }`;
+  else diffuseColor.rgb=vBk*rind(vTW)*vLf.y;`;
 const LIGHT = `{ reflectedLight.directSpecular*=.15; reflectedLight.indirectSpecular*=.25;
   #if NUM_DIR_LIGHTS > 0
     if(vLf.x>.5) reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*(.030+.10*pow(max(dot(normalize(vViewPosition),-directionalLights[0].direction),0.),3.))*vLf.y;

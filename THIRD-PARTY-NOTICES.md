@@ -129,6 +129,8 @@ The Chinese characters in 3d/objects/hunminjeongeum/ are converted to distance f
 Data License 1.0 or the SIL Open Font License 1.1; it is used here under the SIL Open Font License 1.1
 (https://openfontlicense.org). Only the shapes of the 751 characters needed are included; the font file is not.
 The names of the solar terms in 3d/objects/angbuilgu/ are converted from the same font under the same licence.
+The 546 characters of the inscriptions in 3d/objects/divine-bell/ are converted to a height image from the same font under the
+same licence.
 So are the outlines of 15 characters on the hour tablets and the name board in 3d/objects/jagyeongnu/.
 
 ## Seal script characters
