@@ -7,15 +7,27 @@ import { rowsIn } from './tea.js';
 import { People, crowd } from '../../../../shared/people.js';
 // 탐방객, 찻잎 따는 사람, 새, 꽃잎과 눈, 길의 등불, 빛축제
 const CP = [[.55, .30, .36], [.70, .66, .58], [.28, .34, .50], [.60, .45, .20]];
-// 차나무 이랑의 끝이 길 위로 나온 데가 있다(길을 아예 가로지르는 이랑도 스무 곳쯤 있어 거기는 그냥 지난다). 길을 따라 원하는 만큼(want, 앞을 보고 오른쪽이 +) 비켜 걷되 이랑에 다리가 닿지 않는 줄을 구한다. e: 비켜설 수 있는 끝
-const lanes = (() => { let G; const key = (x, y) => Math.floor(x / 4) * 4096 + Math.floor(y / 4); return (path, e) => {
-  if (!G) { G = new Map(); for (const f of rowsIn()) for (let t = 0, o; (o = f(t)); t += .5) { const q = key(o.x, o.y); (G.get(q) ?? G.set(q, []).get(q)).push([o.x, o.y, .76 * o.w + .22]); } }
+// 둘레의 이랑: .5m마다 [x, y, 다리가 닿지 않을 거리, 줄의 방향]. inBush: 그 자리에 서면 이랑에 얼마나 들어가는지
+const bush = (() => { let G; const key = (x, y) => Math.floor(x / 4) * 4096 + Math.floor(y / 4); return (x, y) => {
+  if (!G) { G = new Map(); for (const f of rowsIn()) for (let t = 0, o; (o = f(t)); t += .5) { const q = key(o.x, o.y); (G.get(q) ?? G.set(q, []).get(q)).push([o.x, o.y, .76 * o.w + .22, o.dx, o.dy]); } }
+  const S = []; for (let m = -1; m < 2; m++) for (let k = -1; k < 2; k++) S.push(...G.get(key(x + m * 4, y + k * 4)) ?? []); return S;
+}; })(), inBush = (S, x, y) => { let d = 0; for (const [u, v, w] of S) d = Math.max(d, w - Math.hypot(x - u, y - v)); return d; };
+// 찻잎 따는 사람의 자리: 이랑 사이가 좁아 묻히는 사람은 가까운 고랑의 넓은 데로 옮기고, 그곳 이랑과 나란히 선다. 좌우로 .5m씩 오간다
+function furrow(list) {
+  const c = Math.cos, s = Math.sin, deep = (x, y, a) => { const S = bush(x, y); return Math.max(inBush(S, x, y), inBush(S, x + c(a) * .5, y + s(a) * .5), inBush(S, x - c(a) * .5, y - s(a) * .5)); }, out = list.map(p => [...p]);
+  out.forEach((p, i) => { const [x, y, a] = p; if (deep(x, y, a) < .13) return; let b = 1e9; for (let e = -10; e <= 10; e++) for (let o = -2.4; o <= 2.4; o += .15) {
+    const u = x + c(a) * e - s(a) * o, v = y + s(a) * e + c(a) * o; if (Math.abs(e) + Math.abs(o) * .5 > b || out.some((q, j) => j !== i && Math.hypot(q[0] - u, q[1] - v) < 1.5)) continue;
+    const S = bush(u, v), n = S.reduce((m, q) => Math.hypot(q[0] - u, q[1] - v) < Math.hypot(m[0] - u, m[1] - v) ? q : m, S[0] ?? [0, 0, 0, c(a), s(a)]); let g = Math.atan2(n[4], n[3]); if (c(g - a) < 0) g += Math.PI; const k = Math.abs(e) + Math.abs(o) * .5 + 60 * Math.max(0, deep(u, v, g) - .08); if (k < b) { b = k; p[0] = u; p[1] = v; p[2] = g; } } });
+  return out;
+}
+// 차나무 이랑의 끝이 길 위로 나온 데가 있다. 길을 따라 원하는 만큼(want, 앞을 보고 오른쪽이 +) 비켜 걷되 이랑에 다리가 닿지 않는 줄을 구한다. e: 비켜설 수 있는 끝
+const lanes = (path, e) => {
   const n = Math.round(e / .1) * 2 + 1, O = Array.from({ length: n }, (_, j) => (j - (n - 1) / 2) * .1), deep = path.map((p, i) => {   // 자리마다 이랑에 얼마나 들어가 있는지
-    const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, S = []; for (let m = -1; m < 2; m++) for (let k = -1; k < 2; k++) S.push(...G.get(key(p[0] + m * 4, -p[2] + k * 4)) ?? []);
-    return O.map(o => { const x = p[0] - (b[2] - a[2]) / l * o, y = -p[2] - (b[0] - a[0]) / l * o; let d = 0; for (const [u, v, w] of S) d = Math.max(d, w - Math.hypot(x - u, y - v)); return d; });
+    const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, S = bush(p[0], -p[2]);
+    return O.map(o => inBush(S, p[0] - (b[2] - a[2]) / l * o, -p[2] - (b[0] - a[0]) / l * o));
   });
   const M = {}; return w => M[w.toFixed(1)] ??= (want => { let c = O.map(() => 0); const from = deep.map(D => { const f = [], q = D.map((d, j) => { let b = 1e9; for (let k = Math.max(0, j - 3); k <= Math.min(n - 1, j + 3); k++) { const v = c[k] + (j - k) ** 2 * .02; if (v < b) { b = v; f[j] = k; } } return b + d * 40 + Math.abs(O[j] - want) * .1; }); c = q; return f; }); let j = c.indexOf(Math.min(...c)); const out = []; for (let i = path.length - 1; i >= 0; i--) { out[i] = O[j]; j = from[i][j]; } return out; })(+w.toFixed(1));
-}; })();
+};
 export function folk(scene, kits) {
   // 탐방객: 길 [이름, 묶음 수]. 매표소와 전망대에 닿는 길 끝은 조금 잘라 낸다. 오른쪽으로 걷고, 열에 넷은 둘이 함께다. 길이 넓으면 나란히, 좁으면 앞뒤로 간다
   const r = rng(17), L = [], step = new Set(), kind = (() => { const k = crowd(200, { man: 4, woman: 4, dress: 1.2, child: 1, hiker: 2 }, 6); let i = 0; return alone => { const v = k[i++].kind; return alone && v === 'child' ? 'woman' : v; }; })();
@@ -28,14 +40,14 @@ export function folk(scene, kits) {
   const G = new People(scene, std, L, { ground: (x, z) => floor(x, -z) + (step.has(Math.round(x) + ',' + Math.round(z)) ? .10 : 0), near: 24, far: 700, cast: false, seed: 9 }); G.root.traverse(m => { m.renderOrder = 45; });
   // 찻잎 따는 사람: 허리를 굽히고 두 손을 번갈아 놀리는 동작과 삿갓, 바구니가 공용 모듈에 없어 모델의 것을 쓴다
   const o = new THREE.Object3D(), col = new THREE.Color(), MOVE = { vpars: 'attribute float aM;', pre: '{ float y=position.y, sd=sign(position.x), b=sin(uT*2.6+aM); if(y>.95) transformed.x+=b*.012*(y-.95); if(position.z<-.18&&y>.7) transformed.y+=sin(uT*5.2+aM+sd*1.4)*.045; }' }, mp = std({ vertexColors: true, roughness: .8 }, MOVE), mc = std({ vertexColors: true, roughness: .92 }, MOVE);
-  const picks = ['PickA', 'PickB'].map((n, k) => { const list = D.pick.filter((_, i) => i % 2 === k).map(([x, y, a]) => ({ x, y, a, ph: r() * 6, k: .94 + .1 * r() })), at = new THREE.InstancedBufferAttribute(new Float32Array(list.map(p => p.ph)), 1), ms = kits[n].map(([g, m]) => { const q = g.clone(); q.setAttribute('aM', at); const I = new THREE.InstancedMesh(q, m === 'Cloth' ? mc : mp, list.length); I.frustumCulled = false; I.castShadow = I.receiveShadow = true; I.renderOrder = 45; if (m === 'Cloth') list.forEach((_, i) => I.setColorAt(i, col.setRGB(...CP[r() * 4 | 0]))); scene.add(I); return I; }); for (const I of ms.slice(1)) I.instanceMatrix = ms[0].instanceMatrix; return [list, ms]; });
+  const spots = furrow(D.pick), picks = ['PickA', 'PickB'].map((n, k) => { const list = spots.filter((_, i) => i % 2 === k).map(([x, y, a]) => ({ x, y, a, ph: r() * 6, k: .94 + .1 * r() })), at = new THREE.InstancedBufferAttribute(new Float32Array(list.map(p => p.ph)), 1), ms = kits[n].map(([g, m]) => { const q = g.clone(); q.setAttribute('aM', at); const I = new THREE.InstancedMesh(q, m === 'Cloth' ? mc : mp, list.length); I.frustumCulled = false; I.castShadow = I.receiveShadow = true; I.renderOrder = 45; if (m === 'Cloth') list.forEach((_, i) => I.setColorAt(i, col.setRGB(...CP[r() * 4 | 0]))); scene.add(I); return I; }); for (const I of ms.slice(1)) I.instanceMatrix = ms[0].instanceMatrix; return [list, ms]; });
   // 밤에는 돌아가고, 따는 사람은 해가 있는 동안만 일한다. far: 카메라에 이만큼 가까운 사람은 숨긴다. walk: 카메라가 길을 걷는 동안에는 숨기지 않고 길가로 비켜선다
   return Object.assign((dt, T, share, picking, cold, cam, far, walk) => {
     G.share = share; G.keep = walk ? 1.2 : far; const soft = k => 1 - Math.exp(-dt * k);
     for (const q of L) { if (!q.path) continue; q.hide = cold && q.kind === 'dress'; const near = walk && Math.hypot(q.at[0] - cam.x, q.at[2] - cam.z) < 16; q.near += (near - q.near) * soft(1.5); const g = q.dir > 0 ? 1 : 0, out = (l, m = 0) => { const n = l.length - 1, u = Math.min(n, Math.max(0, q.s / q.long * n + m)), i = Math.min(n - 1, u | 0); return (l[i] + (l[i + 1] - l[i]) * (u - i)) * q.dir; }; q.off = out(q.lane[g]) * (1 - q.near) + out(q.edge[g]) * q.near;
       if (q.mate) { const thin = near || Math.min(Math.abs(out(q.lane[g]) - out(q.mate.lane[g])), Math.abs(out(q.lane[g], q.dir * 4) - out(q.mate.lane[g], q.dir * 4))) < .5; q.lag += ((thin ? .95 : 0) - q.lag) * soft(1.2); q.dir = q.mate.dir; q.s = Math.min(q.long, Math.max(0, q.mate.s - q.dir * q.lag)); } } G.update(dt, cam);
     for (const [list, ms] of picks) { list.forEach((p, i) => { const e = Math.sin(T * .05 + p.ph) * .5, x = p.x + Math.cos(p.a) * e, y = p.y + Math.sin(p.a) * e; o.position.set(x, height(x, y), -y); o.rotation.y = p.a; o.scale.setScalar(picking && o.position.distanceTo(cam) >= far ? p.k : 0); o.updateMatrix(); ms[0].setMatrixAt(i, o.matrix); }); ms[0].instanceMatrix.needsUpdate = true; }
-  }, { G });
+  }, { G, spots });
 }
 // 카메라 둘레의 상자 안을 끝없이 떨어진다: 벚꽃잎, 낙엽, 눈 (장경판전의 life.js에서 가져와 고침)
 export function flakes(scene, N = 2200) {

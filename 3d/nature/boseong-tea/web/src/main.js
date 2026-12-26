@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { S, DATES, setHour, phase } from './day.js';
 import { U, HEAD } from './look.js';
-import { D, height, P, way } from './data.js';
+import { D, ROWS, height, P, way } from './data.js';
 import { terrain } from './land.js';
 import { hedges, leaves, rowNear } from './tea.js';
 import { forest } from './wood.js';
@@ -56,9 +56,12 @@ const setSeason = n => { season = n; mark('#seasons button', b => b.dataset.s ==
 // ── 보기: 걷기, 물안개, 빛축제, 한 잔이 되기까지
 let hour = q.has('t') ? +q.get('t') : 9.2, playing, festOn = false, slow = 0; const setPlay = timeBar({ playing: q.get('play') !== '0', onPlay: x => { playing = x; }, onHour: h => { hour = h; slow = 0; } });
 const cutWay = (n, a = 0, b = 1, back) => { const c = way(n), L = c.getLength(), p = []; for (let s = L * a; s <= L * b; s += 4) p.push(c.getPointAt(Math.min(1, s / L))); return back ? p.reverse() : p; }, dc = D.spot.DeckCenter, dkc = P(dc[0] + 4.6 * Math.sin(dc[3]), dc[1] - 4.6 * Math.cos(dc[3]), 0);
-const ROUTE = (() => { const m = cutWay('mid'), i0 = m.reduce((b, p, i) => p.distanceTo(dkc) < m[b].distanceTo(dkc) ? i : b, 0), r = rowNear(-168, -12, 60), a = r.at(r.t, {}), out = [], w = {}; const run = []; for (let k = 4; k < 46; k += 3) { const s = r.t + k < r.len - 2 ? r.t + k : null; if (s === null) break; r.at(s, w); run.push(P(w.x - w.dy * .98, w.y + w.dx * .98, 0)); }
-  const e = m.reduce((b, p, i) => p.distanceTo(run[0]) < m[b].distanceTo(run[0]) ? i : b, 0), mids = e > i0 ? m.slice(i0 + 1, e + 1) : m.slice(e, i0).reverse(); out.push(...cutWay('cedar', .42, .985), ...cutWay('plaza', .08, .9), ...cutWay('stair'), dkc, ...mids, ...run); return out.filter((p, i) => !i || p.distanceTo(out[i - 1]) > 1.6); })();
+// 걷는 길: 중앙계단을 올라 가운데 길로 전망대에 들르고, 아랫길로 조금 내려가 두 이랑 사이 고랑으로 든다
+const ROUTE = (() => { const m = cutWay('mid'), up = cutWay('stair'), low = cutWay('low').slice(0, 6), to = q => m.reduce((b, p, i) => p.distanceTo(q) < m[b].distanceTo(q) ? i : b, 0), i0 = to(dkc), r = rowNear(-185, -26, 60), out = [], w = {}, run = []; for (let k = 1.5; k < 46; k += 3) { r.at(k, w); run.push(P(w.x - w.dy * .98, w.y + w.dx * .98, 0)); }
+  out.push(...cutWay('cedar', .42, .985), ...cutWay('plaza', .08), ...up, ...m.slice(to(up[up.length - 1]) + 1, i0), dkc, ...m.slice(i0 + 1, to(low[0])), ...low, ...run); return out.filter((p, i) => !i || p.distanceTo(out[i - 1]) > 1.6); })();
 const curve = new THREE.CatmullRomCurve3(ROUTE, false, 'centripetal'); curve.arcLengthDivisions = 1200; const LEN = curve.getLength(), aim = v.clone(), want = v.clone(); let eye = -999;
+// 걷는 눈높이의 바닥: 앞뒤 3.5m의 높이를 고르게 해, 광장과 계단 사이의 파인 데서 눈이 땅에 막히지 않게 한다
+const tread = d => { let h = 0; for (let i = -3; i < 4; i++) { curve.getPointAt(Math.min(1, Math.max(0, (d + i * 1.17) / LEN)), keep); const f = floor(keep.x, -keep.z); h += f / 7; if (!i) tread.f = f; } return Math.max(h, tread.f - .25); };
 const shows = {}; const stopShow = () => { walk = tea = null; brew.rest(); mark('#shows button', b => b.dataset.w === '빛축제' && festOn); };
 const show = (n, f, off) => { shows[n] = btn('#shows', n, () => { const was = n === '걷기' ? walk : n === '한 잔' ? tea : null; if (was) return go(off, false); cutTo(f); }); shows[n].dataset.w = n; shows[n].setAttribute('aria-pressed', false); };
 const begin = n => { stopShow(); keys.stop(); fly = null; mark('#views button[data-v]', () => false); shows[n].setAttribute('aria-pressed', true); };
@@ -95,7 +98,7 @@ function step(dt, draw = true) {
   if (fly) { glide(fly, dt, 2.6, camera, ctl.target, d => Math.min(30, d * .25)); const g = floor(camera.position.x, -camera.position.z) + 1.3; if (fly.u < .9 && camera.position.y < g) camera.position.y = g; if (fly.u >= 1) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } }
   if (walk) {
     walk.d += dt * 1.5; if (walk.d >= LEN - .1) { walk.d = 0; eye = -999; aim.set(0, 0, 0); cutTo(() => {}); }
-    const u = walk.d / LEN; curve.getPointAt(u, v); const f = floor(v.x, -v.z); eye = eye < -900 ? f : eye + (f - eye) * (1 - Math.exp(-dt * 6)); camera.position.set(v.x, eye + 1.62 + Math.sin(walk.d * 4.2) * .016, v.z); curve.getPointAt(Math.min(1, u + 7 / LEN), want); const g = floor(want.x, -want.z); want.y = g + 1.5; want.sub(camera.position); const l = Math.hypot(want.x, want.z); want.y = Math.max(-.12 * l, Math.min(.30 * l, want.y)); want.normalize(); if (u > .985) want.copy(aim); aim.lengthSq() ? aim.lerp(want, 1 - Math.exp(-dt * 1.5)).normalize() : aim.copy(want); ctl.target.copy(camera.position).addScaledVector(aim, 8); camera.lookAt(ctl.target);
+    const u = walk.d / LEN; curve.getPointAt(u, v); const f = tread(walk.d); eye = eye < -900 ? f : eye + (f - eye) * (1 - Math.exp(-dt * 6)); camera.position.set(v.x, eye + 1.62 + Math.sin(walk.d * 4.2) * .016, v.z); curve.getPointAt(Math.min(1, u + 7 / LEN), want); want.y = tread(Math.min(LEN, walk.d + 7)) + 1.5; want.sub(camera.position); const l = Math.hypot(want.x, want.z); want.y = Math.max(-.12 * l, Math.min(.30 * l, want.y)); want.normalize(); if (u > .985) want.copy(aim); aim.lengthSq() ? aim.lerp(want, 1 - Math.exp(-dt * 1.5)).normalize() : aim.copy(want); ctl.target.copy(camera.position).addScaledVector(aim, 8); camera.lookAt(ctl.target);
   } else if (tea) {
     tea.t = (tea.t + dt) % TOTAL; const r = brew.step(tea.t, tall()), [n, , txt] = STEPS[r.s]; const h = `${r.s + 1}. ${n}. ${txt}`; if (note.textContent !== h) { note.textContent = h; } camera.position.copy(r.cam); ctl.target.copy(r.aim); camera.lookAt(r.aim);
   } else {
@@ -112,4 +115,4 @@ if (q.get('w')) { const n = q.get('w'); if (shows[n]) { shows[n].onclick(); $('#
 U.uT.value = 3; apply(); rows.update(camera.position, true); leaf.update(camera, U.uFresh.value, U.uSea.value.z, true); wood.update(camera, true); step(.001, false); await warm(renderer, scene, camera, comp); step(.001); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
 // 해가 지거나 뜨면 그림자를 끄고 켜며 셰이더가 모두 바뀐다. 첫 화면을 보인 뒤에 그쪽도 미리 맡겨 둔다
 setTimeout(() => { const s = sun.castShadow; sun.castShadow = !s; warm(renderer, scene, camera, comp); sun.castShadow = s; }, 300);
-if (import.meta.env.VITE_TEST) window.__page = { THREE, people, U, S, renderer, scene, camera, ctl, get px() { return px.ratio; }, step, apply, VIEWS, LEN, ROUTE, wood, rows, leaf, mist, comp, set hour(h) { hour = h; } };
+if (import.meta.env.VITE_TEST) window.__page = { THREE, D, ROWS, height, floor, way, curve, people, U, S, renderer, scene, camera, ctl, get px() { return px.ratio; }, step, apply, VIEWS, LEN, ROUTE, wood, rows, leaf, mist, comp, set hour(h) { hour = h; } };
