@@ -32,7 +32,8 @@ positions and the positions and heights of tall buildings (in bridge.py, web/src
 and the surroundings in gwangan_bridge.blend).
 
 3d/landmarks/bulguksa/ and 3d/landmarks/gyeongbokgung/ use building positions and outlines derived from
-OpenStreetMap (in bulguksa.py and palace.py, and the models and pages built from them).
+OpenStreetMap (in bulguksa.py and palace.py, and the models and pages built from them). The surrounding buildings, roads and
+street trees in gyeongbokgung/web/src/data/city.bin.gz are also derived from it and offered under the ODbL 1.0.
 
 3d/nature/hangang/ uses the river, islands, weirs, bridges, roads, parks, land use, buildings, piers and ferry route
 from OpenStreetMap, downloaded 2026-12-25 through the Overpass API. The derived data files hangang_data.npz,
