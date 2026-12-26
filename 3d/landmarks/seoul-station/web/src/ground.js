@@ -1,0 +1,21 @@
+import * as THREE from 'three';
+import { std, leaf } from './look.js';
+import { C, YARD, hill, inPoly, DROP } from './geo.js';
+// 땅: 표고 격자(30m)와, 철길 마당을 도려낸 판. 숲과 공원, 골목은 그림 한 장에 그려 빛깔로 나눈다
+const G = C.grid, X0 = -1300, Y0 = -1900, SP = 3400, PX = 2048;
+export const mask = (() => { const c = document.createElement('canvas'); c.width = c.height = PX; const g = c.getContext('2d', { willReadFrequently: true }), k = PX / SP; g.fillStyle = '#000'; g.fillRect(0, 0, PX, PX); g.setTransform(k, 0, 0, -k, -X0 * k, PX + Y0 * k); g.lineCap = g.lineJoin = 'round'; for (const [w, p] of C.alley) { g.strokeStyle = '#00f'; g.lineWidth = Math.max(3.6, w / 10); g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i] / 10, p[i + 1] / 10); g.stroke(); } for (const [t, p] of C.green) { g.fillStyle = t ? '#0f0' : '#f00'; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i] / 10, p[i + 1] / 10); g.fill(); } return { c, d: g.getImageData(0, 0, PX, PX).data }; })();
+export const greenAt = (x, y) => { const i = Math.floor((x - X0) / SP * PX), j = Math.floor(PX - (y - Y0) / SP * PX); if (i < 0 || j < 0 || i >= PX || j >= PX) return [0, 0, 0]; const o = (j * PX + i) * 4; return [mask.d[o] / 255, mask.d[o + 1] / 255, mask.d[o + 2] / 255]; };
+export function buildGround(scene) {
+  const P = [], I = [], H = G.h.length / G.w, id = new Map(), v = (i, j) => { const k = j * G.w + i; if (!id.has(k)) { id.set(k, P.length / 3); P.push(G.x0 + i * G.st, G.h[k] / 10 - DROP, -(G.y0 + j * G.st)); } return id.get(k); }, IX = [67, 74], JY = [45, 98];
+  for (let j = 0; j < H - 1; j++) for (let i = 0; i < G.w - 1; i++) { if (i >= IX[0] && i < IX[1] && j >= JY[0] && j < JY[1]) continue; const a = v(i, j), b = v(i + 1, j), c = v(i + 1, j + 1), d = v(i, j + 1); I.push(a, b, c, a, c, d); }
+  const x0 = G.x0 + IX[0] * G.st, x1 = G.x0 + IX[1] * G.st, y0 = G.y0 + JY[0] * G.st, y1 = G.y0 + JY[1] * G.st, R = []; for (let i = IX[0]; i < IX[1]; i++) R.push([G.x0 + i * G.st, y0]); for (let j = JY[0]; j < JY[1]; j++) R.push([x1, G.y0 + j * G.st]); for (let i = IX[1]; i > IX[0]; i--) R.push([G.x0 + i * G.st, y1]); for (let j = JY[1]; j > JY[0]; j--) R.push([x0, G.y0 + j * G.st]);
+  const V2 = a => new THREE.Vector2(...a), T = THREE.ShapeUtils.triangulateShape(R.map(V2), [YARD.map(V2)]), A = [...R, ...YARD], o = P.length / 3; for (const [x, y] of A) P.push(x, -DROP, -y); for (const [a, b, c] of T) { const s = (A[b][0] - A[a][0]) * (A[c][1] - A[a][1]) - (A[b][1] - A[a][1]) * (A[c][0] - A[a][0]); I.push(o + a, ...(s > 0 ? [o + b, o + c] : [o + c, o + b])); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); const t = new THREE.CanvasTexture(mask.c); t.anisotropy = 4; t.generateMipmaps = true;
+  const m = std({ roughness: .94, map: t }, { edit: f => f.replace('#include <map_fragment>', `vec4 mk=vec4(0.); { vec2 q=(vec2(vW.x,-vW.z)-vec2(${X0}.,${Y0}.))/${SP}.; if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.) mk=texture2D(map,q); else mk.r=smoothstep(60.,95.,vW.y); }`), albedo: `{ float a=texture2D(uN,vW.xz*.0031).r, b=texture2D(uN,vW.xz*.017).g, c=texture2D(uN,vW.xz*.083).b, e=texture2D(uN,vW.xz*.41).r, d=distance(vW,cameraPosition);
+    vec2 p=vW.xz/vec2(.6,.3); p.x+=.5*mod(floor(p.y),2.); vec2 f=abs(fract(p)-.5); float w=max(fwidth(p.x),fwidth(p.y)), j=smoothstep(.40,.49,max(f.x,f.y))*clamp(1.-w*2.5,0.,1.);
+    vec3 col=mix(vec3(.112,.107,.099),vec3(.165,.156,.142),b)*(.72+.34*c+.20*e)*(1.-.30*j)*(.90+.18*h21(floor(p))*clamp(1.-w*2.,0.,1.));
+    vec3 wood=mix(vec3(.026,.050,.016),vec3(.075,.108,.032),c*.6+e*.5)*(.42+.55*c+.55*e); wood=mix(wood,mix(vec3(.17,.075,.025),vec3(.19,.13,.035),c)*(.4+.55*c+.5*e),uDry.y*.62); wood=mix(wood,vec3(.105,.09,.07)*(.45+.55*c+.45*e),uDry.z*.8);
+    vec3 park=mix(vec3(.055,.095,.025),vec3(.125,.155,.05),b*.6+e*.5)*(.62+.5*e); park=mix(park,vec3(.20,.165,.09)*(.6+.5*e),max(uDry.x,uDry.z));
+    col=mix(col,vec3(.085,.087,.092)*(.76+.3*c+.22*e),smoothstep(.3,.7,mk.b)); col=mix(col,park,smoothstep(.35,.65,mk.g+(e-.5)*.3)); col=mix(col,wood,smoothstep(.35,.65,mk.r+(c-.5)*.5)); diffuseColor.rgb=col; }`, emit: 'totalEmissiveRadiance+=(diffuseColor.rgb+.01)*vec3(1.,.76,.50)*uLamp*.20*(1.-mk.r);' });
+  const o3 = new THREE.Mesh(g, m); o3.receiveShadow = true; o3.name = 'Ground'; scene.add(o3); return o3;
+}
