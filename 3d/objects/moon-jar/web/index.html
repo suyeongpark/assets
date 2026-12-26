@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>백자 달항아리</title>
+<style>
+:root{--panel-w:1160px}body{background:#0b0b0d}#msg{background:#0b0b0d}
+#clock b{font-size:30px;font-weight:400;letter-spacing:-.02em;line-height:1.25}#clock span{margin-top:3px;font-size:14px;color:#f3efe6d0}#clock,#clock b,#clock span{text-shadow:0 0 4px #0009,0 1px 14px #000a}
+#card{position:fixed;right:20px;top:20px;width:290px;max-height:calc(100vh - 230px);overflow:auto;background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;padding:12px 16px 15px;scrollbar-width:thin}
+#card h2{margin:0;font-size:14px;font-weight:600;color:#efe3c6;display:flex;justify-content:space-between;align-items:center;gap:8px}#fold{height:26px;padding:0 8px;font-size:12px}#card.fold>*:not(h2){display:none!important}
+#card p{margin:9px 0 0;font-size:13px;line-height:1.62;word-break:keep-all;color:#f3efe6e0}#card p:empty{display:none}#note{color:#f3efe69c!important;font-size:12px!important}
+#pad{position:relative;height:96px;margin-top:10px;border:1px solid #ffffff2e;border-radius:10px;background:radial-gradient(ellipse at 50% 70%,#ffffff14,#0000 70%);touch-action:none;cursor:crosshair;overflow:hidden}#pad i{position:absolute;width:18px;height:18px;margin:-9px;border-radius:50%;background:#ffe3b0;box-shadow:0 0 16px 6px #ffc06a80;pointer-events:none}#pad u{position:absolute;bottom:4px;font-size:11px;color:var(--dim);text-decoration:none;transform:translateX(-50%);pointer-events:none}
+#cmp svg{display:block;width:100%;margin-top:8px}#leg{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);margin-top:6px;white-space:nowrap}#leg i{flex:1;height:10px;border-radius:5px;background:linear-gradient(90deg,#3f66ad,#93a3c0 28%,#e6e3d8 50%,#eab58c 72%,#e08a52)}#cmp table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px;font-variant-numeric:tabular-nums}#cmp td{padding:3px 0;border-top:1px solid #ffffff14}#cmp td:last-child{text-align:right}
+.off{display:none!important}#ex{flex-wrap:nowrap}#ex .group{flex:none}#ex input{flex:1;min-width:120px;margin:0;background:#ffffff30}#hour.plain{background:linear-gradient(90deg,#2a2d36,#c9b489 50%,#2a2d36)}#hour.moon{background:linear-gradient(90deg,#10131c,#ece6d2 50%,#10131c)}
+#tags div{position:fixed;left:0;top:0;pointer-events:none;font-size:12.5px;line-height:1.35;color:#fff;background:#12151cd0;border:1px solid #ffffff33;border-radius:7px;padding:3px 8px;white-space:nowrap}#tags i{position:fixed;left:0;top:0;height:1px;background:#ffffffc0;transform-origin:0 0;pointer-events:none}
+body.make #track,body.make #views button:nth-of-type(n+3){display:none}
+body.make #top{display:none}
+@media(max-width:900px){#ex{flex-wrap:wrap}#ex .group{flex:0 1 auto;flex-wrap:wrap}}
+@media(max-width:640px){#clock b{font-size:21px}#clock span{font-size:12.5px}#card{left:10px;right:10px;width:auto;top:auto;bottom:calc(var(--ph,230px) + 12px);max-height:27vh;padding:8px 12px 10px}#card p{margin-top:6px;font-size:12.5px}#pad{height:64px}#cmp svg{max-height:120px}#tags div{font-size:11px;padding:2px 6px}}
+</style></head><body>
+<div id="cut"></div><div id="tags"></div>
+<div id="clock"><b></b><span></span></div>
+<div id="card"><h2><span id="ttl"></span><button id="fold" aria-expanded="true">접기</button></h2><div id="pad" role="slider" tabindex="0" aria-label="빛의 방향" aria-valuemin="-180" aria-valuemax="180"><u style="left:9%">뒤</u><u style="left:27%">왼쪽</u><u style="left:50%">앞</u><u style="left:73%">오른쪽</u><u style="left:91%">뒤</u><i></i></div><p id="say"></p><div id="cmp" class="off"><div id="leg"><span>안으로 1.5cm</span><i></i><span>밖으로 0.4cm</span></div><svg viewBox="0 0 258 190" role="img" aria-label="지금 보는 쪽의 윤곽과 완전한 원"></svg><table></table></div><p id="note"></p></div>
+<div id="panel">
+  <div class="row" id="top"><button id="play" aria-pressed="false">재생</button><div id="track"><input id="hour" type="range" min="0" max="24" step="0.01" value="8" aria-label="시각과 빛"><div class="marks"></div></div></div>
+  <div class="row off" id="ex"><div class="group" id="steps"></div><input id="exat" type="range" min="0" max="1" step="0.001" value="0" aria-label="과정"></div>
+  <div class="row"><div class="group" id="views"><span>시점</span></div><div class="group" id="lights"><span>빛</span></div></div>
+  <div class="row"><div class="group" id="modes"><span>보기</span></div><div class="group" id="opts"></div></div>
+</div>
+<div id="msg">항아리를 닦아 올려 두는 중입니다</div>
+<script>
+const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
+addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
+addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason&&e.reason.message||e.reason).replace(/</g,'&lt;')));
+if(location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../moon-jar.html">moon-jar.html</a>을 열어주세요.');
+try{const c=document.createElement('canvas');if(!c.getContext('webgl2'))say('이 브라우저에서는 WebGL2를 쓸 수 없습니다.')}catch(e){}
+</script>
+<script type="module" src="/src/main.js"></script></body></html>

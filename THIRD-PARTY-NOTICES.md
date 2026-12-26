@@ -158,6 +158,7 @@ Free vector and raster map data @ naturalearthdata.com (public domain).
 The elevation maps in 3d/space/solar-system/ are reduced from public-domain data:
 NOAA National Geophysical Data Center, ETOPO1 1 Arc-Minute Global Relief Model (Earth), https://doi.org/10.7289/V5C8276M;
 NASA Planetary Data System, Lunar Reconnaissance Orbiter LOLA LDEM (Moon) and Mars Global Surveyor MOLA MEGDR (Mars).
+The face of the Moon in 3d/objects/moon-jar/ is made from the same LOLA data.
 No endorsement by NOAA or NASA is implied.
 
 ## Copernicus Sentinel-2
