@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { S, setHour, phase } from './day.js';
 import { U, patch } from './look.js';
 import { sky, skyMat } from './sky.js';
-import { Water } from './water.js';
+import { Water, dry } from './water.js';
 import { landMat, coverTex, buildTrees, buildRoads, bridgeRibbons, buildCity, height } from './land.js';
 import { lamps, Trains, Boats, fountain } from './life.js';
 import { Traffic } from './traffic.js';
@@ -18,7 +18,7 @@ import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, 
 import { $, q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Batch } from '../../../../shared/batch.js';
+import { Batch, weld } from '../../../../shared/batch.js';
 
 const still = q.get('play') === '0', clamp = THREE.MathUtils.clamp;
 const renderer = makeRenderer();
@@ -43,12 +43,12 @@ async function build() {
       const al = t === 'Bank' ? 'diffuseColor.rgb*=.7+.5*texture2D(uN,vec2((vW.x+vW.z)*.9,vW.y*3.)).r;' : t === 'Glass' ? 'float gy=fract(vW.y/.05), gx=fract((vW.x+vW.z)/.035); diffuseColor.rgb*=mix(1.,.72+.5*step(.25,gy)*step(.2,gx),smoothstep(26.,9.,distance(vW,cameraPosition)));' : '';
       const em = t === 'Glass' ? LIT.replace('*1.25', '*.42*(.55+.45*step(.3,fract(vW.y/.12)))') + 'if(abs(vN0.y)<.5){ float o=step(h21(floor(vec2((vW.x+vW.z)/.035,vW.y/.05))),.42); totalEmissiveRadiance+=vec3(1.,.82,.55)*uCity*mix(.24,o*.75,smoothstep(26.,9.,distance(vW,cameraPosition))); }' : LIT;
       patch(a, { vpars: 'attribute vec3 _light; varying vec3 vL;', vert: 'vL=_light;', pars: 'varying vec3 vL;', albedo: al, emit: em, thin: THIN[t] || 0, fade: FADE[t] || 0 }); }
-    m.material = seen.get(t); lit0(m.geometry);
+    if (t === 'Bank' || /^(Bridge|Weirs)/.test(m.name)) dry(m); m.material = seen.get(t); lit0(m.geometry);
   }
   for (const t in thin) thinMesh(thin[t], seen.get(t));
   buildRoads(scene); bridgeRibbons(scene); solid.push(...buildDecks(scene, hidden), ...buildCity(scene, cb), ...buildTrees(scene, tex, rng(4))); scene.add(lamps()); batch = new Batch(scene, solid);
 }
-await build(); const traffic = new Traffic(scene, hidden), trains = new Trains(scene), boats = new Boats(scene), fount = fountain(scene);
+await build(); const traffic = new Traffic(scene, hidden), trains = new Trains(scene), boats = new Boats(scene), fount = fountain(scene); scene.traverse(o => o.isInstancedMesh && weld(o.geometry));
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .9);

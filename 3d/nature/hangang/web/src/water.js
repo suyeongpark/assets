@@ -2,6 +2,13 @@ import * as THREE from 'three';
 import { U, HEAD } from './look.js';
 import { Mirror } from '../../../../shared/mirror.js';
 // 강물: 장면을 수면에 뒤집어 그린 뒤 물결 기울기만큼 위아래로 번지게 읽는다. 지류도 같은 재질을 쓴다
+// 물속에 잠긴 부분을 잘라 낸다(어디서도 보이지 않는다). 비친 모습은 수면 바로 아래(.004)에서 잘라 그리는데, 그 면에 걸치는 삼각형이 많으면(교각, 호안) GPU가 아주 느려진다. 미리 그 위(.003)까지 잘라 두면 걸치는 것이 없다
+export function dry(m, y = -.003) {
+  const g = m.geometry, E = m.matrixWorld.elements, P = g.attributes.position, n = P.count, H = Float32Array.from({ length: n }, (_, i) => E[1] * P.getX(i) + E[5] * P.getY(i) + E[9] * P.getZ(i) + E[13] - y), src = g.index?.array ?? H.map((_, i) => i), I = [], cut = [];
+  for (let i = 0; i < src.length; i += 3) { const Q = []; for (let k = 0; k < 3; k++) { const a = src[i + k], b = src[i + (k + 1) % 3]; if (H[a] >= 0) Q.push(a); if (H[a] >= 0 !== H[b] >= 0) Q.push(n + cut.push([a, b, H[a] / (H[a] - H[b])]) - 1); } for (let k = 2; k < Q.length; k++) I.push(Q[0], Q[k - 1], Q[k]); }
+  if (I.length === src.length && !cut.length) return; const o = m.geometry = new THREE.BufferGeometry(); o.setIndex(I);
+  for (const [k, a] of Object.entries(g.attributes)) { const w = a.itemSize, q = new THREE.BufferAttribute(new Float32Array((n + cut.length) * w), w); for (let j = 0; j < w; j++) { for (let i = 0; i < n; i++) q.setComponent(i, j, a.getComponent(i, j)); cut.forEach(([i, l, t], c) => q.setComponent(n + c, j, a.getComponent(i, j) * (1 - t) + a.getComponent(l, j) * t)); } o.setAttribute(k, q); }
+}
 export class Water extends Mirror {
   constructor(scene, hidden) {
     super(scene, hidden); this.meshes = [];
@@ -19,6 +26,6 @@ export class Water extends Mirror {
   }
   add(m) { m.material = this.material; m.receiveShadow = m.castShadow = false; this.meshes.push(m); }
   render(renderer, cam) {
-    const px = U.uPx.value; this.aim(cam, 0, .004); U.uPx.value = px * 1.7; U.uM.value = null; this.draw(renderer, { hide: [...this.hidden, ...this.meshes], shadow: 'keep' }); U.uPx.value = px; U.uM.value = this.rt.texture;
+    const px = U.uPx.value; this.aim(cam, 0, -.004); U.uPx.value = px * 1.7; U.uM.value = null; this.draw(renderer, { hide: [...this.hidden, ...this.meshes], shadow: 'keep' }); U.uPx.value = px; U.uM.value = this.rt.texture;
   }
 }

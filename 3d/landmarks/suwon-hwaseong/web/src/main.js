@@ -11,7 +11,7 @@ import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } fr
 import { follow } from '../../../../shared/shader.js';
 import { smooth } from '../../../../shared/noise.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Batch } from '../../../../shared/batch.js';
+import { Batch, weld } from '../../../../shared/batch.js';
 
 // x 동쪽, -z 북쪽, 높이는 해발[m]
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 40000); camera.layers.enable(1); scene.add(sky);   // 1번 층은 용연에 비치지 않는 것들
@@ -77,5 +77,5 @@ if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera
 size(); let last = 0;
 function step(dt) { T += dt; U.uT.value += dt; life.update(dt, hour, T, camera.position, 1 - S.night, hold); move(dt); apply(dt); comp.render(); }
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; if (playing) hour = (hour + dt * .4) % 24; step(dt); px.tick(dt); requestAnimationFrame(frame); }
-await buildModel(scene); const batch = new Batch(scene, parts.flatMap(p => p.lod ?? p.im)); setHour(hour); life.update(.01, hour, 0, camera.position, 1, true); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true);
+await buildModel(scene); const batch = new Batch(scene, parts.flatMap(p => p.lod ?? p.im), { cell: 60 }); scene.traverse(o => o.isInstancedMesh && weld(o.geometry)); setHour(hour); life.update(.01, hour, 0, camera.position, 1, true); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true);
 step(.016); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
