@@ -1,0 +1,5 @@
+// 얇은 금판이 서로 부딪히는 소리. 그때그때 합성하고 기본은 꺼져 있다
+let C = null, out;
+export const sound = { on: false,
+  toggle() { this.on = !this.on; if (this.on && !C) { C = new AudioContext(); out = C.createGain(); out.gain.value = .5; const h = C.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 1800; out.connect(h).connect(C.createDynamicsCompressor()).connect(C.destination); } if (C) this.on ? C.resume() : C.suspend(); return this.on; },
+  clink(e) { if (!this.on || !C || e < .15) return; const t = C.currentTime, n = Math.min(4, Math.ceil(e * .5)); for (let i = 0; i < n; i++) { const f = 3300 + 5200 * Math.random() ** 1.6, a = Math.min(.05, .010 + e * .003) * (.4 + .6 * Math.random()), t0 = t + Math.random() * .016; for (const [k, g, d] of [[1, 1, .20], [1.53, .5, .13], [2.17, .3, .07]]) { const o = C.createOscillator(), v = C.createGain(); o.frequency.value = f * k; v.gain.setValueAtTime(0, t0); v.gain.linearRampToValueAtTime(a * g, t0 + .0015); v.gain.exponentialRampToValueAtTime(1e-5, t0 + d); o.connect(v).connect(out); o.start(t0); o.stop(t0 + d + .02); } } } };

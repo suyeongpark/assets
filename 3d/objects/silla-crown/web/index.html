@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>신라 금관</title>
+<style>
+:root{--panel-w:1120px;--gold:#f2cf86}#clock b{font-size:34px;font-weight:500}#clock,#clock span{text-shadow:0 0 5px #000b,0 1px 14px #000c}#credit:empty{display:none}
+#card{position:fixed;right:20px;top:20px;width:322px;max-height:calc(100vh - 250px);overflow:auto;background:#12151cd6;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;padding:13px 16px 15px;scrollbar-width:thin}
+#card h2{margin:0;font-size:16px;font-weight:650;color:var(--gold);display:flex;justify-content:space-between;align-items:center;gap:8px}#card p{margin:8px 0 0;font-size:14px;line-height:1.62;word-break:keep-all}#card p b{color:var(--gold);font-weight:600;display:block}#card p.n{font-size:12.5px;color:#f3efe6b8;border-top:1px solid #ffffff1c;padding-top:8px}#fold{height:26px;padding:0 9px;font-size:12px;flex:none}#card.fold p{display:none}
+#pad{position:fixed;left:28px;top:112px;width:96px;height:96px;border-radius:50%;border:1px solid #ffffff45;background:radial-gradient(circle,#ffffff1f,#ffffff08 60%,#0000);cursor:grab;touch-action:none}#pad:before,#pad:after{content:"";position:absolute;left:50%;top:14%;bottom:14%;border-left:1px dashed #ffffff26}#pad:after{transform:rotate(90deg)}#pad i{position:absolute;width:20px;height:20px;margin:-10px;border-radius:50%;background:radial-gradient(circle,#fff,#ffdf9a 45%,#ffb84a00 72%);box-shadow:0 0 14px #ffd27a}#pad i.low{filter:brightness(.6)}#pad span{position:absolute;left:0;right:0;top:102px;text-align:center;font-size:12px;color:#f3efe6c0;text-shadow:0 1px 6px #000c;pointer-events:none}
+.mid{display:flex;align-items:center;gap:10px;flex:1;min-width:200px}.mid>span{color:var(--dim);flex:none}#hour{background:linear-gradient(90deg,#2b303b,#7d8ea6 55%,#d5e2f2);margin:0}#wv{width:58px;flex:none;font-size:13px}
+#steps{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--ph,170px) + 32px);display:flex;gap:6px;background:#12151cd0;border:1px solid var(--line);border-radius:12px;padding:8px}#steps[hidden]{display:none}#steps button[aria-pressed=true]{background:var(--gold)}
+#cmp{position:fixed;inset:0 0 var(--ph,170px) 0;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;background:#0b0d12f5;padding:16px;overflow:auto}#cmp[hidden]{display:none}#cmp>div{width:min(1120px,100%)}#cmp h2{margin:0 0 4px;font-size:18px;color:var(--gold);display:flex;justify-content:space-between}#cmp p{margin:8px 0 0;font-size:14px;line-height:1.6;color:#f3efe6d8;word-break:keep-all}#cmp .fig{overflow-x:auto}#cmp svg{width:100%;min-width:760px;display:block}#cmp text{fill:#f3efe6c8;font-size:12.5px;text-anchor:middle}#cmp text.n{font-size:16px;font-weight:600;fill:#f3efe6}#cmp text.me{fill:#f2cf86}
+#tags div{position:fixed;left:0;top:0;pointer-events:none;font-size:12.5px;line-height:1.35;color:#fff;background:#12151cd0;border:1px solid #ffffff33;border-radius:7px;padding:3px 8px;white-space:nowrap}#tags i{position:fixed;left:0;top:0;height:1px;background:#ffffffa0;transform-origin:0 0;pointer-events:none}body.grab canvas{cursor:move}
+@media(max-width:640px){#clock b{font-size:25px}#clock span{font-size:12px}#card{left:10px;right:10px;width:auto;top:auto;bottom:calc(var(--ph,250px) + 16px);max-height:28vh;padding:9px 12px 10px}#card h2{font-size:14px}#card p{font-size:13px;margin-top:5px;line-height:1.5}#pad{left:auto;right:16px;top:14px;width:68px;height:68px}#pad span{display:none}#panel .group{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;padding:2px}#panel .group::-webkit-scrollbar{display:none}#panel .row:first-child{flex-wrap:wrap}.mid{flex:1 1 100%;order:9}#play{width:auto;flex:1}#tap,#grab{flex:1}#steps{left:10px;right:10px;transform:none;overflow-x:auto;bottom:auto;top:96px;padding:6px}#steps button{flex:none}#tags div{font-size:11px;padding:2px 6px}#cmp{place-items:start}}
+</style></head><body>
+<div id="credit"></div><div id="cut"></div><div id="tags"></div>
+<div id="clock"><b>신라 금관</b><span>경주 천마총 출토 · 국보 · 5세기 말~6세기 초</span></div>
+<div id="pad" role="slider" tabindex="0" aria-label="빛의 방향" aria-valuetext=""><i></i><span>빛의 방향</span></div>
+<div id="card"><h2><span></span><button id="fold" aria-expanded="true">접기</button></h2><div id="say"></div></div>
+<div id="steps" hidden></div><div id="cmp" hidden></div>
+<div id="panel">
+  <div class="row"><button id="play" aria-pressed="false" title="관을 쓰고 걷는 것처럼 움직인다(스페이스)">걷기</button><button id="tap" title="관을 직접 눌러도 된다">톡 건드리기</button><button id="grab" aria-pressed="false" title="켜면 끌 때 시점 대신 관이 흔들린다">관 잡고 흔들기</button><div class="mid"><span>바람</span><input id="hour" type="range" min="0" max="100" step="1" value="25" aria-label="바람 세기"><output id="wv"></output></div></div>
+  <div class="row"><div class="group" id="views"><span>시점</span></div></div>
+  <div class="row"><div class="group" id="lights"><span>빛</span></div><div class="group" id="show"><span>보기</span></div></div>
+</div>
+<div id="msg">금판을 두드려 펴고 금실을 꼬는 중입니다</div>
+<script>
+const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
+addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
+addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason&&e.reason.message||e.reason).replace(/</g,'&lt;')));
+if(location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../silla_crown.html">silla_crown.html</a>을 열어주세요.');
+try{const c=document.createElement('canvas');if(!c.getContext('webgl2'))say('이 브라우저에서는 WebGL2를 쓸 수 없습니다.')}catch(e){}
+</script>
+<script type="module" src="/src/main.js"></script></body></html>
