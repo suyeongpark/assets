@@ -10,7 +10,7 @@
 | `dokdo.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
 | `dokdo.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `dokdo.blend` | Blender 4.5 이상에서 편집 (바다, 조명, 카메라 포함) (Releases) |
-| `preview_*.jpg` | 낮, 밤, 동도에서 본 서도, 바다에서 본 동도 미리보기 |
+| `preview_*.jpg` | 상호작용 화면에서 찍은 낮, 밤, 동도에서 본 서도, 바다에서 본 동도 미리보기 |
 
 `(Releases)`로 표시한 파일은 용량이 커서 저장소에 없습니다. [Releases](https://github.com/suyeongpark/assets/releases)에서 내려받거나 `dokdo.py`를 실행해 만듭니다.
 

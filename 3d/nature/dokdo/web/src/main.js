@@ -7,7 +7,7 @@ import { D } from './data.js';
 import { buildIsland } from './island.js';
 import { Life } from './life.js';
 import { Under } from './under.js';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, cleanPass } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, cleanPass, warm } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -25,7 +25,8 @@ comp.insertPass(cleanPass(), 1);
 { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => f(w / 2, h / 2); }       // 번짐은 흐린 빛이라 절반 크기로 셈한다
 comp.renderTarget1.samples = 0;       // 장면은 renderTarget2에 그린다. 뒤의 효과만 쓰는 쪽은 여러 점을 재지 않아도 된다
 const ctl = orbit(camera, renderer, { minDistance: 14, maxDistance: 2600, rotateSpeed: .5 }); let tall = false, H = 800, ratio = 1;
-const { px, size } = fitWindow({ renderer, comp, camera, fov: t => (tall = t) ? 56 : 36, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); starPx.value = r; H = h; ratio = r; } });
+// 해상도가 바뀌면 물에 비친 모습도 비워지므로 함께 다시 그린다(안 그리면 한 장면 동안 바다가 까맣다)
+const { px, size } = fitWindow({ renderer, comp: { setPixelRatio: r => comp.setPixelRatio(r), setSize: (w, h) => comp.setSize(w, h), render: () => draw() }, camera, fov: t => (tall = t) ? 56 : 36, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); starPx.value = r; H = h; ratio = r; } });
 // 시점: 카메라 [x 동, y 북, 높이], 바라볼 곳, 자동 회전, 그림자 반경, 화각
 const VIEWS = {
   '섬 전체': { p: [560, -760, 230], t: [0, -30, 40], sway: .5, r: 640 }, '유람선에서': { ride: true, r: 420, fov: 50 }, '해돋이': { p: [-817, -484, 9], t: [130, -20, 62], sway: .05, r: 560, sunrise: true },
@@ -78,8 +79,8 @@ function move(dt) {
 size(); let last = 0; const draw = () => { sea.render(renderer, camera); comp.render(); };
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * (.05 + .30 * Math.min(1, Math.max(0, Math.abs(S.elev - 1) - 3) / 10))) % 24;       // 해가 뜨고 질 때는 천천히
-  life.update(dt, T, hour, sea.boats); move(dt); if (!deep) { isl.grass.update(camera.position); life.sit(camera.position); } else under.update(camera.position); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
+  life.update(dt, T, hour, sea.boats, camera.position); move(dt); if (!deep) { isl.grass.update(camera.position); life.sit(camera.position); } else under.update(camera.position); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
 }
 go(VIEWS[q.get('v')] ? q.get('v') : FIRST, true); T = U.uT.value = 3; setHour(hour, DAY); if (import.meta.env.VITE_TEST && q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(v3(c)); ctl.target.copy(v3(c.slice(3))); }
-life.update(.01, 3, hour, sea.boats); move(.016); isl.grass.update(camera.position); life.sit(camera.position); under.update(camera.position); apply(.016); renderer.compile(scene, camera); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+life.update(.01, 3, hour, sea.boats, camera.position); move(.016); isl.grass.update(camera.position); life.sit(camera.position); under.update(camera.position); apply(.016); await warm(renderer, scene, camera, comp); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
 if (import.meta.env.VITE_TEST) window.__dbg = { scene, sea, draw, comp, renderer, life, under, isl, camera, U };
