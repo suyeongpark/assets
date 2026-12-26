@@ -3,7 +3,7 @@
   필요: pip install bpy==4.5.*  (외부 모델과 무늬 그림을 쓰지 않는다)"""
 import os
 for k in ('OPENBLAS', 'VECLIB_MAXIMUM', 'OMP'): os.environ.setdefault(k+('_THREADS' if 'MAX' in k else '_NUM_THREADS'), '1')      # 작은 곱셈이 많아 한 줄기로 도는 편이 훨씬 빠르다
-import gate, monuments, plaza, landmarks, cast, slim
+import gate, monuments, plaza, landmarks, cast, slim, garden
 from kit import *
 from site_plan import *
 from gate import lhall
@@ -23,6 +23,7 @@ def statue(names, at):
     for n in names: o = cast.cast(n, lambda m: patina('YiCast' if m == 'BronzeDark' else 'SejongCast'), SQUARE); o.location = (*sq(at[0], at[1]), at[2]); o.rotation_euler.z = TILT
 if not os.environ.get('NOCAST'): statue(('YiHead', 'YiBody'), (0, 0, 10.5)); statue(('SejongHead', 'SejongBody', 'Book', 'Screen'), (*KING, 3.3))
 for f, n in ((plaza.floor, 'Floor'), (plaza.haechi, 'Haechi'), (plaza.pit, 'Pit'), (plaza.subway, 'Subway'), (plaza.furniture, 'Furniture')): put(f(), n)
+garden.build(put, place, SQUARE, TILT)
 for n in ('sejong', 'government', 'museum', 'embassy', 'kt', 'kyobo', 'ilmin', 'donga', 'towers'): put(getattr(landmarks, n)(), n.capitalize(), NEAR)
 u, v = uv(97.6, -601.1); g = lhall(7.6, 7.6, 'h', .7, 3.4); g.box('Granite', (-6, -6, 0), (6, 6, .12)); put(g, 'Bigak', NEAR, (u, v, 0))
 print('삼각형', {c.name: tris(c.objects) for c in (PALACE, SQUARE, NEAR)}, round(time.time()-T0, 1), flush=True)
@@ -33,7 +34,7 @@ def export():
 def plan():      # 화면(web)이 함께 쓰는 자리: 화분과 분수 구멍, 물길
     import json
     f = lambda L: [[round(float(c), 2) if not isinstance(c, str) else c for c in p] for p in L]
-    json.dump(dict(planters=f(plaza.planters()), myeong=f(plaza.myeong()), tunnel=f(plaza.tunnel()), hangul=f(plaza.hangul()), han=plaza.HAN28, tun=plaza.TUNNEL, chan=plaza.CHAN, chw=plaza.CHW, strip=plaza.STRIP, circle=plaza.CIRCLE, decks=plaza.DECKS, pit=[*PIT_C, 7.4], subway=[[*map(lambda c: round(c, 1), uv(x, y))] for n, x, y, a in SUBWAY if n != '9'], big=[round(c, 1) for c in uv(97.6, -601.1)]), open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web/src/plan.json'), 'w'), separators=(',', ':'))
+    json.dump(dict(planters=f(plaza.planters()), myeong=f(plaza.myeong()), tunnel=f(plaza.tunnel()), hangul=f(plaza.hangul()), han=plaza.HAN28, tun=plaza.TUNNEL, chan=plaza.CHAN, chw=plaza.CHW, strip=plaza.STRIP, circle=plaza.CIRCLE, decks=plaza.DECKS, pit=[*PIT_C, 7.4], subway=[[*map(lambda c: round(c, 1), uv(x, y))] for n, x, y, a in SUBWAY if n != '9'], big=[round(c, 1) for c in uv(97.6, -601.1)], row=ROW, core=CORE, stair=STAIR, deep=[DEEP, GSTEP, GTREAD], hall=HALLBOX, tri=garden.TRI, names=[n[:2] for n in garden.NATIONS]), open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web/src/plan.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
 plan()
 if not NOEXPORT: export()
 # ── 둘레의 땅과 집, 산: 화면 자료(prepare_data.py)를 읽어 .blend에만 넣는다
@@ -55,7 +56,7 @@ L = bpy.data.lights.new('Sun', 'SUN'); L.energy = 3.6; L.angle = .01; L.color = 
 cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); SC.collection.objects.link(cam); SC.camera = cam; cam.data.clip_end = 20000; cam.data.clip_start = .3
 r = SC.render; r.engine = 'BLENDER_EEVEE_NEXT'; SC.eevee.taa_render_samples = 12; SC.view_settings.view_transform = 'AgX'; SC.view_settings.look = 'AgX - Medium High Contrast'
 # 이름: (카메라 u v z, 바라보는 곳 u v z, 렌즈)
-SHOTS = dict(day=((-26, -92, 24), (2, 30, 9), 28), yi=((7, -13, 3.0), (0, 0, 9.2), 24), ship=((-4.4, -9.4, 3.6), (0, -2.4, 2.2), 32), sejong=((-6, 194, 3), (0, 213, 5.6), 32), tools=((-4, 180, 2.6), (1.5, 192, 1.6), 30), haechi=((3, 128, 14), (-3, 70, -2), 26), pit=((-14, 300, 5), (-32, 320, 1), 26), hall=((5, 128, 8), (-70, 180, 15), 22), gov=((-20, 330, 6), (-130, 430, 34), 24), east=((-30, 20, 30), (80, 40, 34), 20), kt=((-20, 60, 20), (80, 180, 24), 20), ilmin=((22, -80, 5), (56, -128, 12), 28), west=((20, -70, 20), (-80, -40, 38), 22), top=((60, -160, 190), (0, 130, 0), 28), gate=((-6, 440, 4), (-2, 552, 9), 30), stair=((-30, 124, 3), (-80, 128, 8), 24), floor=((-14, 30, 16), (-24, 66, 0), 24), pillar=((-9, 240, 3), (0, 222, 3), 26), relief=((-34, 140, 6), (-54, 149, 9.5), 34), side=((9, -4, 4.5), (0, 0, 3.6), 30))
+SHOTS = dict(day=((-26, -92, 24), (2, 30, 9), 28), yi=((7, -13, 3.0), (0, 0, 9.2), 24), ship=((-4.4, -9.4, 3.6), (0, -2.4, 2.2), 32), sejong=((-6, 194, 3), (0, 213, 5.6), 32), tools=((-4, 180, 2.6), (1.5, 192, 1.6), 30), haechi=((3, 128, 14), (-3, 70, -2), 26), pit=((-14, 300, 5), (-32, 320, 1), 26), hall=((5, 128, 8), (-70, 180, 15), 22), gov=((-20, 330, 6), (-130, 430, 34), 24), east=((-30, 20, 30), (80, 40, 34), 20), kt=((-20, 60, 20), (80, 180, 24), 20), ilmin=((22, -80, 5), (56, -128, 12), 28), west=((20, -70, 20), (-80, -40, 38), 22), top=((60, -160, 190), (0, 130, 0), 28), gate=((-6, 440, 4), (-2, 552, 9), 30), stair=((-30, 124, 3), (-80, 128, 8), 24), floor=((-14, 30, 16), (-24, 66, 0), 24), pillar=((-9, 240, 3), (0, 222, 3), 26), relief=((-34, 140, 6), (-54, 149, 9.5), 34), side=((9, -4, 4.5), (0, 0, 3.6), 30), garden=((-17, 226, 3), (-37, 243, 2.6), 24), stones=((-34, 224, 1.8), (-39, 232, 2.4), 26), stairs=((-39.7, 280, 2.2), (-39.7, 262, -1.6), 24), hall2=((-41, 254, -3.5), (-31, 232, -3.6), 20), gtop=((-30, 215, 30), (-34, 245, 0), 24))
 def shot(n):
     a, b, lens = SHOTS[n]; a, b = Vector((*sq(a[0], a[1]), a[2])), Vector((*sq(b[0], b[1]), b[2])); cam.location = a; cam.rotation_euler = (b-a).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens
 if PREVIEW:

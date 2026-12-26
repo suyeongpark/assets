@@ -34,7 +34,8 @@ const NIGHTLEAF = `vNl=vec3(0.); if(uLamp>.01){ float far=distance(vW.xz,vec2(${
   vNl=vec3(1.,.88,.70)*uLamp*.26*smoothstep(420.,250.,far)*(.62+.38*vN0.y); vec2 lq=(vW.xz-uLmB.xy)/uLmB.zw; if(uLmK>0.&&lq.x>0.&&lq.y>0.&&lq.x<1.&&lq.y<1.){ vec4 lm=textureLod(uLmT,lq,0.); vNl+=lm.rgb*uLmK*smoothstep(lm.a-1.4,lm.a+.2,vW.y)*exp(-max(vW.y-lm.a,0.)*.22)*(.62-.30*vN0.y); } }`;
 export const leafStd = (o, p = {}) => std(o, { ...p, vpars: (p.vpars ?? '') + 'uniform sampler2D uLmT; uniform vec4 uLmB; uniform float uLmK,uLamp; varying vec3 vNl;', vert: (p.vert ?? '') + NIGHTLEAF, pars: (p.pars ?? '') + 'varying vec3 vNl;', emit: (p.emit ?? '') + 'totalEmissiveRadiance+=diffuseColor.rgb*vNl;' });
 // 밤의 사람: 바닥에서 되비친 빛을 고루 받는다. 검은 머리와 옷도 조금은 보이게 한다
-export const folkStd = (o, p = {}) => std(o, { ...p, emit: (p.emit ?? '') + 'totalEmissiveRadiance+=max(diffuseColor.rgb,vec3(.10,.095,.10))*vec3(1.,.80,.58)*uLamp*(.20+.08*normalize(vN0).y);' });
+export const DOWN = {};      // 지하의 사람(garden.js가 채운다)
+export const folkStd = (o, p = {}) => std(o, { ...p, albedo: (p.albedo ?? '') + (DOWN.albedo ?? ''), emit: (p.emit ?? '') + (DOWN.emit ?? '') + 'totalEmissiveRadiance+=max(diffuseColor.rgb,vec3(.10,.095,.10))*vec3(1.,.80,.58)*uLamp*(.20+.08*normalize(vN0).y);' });
 // 찻길과 보도: 하늘빛만 받는 그늘에서 남색으로 가라앉지 않게 둘레 건물과 바닥에서 되비친 햇빛을 더한다
 export const BOUNCE = 'totalEmissiveRadiance+=diffuseColor.rgb*uSunC*vec3(1.12,.98,.74)*.16;';
 export const roadStd = (o, p = {}) => std(o, o.roughness === .93 ? { ...p, emit: (p.emit ?? '') + BOUNCE } : p);

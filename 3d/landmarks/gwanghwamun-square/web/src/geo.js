@@ -22,10 +22,13 @@ export const GRID = { tx, ty, tz, W };
 const [RV, RW, RE, NS, RISE, TR] = G.ramp, D = NS * RISE, box = (u, v, a, b, c, d) => u > a && u < c && v > b && v < d;
 export const RAMP = { v1: RV[0], v0: RV[1], w: RW, e: RE, d: D };
 const BEDS = G.beds.filter(b => !['elm', 'zelkova'].includes(b[2])).map(b => b[1].map(p => uv(p[0], -p[1]))), WOL = [14.85, -53.6, -55.3];
+// 감사의 정원: 계단은 하늘이 열려 있고, 지하는 카메라가 땅 밑에 있을 때만 바닥이 된다. at은 지금 있는 높이
+const [SA, SB, SS, ST] = P.stair, [HA, HB, HS, HN] = P.hall, [DEEP, GN, GT] = P.deep, under = (u, v) => box(u, v, SA + .28, HN - .4, SB - .28, ST) || box(u, v, HA + .45, HS + .5, HB - .5, HN - .35);
 // 사람이 서는 바닥의 높이
-export function floorY(x, z) {
+export function floorY(x, z, at = 9) {
   const y = -z; if (y > -75) { if (Math.abs(x) < WOL[0] && y < -6.4 && y > WOL[2]) return y > WOL[1] ? G.gate + .05 : Math.max(0, G.gate + .05 - .188 * Math.ceil((WOL[1] - y) / .34)); return land(x, z); }
   const [u, v] = uv(x, z); if (box(u, v, RW, RV[1], RE, RV[0])) { const k = Math.floor((u - RW) / TR) + 1, r = -D * (RV[0] - v) / (RV[0] - RV[1]); return k < NS ? Math.max(-k * RISE, r) : r; }
+  if (box(u, v, SA, SS, SB, ST)) return -DEEP / GN * Math.min(GN, Math.ceil((ST - v) / GT)); if (at < -1 && box(u, v, HA - 1, HS - 1, HB + 1, SS)) return -DEEP;
   if (box(u, v, -11.9, 27.7, 5.9, RV[1])) return .68; if (Math.abs(u - P.pit[0]) < 7.5 && Math.abs(v - P.pit[1]) < 7.5) return Math.abs(u - P.pit[0]) < 1.5 && v < P.pit[1] - 3.4 ? .02 : G.pitz;
   if (u < -57.5 && u > -93 && v > 111.2 && v < 143) return u > -77.5 ? 6 * Math.min(1, Math.ceil((-57.5 - u) / 20 * 36) / 36) : 6; if (u < -53.5 && u > -98 && v > 143 && v < 217.4) return 1; if (u > -54 && u < -51.8 && v > 154 && v < 206) return Math.max(0, .84 - .2 * Math.floor((u + 53.5) / .42));
   for (const b of BEDS) if (inside(b, u, v)) return .4; for (const [a, b, w, d] of P.decks) { const e = Math.min(w - Math.abs(u - a), d - Math.abs(v - b)); if (e > 0) return .4 * Math.min(3, 1 + Math.floor(e / .75)); }
@@ -42,7 +45,11 @@ export function solid({ x, y, z }) {
   if (Y > -8 && Y < 8 && X < 21 && y < 21.5) { const h = y - G.gate; if (h < 5.1 && (X < 2.5 || Math.abs(X - 9.4) < 1.95) && Y < 7.2) return false; return X < 15.7 && Math.abs(Y) < 6.9 || X >= 15.4 && Math.abs(Y) < 2.8 && h < 8; }
   if (y < 6.2 && Y > -3 && Y < 80 && X > 20 && X < 222 && Math.abs(edge(G.front, x, Y)) < .8) return true; if (X < 14.95 && X > 14.3 && Y < -6 && Y > -54 && y < 1.95) return true; if (Math.hypot(X - 24, Y + 50) < 1.7 && y < 5.5) return true;
   if (X < 16 && y < 16 && (Math.abs(Y - 114.8) < 8 || Math.abs(Y - 201.5) < 8)) return true; if (X < 20 && Math.abs(Y - 291) < 15 && y < 28) return true; if (Math.hypot(x + 93.7, Y - 418) < 20 && y < 21) return true;
-  const [u, v] = uv(x, z); for (const b of BOX) if (box(u, v, b[0], b[1], b[2], b[3]) && y > b[4] && y < b[5]) return true; for (const t of TOOLS) if (Math.hypot(u - t[0], v - t[1]) < t[2] && y < t[3]) return true;
+  const [u, v] = uv(x, z); if (box(u, v, -50, 222, -22, 274)) { const [ru, rv, rp, rn] = P.row;
+    if (y < -.05) return !under(u, v) || y > -1.35 && v < SS || Math.hypot(u + 35.5, v - 240) < 2 && y < -4.3 || Math.abs(v - 259.9) < .2 && y < -2.6 && Math.abs(u - (SA + SB) / 2) > 1.8;
+    if (y < 1.3 && (v > SS - .5 && (Math.abs(u - SA + .22) < .3 || Math.abs(u - SB - .22) < .3) || Math.abs(v - SS + .2) < .3 && u > SA - .5 && u < SB + .5)) return true;
+    if (y < 6.4 && Math.abs(u - ru) < .62) { const i = Math.round((v - rv) / rp); if (i >= 0 && i < rn && Math.hypot(u - ru, v - rv - i * rp) < .6) return true; } if (y < 1.1 && box(u, v, -24.2, 225.4, -23.4, 229.6)) return true; }
+  for (const b of BOX) if (box(u, v, b[0], b[1], b[2], b[3]) && y > b[4] && y < b[5]) return true; for (const t of TOOLS) if (Math.hypot(u - t[0], v - t[1]) < t[2] && y < t[3]) return true;
   const [a, b] = [Math.abs(u - P.pit[0]), Math.abs(v - P.pit[1])]; if (a < 10 && b < 9.8 && y > 4.1 && y < 6.6) return true; if (y < 1.9 && Math.max(a, b) < 7.9 && !(a < 1.35 && v < P.pit[1] - 3.5)) return true;
   if (y < 1.9 && box(u, v, -12.4, 27.5, 6.2, 41.6)) return true; if (y < 0 && u > RE - .3 && u < RE + .6 && v > RV[1] && v < RV[0]) return true; if (y < 1.9 && Math.abs(u - RE - .2) < .3 && v > RV[1] && v < RV[0] - 6) return true;
   return false;

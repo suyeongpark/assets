@@ -44,7 +44,7 @@ def rail(g, P, z, h=1.05, m='Glass', gap=1.5):      # 유리 난간
         g.quad(m, [a+u*.12, b+u*.12, b+u*(h-.06), a+u*(h-.06)]); g.tube('Steel', [a+u*h, b+u*h], .024, 6)
         for i in range(n+1): p = a+d*i/n; g.box('SteelDark', (p.x-.022, p.y-.022, p.z), (p.x+.022, p.y+.022, p.z+h))
 def floor():
-    g = Geo(); beds = [UV(P) for _, P, k in BEDS if k in ('oak', 'four', 'plum', 'pine')]; lawn = UV(LAWN); hole = [UV(HAECHI), UV(PIT), STRIP, circle(*CIRCLE), lawn, chan_poly(CHW), circle(*HAN28)]+beds
+    g = Geo(); beds = [UV(P) for _, P, k in BEDS if k in ('oak', 'four', 'plum', 'pine', 'dogwood')]; lawn = UV(LAWN); hole = [[(STAIR[0], STAIR[2]), (STAIR[1], STAIR[2]), (STAIR[1], STAIR[3]), (STAIR[0], STAIR[3])], UV(HAECHI), UV(PIT), STRIP, circle(*CIRCLE), lawn, chan_poly(CHW), circle(*HAN28)]+beds
     flat(g, 'Paver', UV(PLAZA), hole); flat(g, 'PaverDark', STRIP); flat(g, 'PaverRound', circle(*CIRCLE)); flat(g, 'Lawn', lawn, z=.03); flat(g, 'PaverDark', circle(*HAN28))
     # 역사물길: 바닥보다 낮은 얕은 물길. 웹에서는 물결을 입힌다
     flat(g, 'Channel', chan_poly(CHW-.16), z=-.05); o, i = chan_poly(CHW), chan_poly(CHW-.16); n = len(o); g.add('PaverDark', [(*p, 0) for p in o]+[(*p, 0) for p in i]+[(*p, -.05) for p in i], [[a, (a+1) % n, n+(a+1) % n, n+a] for a in range(n)]+[[n+a, n+(a+1) % n, 2*n+(a+1) % n, 2*n+a] for a in range(n)])
@@ -53,7 +53,7 @@ def floor():
         flat(g, 'Bed', inset(P, .42), z=.34); wall(g, 'Curb', P, -.02, .43, .42); Q = inset(P, -.0)
     k = len(beds); p = beds[1]; [wall(g, 'Curb', [(-37.5+i*3.1, 204+i*1.6), (-34.9+i*3.1, 204+i*1.6), (-34.9+i*3.1, 206.4+i*1.6), (-37.5+i*3.1, 206.4+i*1.6)], .3, .5+.06*i, .3) for i in range(3)]
     p = beds[2]      # 시간의 정원: 장대석을 쌓은 화계와 벽천
-    for i in range(3): u0 = -40.4+i*2.6; g.box('Curb', (u0, 262, .3), (u0+.4, 278.4, 1.62-i*.42)); flat(g, 'Bed', [(u0-2.2 if i else -40.9, 262), (u0, 262), (u0, 278.4), (u0-2.2 if i else -40.9, 278.4)], z=1.5-i*.42) if i else None
+    for i in range(3): u0 = -33.4+i*1.9; g.box('Curb', (u0, 262, .3), (u0+.36, 278.4, 1.62-i*.42)); flat(g, 'Bed', [(u0-1.54 if i else -34.7, 262), (u0, 262), (u0, 278.4), (u0-1.54 if i else -34.7, 278.4)], z=1.5-i*.42)
     g.box('PedestalDark', (-26.2, 263, .34), (-25.7, 277, 1.9)); g.box('Channel', (-25.7, 263, .34), (-24.6, 277, .48)); g.box('Curb', (-24.6, 262.8, .34), (-24.4, 277.2, .56))
     # 나무를 한 그루씩 심은 네모 화분: 광장숲과 문화쉼터
     for q in planters(): u, v, w = q[:3]; wall(g, 'Curb', [(u-w, v-w), (u+w, v-w), (u+w, v+w), (u-w, v+w)], -.02, .40, .30); g.quad('Bed', [(u-w+.3, v-w+.3, .32), (u+w-.3, v-w+.3, .32), (u+w-.3, v+w-.3, .32), (u-w+.3, v+w-.3, .32)])
@@ -161,7 +161,7 @@ def furniture():
         u = kerb(v0+13)-2.9; T = Matrix.Translation((u, v0, 0)); a = atan2(kerb(v0)-kerb(v0+26), 26); T = T @ Matrix.Rotation(a, 4, 'Z'); g.box('White2', (-1.9, 0, 2.95), (1.7, 26, 3.12), tf=T); g.box('SignLit', (-1.2, .5, 2.93), (1.0, 25.5, 2.952), tf=T, skip='+z')
         for y in (2.2, 9.4, 16.6, 23.8): g.tube('Steel', [T @ Vector((-.9, y, 0)), T @ Vector((-.9, y, 2.95))], .07, 8); g.box('SteelDark', (-1.05, y-1.1, .35), (-.80, y+1.1, 2.35), tf=T); g.box('SignLit', (-.80, y-.95, .5), (-.785, y+.95, 2.2), tf=T); g.box('SignLit', (-1.065, y-.95, .5), (-1.05, y+.95, 2.2), tf=T)
         for y in (5.8, 13, 20.2): g.box('Wood', (-1.1, y-1.5, .42), (-.65, y+1.5, .48), tf=T); [g.box('Steel', (-1.0, y+s*1.2-.04, 0), (-.75, y+s*1.2+.04, .42), tf=T) for s in (-1, 1)]
-    for u, v, a in ((-12.5, 14.5, 0), (-28.5, 131, .3), (-14, 199, 0), (-16.5, 296, -.1), (-26, 366.5, 0), (-9.8, 434, 0)):      # 안내판: 지도와 글줄
+    for u, v, a in ((-12.5, 14.5, 0), (-28.5, 131, .3), (-14, 199, 0), (-24.2, 250.4, pi/2), (-16.5, 296, -.1), (-26, 366.5, 0), (-9.8, 434, 0)):      # 안내판: 지도와 글줄
         T = Matrix.Translation((u, v, 0)) @ Matrix.Rotation(a, 4, 'Z'); g.box('SteelDark', (-.62, -.07, 0), (.62, .07, 2.15), tf=T); g.box('SignLit', (-.54, -.085, .95), (.54, -.07, 2.02), tf=T); g.box('Sign', (-.54, -.088, 1.86), (.54, -.084, 2.02), tf=T); [g.box('Lawn', (-.46+x, -.088, 1.08+y), (-.46+x+w, -.085, 1.08+y+h), tf=T) for x, y, w, h in ((0, 0, .16, .7), (.2, .1, .1, .5), (.34, 0, .24, .3), (.34, .36, .24, .34))]; [g.box('PedestalDark', (.18, -.088, 1.74-i*.085), (.18+(.30 if i % 3 else .22), -.085, 1.765-i*.085), tf=T) for i in range(8)]
     for v in np.arange(-46, 6, 2.6):      # 명량분수 서쪽의 낮은 말뚝
         u = np.interp(v, [-48.5, -14, 8], [-9.4, -5.6, -5.6])-1.0; g.lathe('SteelDark', [(.075, 0), (.075, .80), (.05, .84), (.01, .84)], 10, (u, v))

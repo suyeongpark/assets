@@ -29,7 +29,8 @@ def slim_usd(path, PLAIN, colored):
             if q.IsA(UsdShade.Shader) and UsdShade.Shader(q).GetIdAttr().Get() == 'UsdPreviewSurface': b = UsdShade.Shader(q).CreateInput('diffuseColor', Sdf.ValueTypeNames.Color3f); b.ClearSources(); b.ConnectToSource(o)
     g = os.path.join(d, 'gwanghwamun_square.usdc'); st.GetRootLayer().Export(g+'.new.usdc'); del st; os.replace(g+'.new.usdc', g); os.remove(path); cwd = os.getcwd(); os.chdir(d); UsdUtils.CreateNewUsdzPackage(Sdf.AssetPath('gwanghwamun_square.usdc'), path); os.chdir(cwd); shutil.rmtree(d)
 def slim(path, need=lambda n: False):
-    """같은 자리의 겹친 꼭짓점을 합치고, 색은 8비트, 0~1 안에 드는 UV 는 16비트로 줄이고, 그림이 없는 재질의 UV 는 뺀다 (glTF 기본 규격 안에서)"""
+    """같은 자리의 겹친 꼭짓점을 합치고, 색은 8비트, 0~1 안에 드는 UV 는 16비트로 줄이고, 그림이 없는 재질의 UV 는 뺀다 (glTF 기본 규격 안에서).
+    자리는 1/4096m, 법선은 1/256 눈금에 맞춘다. 파일 크기는 같지만 웹 페이지에 압축해 넣을 때 크게 줄어든다"""
     import json, struct
     b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; J = json.loads(b[20:20+n]); B = b[28+n:]; ac, bv = J['accessors'], J['bufferViews']; na, nv, parts, done = [], [], [], {}; at = 0
     def get(i): a = ac[i]; v = bv[a['bufferView']]; w = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4)[a['type']]; assert 'byteStride' not in v; return np.frombuffer(B, {5126: 'f4', 5123: '<u2', 5125: '<u4'}[a['componentType']], a['count']*w, v.get('byteOffset', 0)+a.get('byteOffset', 0)).reshape(-1, w)
@@ -41,7 +42,7 @@ def slim(path, need=lambda n: False):
         if k in done: p['attributes'], p['indices'] = done[k]; continue
         P, N, C = get(a['POSITION']), get(a['NORMAL']), (np.clip(get(a['COLOR_0'])[:, :3], 0, 1)*255+.5).astype('u1') if 'COLOR_0' in a else None; L = get(a['TEXCOORD_1']) if 'TEXCOORD_1' in a else None; u = get(a['TEXCOORD_0']) if 'TEXCOORD_0' in a and (p.get('material') in tex or p.get('material') in keep) else None
         _, o, inv = np.unique(np.concatenate([P.round(4), (N*25).round()]+([C] if C is not None else [])+([u.round(4)] if u is not None else []), 1).astype('f4'), axis=0, return_index=True, return_inverse=True); s = np.argsort(o); r = np.empty(len(o), int); r[s] = np.arange(len(o)); o = o[s]; I = r[inv.ravel()][get(p['indices']).ravel()]
-        t = I.reshape(-1, 3); I = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])].reshape(-1, 1); big = len(o) > 65535; q = dict(POSITION=acc(P[o], 5126, 'VEC3', box=True), NORMAL=acc(N[o], 5126, 'VEC3'))
+        t = I.reshape(-1, 3); I = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])].reshape(-1, 1); big = len(o) > 65535; q = dict(POSITION=acc((P[o]*4096).round()/np.float32(4096), 5126, 'VEC3', box=True), NORMAL=acc((N[o]*256).round()/np.float32(256), 5126, 'VEC3'))
         if C is not None: q['COLOR_0'] = acc(np.c_[C[o], np.full(len(o), 255, 'u1')], 5121, 'VEC4', True)
         if u is not None: q['TEXCOORD_0'] = acc((u[o]*65535+.5).astype('<u2'), 5123, 'VEC2', True) if u.min() >= 0 and u.max() <= 1 else acc(u[o], 5126, 'VEC2')
         if L is not None: q['TEXCOORD_1'] = acc(L[o].astype('f2').astype('f4'), 5126, 'VEC2')

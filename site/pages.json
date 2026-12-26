@@ -11,7 +11,7 @@
     { "dir": "3d/landmarks/namsan-tower", "slug": "namsan-tower", "name": "N서울타워", "text": "케이블카로 올라 자물쇠 난간을 지나 전망대에서 서울을 내려다봅니다.", "day": "day", "night": "night", "pos": "50% 70%" },
     { "dir": "3d/landmarks/lotte-tower", "slug": "lotte-tower", "name": "롯데월드타워", "text": "118층 유리 바닥을 걷고, 밤에는 외벽 조명과 불꽃놀이를 봅니다.", "day": "day", "night": "night" },
     { "dir": "3d/landmarks/ddp", "slug": "ddp", "name": "동대문디자인플라자", "text": "외벽에 흐르는 영상을 고르고, 로비와 조형 계단, 둘레길을 걷습니다.", "day": "day", "night": "night" },
-    { "dir": "3d/landmarks/gwanghwamun-square", "slug": "gwanghwamun-square", "name": "광화문 광장", "text": "분수 사이를 뛰노는 아이들을 지나 해치마당으로 내려가고, 밤에는 건물 벽의 영상을 봅니다.", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/gwanghwamun-square", "slug": "gwanghwamun-square", "name": "광화문 광장", "text": "분수를 지나 해치마당으로 내려가고, 감사의 정원에서 스물세 나라의 돌기둥과 밤의 빛줄기를 봅니다.", "day": "day", "night": "night" },
     { "dir": "3d/landmarks/seoul-station", "slug": "seoul-station", "name": "서울역", "text": "1925년에 지은 옛 역사와 지금의 역을 걷고, 전광판에 맞춰 들어오는 열차를 기다립니다.", "day": "old", "night": "night" },
     { "dir": "3d/landmarks/cheonggyecheon", "slug": "cheonggyecheon", "name": "청계천", "text": "물가를 걷고 징검다리를 건넙니다. 밤에는 등불 축제가 열립니다.", "day": "day", "night": "night" },
     { "dir": "3d/landmarks/national-assembly", "slug": "national-assembly", "name": "국회의사당", "text": "돔 아래 로텐더홀을 지나 본회의장까지 걸어 들어갑니다.", "day": "day", "night": "night" },

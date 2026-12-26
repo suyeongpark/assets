@@ -4,14 +4,17 @@
 <style>/* 공통 모양은 3d/shared/page.css */
 #credit{color:#fff;text-shadow:0 0 3px #000d,0 1px 6px #000b}
 :root{--panel-w:1080px}
-@media(max-width:640px){button{height:30px}.row+.row{gap:7px 10px}.chip{padding:0;width:26px;height:26px}}
+#stone{position:fixed;right:20px;top:40px;width:290px;padding:16px 18px 14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}#stone[hidden]{display:none}
+#stone b{display:block;font-size:21px;font-weight:600;line-height:1.25;padding-right:28px}#stone span{display:block;color:var(--dim);margin-top:2px}#stone p{margin:10px 0 8px;line-height:1.6;word-break:keep-all}#stone small{display:block;font-size:12px;line-height:1.55;color:var(--dim);word-break:keep-all}#stone div{display:flex;gap:6px;margin-top:12px}#stone .x{position:absolute;right:10px;top:10px;width:28px;height:28px;padding:0;border:0;font-size:18px}
+@media(max-width:640px){#stone{left:12px;right:12px;top:84px;width:auto;padding:12px 14px}#stone p{margin:6px 0}button{height:30px}.row+.row{gap:7px 10px}.chip{padding:0;width:26px;height:26px}}
 </style></head><body>
 <div id="clock" aria-live="off"><b>11:00</b><span>낮</span></div>
 <div id="panel">
   <div class="row"><button id="play" aria-pressed="true">정지</button><div id="track"><input id="hour" type="range" min="0" max="24" step="0.01" aria-label="시각"><div class="marks"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div></div></div>
-  <div class="row"><div class="group" id="views"><span>시점</span></div><div class="group" id="media"><span>밤 영상</span></div><div class="group" id="season"><span>계절</span></div><div class="group" id="colors"><span>분수 조명</span></div></div>
+  <div class="row"><div class="group" id="views"><span>시점</span></div><div class="group" id="media"><span>밤 영상</span></div><div class="group" id="beam"><span>감사의 빛</span></div><div class="group" id="season"><span>계절</span></div><div class="group" id="colors"><span>분수 조명</span></div></div>
 </div>
 <div id="credit">지도 자료 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자</div>
+<div id="stone" hidden role="status"><button class="x" aria-label="닫기">×</button><b></b><span></span><p></p><small></small><div><button class="p">이전 기둥</button><button class="n">다음 기둥</button></div></div>
 <div id="cut"></div>
 <div id="msg">광화문 광장을 짓는 중입니다</div>
 <script>
