@@ -42,3 +42,5 @@
 > "Blue Dragon" by suyeongpark (https://github.com/suyeongpark/assets), CC BY 4.0
 
 다른 모델은 "Blue Dragon" 대신 그 이름(예: "Namsan Tower", "National Assembly Building of Korea")으로 적습니다. HTML에 포함된 [three.js](https://github.com/mrdoob/three.js)는 three.js 저작자의 [MIT 라이선스](THIRD-PARTY-NOTICES.md)를 따릅니다. 광안대교와 인천대교의 해안선, 도로, 건물 자료, 롯데월드타워, DDP, 숭례문, 국회의사당, 남산타워 둘레의 도로와 건물 자료, 경복궁, 불국사, 장경판전의 건물 배치, 수원화성의 노선과 둘레의 건물, 길, 물길 자료, 한강의 물길, 다리, 도로, 건물 자료, 청계천의 옹벽, 물길, 다리, 계단, 건물 자료, 성산일출봉과 독도의 해안선, 길, 건물 자료, 백록담의 길, 호수, 해안선 자료, 주상절리대의 해안선, 길, 건물 자료, 울산바위의 바위 외곽, 길, 건물 자료, 순천만의 물길, 길, 건물 자료, 보성 녹차밭의 밭, 길, 건물 자료는 OpenStreetMap에서 왔으며 이 자료는 CC BY 4.0이 아니라 [ODbL 1.0](THIRD-PARTY-NOTICES.md)을 따릅니다. 한강과 성산일출봉, 백록담, 주상절리대, 울산바위, 순천만, 보성 녹차밭, 인천대교, 숭례문, 수원화성, 장경판전, 남산타워 주변의 지형은 [Copernicus DEM](THIRD-PARTY-NOTICES.md)으로 만들었습니다. 순천만의 갯벌과 갈대밭에는 Copernicus Sentinel-2 위성 사진과 한국항공우주연구원의 아리랑 2호 사진(공공누리 제1유형)도 참고했습니다.
+
+CC BY 4.0은 이 저장소에서 만든 부분에만 적용됩니다. 실제 건축물의 디자인과 이름, 상표에 대한 권리는 각 권리자에게 있습니다. 저작권이 있는 조형물은 옮기지 않고 자리와 크기만 맞춰 새로 디자인하는 것을 원칙으로 하며, 바꾼 것은 각 모델의 README에 적습니다.
