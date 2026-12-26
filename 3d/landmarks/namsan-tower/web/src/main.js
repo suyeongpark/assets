@@ -1,130 +1,105 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng, noise, fbm, ridged, smooth } from '../../../../shared/noise.js';
 import { S, setHour, phase } from './day.js';
-import glb from '../../namsan_tower.glb?inline';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, loadGlb } from '../../../../shared/stage.js';
-import { q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, ready } from '../../../../shared/ui.js';
-import { baseUniforms, follow, H21, haze, makePatch, skyMaterial, skyMesh, FACES } from '../../../../shared/shader.js';
+import { U, HEAD, std } from './look.js';
+import { height, floor, inPoly, PODIUM, SITE } from './geo.js';
+import { buildLand, buildRoads, lightPools, surface } from './land.js';
+import { buildNear, buildFar, roofAt } from './city.js';
+import { buildForest } from './forest.js';
+import { loadTower } from './tower.js';
+import { buildRoom, roomFloor, roomSolid, Z as DECK } from './room.js';
+import { Life } from './life.js';
+import { Drive, LOOP } from './drive.js';
+import { Folk } from './folk.js';
+import { makeRenderer, orbit, makeComposer, cleanPass, fitWindow, skyLight, flight, glide, polarAbove, warm } from '../../../../shared/stage.js';
+import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
+import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
+import { glow, setGlow } from '../../../../shared/glow.js';
+import { Mirror } from '../../../../shared/mirror.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
-const PI2 = Math.PI * 2;
-const renderer = makeRenderer();
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 42000);
+const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 42000); document.body.classList.add('compact');
+const skyMat = skyMaterial(U, HEAD, { moon: '-.52,.50,.42', below: 'c=mix(c,uHor*.80,smoothstep(0.,-.03,d.y));' }), sky = skyMesh(skyMat); scene.add(sky);
+// 반사와 간접광용 하늘: 지평선 아래는 숲과 도시의 빛깔
+const envMat = skyMat.clone(); envMat.uniforms = U; envMat.fragmentShader = envMat.fragmentShader.replace('gl_FragColor=vec4(c,1.);', 'if(d.y<0.) c=mix(c,vec3(dot(c,vec3(.33)))*vec3(.40,.42,.36),smoothstep(0.,-.2,d.y)); gl_FragColor=vec4(c,1.);'); const envLight = skyLight(renderer, scene, sky, envMat);
+const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.52, .5, .42); scene.add(moon);
 
-// ── 모든 재질이 함께 쓰는 값. 시각이 바뀌면 이것만 고친다.
-const U = { ...baseUniforms(S), uTw: { value: new THREE.Vector3(.03, .22, 1) }, uBeacon: { value: 0 } };
-const HEAD = `uniform sampler2D uN; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uTw; uniform float uNight,uLamp,uCity,uBeacon,uT;
-${H21}${haze('8200.', '1.25')}`;
-const patch = makePatch({ uniforms: U, head: HEAD }), std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
-
-// ── 하늘: 노을, 해, 달, 별, 흐르는 구름
-const skyMat = skyMaterial(U, HEAD, { moon: '-.52,.50,.42' });
-const sky = skyMesh(skyMat); scene.add(sky); const envLight = skyLight(renderer, scene, sky);
-const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -230, right: 230, top: 190, bottom: -190, near: 100, far: 1500 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .5; sun.target.position.set(0, 90, 0); scene.add(sun, sun.target);
-const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.52, .5, .42); scene.add(moon); let shadowH = -9;
-
-// ── 땅: 남산(타워 바닥이 0m), 215m 아래 시가지, 멀리 산줄기
-const GY = (x, z) => {
-  const r = Math.hypot(x, z), a = Math.atan2(-z, x); if (r < 36) return -.8;
-  const hill = -215 * Math.pow(smooth(20, 760 + 120 * Math.cos(2 * a + .6), r), .85) + 22 * (fbm(x * .006 + 5, z * .006, 4) - .5) * smooth(45, 200, r) * smooth(900, 500, r);
-  return hill + (r > 6200 ? Math.max(0, smooth(6200, 11000, r) * (ridged(x * .00024 + 3, z * .00024 + 8, 5) * 1500 - 180 + 500 * smooth(.2, 1, Math.sin(a)))) : 0);
-};
-const riverZ = x => 3300 - 420 * Math.sin(x * .00055 + .8), R = rng(8), o = new THREE.Object3D();
-{
-  const A = 220, rs = []; for (let i = 0; i <= 5; i++) rs.push(i * 8); for (let r = 48; r < 900; r += 11) rs.push(r); for (let r = 900; r < 17000; r *= 1.034) rs.push(r);
-  const p = [], idx = [], n = rs.length; for (let i = 0; i <= A; i++) for (const r of rs) { const a = (i % A) / A * PI2, x = r * Math.cos(a), z = r * Math.sin(a); p.push(x, GY(x, z), z); }
-  for (let i = 0; i < A; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j, b = a + n; idx.push(a, b, a + 1, a + 1, b, b + 1); }
-  for (let k = 0; k < idx.length; k += 3) [idx[k + 1], idx[k + 2]] = [idx[k + 2], idx[k + 1]];
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) { g.index.array.reverse(); g.computeVertexNormals(); }
-  const m = new THREE.Mesh(g, std({ roughness: .95, side: THREE.DoubleSide }, {
-    pars: `float edge(vec2 p){ vec2 n=floor(p), f=fract(p); vec2 mg,mr; float md=8.; for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ vec2 g=vec2(i,j), o=vec2(h21(n+g),h21(n+g+57.)); vec2 r=g+o-f; float d=dot(r,r); if(d<md){md=d;mr=r;mg=g;} }
-      md=8.; for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){ vec2 g=mg+vec2(i,j), o=vec2(h21(n+g),h21(n+g+57.)); vec2 r=g+o-f; if(dot(mr-r,mr-r)>1e-5) md=min(md,dot(.5*(mr+r),normalize(r-mr))); } return md; }`,
-    albedo: `float R0=length(vW.xz), city=smoothstep(-175.,-200.,vW.y)*(1.-smoothstep(5600.,7200.,R0)); float n0=texture2D(uN,vW.xz*.004).r, n1=texture2D(uN,vW.xz*.03).g;
-      diffuseColor.rgb=mix(mix(vec3(.018,.030,.010),vec3(.045,.060,.020),n1),mix(vec3(.09),vec3(.17,.17,.155),n0),city); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.048,.032),smoothstep(5600.,7500.,R0));`,
-    emit: `float cd=distance(vW,cameraPosition), e0=edge(vW.xz/105.), e1=edge(vW.xz/520.+9.), wd=.007+cd*3e-6; float st=smoothstep(wd*2.6,wd*.6,e0)*.35+smoothstep(wd,wd*.2,e1)*1.3; st=mix(st,.07,smoothstep(2500.,5000.,cd));
-      totalEmissiveRadiance+=vec3(1.,.50,.17)*st*city*uCity*(.35+n1*.8)*.85;` })); m.receiveShadow = true; scene.add(m);
-  // 한강
-  const rp = [], ri = []; for (let i = 0; i <= 120; i++) { const x = -9500 + i * 158, w = 330 + 60 * Math.sin(x * .001); rp.push(x, -213, riverZ(x) - w, x, -213, riverZ(x) + w); if (i < 120) ri.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); }
-  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rg.setIndex(ri); rg.computeVertexNormals(); scene.add(new THREE.Mesh(rg, std({ color: 0x0c1a22, roughness: .16, metalness: .1, side: THREE.DoubleSide }, { emit: 'totalEmissiveRadiance+=vec3(1.,.55,.22)*uCity*.05*(.4+texture2D(uN,vec2(vW.x*.012,vW.z*.0011)).r);' })));
-}
-// ── 시가지: 상자마다 창문 격자를 셰이더로 그린다
-{
-  const list = []; for (let i = 0; i < 60000; i++) {
-    const r = 600 + Math.pow(R(), .95) * 6300, a = R() * PI2, x = r * Math.cos(a), z = r * Math.sin(a), y = GY(x, z); if (y > -178 || Math.abs(z - riverZ(x)) < 430 || fbm(x * .0011 + 7, z * .0011, 3) < .20) continue;
-    const d = noise(x * .0016 + 31, z * .0016 + 4); let h = 9 - Math.log(R() * R() + 1e-5) * 7 * (.4 + 1.8 * d * d) + (R() < .06 && d > .45 ? R() * 110 : 0); if (r < 1000) h = Math.min(h, 24); const w = 11 + R() * 20 + (h > 70 ? 12 : 0);
-    list.push([x, y, z, w, h, 10 + R() * 15, Math.round(noise(x * .0012, z * .0012 + 50) * 5) * .32, R()]);
-  }
-  const g = new THREE.BoxGeometry(1, 1, 1), at = new Float32Array(list.length * 4), m = new THREE.InstancedMesh(g, std({ roughness: .7 }, {
-    ...FACES,
-    albedo: `vec2 gu=vB.xy/vec2(3.6,3.4), gf=fract(gu); float wall=1.-step(.5,vB.z), cd=distance(vW,cameraPosition), fd=smoothstep(1300.,3200.,cd); float win=step(.2,gf.x)*step(gf.x,.86)*step(.26,gf.y)*step(gf.y,.82)*wall;
-      diffuseColor.rgb=mix(mix(vec3(.20,.19,.18),vec3(.58,.56,.52),fract(vR*13.7)),vec3(.05,.065,.08),mix(win*.75,wall*.26,fd));`,
-    emit: `float amt=uCity*(.10+.45*pow(fract(vR*7.3),1.6)); float on=step(h21(floor(gu)+floor(vR*977.)),amt); totalEmissiveRadiance+=mix(vec3(1.,.60,.28),vec3(.78,.88,1.),step(.62,fract(vR*31.7)))*mix(win*on*1.7,wall*amt*.30*(.3+1.4*h21(floor(gu/3.)+vR*91.)),fd); totalEmissiveRadiance+=vec3(1.,.5,.2)*uCity*.22*exp(-max(vB.y,0.)*.16)*wall;` }), list.length);
-  list.forEach(([x, y, z, w, h, d, r, k], i) => { o.position.set(x, y + h / 2 - 3, z); o.rotation.set(0, r, 0); o.scale.set(w, h + 6, d); o.updateMatrix(); m.setMatrixAt(i, o.matrix); at.set([w, h + 6, d, k], i * 4); }); g.setAttribute('aS', new THREE.InstancedBufferAttribute(at, 4)); m.frustumCulled = false; scene.add(m);
-}
-// ── 숲
-{
-  const mat = std({ roughness: .9, envMapIntensity: .5 }, { vpars: 'varying float vH;', vert: 'vH=position.y;', pars: 'varying float vH;',
-    albedo: `float l0=texture2D(uN,vW.xz*.0052).r, l1=texture2D(uN,vec2(vW.x+vW.y*.7,vW.z-vW.y*.5)*.11).g, l2=texture2D(uN,vec2(vW.x-vW.y*.6,vW.z+vW.y*.8)*.42).b; float lf=l1*.5+l2*.5;
-      diffuseColor.rgb=mix(mix(vec3(.026,.052,.014),vec3(.115,.118,.026),smoothstep(.35,.7,l0*.7+l1*.35)),vec3(.012,.022,.007),smoothstep(.62,.30,lf)*.8)*(.35+.65*smoothstep(1.5,7.,vH));`,
-    emit: 'float rr=length(vW.xz); totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.62,.28)*2.2*smoothstep(85.,34.,rr)+uTw*.35*smoothstep(150.,40.,rr))*uLamp*smoothstep(1.,7.,vH);' });
-  const tree = (n, det, seed) => { const r = rng(seed), gs = []; for (let k = 0; k < n; k++) { const g = new THREE.IcosahedronGeometry(n > 1 ? 1.7 + r() * .9 : 3.4, det), p = g.attributes.position, c = n > 1 ? [(r() - .5) * 5, 4.4 + r() * 3.4, (r() - .5) * 5] : [0, 5, 0]; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), s = .72 + .56 * noise(x * 1.1 + z * .7 + k * 9 + 20, y * 1.1 - z * .6 + 20); p.setXYZ(i, x * s + c[0], y * s + c[1], z * s + c[2]); } g.computeVertexNormals(); gs.push(g); } return mergeGeometries(gs); };
-  // 정점 법선을 덩어리 중심에서 바깥으로 돌려 각진 면이 보이지 않게 한다
-  const soft = g => { const p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.set(p.getX(i), (p.getY(i) - 4) * 1.2, p.getZ(i)).normalize().multiplyScalar(1.4); n.setXYZ(i, ...v.add(new THREE.Vector3().fromBufferAttribute(n, i)).normalize()); } return g; };
-  const near = [1, 2, 3].map(s => soft(tree(7, 1, s))), far = [soft(tree(3, 1, 9)), soft(tree(1, 1, 4))], bins = [[], [], [], [], []];
-  for (let i = 0; i < 17000; i++) { const r = 38 + Math.pow(R(), .7) * 690, a = R() * PI2, x = r * Math.cos(a), z = r * Math.sin(a), y = GY(x, z); if (y < -196) continue; bins[r < 120 ? i % 3 : r < 260 ? 3 : 4].push([x, y - .8, z, (r < 60 ? .8 : 1) + R() * .7]); }
-  bins.forEach((b, k) => { const m = new THREE.InstancedMesh(k < 3 ? near[k] : far[k - 3], mat, b.length); b.forEach(([x, y, z, s], i) => { o.position.set(x, y, z); o.rotation.set(0, R() * PI2, 0); o.scale.set(s, s * (.9 + R() * .3), s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = k < 3; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); });
-}
-// ── 타워: Blender 에서 만든 모델에 밤 조명을 입힌다
-const led = (r, y, w, code) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, w, 8, 160).rotateX(Math.PI / 2), std({ color: 0x555555 }, { emit: `totalEmissiveRadiance+=${code}*uLamp;` })); m.position.y = y; scene.add(m); };
-led(13.32, 126.1, .13, 'vec3(1.,.10,.05)*5.'); led(6.35, 97.2, .16, 'uTw*6.'); led(15.95, 100.4, .13, 'uTw*2.5');
-const EMIT = {
-  Concrete: `float y=vW.y, up=smoothstep(36.5,38.,y)*(.30+exp((37.-y)/24.)), lo=step(y,23.)*(.12+.8*exp((9.7-y)/7.)); float groove=smoothstep(.10,.0,abs(fract(y/1.5)-.03)); totalEmissiveRadiance+=mix(vec3(1.,.80,.52),uTw,step(30.,y))*(up+lo)*(.62+groove*1.1)*uLamp*.62;`,
-  Dark: 'totalEmissiveRadiance+=uTw*(.02+.30*exp((5.5-length(vW.xz))*.2))*uLamp;',
-  Glass: 'vec2 c=floor(vec2(atan(vW.z,vW.x)*36./3.14159,vW.y/3.2)); float k=h21(c+40.); totalEmissiveRadiance+=mix(vec3(1.,.60,.26),vec3(1.,.82,.55),k)*step(k,uLamp*.88)*(.35+.75*h21(c+7.));',
-  Lamp: 'totalEmissiveRadiance+=vec3(1.,.8,.52)*uLamp*9.;', Beacon: 'totalEmissiveRadiance+=vec3(1.,.05,.02)*uBeacon;',
-  Red: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.86,.7)*uLamp*.42;', MastWhite: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.86,.7)*uLamp*.20;', Cladding: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.8,.6)*.10+uTw*.5*exp((101.-vW.y)*.35))*uLamp;', White: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.82,.58)*uLamp*.22;', Steel: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.82,.58)*.1+uTw*.25)*uLamp;', Paving: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.70,.40)*uLamp*(.25+.9*smoothstep(8.,0.,abs(length(vW.xz)-27.)));', Frame: ''
-};
-async function loadTower() {
-  const g = await loadGlb(glb), seen = new Set();
-  g.scene.traverse(m => { if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; const t = m.material; if (!seen.has(t)) { seen.add(t); t.emissive.set(0); t.side = THREE.DoubleSide; const n = t.name.split('.')[0]; if (n === 'Glass') { t.roughness = .06; t.metalness = .6; t.color.set(0x24343c); } patch(t, { emit: EMIT[n] ?? '' }); } }); scene.add(g.scene);
+// ── 장면
+const SEA = { 봄: [1, 0, 0], 여름: [0, 0, 0], 가을: [0, 1, 0] }; let season = SEA[q.get('s')] ? q.get('s') : '여름'; const sea = new THREE.Vector3(...SEA[season]); U.uSea.value.copy(sea);
+const city = new THREE.Group(), summit = new THREE.Group(); scene.add(city, summit); buildLand(scene); buildRoads(city); buildNear(city); buildFar(city);
+const { g: model, deck, hide, cabins, lamps, locks } = await loadTower(summit), life = new Life(summit, cabins), forest = buildForest(scene, sun, lamps.filter(p => Math.hypot(p[0], p[2]) < 170).map(p => [p[0], -p[2], 2.6]), import.meta.env.VITE_TEST && q.has('detail') ? { detail: +q.get('detail') } : {}), room = buildRoom(scene, deck, hide), folk = new Folk(scene), drive = new Drive(city, summit, sun);
+{ // 가로등: 광장과 데크의 등은 모델에서, 순환로는 28m마다 하나씩
+  const L = lamps.map(([x, y, z]) => [x, y, z, .34, 1]), P = []; for (let s = 14; s < LOOP.L - 8; s += 28) { const [x, y, , a] = LOOP.at(s), X = x - Math.sin(a) * 4.2, Y = y + Math.cos(a) * 4.2, z = height(X, Y); P.push([X, Y, z, a]); L.push([X + Math.sin(a) * 1.1, z + 5.35, -(Y - Math.cos(a) * 1.1), .42, 1.5]); }
+  const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(.05, .09, 5.6, 6).translate(0, 2.7, 0), std({ color: 0x2c3230, roughness: .6 }, { thin: .06 }), P.length * 2), o = new THREE.Object3D(); P.forEach(([x, y, z, a], i) => { o.position.set(x, z, -y); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix(); pole.setMatrixAt(i * 2, o.matrix); o.position.set(x, z + 5.45, -y); o.rotation.set(0, a - Math.PI / 2, 0); o.rotateZ(-Math.PI / 2); o.scale.set(.8, .24, .8); o.updateMatrix(); pole.setMatrixAt(i * 2 + 1, o.matrix); }); summit.add(pole);
+  const g = glow(L.length, { uniforms: U, head: 'uniform float uPx,uLamp;' }); L.forEach(([x, y, z, r, k], i) => setGlow(g, i, x, y, z, 1.15 * k, .82 * k, .50 * k, 0, r)); scene.add(g); lightPools(L.map(([x, y, z, , k]) => [x, -z, k > 1 ? 15 : 11, k > 1 ? .55 : .42]));
 }
 
 // ── 화면 합성과 조작
-const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9);
-const ctl = orbit(camera, renderer, { minDistance: 48, maxDistance: 1500, autoRotate: true, autoRotateSpeed: -.9, rotateSpeed: .6 });
-const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 50 : 36 });
-// 시점: [카메라, 바라볼 곳, 자동 회전]. '전망대'는 창밖을 내다본다.
-const VIEWS = { '전체': [[-235, 52, 385], [0, 108, 0]], '전망대 앞': [[-62, 128, 74], [0, 114, 0]], '올려다보기': [[-19, 2.6, 24.4], [0, 74, 0]], '하늘에서': [[-190, 330, 250], [0, 84, 0]], '전망대에서': [[-12, 121, 13], [-13.4, 120.8, 14.6]] };
-let fly = null, view = '전체';
-function go(n, instant) { const [p, t] = VIEWS[n]; view = n; keys.stop(); const inside = n === '전망대에서'; ctl.enableZoom = !inside; ctl.minDistance = inside ? .1 : 48; ctl.rotateSpeed = inside ? -.35 : .6; fly = flight(camera, ctl.target, new THREE.Vector3(...p), new THREE.Vector3(...t), instant); markView(n); }
+const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9), ctl = orbit(camera, renderer, { minDistance: 48, maxDistance: 1500, rotateSpeed: .6, autoRotateSpeed: -.9 }); comp.insertPass(cleanPass(), 1);
+const mirror = new Mirror(scene, [city]); U.uM.value = mirror.uniforms.uM.value; U.uTM.value = mirror.uniforms.uTM.value;
+const floorM = deck.children.find(m => m.material?.name === 'Floor'), outer = [...cabins, ...model.getObjectByName('Summit').children, ...model.getObjectByName('Tower').children, drive.park.root];
+let baseFov = 36, init = true; const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 50 : 36, after: (w, h, r) => { baseFov = camera.fov; mirror.size(w * r * .8, h * r * .8); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
+// 시점: 카메라 [x, 높이, z(남쪽 +)], 바라볼 곳, 화각 f, 그림자 반경 r. deck은 전망층 안, ride는 케이블카 안
+const VIEWS = {
+  '전체': { p: [-235, 52, 385], t: [0, 108, 0], r: 330 }, '전망대 앞': { p: [-62, 128, 74], t: [0, 114, 0], r: 200 }, '올려다보기': { p: [-27.4, 6.3, 25.6], t: [-1, 62, 0], r: 120, f: 62, near: 5 }, '하늘에서': { p: [-190, 330, 250], t: [0, 84, 0], r: 330 },
+  '전망대에서': { deck: 1, r: 60, f: 62 }, '자물쇠 데크': { p: [-1.9, 6.25, 21.3], t: [-15.5, 6.0, 25.3], r: 60, f: 58, near: 2 }, '팔각정': { p: [-33.2, 1.75, -43], t: [-49.9, 4.0, -51.8], r: 60, f: 58, near: 6 }, '케이블카 타기': { ride: 1, r: 260, f: 66 }
+};
+let fly = null, view = '전체', auto = true, yaw = 0, pitch = 0, mode = '', T = 0, shadowR = 330, shH = -9, around = -2.2; const shC = new THREE.Vector3(1e9, 0, 0), v3 = a => new THREE.Vector3(...a);
+function go(n, instant) {
+  const V = VIEWS[n]; view = n; keys.stop(); shadowR = V.r; markView(n); const next = V.deck ? 'deck' : V.ride ? 'ride' : '', cut = next || mode;
+  const f = () => { mode = next; fly = null; ctl.enabled = !mode; if (mode === 'deck') { yaw = 0; pitch = -.06; around = q.has('a') && instant ? +q.get('a') : -2.2; } else if (mode === 'ride') { yaw = 0; pitch = 0; } else { camera.position.copy(p1); ctl.target.copy(t1); } room.show(mode === 'deck'); shH = -9; };
+  const p1 = V.p && v3(V.p), t1 = V.t && v3(V.t); if (p1 && camera.aspect < 1 && !V.near) p1.sub(t1).multiplyScalar(1.12).add(t1);
+  if (instant) return f(); if (cut) return cutTo(f); fly = flight(camera, ctl.target, p1, t1);
+}
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
-const spin = toggle('#views', '자동 회전', true, () => ctl.autoRotate = !ctl.autoRotate);
-const COL = { 파랑: [.03, .22, 1], 초록: [.02, 1, .36], 노랑: [1, .62, .06], 빨강: [1, .05, .03], 보라: [.62, .10, 1], 하양: [1, .84, .66] }, names = Object.keys(COL); let color = null; const tw = U.uTw.value, want = new THREE.Vector3(...COL.파랑);
+const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
+const COL = { 파랑: [.03, .22, 1], 초록: [.02, 1, .36], 노랑: [1, .62, .06], 빨강: [1, .05, .03], 보라: [.62, .10, 1], 하양: [1, .84, .66] }, names = Object.keys(COL); let color = COL[q.get('c')] ? q.get('c') : null; const tw = U.uTw.value, want = new THREE.Vector3(...COL.파랑);
 colorChips(COL, n => { color = n; markColor(n); if (n && S.lamp < .5) hour = 20.5; }); markColor(color);
-let hour = q.has('t') ? +q.get('t') : 16.4, playing; timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
+// 숲의 철
+for (const n in SEA) btn('#season', n, () => { season = n; sea.set(...SEA[n]); mark('#season button', b => b.textContent === n); }); mark('#season button', b => b.textContent === season);
+let hour = q.has('t') ? +q.get('t') : 16.4, playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
+let drag = null; renderer.domElement.addEventListener('pointerdown', e => drag = [e.clientX, e.clientY]); addEventListener('pointerup', () => drag = null); addEventListener('pointermove', e => { if (!drag || !mode || keys.free) return; const k = camera.fov * Math.PI / 180 / innerHeight; yaw += (e.clientX - drag[0]) * k; pitch = Math.max(-1.1, Math.min(.7, pitch + (e.clientY - drag[1]) * k)); drag = [e.clientX, e.clientY]; });
 
 function apply(dt) {
-  setHour(hour); follow(U, S, sun); const n = S.night; U.uBeacon.value = S.lamp * (1.5 + 14 * Math.pow(Math.max(0, Math.sin(U.uT.value * 4.2)), 6));
-  sun.intensity = S.power * .95; sun.castShadow = S.power > .02; sun.position.copy(S.sun).multiplyScalar(700).add(sun.target.position); moon.intensity = .16 * n; if (Math.abs(hour - shadowH) > .02) { renderer.shadowMap.needsUpdate = true; shadowH = hour; }
-  renderer.toneMappingExposure = 1.0 + .10 * n; bloom.strength = .06 + .22 * S.lamp;
-  envLight(hour, 1);   // 반사와 간접광
-  want.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2.4) % 5]]); tw.lerp(want, 1 - Math.exp(-dt * 3));
-  showTime(hour, phase(hour));
+  setHour(hour); follow(U, S, sun); const n = S.night; U.uBeacon.value = S.lamp * (1.5 + 14 * Math.pow(Math.max(0, Math.sin(T * 4.2)), 6));
+  sun.intensity = S.power * .95; sun.castShadow = S.power > .02; moon.intensity = .16 * n; renderer.toneMappingExposure = (1 + .10 * n) * (mode === 'deck' ? 1.12 : 1); bloom.strength = (.05 + .23 * S.lamp) * (mode === 'deck' ? .6 : 1); envLight(hour, 1);
+  // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
+  const c = mode === 'deck' ? shT.set(0, DECK, 0) : mode === 'ride' ? camera.position : ctl.target, step = playing ? .05 : .02; if (S.power > .02 && (Math.abs(hour - shH) > step || c.distanceTo(shC) > shadowR * .3 || sun.shadow.camera.right !== shadowR)) { shC.copy(c); const r = shadowR; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 2600 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = Math.min(.5, r * .0011); sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(1300).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
+  want.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2.4) % 5]]); tw.lerp(want, init ? 1 : 1 - Math.exp(-dt * 3)); U.uSea.value.lerp(sea, init ? 1 : 1 - Math.exp(-dt * 1.6)); showTime(hour, phase(hour));
+}
+const shT = new THREE.Vector3();
+// ── 걸을 수 있는 곳과 막힌 곳
+const pv = [-49.9, 51.8];
+const towerR = y => y < 9.8 ? 18.6 : y < 27 ? 7.6 : y < 43 ? 11.4 : y < 96 ? 7.2 : y < 116 ? 17 : y < 128 ? 14.4 : y < 137 ? 11 : y < 165 ? 5.6 : y < 214 ? 4 : y < 238 ? 2.4 : 0, H1 = SITE[1214950318], UP = SITE[304260844], RT = SITE[468254355];
+function outSolid(p) {
+  const x = p.x, y = -p.z, h = p.y, r = Math.hypot(x, y); if (r < towerR(h)) return true; if (r < 260) { if (h < 5.6 && inPoly(PODIUM, x, y)) return true; if (h < 4.8 && inPoly(H1, x, y) || h < 7.5 && inPoly(UP, x, y) || h < 7 && inPoly(RT, x, y)) return true; const d = Math.hypot(x - pv[0], y - pv[1]); if (d < 5.4 && h > 3.4 && h < 9.4) return true; if (d < 5 && h < 4.4) for (let k = 0; k < 8; k++) { const a = Math.PI / 8 + k * Math.PI / 4; if (Math.hypot(x - pv[0] - 3.95 * Math.cos(a), y - pv[1] - 3.95 * Math.sin(a)) < .55) return true; } if (Math.hypot(x + 69.5, y + 4.5) < Math.max(1.6, 8 - h * .07) && h < 124) return true; return false; }
+  return h < roofAt(x, y) + 2;
+}
+const inside = () => mode === 'deck', ground = (x, z) => inside() ? roomFloor(x, -z) : floor(x, -z) + 1.6, solid = p => inside() ? roomSolid(p.x, -p.z, p.y) : outSolid(p) || forest.hit(p) || drive.hit(p), stopSpin = () => { auto = false; spin.setAttribute('aria-pressed', false); };
+const set = o => moveKeys({ camera, ctl, ground, solid, box: [-1500, 1500, -1500, 1500, 600], ...o }), outKeys = set({ walk: 3, max: 120, reach: 150, can: () => !fly && !mode, onStart: stopSpin }), inKeys = set({ walk: 2, max: 3, reach: 6, can: inside, onStart: () => { stopSpin(); ctl.enabled = true; } }); document.querySelectorAll('#keys')[1].remove();
+const keys = { stop() { outKeys.stop(); inKeys.stop(); }, move(dt) { outKeys.move(dt); inKeys.move(dt); }, get free() { return outKeys.free || inKeys.free; } }; if (import.meta.env.VITE_TEST) window.__surface = surface, window.__perf = { scene, city, summit, forest, drive, draw, renderer, px }, window.__drive = drive, window.__keys = { camera, ctl, ground, solid, get free() { return keys.free; }, get mode() { return mode; } };
+const lens = dt => { const w = Math.max(baseFov, VIEWS[view].f || 0); if (Math.abs(camera.fov - w) > .01) { camera.fov += (w - camera.fov) * (dt > 1 || mode ? 1 : 1 - Math.exp(-dt * 2.2)); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (innerHeight * px.ratio); } };
+let CAM = import.meta.env.VITE_TEST && q.has('cam') ? q.get('cam').split(',').map(Number) : null; const dir = new THREE.Vector3(), off = new THREE.Vector3();
+let T0 = 0, pitch0 = 0; const facing = a => { const pt = pitch + pitch0, c = Math.cos(pt); ctl.target.set(camera.position.x + Math.cos(a) * c * 6, camera.position.y + Math.sin(pt) * 6, camera.position.z - Math.sin(a) * c * 6); camera.lookAt(ctl.target); };
+function move(dt) {
+  const V = VIEWS[view];
+  if (mode === 'deck' && !keys.free) { if (auto && !drag && !still) around -= dt * .035; const r = 11.7; camera.position.set(r * Math.cos(around), DECK + 1.62, -r * Math.sin(around)); facing(around + yaw); camera.near = .12; }
+  else if (mode === 'deck') { keys.move(dt); ctl.update(dt); camera.near = .12; }
+  else if (mode === 'ride') { const [x, y, z, a, , up] = life.car(0); off.set(Math.cos(a) * 1.35, 0, -Math.sin(a) * 1.35); camera.position.set(x + off.x, z + .12 - 5.15 + 1.72, -y + off.z); T0 += ((up ? .07 : -.12) - T0) * (init ? 1 : Math.min(1, dt)); pitch0 = T0; facing(a + yaw); pitch0 = 0; camera.near = .12; }
+  else {
+    if (fly) { const k = glide(fly, dt, 2.4, camera, ctl.target), p = camera.position, h = Math.hypot(p.x, p.z), R = towerR(p.y) + 6; if (h < R && k < 1 && h > .01) { p.x *= R / h; p.z *= R / h; } if (fly.u >= 1) fly = null; }
+    const p = camera.position; ctl.maxPolarAngle = polarAbove(camera, ctl.target, fly ? -1e3 : ground(p.x, p.z)); ctl.minDistance = V.near ?? 30; ctl.autoRotate = auto && !fly && !still && !(V.near && drag); ctl.autoRotateSpeed = V.near ? -.10 * Math.cos(T * .1) : -.9; ctl.enabled = !fly; keys.move(dt); ctl.update(); const g = p.y - floor(p.x, -p.z); camera.near = g < 30 ? .25 : Math.min(6, .25 + (g - 30) * .06);
+    if (Math.hypot(p.x, p.z) < 60) camera.near = Math.min(camera.near, 1);
+  }
+  if (import.meta.env.VITE_TEST && window.__cam) CAM = window.__cam; if (CAM && !keys.free) { camera.position.set(CAM[0], CAM[1], -CAM[2]); ctl.target.set(CAM[3], CAM[4], -CAM[5]); camera.lookAt(ctl.target); if (CAM[6]) V.f = CAM[6]; }
+  lens(init ? 9 : dt); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+}
+let DT = .016;
+function draw() {
+  if (forest.update(DT, camera)) renderer.shadowMap.needsUpdate = true; const near = Math.hypot(camera.position.x, camera.position.z) < 150 && camera.position.y < 60; locks.forEach(m => { m.visible = near; });
+  if (mode === 'deck') { mirror.aim(camera, DECK, .02); forest.show(false); mirror.draw(renderer, { hide: [city, floorM, ...outer], shadow: 'keep' }); forest.show(true); }
+  comp.render();
 }
 size(); let last = 0;
-const keys = moveKeys({ camera, ctl, ground: (x, z) => GY(x, z) + (Math.hypot(x, z) < 36 ? 2.6 : 11), box: [-900, 900, -900, 900, 600], walk: 4, max: 120, reach: 150, can: () => !fly && view !== '전망대에서', onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }, solid: p => Math.hypot(p.x, p.z) < (p.y < 20 ? 17 : p.y < 40 ? 13 : p.y < 88 ? 8.5 : p.y < 130 ? 18.5 : p.y < 140 ? 12 : p.y < 200 ? 6.5 : p.y < 236 ? 4 : 0) });
-function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt * (playing ? 3 : 1); if (playing) hour = (hour + dt * .55) % 24; apply(dt);
-  if (fly) { const k = glide(fly, dt, 2.2, camera, ctl.target); if (view !== '전망대에서') { const h = Math.hypot(camera.position.x, camera.position.z); if (h < 26 && k < 1) { camera.position.x *= 26 / h; camera.position.z *= 26 / h; } } if (fly.u >= 1) fly = null; }
-  // 땅속으로 들어가지 않게 내려다보는 각도를 제한한다
-  if (view !== '전망대에서') { const p = camera.position, h = Math.hypot(p.x, p.z), g = GY(p.x, p.z) + (h < 36 ? 2.4 : 13); ctl.maxPolarAngle = polarAbove(camera, ctl.target, g); } else ctl.maxPolarAngle = Math.PI;
-  const ar = ctl.autoRotate; if (fly) { ctl.autoRotate = false; } if (view === '전망대에서' && !fly) ctl.autoRotate = false; ctl.enabled = !fly; keys.move(dt); ctl.update(); ctl.autoRotate = ar;
-  if (view === '전망대에서' && !fly) { if (ar && !drag) { const c = Math.cos(dt * .05), s = Math.sin(dt * .05); for (const v of [camera.position, ctl.target]) v.set(v.x * c - v.z * s, v.y, v.x * s + v.z * c); } const d = ctl.target.clone().sub(camera.position).setY(0).normalize(), t = ctl.target.clone().sub(camera.position); camera.position.set(d.x * 17.4, 121, d.z * 17.4); ctl.target.copy(camera.position).add(t); }
-  comp.render();
-  px.tick(dt);
-  requestAnimationFrame(frame);
-}
-let drag = false; renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
-await loadTower(); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); apply(.016); comp.render(); renderer.getContext().finish();
+function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; DT = dt; T += dt; U.uT.value += dt * (playing ? 1.6 : 1); if (playing) hour = (hour + dt * .55) % 24; life.update(dt, T, hour, S); move(dt); folk.update(dt, camera.position, mode, S.night, life); apply(dt); drive.update(dt * (playing ? 1.6 : 1), camera, hour, S.lamp); draw(); px.tick(dt); requestAnimationFrame(frame); }
+go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); T = U.uT.value = 3; if (q.has('ride')) life.t = +q.get('ride'); setHour(hour); life.update(.016, T, hour, S); move(.016); folk.update(.016, camera.position, mode, S.night, life); apply(.016); drive.update(.016, camera, hour, S.lamp); await warm(renderer, scene, camera, comp); draw(); init = false; renderer.getContext().finish();
 ready(); requestAnimationFrame(frame);
