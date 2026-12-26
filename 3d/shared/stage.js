@@ -30,7 +30,7 @@ export async function warm(renderer, scene, camera, comp, { draw = () => comp.re
   // 두 번째부터는 지금 상태의 셰이더를 맡기고 기다리기만 한다
   if (begun.has(renderer)) { const to = renderer.getRenderTarget(); renderer.setRenderTarget(main); renderer.compile(scene, camera); renderer.setRenderTarget(to); while (performance.now() - t0 < 6e4 && !all()) await tick(30); return { rest: Promise.resolve(), rush() {} }; }
   begun.add(renderer); const real = renderer.render, sm = renderer.shadowMap, small = new Map(), done = new Set(), F = new THREE.Frustum(), M = new THREE.Matrix4(), idle = new THREE.Group(), late = () => performance.now() - t0 > 6e4; let shaded = false, gap = 60, L = [];
-  const kind = rt => rt ? `${rt.samples},${rt.texture.type},${rt.texture.format}` : 'screen', key = (o, rt, st = 0) => [[o.material].flat().map(m => m.uuid), Object.keys(o.geometry.attributes), !!o.instanceColor, kind(rt), st].join(), drawn = o => (o.isMesh || o.isLine || o.isPoints || o.isSprite) && o.material && o.geometry;
+  const kind = rt => rt ? `${rt.samples},${rt.texture.type},${rt.texture.format},${rt.depthBuffer}` : 'screen', key = (o, rt, st = 0) => [[o.material].flat().map(m => m.uuid), Object.keys(o.geometry.attributes), !!o.instanceColor, kind(rt), st].join(), drawn = o => (o.isMesh || o.isLine || o.isPoints || o.isSprite) && o.material && o.geometry;
   const ok = ({ m }) => [m].flat().every(m => [...(renderer.properties.get(m).programs?.values() ?? [])].every(p => p.isReady()));
   const lights = s => { const L = []; s.traverseVisible(o => { if (o.isLight) L.push(o); }); return L; };
   const own = o => Object.hasOwn(o, 'onAfterRender');      // 뒤따르는 일에서 스스로 그리는 물체(batch.js)
