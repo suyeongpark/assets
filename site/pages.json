@@ -15,6 +15,7 @@
     { "dir": "3d/landmarks/cheonggyecheon", "slug": "cheonggyecheon", "name": "청계천", "text": "물가를 걷고 징검다리를 건넙니다. 밤에는 등불 축제가 열립니다.", "day": "day", "night": "night" },
     { "dir": "3d/landmarks/national-assembly", "slug": "national-assembly", "name": "국회의사당", "text": "돔 아래 로텐더홀을 지나 본회의장까지 걸어 들어갑니다.", "day": "day", "night": "night" },
     { "dir": "3d/landmarks/gwangan-bridge", "slug": "gwangan-bridge", "name": "광안대교", "text": "다리 위를 달리고 광안리 해변을 걸으며 조명과 불꽃놀이를 봅니다.", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/incheon-airport", "slug": "incheon-airport", "name": "인천국제공항", "text": "출국장을 걷고, 탑승구를 떠난 비행기를 따라 활주로에서 하늘까지 오릅니다.", "day": "all", "night": "runway" },
     { "dir": "3d/landmarks/incheon-bridge", "slug": "incheon-bridge", "name": "인천대교", "text": "물때에 따라 갯벌이 드러나고, 배와 비행기가 지나갑니다.", "day": "day", "night": "night" }
   ] },
   { "group": "산과 강, 바다", "pages": [
