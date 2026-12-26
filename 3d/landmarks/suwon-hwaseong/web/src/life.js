@@ -1,45 +1,74 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise } from '../../../../shared/noise.js';
-import { SEC, FACS, height, onWall, inGap } from './data.js';
-import { std, glow } from './look.js';
-import { ROADS, PATHS, along } from './land.js';
-import { glowChanged } from '../../../../shared/glow.js';
-import { car, carLights, paint, PAINTED } from '../../../../shared/cars.js';
+import { SEC, FACS, X0, Y0, height, onWall, wallAt, inGap } from './data.js';
+import { std } from './look.js';
+import { ROADS, PATHS, along, roofs } from './land.js';
+import { Cars, traffic, flow } from '../../../../shared/cars.js';
+import { People, crowd } from '../../../../shared/people.js';
 // 움직이는 것들: 차, 걷는 사람, 깃발, 플라잉수원 열기구, 연
 const R = rng(21), o = new THREE.Object3D(), PI2 = Math.PI * 2, add = (scene, m, l = 1) => { m.layers.set(l); m.frustumCulled = false; scene.add(m); return m; };
-class Cars {
-  constructor(scene) {
-    const cols = [[.85, .85, .84], [.8, .8, .8], [.05, .05, .055], [.04, .04, .05], [.33, .34, .36], [.42, .43, .45], [.025, .045, .11], [.30, .02, .02], [.62, .60, .55]], roads = ROADS.filter(r => r.L > 60), total = roads.reduce((a, r) => a + r.L * (r.one ? 1 : 1.7), 0), n = [0, 0, 0]; this.cars = [];
-    for (const r of roads) { const c = Math.max(1, Math.round(330 * r.L * (r.one ? 1 : 1.7) / total)); for (let i = 0; i < c; i++) { const u = R(), type = u < .60 ? 0 : u < .92 ? 1 : 2, dir = r.one ? 1 : i % 2 ? -1 : 1, lanes = Math.max(1, Math.round(r.w / (r.one ? 1 : 2) / 3.3)), l = Math.floor(R() * lanes), off = r.one ? (l + .5) / lanes * r.w - r.w / 2 : (l + .5) / lanes * r.w / 2; this.cars.push({ r, type, dir, off, s: (i + R() * .7) / c * r.L, v: 7 + R() * 5, k: R(), id: n[type]++, col: type === 2 ? [[.1, .28, .55], [.12, .42, .20], [.55, .08, .06]][i % 3] : cols[Math.floor(R() * cols.length)] }); } }
-    const fix = { ...PAINTED, albedo: 'if(vP.w>.5) diffuseColor.rgb=vP.rgb;', emit: 'if(vP.w>2.5) totalEmissiveRadiance+=vP.w<3.5?vec3(1.,.93,.80)*uLamp*4.:vec3(1.,.03,.02)*(.12+uLamp*2.2); else totalEmissiveRadiance+=diffuseColor.rgb*uLamp*(vec3(1.,.80,.56)*(lamps(vW).g*1.4+.12));' };
-    this.m = n.map((c, t) => { const m = new THREE.InstancedMesh(car(t, { seg: 10 }), std({ roughness: .34, metalness: .2 }, fix), Math.max(1, c)); m.material.color.set(0xffffff); return add(scene, m); }); this.cars.forEach(c => this.m[c.type].setColorAt(c.id, new THREE.Color(...c.col))); this.g = glow(this.cars.length * 4, true); scene.add(this.g);
+// 물에 비치지 않는 1번 층에 넣고, 밤에는 가로등과 성곽등의 빛을 받게 한다
+const lay = P => P.root.traverse(m => m.layers.set(1)), lit = k => (o, p = {}) => std(o, { ...p, emit: `vec2 lm=lamps(vW); totalEmissiveRadiance+=diffuseColor.rgb*uLamp*(${k});` });
+const flat = (P, s0 = P[0]) => Math.hypot(P.at(-1)[0] - s0[0], P.at(-1)[1] - s0[1]);
+// 다리 위: 땅보다 높이 지나는 길의 토막. 나머지는 땅의 높이를 따른다
+const decks = (L, w) => L.flatMap(r => r.p.slice(1).flatMap((b, i) => { const a = r.p[i]; return a[2] - height(a[0], a[1]) > .25 || b[2] - height(b[0], b[1]) > .25 ? [[a, b, w ?? r.w / 2 + 1]] : []; }));
+const over = (T, x, y) => { let z = height(x, y) + .02; for (const [a, b, w] of T) { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, u = ((x - a[0]) * dx + (y - a[1]) * dy) / l; if (u > -.5 && u < l + .5 && Math.abs((x - a[0]) * dy - (y - a[1]) * dx) / l < w) z = Math.max(z, a[2] + (b[2] - a[2]) * Math.min(1, Math.max(0, u / l))); } return z; };
+
+// ── 차: 지도에서 토막 난 길을 곧게 이어지는 것끼리 잇고, 노면의 차선에 맞춰 오른쪽으로 달린다
+function streets() {
+  const L = ROADS.filter(r => flat(r.p) > 3).map(r => ({ w: r.w, one: r.one, p: r.p })), ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]), rev = r => ({ ...r, p: [...r.p].reverse() });
+  for (let go = true; go;) {
+    go = false; let best = .7, hit = null; for (const a of L) for (const b of L) if (a !== b && a.w === b.w && a.one === b.one) for (const A of a.one ? [a] : [a, rev(a)]) for (const B of a.one ? [b] : [b, rev(b)]) { if (flat(A.p, B.p[0]) > 1.5) continue; const d = ang(B.p[0], B.p[1]) - ang(A.p.at(-2), A.p.at(-1)), e = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); if (e < best) { best = e; hit = [a, b, A, B]; } }
+    if (hit) { const [a, b, A, B] = hit; L.splice(L.indexOf(a), 1); L.splice(L.indexOf(b), 1); L.push({ ...A, p: [...A.p, ...B.p.slice(1)] }); go = true; }
   }
-  update(dt, hour) {
-    const rush = Math.exp(-((hour - 8.3) ** 2) / 3) + Math.exp(-((hour - 18.3) ** 2) / 5), dens = .2 + .5 * (hour > 6.5 && hour < 23 ? 1 : .15) + .3 * Math.min(1, rush); this.cars.forEach((c, i) => {
-      c.s += dt * c.v; if (c.s > c.r.L) c.s -= c.r.L; const s = c.dir > 0 ? c.s : c.r.L - c.s, [x0, y0, z, a0] = along(c.r, s), [x1, y1, z1] = along(c.r, s + 2), a = c.dir > 0 ? a0 : a0 + Math.PI, x = x0 + Math.sin(a) * c.off, y = y0 - Math.cos(a) * c.off, e = Math.min(1, c.s / 5, (c.r.L - c.s) / 5), on = c.k < dens && e > .05, f = [2.4, 2.4, 5.5][c.type], cx = Math.cos(a), cy = Math.sin(a);
-      o.position.set(x, on ? z + .03 : -90, -y); o.rotation.set(0, a, Math.atan2(z1 - z, Math.hypot(x1 - x0, y1 - y0) + 1e-3) * c.dir, 'YZX'); o.scale.setScalar(on ? e : .01); o.updateMatrix(); this.m[c.type].setMatrixAt(c.id, o.matrix);
-      carLights(this.g, i, c.type, x, y, on ? z + .75 : -90, a, [[1.4, 1.25, 1.0], .5], [[1.2, .04, .02], .34]);
-    }); this.m.forEach(m => m.instanceMatrix.needsUpdate = true); glowChanged(this.g);
-  }
+  return L.map(r => { const lanes = r.one ? r.w > 13 ? 4 : Math.round(r.w / 3.3) : r.w > 12 ? 2 : 1; return { path: r.p.map(q => [q[0], q[2], -q[1]]), two: !r.one, lanes, lw: r.w / (r.one ? 1 : 2) / lanes, speed: 9.5, round: 8 }; }).filter(r => r.path.reduce((a, p, i, P) => i ? a + Math.hypot(p[0] - P[i - 1][0], p[2] - P[i - 1][2]) : 0, 0) > 60);
 }
-// ── 걷는 사람: 성벽 윗길과 산책길. 낮에 많고 밤에는 성벽길에만 드문드문
-class People {
-  constructor(scene) {
-    const g = mergeGeometries([paint(new THREE.LatheGeometry([[.001, .76], [.15, .78], [.165, .95], [.15, 1.12], [.185, 1.34], [.16, 1.43], [.055, 1.48], [.05, 1.54]].map(a => new THREE.Vector2(...a)), 10).scale(.72, 1, 1), [1, 1, 1], 0), ...[-1, 1].map(s => paint(new THREE.CapsuleGeometry(.045, .48, 3, 6).rotateX(-s * .10).rotateZ(s * .14).translate(s * .03, 1.11, s * .225), [1, 1, 1], 0)), paint(new THREE.SphereGeometry(.105, 10, 8).scale(1, 1.15, .9).translate(0, 1.62, 0), [.55, .36, .25], 2), paint(new THREE.SphereGeometry(.118, 10, 6, 0, PI2, 0, 1.6).scale(1, 1.12, .95).translate(-.016, 1.645, 0), [.03, .025, .022], 2), ...[-1, 1].map(s => { const l = paint(new THREE.CylinderGeometry(.078, .05, .84, 7).rotateZ(s * .16).translate(s * .05, .42, s * .08), [.06, .07, .10], 5 + (s > 0)); return l; })]);
-    this.l = []; SEC.forEach((P, k) => { const L = P.at(-1).s; for (let s = 10 + R() * 20; s < L - 10; s += 14 + R() * 40) { const n = R() < .5 ? 2 : 1, v = (R() < .5 ? -1 : 1) * (1 + R() * .5); for (let i = 0; i < n; i++) this.l.push({ k, s: s + (i ? .1 : 0), v, off: -1.7 - i * .75 - R() * .2, t: R() }); } });
-    const near = PATHS.filter(p => p.L > 40); for (let i = 0; i < 170; i++) { const p = near[R() * near.length | 0]; this.l.push({ p, s: R() * p.L, v: (R() < .5 ? -1 : 1) * (1 + R() * .5), off: (R() - .5) * 1.4, t: R() }); }
-    this.ph = new Float32Array(this.l.length).map((_, i) => i * 1.7); g.setAttribute('aW', new THREE.InstancedBufferAttribute(this.ph, 1));
-    this.m = add(scene, new THREE.InstancedMesh(g, std({ roughness: .9 }, { vpars: 'attribute vec4 aP; attribute float aW; varying vec4 vP;', pars: 'varying vec4 vP;', vert: 'vP=aP;', albedo: 'if(vP.w>.5) diffuseColor.rgb=vP.rgb;', emit: 'vec2 lm=lamps(vW); totalEmissiveRadiance+=diffuseColor.rgb*uLamp*(wl(0.)*lm.r*1.6+vec3(1.,.74,.46)*lm.g*1.3+.05);' }), this.l.length)); const C = [[.62, .10, .08], [.75, .72, .66], [.10, .16, .34], [.05, .05, .06], [.20, .30, .18], [.65, .48, .15], [.35, .36, .40], [.55, .25, .35]]; this.l.forEach((_, i) => this.m.setColorAt(i, new THREE.Color(...C[R() * 8 | 0])));
-  }
-  update(dt, hour, T, cam) {
-    const day = Math.min(1, Math.max(.16, 1 - Math.abs(hour - 14.5) / 8)); this.l.forEach((q, i) => {
-      q.s += q.v * dt; let x, y, z, a; if (q.p) { if (q.s > q.p.L) q.s = 0; if (q.s < 0) q.s = q.p.L; const r = along(q.p, q.s); a = r[3] + (q.v < 0 ? Math.PI : 0); x = r[0] - Math.sin(r[3]) * q.off; y = r[1] + Math.cos(r[3]) * q.off; z = r[2] - .03; }
-      else { const L = SEC[q.k].at(-1).s; if (q.s > L - 5 || q.s < 5) { q.v *= -1; q.s = Math.min(L - 5, Math.max(5, q.s)); } const w = onWall(q.k, q.s), u = onWall(q.k, q.s + .5); a = Math.atan2(u.y - w.y, u.x - w.x) + (q.v < 0 ? Math.PI : 0); x = w.x + w.mx * q.off; y = w.y + w.my * q.off; z = w.z; }
-      const on = q.t < day && Math.hypot(cam.x - x, cam.z + y) < 500 && Math.hypot(cam.x - x, cam.z + y, cam.y - z - 1.6) > 2.2; o.position.set(x, on ? z + Math.abs(Math.sin(T * 5.2 + i)) * .035 : -90, -y); o.rotation.set(0, a, Math.sin(T * 5.2 + i) * .03); o.scale.setScalar(on ? .94 + q.t * .12 : .01); o.updateMatrix(); this.m.setMatrixAt(i, o.matrix);
-    }); this.m.instanceMatrix.needsUpdate = true;
-  }
+
+// ── 걷는 사람: 성벽 윗길과 산책길. 낮에 많고 밤에는 드문드문
+// 성벽 윗길에서 누각이 길을 막지 않는 구간 [구간, 처음, 끝]. 그 안을 오간다
+const RUN = [[0, 5, 1682], [0, 1700, 1876], [1, 6, 536], [2, 6, 41], [2, 52, 359], [3, 62, 735], [3, 749, 934], [4, 10, 1184], [4, 1198, 1244]];
+// 윗면이 성벽선보다 높은 곳 [구간, 처음, 끝, 높이]와 여장 모서리나 계단을 비켜 가는 곳 [구간, 자리, 안쪽으로 비키는 거리]
+const LIFT = [[0, 39, 84, .16], [0, 119, 126, .21], [0, 126, 145, .12], [0, 164, 209, .2], [0, 209, 240, .09], [0, 240, 255, .21], [0, 255, 263, .09], [0, 263, 269, .22], [0, 269, 293, .1], [0, 522, 529, .09], [0, 535.2, 538.4, .4], [0, 751.5, 755.3, .26], [0, 1274, 1338, .14], [0, 1372, 1441, .135], [0, 1507, 1519, .12], [0, 1548.7, 1570, .1], [4, 817.5, 821.5, .09]];
+const BEND = [[0, 200.5, 2.6], [0, 354, 1.45], [0, 1471.5, 2.3], [1, 304, 2.2], [1, 496.3, 2.6], [2, 213.7, 2.2], [3, 826, 2.2], [4, 525, 2.2]], mixed = { man: 5, woman: 5, dress: 1.2, child: 1, hiker: 1.2, hanbokF: .5, hanbokM: .3 };
+// 산책길에서 걸을 수 있는 토막: 성벽 속, 건물과 시설, 행궁의 담을 지나는 곳은 뺀다
+const BLOCK = FACS.filter(f => !/문$|옹성|여민각/.test(f.n) || /암문$/.test(f.n)).map(f => ({ p: f.p, h: f.n === '화성행궁' ? [66, 64] : f.h, c: Math.cos(f.r), s: Math.sin(f.r) }));
+const roofAt = (x, y) => roofs[Math.max(0, Math.min(1023, Math.floor((y - Y0) / 2.5))) * 1024 + Math.max(0, Math.min(1023, Math.floor((x - X0) / 2.5)))];
+const SHUT = [[431, -721, 30], [990, 340, 9], [-20, -395, 12], [540, -662, 28]];      // 남수문 옆 계단, 창룡문 옹성, 행궁 앞 담, 동삼치 밖 비탈 [x, y, 반지름]
+function open(x, y, z) {
+  if (SHUT.some(c => Math.hypot(c[0] - x, c[1] - y) < c[2])) return false;
+  const w = wallAt(x, y); if (w && !inGap(w.k, w.s)) { const p = onWall(w.k, w.s), d = (p.x - x) ** 2 + (p.y - y) ** 2; if (w.out > -4.8 && w.out < 1.6 && d - w.out ** 2 < 6) return false; }
+  for (const f of BLOCK) { const dx = x - f.p[0], dy = y - f.p[1]; if (Math.abs(dx * f.c + dy * f.s) < f.h[0] + 1.2 && Math.abs(dy * f.c - dx * f.s) < f.h[1] + 1.2) return false; }
+  for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) if (roofAt(x + i, y + j) > z + 1) return false; return true;
 }
+function trails() { const L = []; for (const p of PATHS) { if (p.L < 40) continue; let a = -1; for (let s = 1; s <= p.L; s += 1) { const [x, y, z] = along(p, s), ok = s < p.L - 1 && open(x, y, z); if (ok && a < 0) a = s; if (!ok && a >= 0) { if (s - a > 25) L.push({ p, a, b: s - 1 }); a = -1; } } } return L; }
+class Walkers {
+  constructor(scene) {
+    this.decks = [...decks(PATHS, 2), ...decks(ROADS)]; const L = this.l = [], kinds = crowd(900, mixed, 11); let n = 0; const who = child => { const k = kinds[n++].kind; return !child && k === 'child' ? 'woman' : k; };
+    // 성벽 윗길: 혼자이거나 둘이 나란히. 둘째 사람은 mate를 따라간다
+    for (const [k, a, b] of RUN) for (let s = a + R() * 20; s < b; s += 14 + R() * 40) { const v = (R() < .5 ? -1 : 1) * (1 + R() * .35), q = { kind: who(), k, a, b, s, v, off: 0 }; L.push(q); if (R() < .5) L.push({ kind: who(true), k, mate: q, lag: 0, off: 0 }); }
+    const T = trails(), sum = T.reduce((a, t) => a + t.b - t.a, 0); for (const t of T) for (let i = 0, c = 170 * (t.b - t.a) / sum, m = Math.floor(c + R()); i < m; i++) L.push({ kind: who(), t, a: t.a, b: t.b, s: t.a + R() * (t.b - t.a), v: (R() < .5 ? -1 : 1) * (1 + R() * .4), side: .35 + R() * .4 });
+    for (const q of L) q.pace = q.mate ? Math.abs(q.mate.v) : Math.abs(q.v); this.P = new People(scene, lit('wl(0.)*lm.r*1.6+vec3(1.,.74,.46)*lm.g*1.3+.05'), L, { near: 24, far: 500, keep: 1.1, cast: false, seed: 5 }); lay(this.P); this.place(0, null, null);
+  }
+  // cam: 카메라의 자리, look: 보는 쪽(뒤에 있는 사람은 그리지 않는다), tour: 성벽을 따라 걷는 시점이면 앞의 사람이 여장 쪽으로 한 줄로 비켜선다
+  place(dt, cam, look, tour) {
+    const L = this.l, soft = v => 1 - Math.exp(-dt * v), near = (q, r) => cam && Math.hypot(cam.x - q.at[0], cam.z - q.at[2]) < r;
+    for (const q of L) {
+      if (q.mate) { q.v = q.mate.v; q.lag += ((q.mate.tight ? .95 : 0) - q.lag) * soft(1.6); q.s = Math.min(q.mate.b, Math.max(q.mate.a, q.mate.s - Math.sign(q.v) * q.lag)); q.tight = q.mate.tight; }
+      else { q.s += q.v * dt; if (q.s > q.b) { q.s = q.b; q.v = -Math.abs(q.v); } else if (q.s < q.a) { q.s = q.a; q.v = Math.abs(q.v); } if (q.k !== undefined) { q.aside = tour && near(q, 45); q.tight = q.aside || L.some(o => o.k === q.k && o.v * q.v < 0 && Math.abs(o.s - q.s) < 5); } }
+      let x, y, z, a; if (q.t) { const r = along(q.t.p, q.s), d = q.v > 0 ? 1 : -1, off = q.side * d; a = r[3] + (d < 0 ? Math.PI : 0); x = r[0] + Math.sin(r[3]) * off; y = r[1] - Math.cos(r[3]) * off; z = over(this.decks, x, y); }
+      else {
+        // 마주 오는 사람과는 서로 오른쪽으로, 걷는 시점의 카메라가 다가오면 여장 쪽으로 붙는다
+        const w = onWall(q.k, q.s), u = onWall(q.k, q.s + .5), aside = (q.mate ?? q).aside; let e = aside ? q.v > 0 ? 1.45 : 1.6 : q.tight ? q.v > 0 ? 1.45 : 2.15 : q.mate ? 2.15 : 1.5; for (const [k, s, m] of BEND) if (k === q.k) { const t = Math.max(0, 1 - Math.max(0, Math.abs(q.s - s) - 2.2) / 5); if (t) e += (m > 2 ? Math.max(0, m - e) : m - e) * t * t * (3 - 2 * t); }
+        q.off += (e - q.off) * (q.off ? soft(2) : 1); a = Math.atan2(u.y - w.y, u.x - w.x) + (q.v < 0 ? Math.PI : 0); x = w.x - w.mx * q.off; y = w.y - w.my * q.off; z = w.z; for (const [k, s0, s1, h] of LIFT) if (k === q.k && q.s > s0 && q.s < s1) z += h;
+      }
+      const k = q.on ? Math.min(1, dt * 6) : 1, d = a - q.face; q.at[0] += (x - q.at[0]) * k; q.at[2] += (-y - q.at[2]) * k; q.at[1] = q.t || !q.on ? z : q.at[1] + (z - q.at[1]) * Math.min(1, dt * 9); q.face += Math.atan2(Math.sin(d), Math.cos(d)) * (q.on ? Math.min(1, dt * 5) : 1); q.on = true;
+      q.hide = !!look && (q.at[0] - cam.x) * look.x + (q.at[1] - cam.y) * look.y + (q.at[2] - cam.z) * look.z < -3;
+    }
+  }
+  update(dt, hour, camera, tour) { camera.getWorldDirection(LOOK); this.P.share = Math.min(1, Math.max(.16, 1 - Math.abs(hour - 14.5) / 8)); this.place(dt, camera.position, LOOK, tour); this.P.keep = tour ? 2.2 : 1.1; this.P.update(dt, camera.position); }
+}
+const LOOK = new THREE.Vector3();
 // ── 깃발: 성벽을 따라 26m마다, 창룡문 앞과 연무대 둘레에는 더 많이. 동 파랑, 서 하양, 남 빨강, 북 검정
 function flags(scene) {
   const L = [], put = (x, y, z, h, w) => { const a = Math.atan2(y + 230, x - 245), c = Math.abs(a) < Math.PI / 4 ? [.035, .10, .42] : a >= Math.PI / 4 && a < Math.PI * .75 ? [.035, .035, .04] : a > -Math.PI * .75 && a <= -Math.PI / 4 ? [.55, .035, .03] : [.78, .78, .74]; L.push([x, y, z, h, w, c]); };
@@ -73,6 +102,12 @@ class Kites {
   update(T, day) { this.m.visible = this.w.visible = day > .3; this.l.forEach((k, i) => { const x = k.x + k.h * .75 + Math.sin(T * .5 + k.p) * 6, y = k.y + Math.sin(T * .37 + k.p * 2) * 9, z = k.z + k.h + Math.sin(T * .8 + k.p) * 3; o.position.set(x, z, -y); o.rotation.set(-.35 + Math.sin(T * 1.7 + k.p) * .12, -1.1, Math.sin(T * 1.3 + k.p) * .25); o.scale.setScalar(1); o.updateMatrix(); this.m.setMatrixAt(i, o.matrix); const d = new THREE.Vector3(x - k.x, z - k.z - 1.2, -(y - k.y)); o.position.set(k.x, k.z + 1.2, -k.y); o.scale.set(1, d.length(), 1); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); o.updateMatrix(); this.w.setMatrixAt(i, o.matrix); }); this.m.instanceMatrix.needsUpdate = this.w.instanceMatrix.needsUpdate = true; }
 }
 export class Life {
-  constructor(scene) { this.cars = new Cars(scene); this.people = new People(scene); flags(scene); this.balloon = new Balloon(scene); this.kites = new Kites(scene); }
-  update(dt, hour, T, cam, day, hold) { this.cars.update(dt, hour); this.people.update(dt, hour, T, cam); this.balloon.update(dt, T, hold); this.kites.update(T, day); }
+  constructor(scene, sun) {
+    const roads = streets(), len = roads.reduce((a, r) => a + r.lanes * (r.two ? 2 : 1) * r.path.reduce((t, p, i, P) => i ? t + Math.hypot(p[0] - P[i - 1][0], p[2] - P[i - 1][2]) : 0, 0), 0), D = decks(ROADS);
+    this.cars = new Cars(scene, lit('vec3(1.,.80,.56)*(lm.g*1.4+.12)'), traffic(roads, { gap: len / 330, seed: 21 }), { sun, ground: (x, z) => over(D, x, -z), haze: 6000 }); lay(this.cars);
+    this.people = new Walkers(scene); flags(scene); this.balloon = new Balloon(scene); this.kites = new Kites(scene);
+  }
+  // 카메라가 자리를 잡은 뒤에 부른다
+  update(dt, hour, camera, lamp, tour) { this.cars.lamp = lamp; this.cars.share = flow(hour); this.cars.update(dt, camera); this.people.update(dt, hour, camera, tour); }
+  fly(dt, T, day, hold) { this.balloon.update(dt, T, hold); this.kites.update(T, day); }
 }
