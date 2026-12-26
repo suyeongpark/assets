@@ -5,8 +5,9 @@ import { FACS, POND, wallAt } from './data.js';
 import { U, HEAD, patch } from './look.js';
 import { parts, groundMaterial } from './land.js';
 import glb from '../../suwon_hwaseong.glb?gz';
-// 성곽과 시설: Blender에서 만든 모델. 같은 조각은 묶어서 한 번에 그리고, 밤에는 시설마다 자리와 크기를 알려 주어 셰이더가 올려비춘다
-// aF0: 시설의 가운데 x, z, 반폭 둘   aF1: 방향, 땅 높이, 처마까지의 높이, 빛깔(-1이면 비추지 않는다). 여장은 aF1.y에 성벽의 길이 좌표를 넣는다
+// 성곽과 시설: Blender에서 만든 모델. 밤에는 시설마다 자리와 크기를 알려 주어 셰이더가 올려비춘다
+// uFac: 시설 표. 한 줄에 [가운데 x, z, 반폭 둘], [방향, 땅 높이, 처마까지의 높이, 빛깔(-1이면 비추지 않는다)]
+// 조각마다 시설 표의 몇째 줄인지를 인스턴스 색의 x에 넣는다. 여장은 x에 성벽의 길이 좌표, y에 가로 배율을 넣는다. 빛깔로 쓰이지 않게 vColor는 1로 되돌린다
 const PARS = 'varying vec4 vF; varying vec2 vO;', LIT = `vec3 nn=normalize(vN0)*(gl_FrontFacing?1.:-1.); vec2 lm=lamps(vW); vec3 lt=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.35,.5,.15)))*1.1+.015,.35); vec3 lc=vF.w<.5?AMBER:vF.w<1.5?vec3(.42,.62,1.05):vF.w<2.5?vec3(1.05,.42,.62):vec3(.35,.95,.60); lc=mix(lc,wl(vO.x*3.+vF.y*6.+300.),max(uShow.x,uShow.y));
   float on=step(-.5,vF.w), up=max(vF.y,0.), pool=.58+.42*cos(vO.x*2.1);`;
 const AMB = 'vec3(.05,.07,.12)*.7', STREET = `(wl((vW.x-vW.z)*.7)*lm.r*1.5+vec3(1.,.74,.46)*lm.g*1.3+${AMB})`;
@@ -37,23 +38,24 @@ export async function buildModel(scene) {
     const n = t.name.split('.')[0], id = n + kind; if (mats.has(id)) return mats.get(id); if (n === 'Ground') return ground; const c = t.clone(); mats.set(id, c); c.emissive.set(0); c.side = THREE.DoubleSide; c.envMapIntensity = .9; if (c.map) c.map.anisotropy = 8; if (n.startsWith('Tile')) { c.roughness = .6; c.color.setScalar(.80); }
     if (n === 'Water') { c.roughness = .07; c.color.set(0x16231c); c.metalness = 0; c.envMapIntensity = .55; }
     const w = n === 'Water', ao = /Tile|Plaster|Granite|Stone|Seong|Brick|Yeo|Paving/.test(n) ? '' : '{ vec3 an=normalize(vN0)*(gl_FrontFacing?1.:-1.); float a=mix(.46,1.,smoothstep(-1.,.4,an.y)); reflectedLight.indirectDiffuse*=a; reflectedLight.indirectSpecular*=a; }';
-    patch(c, { pars: PARS + (kind ? FAN : ''), vpars: 'attribute vec4 aF0,aF1; ' + PARS,
-      vert: kind === 'y' ? 'vF=vec4(0.,position.y,0.,0.); vO=vec2(aF1.y-position.x*aF1.z,normal.z);' : '{ float c=cos(aF1.x), s=sin(aF1.x); vec2 d=vec2(vW.x-aF0.x,aF0.y-vW.z); vec2 l=vec2(d.x*c+d.y*s,d.y*c-d.x*s), m=vec2(vN0.x*c-vN0.z*s,-vN0.z*c-vN0.x*s); vF=vec4(l.x,vW.y-aF1.y,l.y,aF1.w); vO=vec2(abs(m.x)>abs(m.y)?l.y:l.x,0.); }',
+    patch(c, { pars: PARS + (kind ? FAN : ''), vpars: 'uniform sampler2D uFac; ' + PARS,
+      vert: 'vColor=vec4(1.); ' + (kind === 'y' ? 'vF=vec4(0.,position.y,0.,0.); vO=vec2(instanceColor.x-position.x*instanceColor.y,normal.z);' : '{ int k=int(instanceColor.x+.5); vec4 aF0=texelFetch(uFac,ivec2(0,k),0), aF1=texelFetch(uFac,ivec2(1,k),0); float c=cos(aF1.x), s=sin(aF1.x); vec2 d=vec2(vW.x-aF0.x,aF0.y-vW.z); vec2 l=vec2(d.x*c+d.y*s,d.y*c-d.x*s), m=vec2(vN0.x*c-vN0.z*s,-vN0.z*c-vN0.x*s); vF=vec4(l.x,vW.y-aF1.y,l.y,aF1.w); vO=vec2(abs(m.x)>abs(m.y)?l.y:l.x,0.); }'),
       albedo: w ? 'float fall=1.-smoothstep(.80,.97,abs(normalize(vN0).y)); float wn=texture2D(uN,vec2(vW.x*.23,vW.z*.045+vW.y*.05+uT*.09)).r*.6+texture2D(uN,vec2(vW.x*.61+.3,vW.z*.12+uT*.21)).g*.4; float foam=exp(-pow((vW.z+268.)/7.,2.))*step(abs(vW.x-318.),18.); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.60,.60),clamp(fall*smoothstep(.34,.60,wn)*.8+foam*smoothstep(.50,.72,wn)*.7,0.,1.));' : TINT[n] ?? '',
       bump: w ? 'vec2 r0=texture2D(uN,vW.xz*.11+vec2(uT*.012,uT*.02)).rg-.5, r1=texture2D(uN,vW.xz*.42-vec2(uT*.02,uT*.011)).gb-.5; normal=normalize(normal+(viewMatrix*vec4((r0.x*.5+r1.x)*.12,0.,(r0.y*.5+r1.y)*.12,0.)).xyz);' : '', occ: w ? 'reflectedLight.indirectSpecular*=.55; reflectedLight.directSpecular*=.5;' : ao,
       emit: w ? 'vec2 lm=lamps(vW); totalEmissiveRadiance+=uLamp*(wl((vW.x-vW.z)*.7)*lm.r*.10+vec3(1.,.74,.46)*lm.g*.007+vec3(.9,.75,.55)*fall*.035);' : kind === 'w' && n === 'Seong' ? WALL : kind === 'y' ? (n === 'Dark' ? '' : YEO) : LIT + (EMIT[n] ?? EMIT.Stone) }); return c;
   };
+  const rows = [], row = a => { const k = a.map(Math.fround).join(); let i = rows.findIndex(r => r.k === k); if (i < 0) i = rows.push({ k, a }) - 1; return i; };
   for (const { m, neg, nm, list } of groups.values()) {
     const n = m.material.name.split('.')[0]; let geo = m.geometry;
     if (neg && flipped.has(m.geometry)) geo = flipped.get(m.geometry); else if (neg) { geo = geo.clone(); flipped.set(m.geometry, geo); for (const a of ['position', 'normal']) { const q = geo.attributes[a]; for (let i = 0; i < q.count; i++) q.setX(i, -q.getX(i)); } const x = geo.index.array; for (let i = 0; i < x.length; i += 3) { const s = x[i]; x[i] = x[i + 1]; x[i + 1] = s; } }
-    const kind = /Wall\d/.test(nm) ? 'w' : /Yeojang/.test(nm) ? 'y' : '', gg = new THREE.BufferGeometry(); for (const a in geo.attributes) gg.setAttribute(a, geo.attributes[a]); gg.setIndex(geo.index); geo.boundingSphere || geo.computeBoundingSphere(); gg.boundingSphere = geo.boundingSphere.clone();
-    const A = new Float32Array(list.length * 4), B = new Float32Array(list.length * 4); list.forEach((x, i) => {
-      p.setFromMatrixPosition(x); if (kind === 'y') { const w = wallAt(p.x, -p.z), e = x.elements; B.set([0, w?.s ?? 0, Math.hypot(e[0], e[2]), 0], i * 4); return; }
-      const f = p.lengthSq() < 1 ? null : fac(p.x, -p.z); if (!f) { B[i * 4 + 3] = -1; return; } A.set([f.p[0], -f.p[1], ...f.h], i * 4); B.set([f.r, f.p[2] + Math.max(f.z[0], -7), f.z[1], f.c], i * 4); });
-    if (/Haenggung/.test(nm)) B[3] = 0, B[1] = 62; gg.setAttribute('aF0', new THREE.InstancedBufferAttribute(A, 4)); gg.setAttribute('aF1', new THREE.InstancedBufferAttribute(B, 4));
-    const im = new THREE.InstancedMesh(gg, material(m.material, kind), list.length); list.forEach((x, i) => im.setMatrixAt(i, x)); im.castShadow = !/Ground|Grass|Water|Reed|Asphalt/.test(n); im.receiveShadow = true; im.name = nm; im.computeBoundingSphere(); const e0 = list[0].elements; parts.push({ im, c: im.boundingSphere.center, R: im.boundingSphere.radius, r: geo.boundingSphere.radius * Math.hypot(e0[0], e0[1], e0[2]) }); scene.add(im);
-    if (n === 'Ground') im.renderOrder = 890, parts.pop(); else if (Math.hypot(im.boundingSphere.center.x - POND[0], im.boundingSphere.center.z + POND[1]) - im.boundingSphere.radius > 130) im.layers.set(1); if (/(^|\|)(River|Bridge|Haeng|Jang|Paldal|BigGate|Seojang|Yeonmu|Bongdon)/.test(nm)) im.layers.set(1); if (n === 'Water' && /Yongyeon/.test(nm)) { im.layers.set(1); pondFlat = im; }
+    const kind = /Wall\d/.test(nm) ? 'w' : /Yeojang/.test(nm) ? 'y' : '', im = new THREE.InstancedMesh(geo, material(m.material, kind), list.length); geo.boundingSphere || geo.computeBoundingSphere(); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3);
+    list.forEach((x, i) => {
+      im.setMatrixAt(i, x); p.setFromMatrixPosition(x); if (kind === 'y') { const w = wallAt(p.x, -p.z), e = x.elements; im.instanceColor.setXY(i, w?.s ?? 0, Math.hypot(e[0], e[2])); return; }
+      const f = p.lengthSq() < 1 ? null : fac(p.x, -p.z), r = f ? [f.p[0], -f.p[1], ...f.h, f.r, f.p[2] + Math.max(f.z[0], -7), f.z[1], f.c] : [0, 0, 0, 0, 0, 0, 0, -1]; if (i === 0 && /Haenggung/.test(nm)) r[7] = 0, r[5] = 62; im.instanceColor.setX(i, row(r)); });
+    im.castShadow = !/Ground|Grass|Water|Reed|Asphalt/.test(n); im.receiveShadow = true; im.name = nm; im.computeBoundingSphere(); const e0 = list[0].elements; parts.push({ im, c: im.boundingSphere.center, R: im.boundingSphere.radius, r: geo.boundingSphere.radius * Math.hypot(e0[0], e0[1], e0[2]) }); scene.add(im);
+    if (n === 'Ground') im.renderOrder = 890, im.instanceColor = null, parts.pop(); else if (Math.hypot(im.boundingSphere.center.x - POND[0], im.boundingSphere.center.z + POND[1]) - im.boundingSphere.radius > 130) im.layers.set(1); if (/(^|\|)(River|Bridge|Haeng|Jang|Paldal|BigGate|Seojang|Yeonmu|Bongdon)/.test(nm)) im.layers.set(1); if (n === 'Water' && /Yongyeon/.test(nm)) { im.layers.set(1); pondFlat = im; }
   }
+  U.uFac.value = new THREE.DataTexture(new Float32Array(rows.flatMap(r => r.a)), 2, rows.length, THREE.RGBAFormat, THREE.FloatType); U.uFac.value.needsUpdate = true;
   // 용연: 방화수류정이 거꾸로 비치는 물 (gyeongbokgung/web/src/main.js의 경회루 연못을 고쳤다)
   const sh = new THREE.Shape(); for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, s = Math.sin(a); sh[i ? 'lineTo' : 'moveTo'](POND[2] * Math.cos(a), POND[3] * s / (s < 0 ? 1.12 : 1)); }
   pond = new Reflector(new THREE.ShapeGeometry(sh), { textureWidth: 896, textureHeight: 640, clipBias: .003, multisample: 2, shader: { name: 'Pond', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, ...U }, vertexShader: 'uniform mat4 textureMatrix; varying vec4 vU; varying vec3 vW; void main(){ vU=textureMatrix*vec4(position,1.); vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',

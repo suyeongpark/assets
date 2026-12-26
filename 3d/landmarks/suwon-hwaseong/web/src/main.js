@@ -11,6 +11,7 @@ import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } fr
 import { follow } from '../../../../shared/shader.js';
 import { smooth } from '../../../../shared/noise.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
+import { Batch } from '../../../../shared/batch.js';
 
 // x 동쪽, -z 북쪽, 높이는 해발[m]
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 40000); camera.layers.enable(1); scene.add(sky);   // 1번 층은 용연에 비치지 않는 것들
@@ -61,20 +62,20 @@ function move(dt) {
   }
   const p = camera.position; wasY = p.y; const near = Math.max(.25, Math.min(8, (p.y - height(p.x, -p.z)) * .045)); camera.near = tour === 'balloon' ? .3 : near; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
-// 가까운 묶음부터 그려 가려진 픽셀을 건너뛰고, 화면에서 두 픽셀이 안 되는 조각은 그리지 않는다. 멀리 있는 나무는 가벼운 모양으로 바꾼다
-function sortParts() { for (const { im, c, R, r, lod } of parts) { const d = Math.max(1, camera.position.distanceTo(c) - R); im.renderOrder = Math.min(800, Math.round(d)); if (lod) { im.geometry = lod[d < 45 ? 0 : d < 420 ? 1 : 2]; continue; } im.visible = r / (d * U.uPx.value) > 1.6; } }
+// 화면에서 두 픽셀이 안 되는 조각은 그리지 않는다. 멀리 있는 나무는 가벼운 모양으로 바꾼다. 남은 것은 batch가 재질마다 모아 가까운 것부터 그린다
+function sortParts() { for (const { im, c, R, r, lod } of parts) { const d = Math.max(1, camera.position.distanceTo(c) - R); if (lod) { const k = d < 45 ? 0 : d < 420 ? 1 : 2; lod.forEach((m, i) => { m.visible = i === k; }); continue; } im.visible = r / (d * U.uPx.value) > 1.6; } }
 const shC = new THREE.Vector3(1e9, 0, 0); let shR = 0, shH = -9;
 function apply(dt) {
-  setHour(hour); follow(U, S, sun); U.uDay.value = S.day; sortParts(); showPond(camera); const n = S.night;
+  setHour(hour); follow(U, S, sun); U.uDay.value = S.day; sortParts(); showPond(camera); batch.update(camera); const n = S.night;
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const D = tour ? (tour === 'walk' ? 110 : tour === 'fly' ? 260 : 700) : Math.min(1500, Math.max(60, camera.position.distanceTo(ctl.target) * .95)); w1.copy(ctl.target); if (tour === 'fly') w1.lerp(camera.position, -1); if (keys.free) w1.y = height(w1.x, -w1.z);
   if (Math.abs(D - shR) > shR * .2 || shC.distanceTo(w1) > shR * .22 || Math.abs(hour - shH) > (shR > 400 ? .14 : .06)) { if (Math.abs(D - shR) > shR * .2) shR = D; shC.copy(w1); shH = hour; const c = sun.shadow.camera; c.left = c.bottom = -shR; c.right = c.top = shR; c.near = 100; c.far = 4600; c.updateProjectionMatrix(); sun.shadow.bias = -.0002 - shR * 4e-7; sun.shadow.normalBias = shR * .0009; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(2200).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; }
   sun.intensity = S.power * (.98 + .12 * S.day); sun.castShadow = S.power > .02; moon.intensity = .30 * n; renderer.toneMappingExposure = .95 + n * (.16 + .35 * smooth(120, 500, camera.position.y)); bloom.strength = .04 + .22 * S.lamp; envLight(hour, .92 + .10 * S.day);
   U.uShow.value.lerp(want, 1 - Math.exp(-dt * 2.5)); camera.getWorldDirection(w2); map(camera.position.x, -camera.position.z, Math.atan2(w2.x, -w2.z), camera.position.y > 330); showTime(hour, phase(hour));
 }
-if (import.meta.env.VITE_TEST) window.__hs = { THREE, parts, scene, camera, ctl, life, walkAt, flyAt, renderer, px, at: v => { u = v; ctl.target.copy(camera.position); }, get u() { return u; }, get tour() { return tour; } };
+if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, parts, life, get batch() { return batch; } }; if (import.meta.env.VITE_TEST) window.__hs = { THREE, parts, scene, camera, ctl, life, walkAt, flyAt, renderer, px, at: v => { u = v; ctl.target.copy(camera.position); }, get u() { return u; }, get tour() { return tour; } };
 size(); let last = 0;
 function step(dt) { T += dt; U.uT.value += dt; life.update(dt, hour, T, camera.position, 1 - S.night, hold); move(dt); apply(dt); comp.render(); }
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; if (playing) hour = (hour + dt * .4) % 24; step(dt); px.tick(dt); requestAnimationFrame(frame); }
-await buildModel(scene); setHour(hour); life.update(.01, hour, 0, camera.position, 1, true); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true);
+await buildModel(scene); const batch = new Batch(scene, parts.flatMap(p => p.lod ?? p.im)); setHour(hour); life.update(.01, hour, 0, camera.position, 1, true); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true);
 step(.016); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
