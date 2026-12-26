@@ -10,7 +10,7 @@
 | `seongsan_ilchulbong.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
 | `seongsan_ilchulbong.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `seongsan_ilchulbong.blend` | Blender 4.5 이상에서 편집 (바다, 마을, 우도, 조명, 카메라 포함) (Releases) |
-| `preview_*.jpg` | 낮, 해돋이, 밤, 분화구, 바다 쪽 절벽 미리보기 |
+| `preview_*.jpg` | 상호작용 화면에서 찍은 낮, 해돋이, 밤, 분화구, 바다 쪽 절벽 미리보기 |
 
 `(Releases)`로 표시한 파일은 용량이 커서 저장소에 없습니다. [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.1)에서 내려받거나 `seongsan.py`를 실행해 만듭니다.
 
@@ -24,7 +24,7 @@
 - 고른 계절의 해 뜨기 직전에 열립니다. 해와 별은 이곳의 위도·경도와 날짜(4월 5일, 7월 15일, 10월 25일, 1월 12일)로 계산한 실제 방향에 있습니다.
 - 시각 막대, 시점 8개, 계절 4개, 물때(썰물·밀물), 오징어 배는 화면 아래에서 고릅니다. '해돋이' 시점은 계절마다 해가 봉우리 곁에서 뜨도록 자리를 바꿉니다.
 - 주소 끝에 `?t=6.3&play=0&v=광치기 해변`처럼 붙이면 그 시각과 시점으로 열립니다. `s`(계절), `tide`(물때), `squid=0`(오징어 배 끄기)도 쓸 수 있습니다.
-- 소스는 `web/`에 있습니다. 하늘과 빛, 조작판, 키보드 이동처럼 다른 페이지와 같은 부분은 [`3d/shared/`](../../shared/)에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `seongsan_ilchulbong.html`이 갱신됩니다.
+- 소스는 `web/`에 있습니다. 하늘과 빛, 조작판, 키보드 이동처럼 다른 페이지와 같은 부분은 [`3d/shared/`](../../shared/)에 있습니다. 탐방객은 공용 [`people.js`](../../shared/people.js)로 그리고, 화면 밖이거나 등을 돌렸거나 능선 너머에 가린 땅과 풀은 `web/src/cull.js`가 미리 빼서 그리는 양을 줄입니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `seongsan_ilchulbong.html`이 갱신됩니다.
 
 ## 치수의 근거
 

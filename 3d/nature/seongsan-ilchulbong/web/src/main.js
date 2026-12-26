@@ -5,7 +5,7 @@ import { sky, envMat, dome, starPx, turn } from './sky.js';
 import { Sea } from './sea.js';
 import { D, build, height } from './land.js';
 import { Life } from './life.js';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, cleanPass, warm } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -15,12 +15,13 @@ const renderer = makeRenderer();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 2, 70000); scene.add(sky, dome);
 const envLight = skyLight(renderer, scene, sky, envMat);
 const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; sun.castShadow = true; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x9fb8ff, 0); moon.position.set(-.35, .62, .70); scene.add(moon);
-const { hide, can, sil, lod } = build(scene), life = new Life(scene), sea = new Sea(scene, [...hide, life.im, dome]);
+const { hide, can, sil, lod } = build(scene), life = new Life(scene), sea = new Sea(scene, [...hide, life.men.root, dome]);
 
 // ── 화면 합성과 조작
-const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .92);
+const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .92); comp.insertPass(cleanPass(), 1);
 const ctl = orbit(camera, renderer, { minDistance: 30, maxDistance: 3600, rotateSpeed: .5 });
-const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 56 : 36, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); starPx.value = r; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
+// 해상도가 바뀌면 물에 비친 모습도 비워지므로 함께 다시 그린다(안 그리면 한 장면 동안 바다가 까맣다)
+const { px, size } = fitWindow({ renderer, comp: { setPixelRatio: r => comp.setPixelRatio(r), setSize: (w, h) => comp.setSize(w, h), render: () => draw() }, camera, fov: tall => tall ? 56 : 36, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); starPx.value = r; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
 // 시점: 카메라 [x, y(북), 높이], 바라볼 곳, 흔들림, 그림자 반경. '해돋이'는 계절마다 해가 봉우리 오른쪽 어깨 곁에서 떠오르도록 자리를 고른다
 let season = DATES[q.get('s')] ? q.get('s') : '봄';
 const up = D['way.up'], VIEWS = {
@@ -49,7 +50,7 @@ function apply(dt) {
   U.uSunC.value.copy(S.col).multiplyScalar(S.power); sun.intensity = S.power; moon.intensity = .95 * n;
   renderer.toneMappingExposure = 1.02 + .80 * n - .10 * S.low; bloom.strength = .05 + .24 * S.lamp + .10 * S.low * (S.sun.y > -.02 ? 1 : .3);
   envLight(hour, .80 + .85 * n, S.low > .02 ? .09 : .3);
-  can.visible = U.uFlower.value > .02 && Math.hypot(camera.position.x + 1600, camera.position.z - 500) < 700; lod(camera.position);
+  can.visible = U.uFlower.value > .02 && Math.hypot(camera.position.x + 1600, camera.position.z - 500) < 700; lod(camera);
   const c = view === '해돋이' || view === '광치기 해변' ? shC.set(-60, 0, 0) : ctl.target; const far = c.distanceTo(sun.target.position); if (Math.abs(hour - shH) > .02 || far > shadowR * .35 || sun.shadow.camera.right !== shadowR) { const r = shadowR; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 4200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0018; sun.target.position.copy(c); sun.position.copy(S.sun); sun.position.y = Math.max(.012, sun.position.y); sun.position.multiplyScalar(2100).add(c); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   showTime(hour, `${season}, ${phase(hour)}`, 1);
 }
@@ -64,8 +65,8 @@ function move(dt) {
 size(); let last = 0; const draw = () => { sea.render(renderer, camera); comp.render(); };
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * (.05 + .30 * Math.min(1, Math.max(0, Math.abs(S.elev - 1) - 3) / 10))) % 24;       // 해가 뜨고 질 때는 천천히
-  life.update(dt, T, hour); move(dt); apply(dt); draw();
+  life.update(dt, T, hour, camera.position); move(dt); apply(dt); draw();
   px.tick(dt);
   requestAnimationFrame(frame);
 }
-setSeason(season, true); go(VIEWS[q.get('v')] ? q.get('v') : '해돋이', true); T = U.uT.value = 3; life.update(.01, 3, hour); move(.016); apply(.016); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+setSeason(season, true); go(VIEWS[q.get('v')] ? q.get('v') : '해돋이', true); T = U.uT.value = 3; life.update(.01, 3, hour, camera.position); move(.016); apply(.016); await warm(renderer, scene, camera, comp); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
