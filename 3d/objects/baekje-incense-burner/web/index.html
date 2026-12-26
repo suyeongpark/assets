@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>백제금동대향로</title>
+<style>
+:root{--panel-w:1060px}#credit{color:#fff;text-shadow:0 0 3px #000c,0 1px 8px #000b;text-align:right}
+#clock b{font-size:34px;font-weight:500;letter-spacing:-.03em}#clock span{max-width:300px;line-height:1.5}
+input[type=range]{width:110px;margin:0;height:8px;background:linear-gradient(90deg,#ffffff30,#e9cf96)}
+input[type=range]::-webkit-slider-thumb{width:17px;height:17px}
+label.s{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
+#card{position:fixed;right:20px;top:46px;width:328px;max-height:calc(100vh - 220px);overflow:auto;background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;padding:14px 16px 16px;scrollbar-width:thin}
+#card h2{margin:0;font-size:13px;font-weight:600;color:#e9cf96;display:flex;justify-content:space-between;align-items:center;gap:8px}#card h3{margin:14px 0 0;font-size:19px;font-weight:600;letter-spacing:-.02em}#card p{margin:7px 0 0;font-size:14px;line-height:1.65;word-break:keep-all}#card p.n{font-size:12.5px;color:#f3efe6b8}
+#card .set{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}#card .set button{height:28px;padding:0 9px;font-size:12.5px}#card small{display:block;font-size:11.5px;color:var(--dim);margin:11px 0 0}
+#fold{height:26px;padding:0 8px;font-size:12px}#card.fold>*:not(h2){display:none}
+.tag{position:fixed;left:0;top:0;pointer-events:none;font-size:12.5px;white-space:nowrap;text-shadow:0 0 4px #000,0 1px 8px #000;opacity:0;transition:opacity .3s}.tag i{position:absolute;width:6px;height:6px;border-radius:50%;background:#ffd27a;box-shadow:0 0 0 2px #0008;left:-3px;top:-3px}.tag span{position:absolute;left:26px;top:-24px;border-bottom:1px solid #ffd27a90;padding:0 2px 2px}.tag.l span{left:auto;right:26px}.tag:before{content:"";position:absolute;width:27px;height:1px;background:#ffd27a90;transform-origin:0 0;transform:rotate(-12deg)}.tag.l:before{transform:rotate(192deg)}
+@media(max-width:640px){#clock b{font-size:22px}#clock span{margin-top:3px;font-size:12px;max-width:210px}#card{left:8px;right:8px;width:auto;top:auto;bottom:calc(var(--ph,190px) + 14px);max-height:27vh;padding:10px 12px 12px}#card h3{font-size:16px;margin-top:9px}#card p{font-size:13px;margin-top:5px}input[type=range]{width:78px}.tag{font-size:11px}#credit{max-width:120px}}
+</style></head><body>
+<div id="credit">치수와 도상의 근거는 README에</div>
+<div id="cut"></div>
+<div id="clock"><b>백제금동대향로</b><span>국보 · 백제 6~7세기 · 높이 61.8cm</span></div>
+<div id="tags"></div>
+<div id="card"></div>
+<div id="panel">
+  <div class="row"><div class="group" id="views"><span>시점</span></div><div class="group" id="see"><span>보기</span></div></div>
+  <div class="row"><div class="group" id="lights"><span>조명</span></div><div class="group"><label class="s">향 <input id="power" type="range" min="0" max="1" step=".01" aria-label="향의 세기"></label><label class="s">바람 <input id="wind" type="range" min="0" max="1" step=".01" aria-label="바람의 세기"></label></div><div class="group" id="etc"></div></div>
+</div>
+<div id="msg">향을 피우는 중입니다</div>
+<script>
+const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
+addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
+addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason).replace(/</g,'&lt;')));
+if(location.protocol==='file:'&&document.querySelector('script[src^="/src"]')||location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../baekje-incense-burner.html">baekje-incense-burner.html</a>을 열어주세요.');
+</script>
+<script type="module" src="/src/main.js"></script>
+</body></html>
