@@ -11,7 +11,8 @@
 | [`glow.js`](glow.js) | 등불과 먼 불빛 |
 | [`volume.js`](volume.js) | 부피가 있는 구름과 안개 |
 | [`cars.js`](cars.js) | 자동차의 모양, 그림자, 전조등 |
-| [`flock.js`](flock.js) | 걷는 사람과 나는 새 |
+| [`people.js`](people.js) | 사람. 어른, 아이, 한복, 배낭, 여행 가방, 수문장, 스님의 모양과 걷기, 앉기, 사진 찍기, 절하기 같은 동작 |
+| [`flock.js`](flock.js) | 나는 새와 단순한 걷는 사람 |
 | [`stage.js`](stage.js) | 렌더러, 화면 합성, 해상도 조절, 간접광, 시점 이동, 모델과 묶음 자료 읽기 |
 | [`ui.js`](ui.js), [`page.css`](page.css) | 조작판, 시계, 단추와 그 모양 |
 | [`move-keys.js`](move-keys.js) | 키보드로 카메라 옮기기 |
