@@ -82,5 +82,5 @@ function frame(now) {
   life.update(dt, T, hour, sea.boats, camera.position); move(dt); if (!deep) { isl.grass.update(camera.position); life.sit(camera.position); } else under.update(camera.position); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
 }
 go(VIEWS[q.get('v')] ? q.get('v') : FIRST, true); T = U.uT.value = 3; setHour(hour, DAY); if (import.meta.env.VITE_TEST && q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(v3(c)); ctl.target.copy(v3(c.slice(3))); }
-life.update(.01, 3, hour, sea.boats, camera.position); move(.016); isl.grass.update(camera.position); life.sit(camera.position); under.update(camera.position); apply(.016); await warm(renderer, scene, camera, comp); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+life.update(.01, 3, hour, sea.boats, camera.position); move(.016); isl.grass.update(camera.position); life.sit(camera.position); under.update(camera.position); apply(.016); await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
 if (import.meta.env.VITE_TEST) window.__dbg = { scene, sea, draw, comp, renderer, life, under, isl, camera, U };
