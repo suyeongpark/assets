@@ -18,7 +18,7 @@ import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, 
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Batch } from '../../../../shared/batch.js';
+import { Batch, weld } from '../../../../shared/batch.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 30000); scene.add(sky);
 // 반사와 간접광용 하늘: 지평선 아래는 도시의 빛깔
@@ -103,7 +103,7 @@ function frame(now) {
 }
 const { deck, node, fixed } = await loadTower(scene), rides = new Rides(node, scene, std); hidden.push(deck.node, ...node(/^(LanternInside|Gondola|Street|Shops|RideHorse)/), ...rides.hidden);
 // 움직이지 않는 조각과 먼 건물을 재질마다 명령 하나로 묶는다. 물에 비치지 않을 것은 1번 층에 두어 화면의 카메라만 보게 한다
-for (const o of [...city, ...node(/^(LanternInside|Street|Shops)/)]) o.traverse(m => m.layers.set(1)); camera.layers.enable(1); const batch = new Batch(scene, [...fixed, ...city], { rings: [] }); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (import.meta.env.VITE_TEST && q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(v3(c)); ctl.target.copy(v3(c.slice(3))); if (c[6]) VIEWS[view].f = c[6]; }
+for (const o of [...city, ...node(/^(LanternInside|Street|Shops)/)]) o.traverse(m => m.layers.set(1)); camera.layers.enable(1); const batch = new Batch(scene, [...fixed, ...city], { rings: [], cell: 60 }); scene.traverse(o => o.isMesh && weld(o.geometry)); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (import.meta.env.VITE_TEST && q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(v3(c)); ctl.target.copy(v3(c.slice(3))); if (c[6]) VIEWS[view].f = c[6]; }
 T = U.uT.value = 3; setHour(hour); for (let i = 0; i < 260; i++) traffic.update(.1, hour, T - 26 + i * .1); for (let i = 0; i < 110 && fire.on; i++) fire.update(.05, S.lamp); traffic.update(.01, hour, T, S.lamp, camera); life.update(.01, T, hour, S, U.uPx.value, camera, walkOn); rides.update(.01, T, camera.position); move(.016); apply(.016); await warm(renderer, scene, camera, comp); draw(); renderer.getContext().finish();
 if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, frame, lake, trees, traffic, life, rides, deck, batch };
 ready(); requestAnimationFrame(frame);
