@@ -22,7 +22,8 @@ const WIN = {
     totalEmissiveRadiance+=lc*mix(win*on*(.7+.6*h21(gc+5.)),wall*amt*mid*.75*(.3+1.4*h21(floor(gu/3.)+q*91.)),fd)*1.15; float st=exp(-max(vB.y,0.)*.30)*wall*step(5.2,vH); totalEmissiveRadiance+=vec3(1.,.60,.28)*uCity*st*.30;
     if(kd<.5&&q>.45||kd==2.){ float shop=step(5.2,vH)*smoothstep(4.4,3.9,vB.y)*smoothstep(.6,1.,vB.y); vec3 nc=mix(vec3(1.,.80,.52),hue(q*5.3+floor(vB.x/5.)*.21),.45*step(kd,.5)); totalEmissiveRadiance+=nc*shop*wall*uCity*(.35+.6*h21(vec2(floor(vB.x/5.),floor(q*400.))))*smoothstep(1800.,500.,cd); }
     if(kd==2.&&vH>70.) totalEmissiveRadiance+=mix(vec3(.75,.85,1.),hue(q*3.7),.35)*wall*uCity*smoothstep(1.6,.3,abs(vH-1.6-vB.y))*.9;` };
-export function buildCity(scene, hidden) {
+// 돌려주는 것: 먼 건물의 묶음. main.js가 batch로 묶는다
+export function buildCity(scene) {
   // 가까운 건물은 바닥 모양 그대로 세운다
   const p = [], n = [], b = [], extra = [];
   for (const B of G.near) {
@@ -35,13 +36,13 @@ export function buildCity(scene, hidden) {
   const near = new THREE.Mesh(g, std({ roughness: .8 }, { ...WIN, vpars: 'attribute vec4 aB; varying vec3 vB; varying float vR,vH;', vert: 'vB=vec3(aB.x,aB.y,abs(normal.y)); vR=aB.z; vH=aB.w;' })); near.castShadow = near.receiveShadow = true; scene.add(near);
   // 먼 건물은 상자 하나씩
   const L = extra, B = G.box; for (let i = 0; i < B.length; i += 7) { const e = [B[i], B[i + 1], B[i + 2], B[i + 3], B[i + 4], B[i + 5] * Math.PI / 180, B[i + 6], 0]; L.push(e); if (Math.hypot(e[1], e[2]) < 2600) { const c = Math.cos(e[5]), s = Math.sin(e[5]), f = (i, j) => [e[1] + c * i * e[3] / 2 - s * j * e[4] / 2, e[2] + s * i * e[3] / 2 + c * j * e[4] / 2]; block([f(-1, -1), f(1, -1), f(1, 1), f(-1, 1)], e[6] + 1.5); } }
-  // 1km 칸마다 묶어 두면 화면 밖의 칸은 통째로 건너뛴다
-  const bx = new THREE.BoxGeometry(1, 1, 1); bx.setIndex([...bx.index.array].filter((_, i) => Math.floor(i / 6) !== 3)); const bins = new Map(), mat = std({ roughness: .8 }, { ...WIN, vpars: 'attribute vec4 aS; varying vec3 vB; varying float vR,vH;', vert: 'vB=vec3(abs(normal.x)>.5?(position.z+.5)*aS.z:(position.x+.5)*aS.x,(position.y+.5)*aS.y,abs(normal.y)); vR=aS.w; vH=aS.y;' });
+  // 1km 칸마다 나눠 두면 화면 밖의 칸은 건너뛴다. 종류와 난수, 가로, 세로는 인스턴스 색에 싣고(표면의 색은 셰이더가 새로 정한다) 높이는 행렬에서 읽는다
+  const bx = new THREE.BoxGeometry(1, 1, 1); bx.setIndex([...bx.index.array].filter((_, i) => Math.floor(i / 6) !== 3)); const bins = new Map(), out = [], mat = std({ roughness: .8 }, { ...WIN, vpars: 'varying vec3 vB; varying float vR,vH;', vert: 'vec4 aS=vec4(instanceColor.g,instanceMatrix[1].y,instanceColor.b,instanceColor.r); vB=vec3(abs(normal.x)>.5?(position.z+.5)*aS.z:(position.x+.5)*aS.x,(position.y+.5)*aS.y,abs(normal.y)); vR=aS.w; vH=aS.y;' });
   for (const e of L) { const k = Math.round(e[1] / 1000) * 64 + Math.round(e[2] / 1000); bins.has(k) ? bins.get(k).push(e) : bins.set(k, [e]); }
   for (const Q of bins.values()) {
-    const g = bx.clone(), at = new Float32Array(Q.length * 4), m = new THREE.InstancedMesh(g, mat, Q.length); Q.forEach(([k, x, y, w, d, a, h, z], i) => { o.position.set(x, z + h / 2, -y); o.rotation.set(0, a, 0); o.scale.set(w, h, d); o.updateMatrix(); m.setMatrixAt(i, o.matrix); at.set([w, h, d, z ? .47 : k + R() * .98], i * 4); });
-    g.setAttribute('aS', new THREE.InstancedBufferAttribute(at, 4)); m.receiveShadow = true; scene.add(m); hidden.push(m);
-  }
+    const at = new Float32Array(Q.length * 3), m = new THREE.InstancedMesh(bx, mat, Q.length); Q.forEach(([k, x, y, w, d, a, h, z], i) => { o.position.set(x, z + h / 2, -y); o.rotation.set(0, a, 0); o.scale.set(w, h, d); o.updateMatrix(); m.setMatrixAt(i, o.matrix); at.set([z ? .47 : k + R() * .98, w, d], i * 3); });
+    m.instanceColor = new THREE.InstancedBufferAttribute(at, 3); m.receiveShadow = true; scene.add(m); out.push(m);
+  } return out;
 }
 // 나무: 소나무(가지가 층진 우산 모양), 둥근 나무, 메타세쿼이아(원뿔). 늦가을이라 일부는 물들었다
 // 시점 카메라 둘레에는 나무를 두지 않는다: [x, y, 반지름]

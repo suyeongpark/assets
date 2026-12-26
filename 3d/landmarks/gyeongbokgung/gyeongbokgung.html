@@ -4647,11 +4647,12 @@ float rind(vec3 p){ float k=1.-smoothstep(14.,46.,distance(p,cameraPosition)); i
 float leafA(out float lum){ vec2 z=vLu, k=vec2(.25,.5); float edge=1.;
   #ifdef FAR
     if(vTn.w<4.5||vTn.w>6.5){ float g=vLf.z*61.; vec2 c=vLu-.5; edge=1.45-1.45*smoothstep(.42,.66,length(c)+.08*sin(atan(c.y,c.x)*3.+g)); z=mat2(cos(g),-sin(g),sin(g),cos(g))*c*1.8+vLf.z*vec2(7.3,3.1); }      // 먼 단계의 조각은 크다. 잎 무늬를 잘게 되풀이하고 조각마다 돌려 놓는다
+    else if(vTn.w<5.5){ float e=abs(vLu.x-.5)*2.; edge=1.3-.75*e*e-.55*smoothstep(.45,1.,1.-vLu.y+.22*sin(vLu.x*19.+vLf.z*40.)); z=vec2(vLu.x*2.1+vLf.z*7.3,vLu.y*.62+.34); }      // 버들은 늘어진 결을 살리고 아래 끝을 들쭉날쭉하게 자른다
   #endif
   vec2 a=clamp(z==vLu?z:fract(z),.012,.988), q=(vec2(mod(vTn.w,4.),floor(vTn.w/4.))+a)*k, dx=dFdx(z), dy=dFdy(z); vec4 t=textureGrad(uLeafT,q,dx*k,dy*k); dx*=256.; dy*=256.; float m=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6)); lum=t.r; return vLf.z>vLc.x?0.:t.a*(1.+m*.20)*edge; }
 `,l8=`if(vLf.x>.5){ float lum=.66, a=leafA(lum);
   #ifdef FAR
-    if(a<(vLf.x<1.5?.30:vLc.x<.99?.34:-1.)) discard; lum=.19+.70*lum*min(1.,a+.25); if(vLf.x<1.5) lum*=1.85; else lum*=1.25;
+    if(a<(vLf.x<1.5?.30:vLc.x<.99?.34:-1.)) discard; lum=.19+.70*lum*min(1.,a+.25); if(vLf.x<1.5) lum=.22+1.62*lum; else lum=.26+1.45*lum; if(vTn.w>4.5&&vTn.w<5.5) lum*=.84;
   #else
     diffuseColor.a=a; if(distance(vTW,cameraPosition)<.55) discard;
   #endif

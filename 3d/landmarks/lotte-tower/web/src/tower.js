@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import glb from '../../lotte_tower.glb?gz';
 import { loadGlb } from '../../../../shared/stage.js';
 import { patch } from './look.js';
 import { Deck } from './deck.js';
 import { SHOP } from './shop.js';
+import { Fold, foldable } from './fold.js';
 // tower.py로 만든 타워, 몰, 섬에 재질마다 낮의 무늬와 밤의 빛을 입힌다
 const FL = 'float hh=vW.y, fl=hh<43.?hh/5.375:8.+(hh-43.)/4.0278, ff=fract(fl), fw=fwidth(fl), fn=floor(fl);';
 const Q = { vpars: 'varying vec2 vQ;', vert: 'vQ=uv;', pars: 'varying vec2 vQ;' };
@@ -66,15 +68,19 @@ Object.assign(EMIT, { IsWall: { albedo: JOINT('1.6', '.8', '.12') + 'diffuseColo
   IsBamboo: { albedo: 'float nb=fract((vW.y-2.4)/5.5), b0=texture2D(uN,vec2((vW.x-vW.z)*1.6,vW.y*.03)).g; diffuseColor.rgb*=(.80+.35*b0)*mix(1.,.72,smoothstep(.86,1.,nb)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.58,.30),smoothstep(.12,.0,nb)*.55);', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*mix(uC1,vec3(.95,1.,.80),.70)*uLamp*(.34+.5*exp(-fract((vW.y-2.4)/5.5)*3.));' }, IsTrack: { emit: 'float bd=step(.55,fract((vW.x+vW.z)*.5)); totalEmissiveRadiance+=diffuseColor.rgb*uLamp*(.16+.4*bd*step(9.,vW.y));' }, IsleGround: { albedo: 'vec2 tl=fract(vW.xz/1.1); float ig=h21(floor(vW.xz/1.1)); diffuseColor.rgb*=(.72+.4*texture2D(uN,vW.xz*.08).r)*(.90+.18*ig)*(1.-.22*max(step(tl.x,.05),step(tl.y,.05))*' + CD + ');', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.70,.40)*uLamp*.34;' } });
 for (const n of ['IsTimber', 'IsGold', 'IsSteel', 'IsDark']) EMIT[n] = SOFT([1, .82, .58], 1, 0, .22, .35, 1.5, .1);
 const FLAT = /Diagrid|SeamLED|Beacon|Louver|StPane|StPaint|StShop|StSign|StTactile|StLamp|IsWin|IsLamp|IsDeep|IsFall/;
+// 돌려주는 fixed: 움직이지 않고 불투명한 조각. main.js가 batch로 묶는다. 무늬만 다른 재질은 타워와 거리, 섬, 움직이는 것마다 하나로 접는다
 export async function loadTower(scene) {
-  const g = await loadGlb(glb, true), seen = new Set(), names = [], node = n => g.scene.children.filter(c => n.test(c.name)), high = node(/High$|^Lantern|^Beacons/), room = node(/^Deck$/)[0];
+  const g = await loadGlb(glb, true), seen = new Set(), names = [], fold = new Fold(), fixed = [], panes = [], node = n => g.scene.children.filter(c => n.test(c.name)), high = node(/High$|^Lantern|^Beacons/), room = node(/^Deck$/)[0];
   g.scene.traverse(m => {
     for (let q = m; q; q = q.parent) if (q === room) return;
     if (!m.isMesh) return; const t = m.material, n = t.name.split('.')[0]; if (n.startsWith('StBed')) { m.visible = false; return; }      // 화단은 나무 모듈의 관목으로 심는다
     if (n === 'Spandrel') { let q = m, hide = false; while (q) { if (/^Floors/.test(q.name)) hide = true; q = q.parent; } if (hide) { m.visible = false; return; } }
-    m.castShadow = !FLAT.test(n) && n !== 'Fin'; m.receiveShadow = true; if (seen.has(t)) return; seen.add(t); if (!EMIT[n] && n !== 'Spandrel') names.push(n); t.emissive.set(0); t.side = THREE.DoubleSide;
+    let top = m; while (top.parent !== g.scene) top = top.parent; const moving = /^(Ride|Gondola)/.test(top.name);
+    m.castShadow = !FLAT.test(n) && n !== 'Fin'; m.receiveShadow = true; if (n === 'StPane') panes.push(m); else if (!moving) fixed.push(m); if (n !== 'SeamLED' && n !== 'StPaint' && n !== 'StTactile' && n !== 'StPane' && foldable(EMIT[n])) { if (!EMIT[n] && n !== 'Spandrel' && !names.includes(n)) names.push(n); fold.add(m, moving ? 'ride' : top.name === 'PlayIsle' ? 'isle' : 'town', EMIT[n]); return; } if (seen.has(t)) return; seen.add(t); if (!EMIT[n] && n !== 'Spandrel') names.push(n); t.emissive.set(0); t.side = THREE.DoubleSide;
     if (n === 'Glass') { t.roughness = .10; t.metalness = .82; t.color.set(0x8fa3b4); t.envMapIntensity = 1.12; } if (n === 'SeamLED') { t.polygonOffset = true; t.polygonOffsetFactor = -2; t.polygonOffsetUnits = -4; }
     if (n === 'StPaint' || n === 'StTactile') { t.polygonOffset = true; t.polygonOffsetFactor = -2; t.polygonOffsetUnits = -12; } if (n === 'StPane') { t.depthWrite = false; t.opacity = .16; }
     const { E, ...code } = EMIT[n] || {}; patch(t, code); if (E) { const f = t.onBeforeCompile; t.onBeforeCompile = s => { f(s); s.uniforms.uE1 = { value: new THREE.Vector4(...E[0]) }; s.uniforms.uE2 = { value: new THREE.Vector4(...E[1]) }; s.uniforms.uEh = { value: E[2] }; }; }
-  }); if (import.meta.env.VITE_TEST && names.length) console.log('재질에 밤 조명 없음', names); scene.add(g.scene); return { deck: new Deck(room, high), node };
+  }); if (import.meta.env.VITE_TEST && names.length) console.log('재질에 밤 조명 없음', names); fold.seal();
+  { const [a, ...L] = panes; a.geometry = mergeGeometries(panes.map(m => m.geometry)); L.forEach(m => m.removeFromParent()); g.scene.add(a); a.layers.set(1); }      // 반투명한 유리는 하나로 모은다. 물에는 비치지 않는다
+  scene.add(g.scene); return { deck: new Deck(room, high), node, fixed };
 }
