@@ -2,12 +2,13 @@
   python bulguksa.py [출력 폴더]   -> bulguksa.blend / .glb / .usdz, web/src/*.glb.gz, 미리보기 그림
   SIGN_FONT=글꼴.otf 를 함께 준다: 현판 글씨용 Noto Serif CJK KR Bold (SIL OFL 1.1)
   PREVIEW=day python bulguksa.py   -> 그 그림 하나만 작게 그린다 (내보내기 생략). PREVIEW=none 은 .glb 만 만든다.
+  figures.py 는 불상과 사람을 빚고, paintings.py 는 탱화와 안쪽 단청을 그리고, inside.py 는 대웅전과 극락전의 안쪽을 짠다.
 건물 위치와 지붕 크기는 OpenStreetMap 윤곽을 자하문 중심축에 맞춰 돌린 값, 탑 높이는 공개 수치, 나머지는 사진에서 잰 비율이다."""
 import bpy, sys, os, time, tempfile, numpy as np
 from math import pi, cos, sin, hypot, atan2
 from mathutils import Matrix, Vector
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else HERE); PREVIEW = os.environ.get('PREVIEW')
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True; import inside, figures; OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else HERE); PREVIEW = os.environ.get('PREVIEW')
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene; RG = np.random.default_rng(11)
 def coll(n): c = bpy.data.collections.new(n); SC.collection.children.link(c); return c
 TEMPLE, AROUND = coll('Bulguksa'), coll('Surroundings')
@@ -242,13 +243,23 @@ def panel(g, x0, x1, y, z0, z1, c=YEL, both=True, line=(.30, .34, .40)):
     """테두리 줄을 그은 회벽"""
     for s in ((-1, 1) if both else (-1,)):
         Y = y+s*.035; g.add('Paint', [(x0, Y, z0), (x1, Y, z0), (x1, Y, z1), (x0, Y, z1)], [[0, 1, 2, 3]], None, line); e = min(.055, (x1-x0)*.16); q = Y+s*.006; g.add('Paint', [(x0+e, q, z0+e), (x1-e, q, z0+e), (x1-e, q, z1-e), (x0+e, q, z1-e)], [[0, 1, 2, 3]], None, (.80, .76, .68)); e *= 1.5; q += s*.004; g.add('Paint', [(x0+e, q, z0+e), (x1-e, q, z0+e), (x1-e, q, z1-e), (x0+e, q, z1-e)], [[0, 1, 2, 3]], None, A(c)*(.92+.14*RG.random()))
-def wallbay(g, x0, x1, y, z0, z1, kind, dr='door'):
+def wallbay(g, x0, x1, y, z0, z1, kind, dr='door', deep=None):
+    """deep: 안쪽까지 만드는 집의 살 무늬. 문짝을 두께가 있는 것으로 만들고, 연 문짝은 안으로 젖힌다"""
     W = lambda a, b, c, d, t=.07, col=RED: g.box('Paint', a, b, y-t, y+t, c, d, col)
     if kind == 'none': return
     W(x0, x1, z0, z0+.20, .10); W(x0, x1, z1-.13, z1, .09)
-    if kind == 'wall': panel(g, x0+.06, x1-.06, y, z0+.20, z1-.13); return
+    if kind == 'wall' and deep: [W(p, q, z0+.18, z1-.11, .05) for p, q in ((x0-.05, x0+.08), (x1-.08, x1+.05))]      # 기둥과 벽 사이로 바깥이 비치지 않게 막는다
+    if kind == 'wall':
+        panel(g, x0+.06, x1-.06, y, z0+.20, z1-.13, both=not deep)
+        if deep: p, q, c, d = x0+.06, x1-.06, z0+.20, z1-.13; inside.sheet(g, 'Paint', (q, y+.036, c), (p-q, 0, 0), (0, 0, d-c), 1, 1, None, (.20, .055, .035)); e = .05; inside.sheet(g, 'Paint', (q-e, y+.041, c+e), (p-q+2*e, 0, 0), (0, 0, d-c-2*e), max(2, round((q-p)/.4)), 7, None, (.56, .46, .31))      # 안쪽 회벽
+        return
     if kind == 'window': return
     f = .13; W(x0, x0+f, z0+.2, z1-.13); W(x1-f, x1, z0+.2, z1-.13); a, b, c, d = x0+f, x1-f, z0+.2, z1-.13; n = max(2, int(round((b-a)/.78))); n += n % 2; w = (b-a)/n
+    if deep:
+        op = kind == 'open'; k = [] if op else range(n)
+        for i in k: g.pic(dr, [(a+i*w+.01, y-.03, c), (a+(i+1)*w-.01, y-.03, c), (a+(i+1)*w-.01, y-.03, d), (a+i*w+.01, y-.03, d)]); inside.leaves(g, a+i*w, 0, y, c, d, deep, (), 1, w)
+        if op: inside.leaves(g, 0, 0, y, c, d, deep, [(x+s*.075*i, s) for i in range(n//2) for x, s in ((a, 1), (b, -1))], 0, w)
+        return
     for i in range(n):
         if kind == 'open' and (n == 2 or 0 < i < n-1):           # 열어 둔 문짝: 바깥으로 직각
             if i in ((0, n-1) if n == 2 else (1, n-2)):
@@ -272,7 +283,7 @@ def stylobate(g, x0, x1, y0, y1, h, c=OLD, flights=()):
     for th, u, d, w in flights:
         with g.at(0, 0, h, th):
             with g.at(u, -d-.06, 0): steps(g, w, 5, h/5.5, .30, c, .28)
-def hall(name, xs, ys, hc, hb, over, H, G, fac, inter, lift=.7, out=.28, base=None, sign_=None, dr='door', hip=True, small=False, r=.22, floor=True, deck=None, ceil=True, bw=.62):
+def hall(name, xs, ys, hc, hb, over, H, G, fac, inter, lift=.7, out=.28, base=None, sign_=None, dr='door', hip=True, small=False, r=.22, floor=True, ceil=True, bw=.62, deep=None):
     """기둥 자리 xs, ys. fac: 면별 칸 종류, inter: 면별 칸마다 사이 공포 수"""
     g = Geo(name); ax, ay = (xs[-1]-xs[0])/2, (ys[-1]-ys[0])/2; ox, oy = over; X, Y = ax+ox, ay+oy; kids = [(name, np.eye(4))]; zt = hc+.20+hb; S = Roof(X, Y, H, G if hip else None, lift, out, rise=.38 if hip else .22)
     if not hip: S.lift, S.out = lift, out
@@ -287,7 +298,7 @@ def hall(name, xs, ys, hc, hb, over, H, G, fac, inter, lift=.7, out=.28, base=No
             g.box('Paint', us[0]-end, us[-1]+end, -q-.19, -q+.19, hc, hc+.20, GREEN)                                   # 평방
             for i, (a, b) in enumerate(zip(us, us[1:])):
                 for s in (-1, 1): Yb = -q+s*.12; g.pic('beam', [(a+.12, Yb, hc-.40), (b-.12, Yb, hc-.40), (b-.12, Yb, hc-.02), (a+.12, Yb, hc-.02)])
-                g.add('Paint', [(a, -q-.12, hc-.40), (b, -q-.12, hc-.40), (b, -q+.12, hc-.40), (a, -q+.12, hc-.40)], [[0, 1, 2, 3]], None, REDD); g.pic('beam2', [(a, -q-.194, hc+.01), (b, -q-.194, hc+.01), (b, -q-.194, hc+.19), (a, -q-.194, hc+.19)]); wallbay(g, a+r*.85, b-r*.85, -q, 0, hc-.40, fac[sd][i % len(fac[sd])], dr)
+                g.add('Paint', [(a, -q-.12, hc-.40), (b, -q-.12, hc-.40), (b, -q+.12, hc-.40), (a, -q+.12, hc-.40)], [[0, 1, 2, 3]], None, REDD); g.pic('beam2', [(a, -q-.194, hc+.01), (b, -q-.194, hc+.01), (b, -q-.194, hc+.19), (a, -q-.194, hc+.19)]); wallbay(g, a+r*.85, b-r*.85, -q, 0, hc-.40, fac[sd][i % len(fac[sd])], dr, deep and ('hex' if b-a > 4 else deep))
                 n = inter[sd][i % len(inter[sd])]; u = np.linspace(a, b, n+2); [kids.append((B, T(r=th)@T(x, -q, hc+.20, 0, bw if not small else .8, 1, hb/hB))) for x in u[(1 if i == 0 and hip else 0):-1]]
                 for p, w in zip(u, u[1:]): [g.pic('po', [(p, -q+s*.02, hc+.2), (w, -q+s*.02, hc+.2), (w, -q+s*.02, zt), (p, -q+s*.02, zt)]) for s in (-1, 1)]
             if not hip: kids.append((B, T(r=th)@T(us[-1], -q, hc+.20, 0, .8 if small else bw, 1, hb/hB))) if sd in 'SN' else None
@@ -545,13 +556,15 @@ def lantern():
     g.loft('Stone', [R(.30, 2.50, 0), R(.52, 2.54, .03), R(.53, 2.61, .04), R(.36, 2.71, .02), R(.17, 2.82, 0), R(.13, 2.84, 0)], cap=(True, True), c=(.50, .46, .39)); g.lathe('Stone', [(.13, 2.83), (.15, 2.88), (.08, 2.92), (.12, 2.99), (.12, 3.06), (.05, 3.14), (0, 3.15)], 12, (.48, .44, .38)); return g
 lantern()
 
+inside.setup(globals()); inside.images()                          # 안쪽을 짜는 도구와 그림
 # ══ 배치. OpenStreetMap 윤곽을 자하문 중심축(x=0)에 맞춘 값
 ZL, ZB, ZC, ZG = 3.05, 18*.2083, 7.0, 4.2                        # 아래 석단, 계단참, 대웅전 마당, 극락전 마당
 XW, XE, YS, YN, YM = -23.7, 24.9, .45, 63.5, 32.1               # 회랑 중심선
 Q3 = lambda *b: list(np.cumsum([0, *b])-sum(b)/2)
 JA = hall('Jahamun', Q3(3.15, 3.15, 3.15), Q3(2.9, 2.9), 3.05, 1.30, (2.55, 2.75), 3.75, 4.35, dict(S=['none'], N=['none'], E=['wall'], W=['wall']), dict(S=[2], N=[2], E=[1], W=[1]), .85, .30, sign_=('s_ja', 1.35, 3.30))
-DA = hall('Daeungjeon', Q3(2.48, 2.64, 5.36, 2.64, 2.48), Q3(2.55, 2.65, 2.70, 2.65, 2.55), 3.65, 1.50, (3.0, 3.0), 5.75, 7.45, dict(S=['door', 'open', 'open', 'open', 'door'], N=['wall', 'wall', 'door', 'wall', 'wall'], E=['wall', 'wall', 'door', 'wall', 'wall'], W=['wall', 'wall', 'door', 'wall', 'wall']), dict(S=[1, 1, 3, 1, 1], N=[1, 1, 3, 1, 1], E=[1], W=[1]), .80, .32, base=(1.8, 1.8, 1.9, 1.8, 1.15, [(0, 0, 8.45, 1.7), (0, -4.0, 8.45, 2.2), (0, 4.0, 8.45, 2.2), (pi/2, 0, 9.6, 1.7), (-pi/2, 0, 9.6, 1.7), (pi, 0, 8.35, 1.7)]), sign_=('s_dae', 2.6, 3.78), dr='doorD')
-GE = hall('Geungnakjeon', Q3(2.75, 5.3, 2.75), Q3(3.1, 3.7, 3.1), 3.2, 1.10, (2.4, 2.65), 4.75, 5.35, dict(S=['door', 'open', 'door'], N=['wall', 'door', 'wall'], E=['wall'], W=['wall']), dict(S=[1, 3, 1], N=[1, 3, 1], E=[1, 1, 1], W=[1, 1, 1]), .80, .30, base=(1.7, 1.7, 1.8, 1.6, 1.05, [(0, 0, 6.75, 1.7), (pi/2, 0, 7.1, 1.6), (-pi/2, 0, 7.1, 1.6), (pi, 0, 6.55, 1.5)]), sign_=('s_geuk', 1.7, 3.36))
+DA = hall('Daeungjeon', Q3(2.48, 2.64, 5.36, 2.64, 2.48), Q3(2.55, 2.65, 2.70, 2.65, 2.55), 3.65, 1.50, (3.0, 3.0), 5.75, 7.45, dict(S=['door', 'open', 'open', 'open', 'door'], N=['wall', 'wall', 'door', 'wall', 'wall'], E=['wall', 'wall', 'door', 'wall', 'wall'], W=['wall', 'wall', 'door', 'wall', 'wall']), dict(S=[1, 1, 3, 1, 1], N=[1, 1, 3, 1, 1], E=[1], W=[1]), .80, .32, base=(1.8, 1.8, 1.9, 1.8, 1.15, [(0, 0, 8.45, 1.7), (0, -4.0, 8.45, 2.2), (0, 4.0, 8.45, 2.2), (pi/2, 0, 9.6, 1.7), (-pi/2, 0, 9.6, 1.7), (pi, 0, 8.35, 1.7)]), sign_=('s_dae', 2.6, 3.78), dr='doorD', ceil=False, deep='dia')
+GE = hall('Geungnakjeon', Q3(2.75, 5.3, 2.75), Q3(3.1, 3.7, 3.1), 3.2, 1.10, (2.4, 2.65), 4.75, 5.35, dict(S=['door', 'open', 'door'], N=['wall', 'door', 'wall'], E=['wall'], W=['wall']), dict(S=[1, 3, 1], N=[1, 3, 1], E=[1, 1, 1], W=[1, 1, 1]), .80, .30, base=(1.7, 1.7, 1.8, 1.6, 1.05, [(0, 0, 6.75, 1.7), (pi/2, 0, 7.1, 1.6), (-pi/2, 0, 7.1, 1.6), (pi, 0, 6.55, 1.5)]), sign_=('s_geuk', 1.7, 3.36), ceil=False, deep='dia')
+DAZ, GEZ = GEO['Daeungjeon'].zt, GEO['Geungnakjeon'].zt
 AN = hall('Anyangmun', Q3(2.75, 3.0, 2.75), Q3(2.6, 2.6), 3.05, .75, (1.35, 2.35), 3.1, None, dict(S=['none'], N=['none'], E=['wall'], W=['wall']), dict(S=[0], N=[0], E=[0], W=[0]), .22, .05, sign_=('s_an', 1.4, 3.02), hip=False, small=True)
 def pavilion(n, s): return hall(n, Q3(4.5), Q3(2.6, 2.5, 2.5, 1.9), 2.85, 1.30, (2.25, 2.25), 3.05, 2.75, dict(S=['none'], N=['none'], E=['none', 'none', 'none', 'none'], W=['none', 'none', 'none', 'none']), dict(S=[3], N=[3], E=[1], W=[1]), .85, .30, sign_=(s, 1.15, 3.08))
 BE = pavilion('Beomyeongnu', 's_beom'); JW = pavilion('Jwagyeongnu', 's_jwa')
@@ -559,14 +572,10 @@ MU = hall('Museoljeon', Q3(*[3.55]*8), Q3(3.1, 3.2, 3.2, 3.1), 3.6, .80, (1.9, 2
 YP = .45                                                         # 누각 중심
 group(JA, 0, .1, ZC+.12); group(DA, 0, 33.9, ZC+1.15); group(GE, -46.1, 21.6, ZG+1.05); group(AN, -46.0, .1, ZG+.12); group(BE, XW, YP, ZC+.15); group(JW, XE, YP, ZC+.15); group(MU, -.3, 65.0, ZC+.75)
 group(DABO, 11.25, 14.4, ZC); group(SEOK, -11.25, 14.4, ZC); put('StoneLantern', 0, 17.6, ZC); put('StoneLantern', -46.1, 8.9, ZG, 0, .92)
-# 대웅전 안: 수미단과 삼존불
-g = Geo('Buddha')
-g.box('Paint', -3.6, 3.6, -.5, .9, 0, .55, (.05, .10, .08)); g.box('Paint', -3.4, 3.4, -.2, .8, .55, 1.0, (.16, .06, .04)); [g.box('Paint', -3.4+i*.68+.05, -3.4+i*.68+.63, -.215, -.2, .62, .93, (.10, .26, .22)) for i in range(10)]; g.box('Paint', -1.7, 1.7, .78, .85, 1.0, 3.3, (.22, .07, .045)); g.lathe('Gold', [(.50, 1.0), (.56, 1.06), (.50, 1.14)], 20, (.75, .50, .16))
-def buddha(x, k, z):
-    with g.at(x, .25, z, 0, k): G = (.86, .56, .17); E = lambda p, r, n=14: g.loft('Gold', [[(p[0]+r[0]*cos(b)*cos(a), p[1]+r[1]*cos(b)*sin(a), p[2]+r[2]*sin(b)) for a in np.arange(n)/n*2*pi] for b in np.linspace(-1.5, 1.5, 9)], cap=(True, True), c=G); E((0, -.05, .12), (.62, .36, .16)); E((0, .05, .52), (.32, .22, .48)); E((-.30, 0, .55), (.12, .13, .30)); E((.30, 0, .55), (.12, .13, .30)); E((0, 0, 1.12), (.16, .17, .21)); E((-.10, -.28, .50), (.07, .1, .07)); E((.05, -.30, .30), (.12, .08, .05)); g.loft('Paint', [[(.165*cos(b)*cos(a), .02+.175*cos(b)*sin(a), 1.20+.17*sin(b)) for a in np.arange(12)/12*2*pi] for b in np.linspace(.05, 1.5, 6)], cap=(False, True), c=(.02, .02, .03))
-buddha(0, 1.15, 1.12)
-for x in (-1.5, 1.5): g.lathe('Gold', [(.20, 1.0), (.17, 1.2), (.21, 1.7), (.17, 2.05), (.24, 2.3), (.08, 2.42)], 12, (.86, .56, .17)) if 0 else None; g.M = T(x, .25, 0); g.lathe('Gold', [(.22, 1.0), (.17, 1.3), (.20, 1.75), (.25, 2.1), (.08, 2.25), (.075, 2.29), (.115, 2.40), (.10, 2.52), (.12, 2.56), (.10, 2.72), (0, 2.74)], 12, (.86, .56, .17)); g.M = np.eye(4)
-put('Buddha', 0, 35.3, ZC+1.31); put('Buddha', -46.1, 22.6, ZG+1.21, 0, .72, .8, .85)
+# 대웅전과 극락전 안
+HALLS = dict(InDae=(0, 33.9, ZC+1.15), InGe=(-46.1, 21.6, ZG+1.05))
+inside.daeungjeon(Q3(2.48, 2.64, 5.36, 2.64, 2.48), Q3(2.55, 2.65, 2.70, 2.65, 2.55), 3.65, DAZ); inside.geungnakjeon(Q3(2.75, 5.3, 2.75), Q3(3.1, 3.7, 3.1), 3.2, GEZ)
+for n, p in HALLS.items(): put(n, *p); put(n+'Figures', *p); [put(b, M=T(*p)@m) for q in (n, n+'Lantern') for b, l in (inside.INBR[q],) for m in l]
 g = Geo('Drum'); g.rod('Paint', (0, -.65, 0), (0, .65, 0), .62, 18, RED, (False, False)); [g.fan('drum', (0, s*.655, 0), (0, s, 0), .63, 18) for s in (-1, 1)]; g.box('Paint', -.55, .55, -.5, .5, -1.1, -.5, REDD); put('Drum', XW, YP+.3, ZC+1.42)
 
 # 회랑
@@ -769,9 +778,21 @@ put('YardStones', around=True)
 # ══ 메시로 바꾸고 놓기
 t0 = time.time(); ME = {}
 SMOOTH_ALL = 38*pi/180
+def hidden(V, F, d=.012):
+    """맞닿은 돌이나 부재 사이에 갇혀 어디서도 보이지 않는 면을 찾는다: 가운데와 네 귀에서 바깥으로 d 안에 다른 면이 있으면 안 보이는 면"""
+    from mathutils.bvhtree import BVHTree
+    t = BVHTree.FromPolygons(V.tolist(), F); out = np.zeros(len(F), bool)
+    for i, f in enumerate(F):
+        P = V[f]; c = P.mean(0); n = np.zeros(3)
+        for k in range(1, len(f)-1): n += np.cross(P[k]-P[0], P[k+1]-P[0])
+        l = np.linalg.norm(n)
+        if l < 1e-10: out[i] = True; continue
+        n = Vector(n/l); out[i] = all(t.ray_cast(Vector(p)+n*.0004, n, d)[0] is not None for p in (c, *(c+(P-c)*.9)))
+    return out
 def build(g):
     names = list(g.p); V = np.concatenate([np.concatenate(g.p[m]['v']) for m in names]); C_ = np.concatenate([np.concatenate(g.p[m]['c']) for m in names]); F, U, I = [], [], []; k = 0
     for i, m in enumerate(names): p = g.p[m]; F += [[a+k for a in f] for f in p['f']]; U += [(u, 2.0 if m == 'Stone' else 6.0) for u in p['uv']]; I += [i]*len(p['f']); k += p['n']
+    if g.n in KEEP: cut = hidden(V, F); F, U, I = ([x for x, h in zip(q, cut) if not h] for q in (F, U, I)); use = np.zeros(len(V), bool); use[np.concatenate([np.array(f) for f in F])] = True; ren = np.cumsum(use)-1; V, C_ = V[use], C_[use]; F = [ren[f].tolist() for f in F]; CUT.append((int(cut.sum()), g.n))
     me = bpy.data.meshes.new(g.n); me.from_pydata(V.tolist(), [], F); [me.materials.append(MAT[m]) for m in names]; me.polygons.foreach_set('material_index', I); me.polygons.foreach_set('use_smooth', [True]*len(F))
     uv = np.zeros((len(me.loops), 2)); j = 0
     for f, (u, s) in zip(F, U):
@@ -779,26 +800,82 @@ def build(g):
         if u is None: P = V[f]; q = np.cross(P[1]-P[0], P[2]-P[0]) if n > 2 else A([0, 0, 1.]); a = np.argmax(abs(q)); u = P[:, [(1, 2), (0, 2), (0, 1)][a]]/s
         uv[j:j+n] = u; j += n
     me.uv_layers.new(name='UVMap').data.foreach_set('uv', uv.astype('f').ravel()); ca = me.color_attributes.new('Col', 'BYTE_COLOR' if 0 else 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set('color', np.c_[np.clip(C_, 0, 1), np.ones(len(C_))].astype('f').ravel()); me.color_attributes.active_color = ca; me.color_attributes.render_color_index = 0
-    me.set_sharp_from_angle(angle=SMOOTH_ALL); me.validate()
+    me.set_sharp_from_angle(angle=1.45 if g.n.endswith('Figures') else SMOOTH_ALL); me.validate()
     if g.n in SOFT:                                              # 잎의 법선을 덩어리 바깥으로 돌려 부드럽게 보이게 한다
         z = V[:, 2].max(); N = V-A([0, 0, z*.55]); N = N/np.linalg.norm(N, axis=1)[:, None]+A([0, 0, .45]); N /= np.linalg.norm(N, axis=1)[:, None]; vi = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', vi); me.normals_split_custom_set(N[vi].tolist())
     ME[g.n] = me; return me
-used = {n for n, _, _ in INST}; roots = {}; tri = {}
+CUT = []; KEEP = {'InDae', 'InGe'}; used = {n for n, _, _ in INST}; roots = {}; tri = {}
 for n in used: build(GEO[n]); tri[n] = sum(len(p.vertices)-2 for p in ME[n].polygons)
 for ar, c, nm in ((False, TEMPLE, 'Bulguksa'), (True, AROUND, 'Around')): roots[ar] = bpy.data.objects.new(nm, None); c.objects.link(roots[ar])
 for n, M, ar in INST: o = bpy.data.objects.new(n, ME[n]); o.matrix_world = Matrix(M.tolist()); (AROUND if ar else TEMPLE).objects.link(o); o.parent = roots[ar]
 cnt = lambda ar: sum(tri[n] for n, _, a in INST if a == ar); print('temple: unique tris', sum(tri[n] for n in {n for n, _, a in INST if not a}), 'placed', cnt(False), 'objects', sum(not a for *_, a in INST), '| around placed', cnt(True), 'objects', sum(a for *_, a in INST), 'build', round(time.time()-t0, 1), flush=True)
-print(sorted(((t, n) for n, t in tri.items()), reverse=True)[:16]); zmax = lambda n: max(v.co.z for v in ME[n].vertices); print('다보탑', round(zmax('Dabotap'), 2), '석가탑', round(zmax('Seokgatap'), 2), flush=True)
+print(sorted(((t, n) for n, t in tri.items()), reverse=True)[:16], 'cut', sum(c for c, _ in CUT), sorted(CUT)[::-1][:12]); zmax = lambda n: max(v.co.z for v in ME[n].vertices); print('다보탑', round(zmax('Dabotap'), 2), '석가탑', round(zmax('Seokgatap'), 2), flush=True)
 
 # ══ 내보내기
-def export(ar, path, **k):
-    bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in (AROUND if ar else TEMPLE).objects]; bpy.context.view_layer.objects.active = roots[ar]; t = time.time()
-    if path.endswith('.glb'): bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_apply=False, export_vertex_color='ACTIVE', export_animations=False, export_skins=False, export_morph=False, export_extras=False, export_cameras=False, export_lights=False, export_image_format='AUTO')
-    else: bpy.ops.wm.usd_export(filepath=path, selected_objects_only=True, use_instancing=True, export_animation=False)
+def export(obs, path, **k):
+    bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active = next(o for o in obs if o.type == 'EMPTY'); t = time.time()
+    if path.endswith('.glb'): bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_apply=False, export_vertex_color='ACTIVE', export_animations=False, export_skins=False, export_morph=False, export_extras=False, export_cameras=False, export_lights=False, export_image_format='AUTO'); slim(path)
+    else: bpy.ops.wm.usd_export(filepath=path, selected_objects_only=True, use_instancing=True, export_animation=False); slim_usd(path)
     print(os.path.basename(path), round(os.path.getsize(path)/1e6, 2), 'MB', round(time.time()-t, 1), 's', flush=True)
-def pack():                                                      # 화면용: 압축해 두고 브라우저가 푼다
-    import gzip; [open(f'{OUT}/web/src/{n}.glb.gz', 'wb').write(gzip.compress(open(f, 'rb').read(), 9, mtime=0)) for n, f in (('temple', OUT+'/bulguksa.glb'), ('around', OUT+'/web/src/around.glb'))]; os.remove(OUT+'/web/src/around.glb')
-if PREVIEW in (None, 'none', 'export'): os.makedirs(OUT+'/web/src', exist_ok=True); export(False, OUT+'/bulguksa.glb'); export(True, OUT+'/web/src/around.glb'); pack(); PREVIEW is None and export(False, OUT+'/bulguksa.usdz')
+PLAIN = {n for n, m in MAT.items() if not any(x.type == 'TEX_IMAGE' for x in m.node_tree.nodes)}
+def slim_usd(path):
+    """법선을 꼭짓점에 담고 색을 팔레트로 바꿔 용량을 줄이고, 정점 색을 재질에 잇는다. 이 형식은 그림에 색을 곱하지 못해 돌은 정점 색만 쓴다"""
+    import zipfile, shutil; bpy.utils.expose_bundled_modules(); from pxr import Usd, UsdGeom, UsdShade, UsdUtils, Vt, Sdf
+    d = tempfile.mkdtemp(); zipfile.ZipFile(path).extractall(d); f = next(os.path.join(d, x) for x in os.listdir(d) if x.endswith(('.usdc', '.usda'))); st = Usd.Stage.Open(f); done = set()
+    for p in [q for r in [st.GetPseudoRoot()]+list(st.GetPrototypes()) for q in Usd.PrimRange(r)]:
+        if not p.IsA(UsdGeom.Mesh): continue
+        spec = p.GetPrimStack()[0].path
+        if spec in done: continue
+        done.add(spec); q = st.GetPrimAtPath(spec) if st.GetPrimAtPath(spec) and not st.GetPrimAtPath(spec).IsInstanceProxy() and not st.GetPrimAtPath(spec).IsInPrototype() else None
+        if q is None: continue
+        m = UsdGeom.Mesh(q); I = np.array(m.GetFaceVertexIndicesAttr().Get()); V = np.array(m.GetPointsAttr().Get()); N = np.array(m.GetNormalsAttr().Get()); api = UsdGeom.PrimvarsAPI(q); pu = api.GetPrimvar('st'); pc = api.GetPrimvar('Col'); uv = np.array(pu.ComputeFlattened()) if pu else None; C = np.array(pc.ComputeFlattened()) if pc else None
+        if len(N) != len(I): continue
+        ct = np.array(m.GetFaceVertexCountsAttr().Get()); tex = np.zeros(len(ct), bool); subs = UsdGeom.Subset.GetAllGeomSubsets(m)
+        for g in subs: tex[np.array(g.GetIndicesAttr().Get(), int)] = g.GetPrim().GetName() not in PLAIN
+        if not subs: tex[:] = True
+        key = [I[:, None], (N*50).round()]
+        if uv is not None: uv = np.where(np.repeat(tex, ct)[:, None], uv, 0).round(4)
+        _, a, inv = np.unique(np.concatenate(key, 1).astype('f4'), axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); o = np.argsort(a); rk = np.empty(len(o), int); rk[o] = np.arange(len(o)); a = a[o]; inv = rk[inv]
+        m.GetFaceVertexIndicesAttr().Set(Vt.IntArray.FromNumpy(inv.astype('i4'))); m.GetPointsAttr().Set(Vt.Vec3fArray.FromNumpy(V[I[a]].astype('f4'))); m.GetNormalsAttr().Set(Vt.Vec3fArray.FromNumpy(N[a].astype('f4'))); m.SetNormalsInterpolation('vertex')
+        if uv is not None: u, k = np.unique(uv, axis=0, return_inverse=True); pu.SetInterpolation('faceVarying'); pu.Set(Vt.Vec2fArray.FromNumpy(u.astype('f4'))); pu.SetIndices(Vt.IntArray.FromNumpy(k.ravel().astype('i4')))
+        if C is not None: c = (np.sqrt(np.clip(C[I[a]][:, :3], 0, 1))*63+.5).astype(int); u, k = np.unique(c, axis=0, return_inverse=True); api.RemovePrimvar('Col'); w = api.CreatePrimvar('displayColor', Sdf.ValueTypeNames.Color3fArray, 'vertex'); w.Set(Vt.Vec3fArray.FromNumpy(((u/63.)**2).astype('f4'))); w.SetIndices(Vt.IntArray.FromNumpy(k.ravel().astype('i4')))
+    for p in [q for q in st.Traverse() if q.IsA(UsdShade.Material)]:
+        if p.GetName() not in PLAIN | {'Stone'} or p.GetName() == 'Lamp': continue
+        rd = UsdShade.Shader.Define(st, p.GetPath().AppendChild('VertexColor')); rd.CreateIdAttr('UsdPrimvarReader_float3'); rd.CreateInput('varname', Sdf.ValueTypeNames.String).Set('displayColor'); o = rd.CreateOutput('result', Sdf.ValueTypeNames.Float3)
+        for q in Usd.PrimRange(p):
+            if q.IsA(UsdShade.Shader) and UsdShade.Shader(q).GetIdAttr().Get() == 'UsdPreviewSurface': b = UsdShade.Shader(q).CreateInput('diffuseColor', Sdf.ValueTypeNames.Color3f); b.ClearSources(); b.ConnectToSource(o)
+    g = os.path.join(d, 'bulguksa.usdc'); st.GetRootLayer().Export(g+'.new.usdc'); del st; os.replace(g+'.new.usdc', g); os.remove(path); cwd = os.getcwd(); os.chdir(d); UsdUtils.CreateNewUsdzPackage(Sdf.AssetPath('bulguksa.usdc'), path); os.chdir(cwd); shutil.rmtree(d)
+def slim(path):
+    """같은 자리의 겹친 꼭짓점을 합치고, 색은 8비트, 0~1 안에 드는 UV 는 16비트로 줄이고, 그림이 없는 재질의 UV 는 뺀다 (glTF 기본 규격 안에서)"""
+    import json, struct
+    b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; J = json.loads(b[20:20+n]); B = b[28+n:]; ac, bv = J['accessors'], J['bufferViews']; na, nv, parts, done = [], [], [], {}; at = 0
+    def get(i): a = ac[i]; v = bv[a['bufferView']]; w = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4)[a['type']]; assert 'byteStride' not in v; return np.frombuffer(B, {5126: 'f4', 5123: '<u2', 5125: '<u4'}[a['componentType']], a['count']*w, v.get('byteOffset', 0)+a.get('byteOffset', 0)).reshape(-1, w)
+    def view(d, target=None): nonlocal at; nv.append(dict(buffer=0, byteOffset=at, byteLength=len(d), **({'target': target} if target else {}))); d += b'\0'*(-len(d) % 4); parts.append(d); at += len(d); return len(nv)-1
+    def acc(d, t, ty, norm=False, box=False, target=34962): na.append(dict(bufferView=view(d.tobytes(), target), componentType=t, count=len(d), type=ty, **({'normalized': True} if norm else {}), **(dict(min=d.min(0).tolist(), max=d.max(0).tolist()) if box else {}))); return len(na)-1
+    tex = {i for i, m in enumerate(J['materials']) if 'Texture' in json.dumps(m)}
+    for p in (p for m in J['meshes'] for p in m['primitives']):
+        a = p['attributes']; k = (a['POSITION'], p['indices'])
+        if k in done: p['attributes'], p['indices'] = done[k]; continue
+        P, N, C = get(a['POSITION']), get(a['NORMAL']), (np.clip(get(a['COLOR_0'])[:, :3], 0, 1)*255+.5).astype('u1'); L = get(a['TEXCOORD_1']) if 'TEXCOORD_1' in a else None; u = get(a['TEXCOORD_0']) if 'TEXCOORD_0' in a and (p.get('material') in tex or 'web' in path) else None
+        _, o, inv = np.unique(np.concatenate([P.round(4), (N*25).round(), C]+([u.round(4)] if u is not None else []), 1).astype('f4'), axis=0, return_index=True, return_inverse=True); s = np.argsort(o); r = np.empty(len(o), int); r[s] = np.arange(len(o)); o = o[s]; I = r[inv.ravel()][get(p['indices']).ravel()]
+        t = I.reshape(-1, 3); I = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])].reshape(-1, 1); big = len(o) > 65535; q = dict(POSITION=acc(P[o], 5126, 'VEC3', box=True), NORMAL=acc(N[o], 5126, 'VEC3'), COLOR_0=acc(np.c_[C[o], np.full(len(o), 255, 'u1')], 5121, 'VEC4', True))
+        if u is not None: q['TEXCOORD_0'] = acc((u[o]*65535+.5).astype('<u2'), 5123, 'VEC2', True) if u.min() >= 0 and u.max() <= 1 else acc(u[o], 5126, 'VEC2')
+        if L is not None: q['TEXCOORD_1'] = acc(L[o].astype('f2').astype('f4'), 5126, 'VEC2')
+        p['attributes'], p['indices'] = done[k] = (q, acc(I.astype('<u4' if big else '<u2'), 5125 if big else 5123, 'SCALAR', target=34963))
+    for im in J.get('images', []): v = bv[im['bufferView']]; im['bufferView'] = view(B[v.get('byteOffset', 0):v.get('byteOffset', 0)+v['byteLength']])
+    J['accessors'], J['bufferViews'] = na, nv; out = b''.join(parts); J['buffers'] = [dict(byteLength=len(out))]; j = json.dumps(J, separators=(',', ':'), ensure_ascii=False).encode(); j += b' '*(-len(j) % 4)
+    open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28+len(j)+len(out))+struct.pack('<II', len(j), 0x4E4F534A)+j+struct.pack('<II', len(out), 0x004E4942)+out)
+def pack(n, f):                                                  # 화면용: 압축해 두고 브라우저가 푼다
+    import gzip; open(f'{OUT}/web/src/{n}.glb.gz', 'wb').write(gzip.compress(open(f, 'rb').read(), 9, mtime=0)); os.remove(f)
+import re; TREE = re.compile(r'(Far)?(Pine|Maple)|Bush')
+if PREVIEW in (None, 'none', 'export'):
+    os.makedirs(OUT+'/web/src', exist_ok=True); inside.bake(dict(InDae=('Daeungjeon', HALLS['InDae']), InGe=('Geungnakjeon', HALLS['InGe']))); tm = list(TEMPLE.objects); hollow = lambda o: o.type == 'EMPTY' or o.data.name.startswith('In') or o.data.name in ('Daeungjeon', 'Geungnakjeon')      # 안쪽은 구운 빛을 담아 따로 낸다
+    for n, obs in (('inside', [o for o in tm if hollow(o)]), ('temple', [o for o in tm if o.type == 'EMPTY' or not hollow(o)]), ('around', [o for o in AROUND.objects if not (o.data and TREE.match(o.data.name))])): f = f'{OUT}/web/src/{n}.glb'; export(obs, f); pack(n, f)
+    H = dict(Pine=13, FarPine=11, Maple=8, FarMaple=9.5, Bush=1.0); out = []                    # 화면의 나무는 공용 모듈이 그린다: 종류, 자리, 키
+    for n, M, _ in INST:
+        if TREE.match(n): b = n.rstrip('012'); r = RG.random(); out.append(['pine' if 'Pine' in b else 'shrub' if b == 'Bush' else 'maple' if b == 'Maple' or r > .8 else 'oak' if r < .55 else 'zelkova', *(round(float(v), 1) for v in M[:3, 3]), round(float(np.linalg.norm(M[:3, 2]))*H[b], 1)])
+    import json; json.dump(out, open(OUT+'/web/src/trees.json', 'w'), separators=(',', ':'))
+    inside.unbake(); export(tm, OUT+'/bulguksa.glb'); export(tm, OUT+'/bulguksa.usdz') if PREVIEW != 'none' else 0
 if PREVIEW in ('none', 'export'): sys.exit()
 
 # ══ 미리보기 그림
@@ -834,7 +911,7 @@ def shrink(f, lim=145000):                                       # 저장소용�
         im.save(f, quality=q, optimize=True, progressive=True)
         if os.path.getsize(f) < lim: break
 def clean():                                                     # 내 컴퓨터의 경로를 파일에 남기지 않는다
-    R.filepath = '//'
+    R.filepath = '//'+'_'*1000; R.filepath = '//'
     for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'   # 앞의 긴 값은 버퍼에 남은 글자를 덮는다
 SH = dict(day=((-13, -43, 5.4), (-4.5, 0, 7.6), 30, 1500, 1000, 0), night=((15, -39, 4.4), (-2.5, 0, 7.2), 31, 1500, 1000, 1), dabotap=((3.6, 5.8, ZC+2.2), (11.25, 14.6, ZC+4.75), 27, 1000, 1250, 0), courtyard=((-27, -2, 27), (3.5, 24, 8), 27, 1500, 1000, 0), facade=((12, -21, 3.0), (3, -5, 5), 30, 1500, 1000, 0), seokgatap=((-19, 5.8, ZC+2.0), (-11.25, 14.4, ZC+4.9), 27, 1000, 1250, 0), geung=((-30, -26, 4.5), (-46, 0, 5), 28, 1500, 1000, 0), sky=((-60, -75, 70), (-14, 30, 4), 32, 1500, 1000, 0))
 for n in (PREVIEW.split(',') if PREVIEW else ('day', 'night', 'dabotap', 'courtyard')):
