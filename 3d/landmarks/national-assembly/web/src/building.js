@@ -37,12 +37,16 @@ const EMIT = {
   FlagWhite: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*.35;', FlagRed: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*.35;', FlagBlue: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*.35;', FlagNavy: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*.45;', Steel: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*.08;'
 };
 EMIT.GlassPale = EMIT.Glass;
+// 재질 서른을 셰이더 넷에 나눠 담고, 어느 것인지는 재질마다의 값(uPart)으로 고른다. 처음 열 때 만들 셰이더가 31개에서 7개로 준다
+const KITS = [['Granite', 'Soffit', 'FasciaPanel', 'DrumWhite', 'ColumnStone'], ['Grass', 'Paving', 'PathStone', 'Kerb', 'Hedge', 'PodiumStone'], ['Glass', 'GlassPale']], KIT = {};
+const WAVE = 'float fx=max(abs(position.x+(position.x>0.?-27.12:27.12)),0.); float fw=sin(uT*3.2-fx*1.5)*.10*fx+sin(uT*2.1-fx*.8)*.05*fx; transformed.z+=fw; transformed.y+=.35*fw;';      // 깃발의 펄럭임
+const kit = n => { const L = KITS.find(k => k.includes(n)) ?? [...new Set([...Object.keys(EMIT), ...Object.keys(ALB), 'FlagBlack'])].filter(n => !KITS.flat().includes(n)), pick = C => L.map((n, i) => C[n] ? `if(uPart==${i}){ ${C[n]} }` : '').filter(Boolean).join('\n else '), flags = Object.fromEntries(L.filter(n => n.startsWith('Flag')).map(n => [n, WAVE])), pre = pick(flags);
+  return KIT[L[0]] ??= { L, code: { pars: 'uniform int uPart;\n' + (L.some(n => /pool\(/.test(EMIT[n] ?? '')) ? POOL : ''), vpars: pre ? 'uniform int uPart; uniform float uT;' : '', pre, emit: pick(EMIT), albedo: pick(ALB) } }; };
 export async function loadHall(scene) {
   const g = await loadGlb(glb, true), seen = new Set(), inside = []; g.scene.updateMatrixWorld(true);
   g.scene.traverse(m => { if (!m.isMesh) return; if (/^In[A-Z]/.test(m.material.name)) return inside.push(m); const t = m.material, n = t.name.split('.')[0].replace(/^Copper[ABC]$/, 'Copper'); m.castShadow = !/^(Grass|PathStone|Water|RedKerb)$/.test(n); m.receiveShadow = true; if (seen.has(t)) return; seen.add(t); t.emissive.set(0); t.side = THREE.FrontSide; if (/^Flag/.test(n)) t.side = THREE.DoubleSide;
     if (n === 'Glass') { t.roughness = .07; t.metalness = .55; t.color.set(0x1d2b30); } if (n === 'GlassPale') { t.roughness = .15; t.metalness = .3; } if (n === 'Copper') { t.roughness = .55; t.metalness = .12; } if (n === 'Water') t.roughness = .06; if (n === 'EntryGlass') { Object.assign(t, { roughness: .04, metalness: 0, transparent: true, opacity: .22, depthWrite: false, side: THREE.DoubleSide }); t.color.set(0x0c1412); m.castShadow = false; }
-    const fl = /^Flag(White|Red|Blue|Black|Navy)$/.test(n);
-    patch(t, { pars: /pool\(/.test(EMIT[n] ?? '') ? POOL : '', pre: fl ? 'float fx=max(abs(position.x+(position.x>0.?-27.12:27.12)),0.); float fw=sin(uT2*3.2-fx*1.5)*.10*fx+sin(uT2*2.1-fx*.8)*.05*fx; transformed.z+=fw; transformed.y+=.35*fw;' : '', vpars: fl ? 'uniform float uT;\n#define uT2 uT' : '', albedo: ALB[n] ?? '', emit: EMIT[n] ?? '' }); }); inside.forEach(m => m.removeFromParent()); scene.add(g.scene);
+    const { L, code } = kit(n); patch(t, code); const was = t.onBeforeCompile; t.onBeforeCompile = s => { was(s); s.uniforms.uPart = { value: L.indexOf(n) }; }; }); inside.forEach(m => m.removeFromParent()); scene.add(g.scene);
   // 처마 윗단에 숨은 띠 조명
   const st = std({ color: 0x777777 }, { emit: 'totalEmissiveRadiance+=mix(vec3(1.,.86,.62),uTw,.25)*uLamp*3.4;' }), e = .55; for (const [w, d, x, z] of [[2 * (77 - e), .10, 0, 57 - e], [2 * (77 - e), .10, 0, -57 + e], [.10, 2 * (57 - e), 77 - e, 0], [.10, 2 * (57 - e), -77 + e, 0]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, .10, d), st); m.position.set(x, 42.57, z); scene.add(m); }
   // 앞마당에만 있는 것(분수, 해태, 울타리, 가로등): 강 쪽에서는 본관에 가려 그리지 않는다
