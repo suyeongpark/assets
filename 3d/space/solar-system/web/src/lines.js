@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { AU, orbitOf, onOrbit, placeOf, frame, tt, MOONS } from './astro.js';
-import { spread, moonSpread } from './bodies.js';
+import { spread, moonDist } from './bodies.js';
 // 궤도선. 화면마다 지금 자리에서 시작해 한 바퀴를 다시 계산한다. 천체 가까이는 촘촘하게 나누므로 선이 천체의 한가운데를 지난다. 지나온 쪽이 밝다
 const NP = 300, NM = 220;
 export class Orbits {
@@ -19,7 +19,7 @@ export class Orbits {
       const N = b.parent ? NM : NP; let orb, F, rr; if (!b.parent) orb = orbitOf(b.n, e); else if (b.n !== 'moon') { F = frame(b.n, e); rr = MOONS[b.n][1]; }
       let pd = 0, pa = 0; for (let k = 0; k <= N; k++) {
         const u = k / N * 2 - 1, w = Math.sign(u) * Math.abs(u) ** (b.parent ? 1.5 : 2); if (!b.parent) onOrbit(orb, orb.E + w * Math.PI, P); else if (b.n === 'moon') { const q = placeOf('moon', d + w * 13.66); P[0] = q[0]; P[1] = q[1]; P[2] = q[2]; } else { const t = w * Math.PI * b.dir, c = -Math.cos(t) * rr, z = -Math.sin(t) * rr; for (let j = 0; j < 3; j++) P[j] = F[0][j] * c + F[1][j] * z; }
-        const r = Math.hypot(P[0], P[1], P[2]), f = (b.parent ? moonSpread(b.parent, r, s) : spread(r, s)) / r, x = o[0] + P[0] * f - cam[0], y = o[1] + P[2] * f - cam[1], z = o[2] - P[1] * f - cam[2]; turn([x, y, z], v); const dd = x * fwd[0] + y * fwd[1] + z * fwd[2], a = al * (u <= 0 ? .28 + .72 * (1 - Math.abs(w)) : .28);
+        const r = Math.hypot(P[0], P[1], P[2]), f = (b.parent ? moonDist(b, r, s) : spread(r, s)) / r, x = o[0] + P[0] * f - cam[0], y = o[1] + P[2] * f - cam[1], z = o[2] - P[1] * f - cam[2]; turn([x, y, z], v); const dd = x * fwd[0] + y * fwd[1] + z * fwd[2], a = al * (u <= 0 ? .28 + .72 * (1 - Math.abs(w)) : .28);
         if (k && (dd > near || pd > near)) { const j = i * 4; let ax = prev.x, ay = prev.y, az = prev.z, bx = v.x, by = v.y, bz = v.z; if (dd < near) { const t = (near - pd) / (dd - pd); bx = ax + (bx - ax) * t; by = ay + (by - ay) * t; bz = az + (bz - az) * t; } else if (pd < near) { const t = (near - pd) / (dd - pd); ax += (bx - ax) * t; ay += (by - ay) * t; az += (bz - az) * t; } A[j] = ax; A[j + 1] = ay; A[j + 2] = az; A[j + 3] = pa; B[j] = bx; B[j + 1] = by; B[j + 2] = bz; B[j + 3] = a; C[i * 3] = b.c[0]; C[i * 3 + 1] = b.c[1]; C[i * 3 + 2] = b.c[2]; i++; }
         prev.copy(v); pd = dd; pa = a;
       }

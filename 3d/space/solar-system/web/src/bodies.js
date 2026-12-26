@@ -41,10 +41,15 @@ export const BODIES = [
 export const byName = Object.fromEntries(BODIES.map((b, i) => [b.n, (b.i = i, b)]));
 for (const b of BODIES) { b.parent = b.of ? byName[b.of] : null; b.moons = BODIES.filter(m => m.of === b.n); }
 
-// ── 배치. '보기 좋게'는 지구의 크기를 그대로 두고, 반지름은 지구 반지름과의 비율의 제곱근, 태양과의 거리는 AU의 0.44제곱으로 줄인다. s: 0 보기 좋게, 1 실제 비율. 그 사이는 자릿수가 고르게 바뀐다
-const RE = 6371, mixLog = (a, b, s) => Math.exp(Math.log(a) * (1 - s) + Math.log(b) * s);
-// 태양은 그대로 두면 가까운 행성의 하늘을 다 가리므로 절반으로 더 줄인다
-export const sizeOf = (r, s) => mixLog(RE * Math.sqrt(r / RE) * (r > 5e5 ? .5 : 1), r, s);
-export const spread = (r, s) => mixLog(30 * RE * (r / AU) ** .44, r, s);
-// 위성의 거리: 행성 겉에서 가까운 쪽은 넉넉하게, 먼 쪽은 좁혀 놓는다. 고리가 있는 토성은 고리 밖에서 시작한다
-export const moonSpread = (p, r, s) => { const x = Math.max(1.01, r / p.r), [a, b] = p.n === 'saturn' ? [1.75, .55] : p.n === 'uranus' ? [1.35, .72] : p.n === 'pluto' ? [1, 1.05] : p.n === 'jupiter' ? [1.15, .56] : [1, .75]; return mixLog((a + b * (x - 1) ** .35) * sizeOf(p.r, 0), r, s); };
+// ── 배치. s: 0 보기 좋게, 1 실제 비율. 그 사이는 자릿수가 고르게 바뀐다
+//   크기: 지구는 그대로 두고, 지구보다 큰 천체는 지구 반지름과의 비율의 제곱근, 작은 천체는 0.85제곱. 태양은 가까운 행성의 하늘을 다 가리므로 절반으로 더 줄인다
+//   태양과의 거리: 지구 반지름의 32배 x AU의 0.56제곱. 이웃한 행성의 위성 무리가 서로 닿지 않는 값이다
+const RE = 6371, GAP = 1.5, mixLog = (a, b, s) => Math.exp(Math.log(a) * (1 - s) + Math.log(b) * s);
+export const SCALE = 32, POWER = .56, small = r => RE * (r < RE ? (r / RE) ** .85 : Math.sqrt(r / RE) * (r > 5e5 ? .5 : 1));
+export const sizeOf = (r, s) => mixLog(small(r), r, s);
+export const spread = (r, s) => mixLog(SCALE * RE * (r / AU) ** POWER, r, s);
+// 위성의 거리: 고리의 끝(고리가 없으면 겉에서 반지름의 5분의 1만큼 띄운 곳)에서 시작해 안쪽부터 차례로 쌓는다. 이웃한 두 천체의 겉 사이에 두 반지름을 더한 것의 1.5배가 넘는 틈을 둔다.
+//   실제 거리의 비율이 클수록 틈을 더 벌린다(비율의 0.2제곱). 그래서 어떤 날짜에도 서로 닿지 않는다
+for (const p of BODIES) { let at = small(p.r) * (p.ring?.[1] ?? 1.2), far = p.r * (p.ring?.[1] ?? 1), size = 0; for (const b of p.moons.sort((a, b) => a.far - b.far)) { const k = small(b.r); b.at = at += size + k + GAP * (size + k) * (b.far / far) ** .2; far = b.far; size = k; } }
+// r: 지금의 실제 거리. 달만 거리가 달라진다
+export const moonDist = (b, r, s) => mixLog(b.at * (r / b.far) ** .35, r, s);

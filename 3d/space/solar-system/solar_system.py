@@ -2,8 +2,9 @@
 
     python solar_system.py            # bpy 4.5, numpy
 
-1 단위 = 1m, 지구의 반지름 = 5cm. 크기는 지구 반지름과의 비율의 제곱근(태양은 거기서 다시 절반),
-태양까지의 거리는 AU의 0.44제곱에 비례하게 줄였다. 상호작용 화면의 '보기 좋게'와 같은 배치다.
+1 단위 = 1m, 지구의 반지름 = 5cm. 크기와 거리는 상호작용 화면의 '보기 좋게'와 같은 배치다.
+지구보다 큰 천체는 지구 반지름과의 비율의 제곱근(태양은 거기서 다시 절반), 작은 천체는 0.85제곱, 태양까지의 거리는 AU의 0.56제곱에 비례한다.
+위성은 서로, 또 고리와 이웃 행성의 위성에 닿지 않게 안쪽부터 틈을 두고 쌓았다. 규칙은 web/src/bodies.js에 있다.
 """
 import json, math, os, sys
 import bpy, numpy as np
@@ -12,7 +13,7 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__)); SKIN = os.path.join(HERE, 'skins'); OUT = os.environ.get('OUT', HERE); E = .05
 data = json.load(open(os.path.join(SKIN, 'system.json'), encoding='utf8')); B = {b['n']: b for b in data['bodies']}
 bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene; scene.unit_settings.system = 'METRIC'
-rng = np.random.default_rng(4)
+rng = np.random.default_rng(4); spread = lambda au: data['scale'] * au ** data['power'] * E   # 태양과의 거리
 
 
 def group(name, parent=None):
@@ -86,7 +87,7 @@ IF = np.array([(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5,
 for name, n, a0, a1, tilt, size, color in (('Asteroid_Belt', 1500, 2.1, 3.3, .09, .0042, (.34, .28, .22)), ('Kuiper_Belt', 900, 41, 48, .10, .0060, (.42, .46, .55))):
     V, F = [], []
     for k in range(n):
-        a = rng.uniform(a0, a1); r = 30 * a ** .44 * E; t = rng.uniform(0, 2 * math.pi); z = rng.normal(0, tilt) * r * .8; s = size * (.5 + 1.6 * rng.random() ** 4); q = ICO * rng.uniform(.65, 1.25, (12, 1)) * rng.uniform(.7, 1.2, 3) * s; F += (IF + len(V)).tolist(); V += (q + [math.cos(t) * r, math.sin(t) * r, z]).tolist()
+        a = rng.uniform(a0, a1); r = spread(a); t = rng.uniform(0, 2 * math.pi); z = rng.normal(0, tilt) * r * .8; s = size * (.5 + 1.6 * rng.random() ** 4); q = ICO * rng.uniform(.65, 1.25, (12, 1)) * rng.uniform(.7, 1.2, 3) * s; F += (IF + len(V)).tolist(); V += (q + [math.cos(t) * r, math.sin(t) * r, z]).tolist()
     mesh(name, V, F, material(name, color=color, rough=1), belts, smooth=False).visible_shadow = False
 
 # 조명과 카메라(.blend에만)
@@ -96,7 +97,7 @@ for o in scene.objects:
     if o.type != 'MESH' or o.name.startswith('Orbit') or o.name == 'Sun': continue
     b = B.get(o.name.split('_')[0].lower()); fam.setdefault((b['of'] or b['n']) if b else o.name, []).append(o)
 for k, v in fam.items():
-    d = np.linalg.norm(B[k]['pos']) * E if k in B else 30 * E * (2.7 if k[0] == 'A' else 44) ** .44
+    d = np.linalg.norm(B[k]['pos']) * E if k in B else spread(2.7 if k[0] == 'A' else 44)
     L = bpy.data.lights.new('햇빛_' + k, 'POINT'); L.energy = 4 * math.pi ** 2 * d * d * 1.05; L.shadow_soft_size = .02; lo = bpy.data.objects.new(L.name, L); stage.objects.link(lo); c = bpy.data.collections.new('비추는 곳_' + k); lo.light_linking.receiver_collection = c
     for o in v: c.objects.link(o)
 C = bpy.data.cameras.new('카메라'); C.lens = 40; C.clip_end = 200; co = bpy.data.objects.new('카메라', C); stage.objects.link(co); co.location = (2.6, -7.4, 3.6); co.rotation_euler = (Vector((0, 0, -.3)) - co.location).to_track_quat('-Z', 'Y').to_euler(); scene.camera = co

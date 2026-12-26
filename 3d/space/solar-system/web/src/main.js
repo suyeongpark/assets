@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { AU, RAD, MOONS, toDay, toMs, tt, placeOf, frame, spinOf, orbitOf } from './astro.js';
-import { BODIES, byName, sizeOf, spread, moonSpread } from './bodies.js';
+import { BODIES, byName, sizeOf, spread, moonDist } from './bodies.js';
 import { Skins } from './skin.js';
 import { makeBall, loadEarth } from './ball.js';
 import { Orbits } from './lines.js';
@@ -32,7 +32,7 @@ const rot = (F, a) => { if (!a) return F; const c = Math.cos(a), s = Math.sin(a)
 // 정한 때의 자리와 자세. real: 실제 자리[km], pos: 화면의 배치
 function place(dt) {
   for (const b of BODIES) {
-    const p = b.n === 'sun' ? [0, 0, 0] : V(placeOf(b.n, day)); b.rel = p; b.real = b.parent ? p.map((v, k) => v + b.parent.real[k]) : p; b.size = sizeOf(b.r, lay); const r = len(p); if (r) { const f = (b.parent ? moonSpread(b.parent, r, lay) : spread(r, lay)) / r; b.orbR = r * f; b.pos = p.map((v, k) => v * f + (b.parent ? b.parent.pos[k] : 0)); }
+    const p = b.n === 'sun' ? [0, 0, 0] : V(placeOf(b.n, day)); b.rel = p; b.real = b.parent ? p.map((v, k) => v + b.parent.real[k]) : p; b.size = sizeOf(b.r, lay); const r = len(p); if (r) { const f = (b.parent ? moonDist(b, r, lay) : spread(r, lay)) / r; b.orbR = r * f; b.pos = p.map((v, k) => v * f + (b.parent ? b.parent.pos[k] : 0)); }
     // 시간이 너무 빠르면 자전이 거꾸로 도는 것처럼 보이므로 화면에서는 늦춘다. 느려지면 제 각으로 돌아온다
     if (!MOONS[b.n]) { const w = playing ? spinOf(b.n) * RAD * RATES[rate][0] / 86400 * dt : 0, cap = .035; if (Math.abs(w) > cap) b.lag -= w - Math.sign(w) * cap; else { b.lag -= Math.round(b.lag / 6.283185307) * 6.283185307; b.lag *= Math.exp(-dt * 2.5); if (Math.abs(b.lag) < 1e-5) b.lag = 0; } }
     b.F = rot(frame(b.n, tt(day)).map(V), b.lag);
@@ -81,7 +81,7 @@ const spinAround = (v, up, a) => { const c = Math.cos(a), s = Math.sin(a), k = d
 function stand(f, basis) {
   const tall = innerWidth < innerHeight ? 1.5 : 1, loc = v => new V3(dot(v, basis[0]), dot(v, basis[1]), dot(v, basis[2]));
   if (f === whole) { const A = Math.atan2(-saturn.pos[2], saturn.pos[0]), off = [-.95, .95].map(o => Math.atan2(Math.sin(A + o - 1.36), Math.cos(A + o - 1.36))).sort((p, q) => Math.abs(p) - Math.abs(q))[0], a = 1.36 + Math.max(-.2, Math.min(.2, off));   // 뒤로 은하수의 밝은 쪽이 비스듬히 걸리고, 될 수 있으면 토성이 앞쪽 옆에 온다
-    return new V3(Math.cos(a), .46, -Math.sin(a)).normalize().multiplyScalar(f.r * 1.42 * (tall > 1 ? 1.45 : 1)); } if (f === rowBase) return new V3(.03, .08, 1).multiplyScalar(6.9e5 * (tall > 1 ? 2.1 : 1)); if (f === port) return new V3(-.062, .030, .072).multiplyScalar(tall); if (f === belt) { const s = unit(sub([0, 0, 0], f.pos)), v = spinAround(s, [0, 1, 0], .85); return loc(unit([v[0], .22, v[2]])).multiplyScalar(f.r * 2.4); } if (f === halley) { const ang = 2.0; const s = unit(sub([0, 0, 0], f.pos)), v = spinAround(s, [0, 1, 0], ang); return loc(unit([v[0], v[1] + .35, v[2]])).multiplyScalar(spread(len(f.real), lay) * (lay > .5 ? .5 : .62) * tall); }
+    return new V3(Math.cos(a), .46, -Math.sin(a)).normalize().multiplyScalar(f.r * 1.2 * (tall > 1 ? 1.45 : 1)); } if (f === rowBase) return new V3(.03, .08, 1).multiplyScalar(6.9e5 * (tall > 1 ? 2.1 : 1)); if (f === port) return new V3(-.062, .030, .072).multiplyScalar(tall); if (f === belt) { const s = unit(sub([0, 0, 0], f.pos)), v = spinAround(s, [0, 1, 0], .85); return loc(unit([v[0], .22, v[2]])).multiplyScalar(f.r * 2.4); } if (f === halley) { const ang = 2.3; const s = unit(sub([0, 0, 0], f.pos)), v = spinAround(s, [0, 1, 0], ang); return loc(unit([v[0], v[1] + .35, v[2]])).multiplyScalar(spread(len(f.real), lay) * (lay > .5 ? .5 : .62) * tall); }
   const L = LOOK[f.n] || {}; let s = f.n === 'sun' ? [.5, 0, .86] : unit(sub([0, 0, 0], f.real)); if (view === '일식') { const lo = 134 * RAD, la = 24 * RAD, F = f.F; return loc([0, 1, 2].map(k => (F[0][k] * Math.cos(lo) + F[1][k] * Math.sin(lo)) * Math.cos(la) + F[2][k] * Math.sin(la))).multiplyScalar(f.size * 3.1 * tall); }
   const D = f.size * (L.dist ?? 4.1) * tall, want = faceAz(f, s, L), aim = (daz, del) => { let v = spinAround(s, [0, 1, 0], (want + daz) * RAD), el = ((L.el ?? 8) + del) * RAD; if (f.n === 'saturn') { const up = f.F[2], lit = Math.sign(dot(s, up)); const t = v.map((x, k) => x - up[k] * dot(v, up)), h = unit(t); v = h.map((x, k) => x * Math.cos(el) + up[k] * Math.sin(el) * lit); } else v = unit([v[0] * Math.cos(el), v[1] * Math.cos(el) + Math.sin(el), v[2] * Math.cos(el)]); return v; };
   // 앞을 가리는 천체나 고리가 있으면 가장 조금 비켜선 자리를 고른다. 해를 받는 쪽은 벗어나지 않는다
@@ -157,7 +157,7 @@ const M4 = new THREE.Matrix4();
 function put(m, pos, ax, k) { const X = ax.map(a => rig.turn(a)), p = rig.turn(sub(pos, cam)).add(camera.position); m.matrix.makeBasis(...X).scale(tv.set(k, k, k)).setPosition(p); m.matrixWorldNeedsUpdate = true; }
 const VO = { pos: [0, 0, 0], ax: EYE };
 function rest(dt) {
-  const B = rig.basis, s = belts.u, L = v => rig.turn(v); s.uDay.value = day; s.uLay.value = lay; s.uCam.value.set(...cam); s.uBase.value.set(B[0][0], B[1][0], B[2][0], B[0][1], B[1][1], B[2][1], B[0][2], B[1][2], B[2][2]); belts.dust.visible = !row; s.uRock.value = Math.max(0, 1 - lay / .12); const rc = len(cam); belts.rocks.visible = !row && s.uRock.value > 0 && rc > 25e4 && rc < 34e4; if (belts.rocks.visible) s.uCell.value.set(...cam.map((v, k) => (v - belt.pos[k]) % 7000)); s.uDim.value = 1; s.uSunV.value.copy(L(unit(cam.map(v => -v))));
+  const B = rig.basis, s = belts.u, L = v => rig.turn(v); s.uDay.value = day; s.uLay.value = lay; s.uCam.value.set(...cam); s.uBase.value.set(B[0][0], B[1][0], B[2][0], B[0][1], B[1][1], B[2][1], B[0][2], B[1][2], B[2][2]); belts.dust.visible = !row; s.uRock.value = Math.max(0, 1 - lay / .12); const rc = len(cam); belts.rocks.visible = !row && s.uRock.value > 0 && rc > spread(1.9 * AU, 0) && rc < spread(3.6 * AU, 0); if (belts.rocks.visible) s.uCell.value.set(...cam.map((v, k) => (v - belt.pos[k]) % 7000)); s.uDim.value = 1; s.uSunV.value.copy(L(unit(cam.map(v => -v))));
   // 별하늘: 적도 좌표의 축을 화면 좌표로
   { const c = EQ.map(a => L(V(a))); sky.S.eq.set(c[0].x, c[1].x, c[2].x, c[0].y, c[1].y, c[2].y, c[0].z, c[1].z, c[2].z); sky.turn(); }
   const f = rig.turn([0, 0, 0]); f.set(0, 0, -1).applyQuaternion(camera.quaternion); const fw = [f.x, f.y, f.z]; tagsK += ((showOrbits && !row && !ride && view !== '우주정거장' ? 1 : 0) - tagsK) * Math.min(1, dt * 6); const tw = [0, 1, 2].map(k => B[0][k] * fw[0] + B[1][k] * fw[1] + B[2][k] * fw[2]);
