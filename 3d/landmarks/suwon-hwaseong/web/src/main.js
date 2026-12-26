@@ -6,7 +6,7 @@ import { parts, roofs, buildLamps, buildFar, buildCity, buildTrees } from './lan
 import { buildModel, showPond } from './model.js';
 import { Life } from './life.js';
 import { walkAt, flyAt, ahead, nearest, buildMap } from './tour.js';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { smooth } from '../../../../shared/noise.js';
@@ -16,7 +16,7 @@ import { Batch, weld } from '../../../../shared/batch.js';
 // x 동쪽, -z 북쪽, 높이는 해발[m]
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 40000); camera.layers.enable(1); scene.add(sky);   // 1번 층은 용연에 비치지 않는 것들
 const envLight = skyLight(renderer, scene, sky, envMat), sun = new THREE.DirectionalLight(0xffffff, 1), moon = new THREE.DirectionalLight(0x8fb0ff, 0); sun.shadow.mapSize.set(4096, 4096); sun.shadow.camera.layers.enable(1); scene.add(sun, sun.target, moon); moon.position.set(.45, .46, -.62);
-buildFar(scene); buildCity(scene); buildTrees(scene); buildLamps(scene); const life = new Life(scene);
+buildFar(scene); buildCity(scene); buildTrees(scene); buildLamps(scene); const life = new Life(scene, sun);
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .9), ctl = orbit(camera, renderer, { minDistance: 14, maxDistance: 3600, rotateSpeed: .5 });
@@ -75,7 +75,10 @@ function apply(dt) {
 }
 if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, parts, life, get batch() { return batch; } }; if (import.meta.env.VITE_TEST) window.__hs = { THREE, parts, scene, camera, ctl, life, walkAt, flyAt, renderer, px, at: v => { u = v; ctl.target.copy(camera.position); }, get u() { return u; }, get tour() { return tour; } };
 size(); let last = 0;
-function step(dt) { T += dt; U.uT.value += dt; life.update(dt, hour, T, camera.position, 1 - S.night, hold); move(dt); apply(dt); comp.render(); }
+function tick(dt) { T += dt; U.uT.value += dt; life.fly(dt, T, 1 - S.night, hold); move(dt); apply(dt); life.update(dt, hour, camera, S.lamp, tour === 'walk'); }
+function step(dt) { tick(dt); comp.render(); }
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; if (playing) hour = (hour + dt * .4) % 24; step(dt); px.tick(dt); requestAnimationFrame(frame); }
-await buildModel(scene); const batch = new Batch(scene, parts.flatMap(p => p.lod ?? p.im), { cell: 60 }); scene.traverse(o => o.isInstancedMesh && weld(o.geometry)); setHour(hour); life.update(.01, hour, 0, camera.position, 1, true); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true);
-step(.016); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+await buildModel(scene); const batch = new Batch(scene, parts.flatMap(p => p.lod ?? p.im), { cell: 60 }); scene.traverse(o => o.isInstancedMesh && weld(o.geometry)); setHour(hour); life.fly(.01, 0, 1, true); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true);
+tick(.016); await warm(renderer, scene, camera, comp); comp.render(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+// 해가 지거나 뜨면 그림자를 끄고 켜며 셰이더가 모두 바뀐다. 첫 화면을 보인 뒤에 그쪽도 미리 맡겨 둔다
+setTimeout(() => { const s = sun.castShadow; sun.castShadow = !s; warm(renderer, scene, camera, comp); sun.castShadow = s; }, 300);
