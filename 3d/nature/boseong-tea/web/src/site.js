@@ -5,7 +5,7 @@ import { U, HEAD, std, SNOWY } from './look.js';
 import { loadGlb } from '../../../../shared/stage.js';
 // 건물과 시설, 그리고 다른 파일이 가져다 심는 모양(나무, 사람, 잎, 다기)
 const g = await loadGlb(modelGlb, true); g.scene.updateMatrixWorld(true);
-const PROTO = /^(Cedar|Broad|Pine|Cherry|Lone|Bush|Bamboo|Walk|Stand|Photo|Pick)/, ALONE = /^(Pot|Pitcher|Cup|Caddy)/, SEED = /^(Shoot|Tuft\d|Flower)/, base = s => s.replace(/(_\d+)?$/, '').replace(/_g?\d+$/, '').replace(/\.?\d{3,}$/, '').replace(/_g?\d+$/, '');
+const PROTO = /^(Cedar|Broad|Pine|Cherry|Lone|Bush|Bamboo|Pick)/, ALONE = /^(Pot|Pitcher|Cup|Caddy)/, SEED = /^(Shoot|Tuft\d|Flower)/, base = s => s.replace(/(_\d+)?$/, '').replace(/_g?\d+$/, '').replace(/\.?\d{3,}$/, '').replace(/_g?\d+$/, '');
 const SHADE = {
   Wood: { albedo: 'diffuseColor.rgb*=.62+.62*texture2D(uN,vec2((vW.x+vW.z)*.9,vW.y*2.1)).r; diffuseColor.rgb*=(.80+.4*texture2D(uN,vW.xz*3.1+vW.y).g)*vec3(.46,.40,.35);' + SNOWY('.85') }, Paint: { albedo: 'diffuseColor.rgb*=.82+.36*texture2D(uN,vec2(vW.x+vW.z,vW.y*.8)*.21).r;' + SNOWY('.85') },
   Roof: { albedo: '{ float a=texture2D(uN,vW.xz*.17).r, b=texture2D(uN,vW.xz*1.3).g; diffuseColor.rgb*=(.62+.5*a)*(.75+.5*b)*.62; diffuseColor.rgb*=.82+.18*smoothstep(-.6,.2,sin((abs(vN0.x)>abs(vN0.z)?vW.z:vW.x)*6.2832/.30)); }' + SNOWY('.97', '.2', '.6'), bump: '' }, Glass: { emit: 'totalEmissiveRadiance+=vec3(1.,.62,.28)*uLamp*(.22+.40*smoothstep(3.,.2,abs(vW.y-floor(vW.y/3.)*3.-1.))+.30*step(.35,h21(floor(vW.xz*.45)+floor(vW.y*.4))));' }, Lamp: { emit: 'totalEmissiveRadiance+=mix(vec3(1.,.60,.26)*uLamp*5.,vec3(1.,.30,.05)*(1.4+.6*sin(uT*9.+vW.x*7.)*sin(uT*5.3)),step(diffuseColor.g,.4));' },
@@ -18,7 +18,7 @@ export function build(scene) {
   const bins = new Map();
   g.scene.traverse(o => {
     if (!o.isMesh) return; const q = o.geometry; let name = base(o.name); const own = o.parent && o.parent !== g.scene && o.parent.name ? base(o.parent.name) : name; name = own || name;
-    if (SEED.test(name)) { model[name.replace(/_.*/, '')] = q; return; } if (PROTO.test(name)) { const k = name.match(/^(Walk|Stand|Photo|Pick)[ABC]|^[A-Z][a-z]+[01MFX]/)[0]; (kits[k] ??= []).push([q, base(o.material.name)]); return; }
+    if (SEED.test(name)) { model[name.replace(/_.*/, '')] = q; return; } if (PROTO.test(name)) { const k = name.match(/^Pick[AB]|^[A-Z][a-z]+[01MFX]/)[0]; (kits[k] ??= []).push([q, base(o.material.name)]); return; }
     if (ALONE.test(name)) { (single[name] ??= []).push({ g: q, m: material(base(o.material.name)), M: o.matrixWorld.clone() }); return; }
     const k = q.uuid; if (!bins.has(k)) bins.set(k, { g: q, m: material(base(o.material.name)), l: [], n: name }); bins.get(k).l.push(o.matrixWorld.clone());
   });
