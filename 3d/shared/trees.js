@@ -38,7 +38,7 @@ class Shape {
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < k; i++) { const a = b + j * k + i, e = b + j * k + (i + 1) % k; this.i.push(a, e, a + k, e, e + k, a + k); }
   }
   // 잎 조각: 자리, 명암에 쓸 방향, 가로와 세로 축, 드러난 정도
-  card(c, nn, t, b, lit, rnd, w, tip = 0) { const k = this.p.length / 3; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { this.p.push(c.x + t.x * x + b.x * y, c.y + t.y * x + b.y * y, c.z + t.z * x + b.z * y); this.n.push(nn.x, nn.y, nn.z); this.u.push(x * .5 + .5, y * .5 + .5); this.l.push(1, lit * (1 + tip * x), rnd, w); this.c.push(0, 0, 0); } this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+  card(c, nn, t, b, lit, rnd, w, tip = 0, far = 0) { const k = this.p.length / 3; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { this.p.push(c.x + t.x * x + b.x * y, c.y + t.y * x + b.y * y, c.z + t.z * x + b.z * y); this.n.push(nn.x, nn.y, nn.z); this.u.push(x * .5 + .5, y * .5 + .5); this.l.push(1, lit * (1 + tip * x), rnd, w); this.c.push(far, 0, 0); } this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
   done() { const g = new THREE.InstancedBufferGeometry(); for (const [k, a, s] of [['p', 'position', 3], ['n', 'normal', 3], ['u', 'uv', 2], ['l', 'aL', 4], ['c', 'aC', 3]]) g.setAttribute(a, new THREE.Float32BufferAttribute(this[k], s)); g.setIndex(this.i); return g; }
 }
 const gray = (a, b, c) => h => a.map((v, i) => mix(v, b[i], Math.min(1, Math.max(0, (h - c) / .25))));
@@ -53,7 +53,7 @@ const dome = t => Math.sqrt(Math.max(0, 1 - (1.7 * t - .62) ** 2)), SPEC = {
   azalea: { H: 1.1, W: .85, y0: .06, prof: t => Math.sqrt(Math.max(0, 1 - t * t)), n: 13, r: .34, flat: .80, size: .19, per: 30, limbs: 0, trunk: .03, bark: gray([.10, .08, .06], [.10, .08, .06], .3), cells: [4, 1, 1, 7] },
   pine: { H: 12, W: 4.0, size: .60, bark: gray([.125, .095, .075], [.33, .135, .062], .30), cells: [0, 0, 0, 0] }, fir: { H: 17, W: 3.1, size: 1, bark: gray([.12, .085, .065], [.14, .09, .06], .4), cells: [6, 6, 6, 6] }, willow: { H: 10, W: 4.4, size: .5, bark: gray([.10, .085, .065], [.12, .11, .06], .3), cells: [5, 5, 5, 5] }
 };
-const Q = [{ per: 1, size: 1, k: 8 }, { per: .22, size: 1.75, k: 5 }, { per: .055, size: 3.0, k: 3 }];      // 단계마다 잎 조각의 수와 크기
+const Q = [{ per: 1, size: 1, k: 8 }, { per: .22, size: 1.75, k: 5 }, { per: .055, size: 3.0, k: 3 }, { per: 1.5, size: 3.0, k: 3, step: 2 }, { per: 1, size: 3.6, k: 0, step: 3 }];      // 단계마다 잎 조각의 수와 크기. step: 먼 단계에서 잎 뭉치를 몇 개마다 하나씩 쓰는지
 const willowTop = u => .60 + .37 * Math.sqrt(Math.max(0, 1 - u * u * .94));      // 버드나무 갓의 겉면 높이(키의 비율)
 function skeleton(kind, seed) {      // 줄기와 가지, 잎 뭉치 [가운데, 반지름 셋]
   const s = SPEC[kind], R = rng(seed * 97 + kind.length * 13), H = s.H, tubes = [], blobs = [], curve = (a, b, up, n = 4) => Array.from({ length: n }, (_, i) => { const t = i / (n - 1); return a.clone().lerp(b, t).add(V(0, up * Math.sin(t * Math.PI), 0)); });
@@ -73,25 +73,26 @@ function skeleton(kind, seed) {      // 줄기와 가지, 잎 뭉치 [가운데,
   return { tubes, blobs };
 }
 function leafy(kind, seed, lod) {
-  const s = SPEC[kind], { tubes, blobs } = skeleton(kind, seed), S = new Shape(), R = rng(seed * 31 + lod * 7 + 5), q = Q[lod], C = blobs.reduce((a, b) => a.add(b[0]), V()).divideScalar(blobs.length), far = Math.max(...blobs.map(b => b[0].distanceTo(C) + b[1] * .8)); C.y -= .12 * s.H;
-  tubes.forEach(([p, a, b], i) => { if (lod < 2 || i < 1 || (lod === 2 && a > .1)) S.tube(p, a, b, i ? Math.max(3, q.k - 3) : q.k + (lod ? 0 : 2), s.bark, s.H); });
-  const put = (p, dir, t, b, up = .35, tip = 0) => { const m = p.clone().sub(C), e = Math.min(1, m.length() / far), n = m.normalize().multiplyScalar(.75).addScaledVector(dir, .55); n.y += up; S.card(p, n.normalize(), t, b, tip ? .74 + .1 * R() : Math.min(1, .30 + .50 * e * e + .24 * Math.max(0, dir.y)), R(), .25 + .75 * p.y / s.H, tip); };
+  const s = SPEC[kind], { tubes, blobs: all } = skeleton(kind, seed), S = new Shape(), R = rng(seed * 31 + lod * 7 + 5), q = Q[lod], low = kind === 'shrub' || kind === 'azalea', blobs = q.step ? all.filter((b, i) => i % (low ? q.step / 2 : q.step) === 0) : all, C = all.reduce((a, b) => a.add(b[0]), V()).divideScalar(blobs.length), far = Math.max(...all.map(b => b[0].distanceTo(C) + b[1] * .8)); C.y -= .12 * s.H; if (q.step) core(S, kind, all, R, lod);
+  if (lod === 3 && !low) S.tube([tubes[0][0][0], tubes[0][0].at(-1)], tubes[0][1], tubes[0][2], 3, s.bark, s.H);
+  if (lod < 3) tubes.forEach(([p, a, b], i) => { if (lod < 2 || i < 1 || (lod === 2 && a > .1)) S.tube(p, a, b, i ? Math.max(3, q.k - 3) : q.k + (lod ? 0 : 2), s.bark, s.H); });
+  const bare = q.step ? 1 : 0, put = (p, dir, t, b, up = .35, tip = 0) => { const m = p.clone().sub(C), e = Math.min(1, m.length() / far), n = m.normalize().multiplyScalar(.75).addScaledVector(dir, .55); n.y += up; S.card(p, n.normalize(), t, b, tip ? .74 + .1 * R() : Math.min(1, .30 + .50 * e * e + .24 * Math.max(0, dir.y)), R(), .25 + .75 * p.y / s.H, tip, bare); };
   for (const [c, rx, ry, rz, hang] of blobs) {
-    if (kind === 'fir') { const n = [9, 6, 4][lod]; for (let i = 0; i < n; i++) { const a = (i + R() * .6) / n * TAU + c.y * 2.4, g = .20 + .34 * R(), o = (R() - .5) * 1.5, d = V(Math.cos(a), -g, Math.sin(a)).normalize(), e = V(-Math.sin(a), 0, Math.cos(a)), u = d.clone().cross(e), L = rx * (.84 + .34 * R()), w = L * [.44, .58, .82][lod]; put(c.clone().add(V(0, (R() - .5) * .7, 0)).addScaledVector(d, L * .50), V(d.x, .35, d.z).normalize(), d.clone().multiplyScalar(L * .56), e.multiplyScalar(Math.cos(o) * w).addScaledVector(u, Math.sin(o) * w), .55, .42); } continue; }
+    if (kind === 'fir') { const n = [9, 6, 4, 4, 3][lod]; for (let i = 0; i < n; i++) { const a = (i + R() * .6) / n * TAU + c.y * 2.4, g = .20 + .34 * R(), o = (R() - .5) * 1.5, d = V(Math.cos(a), -g, Math.sin(a)).normalize(), e = V(-Math.sin(a), 0, Math.cos(a)), u = d.clone().cross(e), L = rx * (.84 + .34 * R()), w = L * [.44, .58, .82, .92, 1.1][lod]; put(c.clone().add(V(0, (R() - .5) * .7, 0)).addScaledVector(d, L * .50), V(d.x, .35, d.z).normalize(), d.clone().multiplyScalar(L * .56), e.multiplyScalar(Math.cos(o) * w).addScaledVector(u, Math.sin(o) * w), .55, .42); } continue; }
     if (hang) {      // 갓의 겉면을 덮는 조각(가지가 비탈을 따라 흘러내린다)과 그 끝에서 늘어지는 조각
-      const n = [15, 6, 2][lod], w = [.42, .72, 1.35][lod]; for (let i = 0; i < n; i++) { const cap = i % 3 === 0, a = Math.atan2(c.z, c.x) + (R() - .5) * 1.1, u = Math.min(1.04, Math.max(.05, Math.hypot(c.x, c.z) / s.W + (R() - .5) * .42)), d = V(Math.cos(a), 0, Math.sin(a)), y = willowTop(u) * s.H - .9 * R() ** 2 + .25 * Math.sin(a * 5 + seed), side = V(-d.z, 0, d.x), o = d.clone().multiplyScalar(u * s.W), x = side.clone().multiplyScalar(w * (.8 + .4 * R()));
-        if (cap) { const g = (willowTop(Math.min(1.02, u + .06)) - willowTop(Math.max(0, u - .06))) * s.H / (.12 * s.W), dn = V(d.x + (R() - .5) * .5, g - .5 * R(), d.z + (R() - .5) * .5).normalize(), L = [.8, 1.0, 1.4][lod] * (.8 + .4 * R()); put(o.setY(y).addScaledVector(dn, L * .3), V(d.x * -g, 1, d.z * -g).normalize(), x, dn.multiplyScalar(-L), .3); }
+      const n = [15, 6, 2, 2, 2][lod], w = [.42, .72, 1.35, 1.7, 2.3][lod]; for (let i = 0; i < n; i++) { const cap = i % 3 === 0, a = Math.atan2(c.z, c.x) + (R() - .5) * 1.1, u = Math.min(1.04, Math.max(.05, Math.hypot(c.x, c.z) / s.W + (R() - .5) * .42)), d = V(Math.cos(a), 0, Math.sin(a)), y = willowTop(u) * s.H - .9 * R() ** 2 + .25 * Math.sin(a * 5 + seed), side = V(-d.z, 0, d.x), o = d.clone().multiplyScalar(u * s.W), x = side.clone().multiplyScalar(w * (.8 + .4 * R()));
+        if (cap) { const g = (willowTop(Math.min(1.02, u + .06)) - willowTop(Math.max(0, u - .06))) * s.H / (.12 * s.W), dn = V(d.x + (R() - .5) * .5, g - .5 * R(), d.z + (R() - .5) * .5).normalize(), L = [.8, 1.0, 1.4, 1.7, 2.2][lod] * (.8 + .4 * R()); put(o.setY(y).addScaledVector(dn, L * .3), V(d.x * -g, 1, d.z * -g).normalize(), x, dn.multiplyScalar(-L), .3); }
         else { const L = y * (.16 + .27 * R() ** .7); put(o.setY(y - L * .93 - .1), d, x, V(d.x * -.16 * L, L, d.z * -.16 * L), .3); } } continue; }
-    const per = (s.per ?? 40) * q.per * (kind === 'pine' && lod === 0 ? .95 : 1), n = Math.max(1, Math.floor(per + R())), z = s.size * q.size;
-    for (let i = 0; i < n; i++) { const d = ball(R); if (kind === 'pine') d.y = Math.abs(d.y) * 1.1 - .35; const f = lod === 2 ? .55 * R() : .60 + .40 * R(), p = V(c.x + d.x * rx * f, c.y + d.y * ry * f, c.z + d.z * rz * f), m = ball(R).addScaledVector(d, .5); if (kind === 'pine') m.y += .6; m.normalize(); const t = ball(R).cross(m).normalize(), b = m.clone().cross(t); put(p, d, t.multiplyScalar(z * (.8 + .4 * R())), b.multiplyScalar(z * (.8 + .4 * R()) * (kind === 'pine' && lod === 2 ? .7 : 1)), kind === 'pine' ? .6 : .35); }
+    const per = q.step ? q.per * (kind === 'pine' ? 1.35 : 1) : (s.per ?? 40) * q.per * (kind === 'pine' && lod === 0 ? .95 : 1), n = Math.max(1, Math.floor(per + R())), z = s.size * q.size;
+    for (let i = 0; i < n; i++) { const d = ball(R); if (kind === 'pine') d.y = Math.abs(d.y) * 1.1 - .35; const f = lod > 2 ? .35 + .6 * R() : lod === 2 ? .55 * R() : .60 + .40 * R(), p = V(c.x + d.x * rx * f, c.y + d.y * ry * f, c.z + d.z * rz * f), m = ball(R).addScaledVector(d, .5); if (kind === 'pine') m.y += .6; m.normalize(); const t = ball(R).cross(m).normalize(), b = m.clone().cross(t); put(p, d, t.multiplyScalar(z * (.8 + .4 * R())), b.multiplyScalar(z * (.8 + .4 * R()) * (kind === 'pine' && lod > 1 ? .7 : 1)), kind === 'pine' ? .6 : .35); }
   }
   return S.done();
 }
-// 아주 먼 나무: 잎 뭉치를 감싸는 울퉁불퉁한 덩이
-function lump(kind, seed, fine) {
-  const s = SPEC[kind], { tubes, blobs } = skeleton(kind, seed), S = new Shape(), R = rng(seed + 3), ico = new THREE.IcosahedronGeometry(1, fine).attributes.position, C = blobs.reduce((a, b) => a.add(b[0]), V()).divideScalar(blobs.length), lo = Math.min(...blobs.map(b => b[0].y - b[2])), hi = Math.max(...blobs.map(b => b[0].y + b[2])), seen = new Map(), d = V(); if (fine && kind !== 'shrub' && kind !== 'azalea') S.tube([tubes[0][0][0], tubes[0][0].at(-1)], tubes[0][1], tubes[0][2], 3, s.bark, s.H); C.y = (lo + hi) / 2;
-  for (let i = 0; i < ico.count; i++) { d.fromBufferAttribute(ico, i).normalize(); const id = d.toArray().map(v => v.toFixed(2)).join(); if (!seen.has(id)) { let m = 0; for (const [c, a, b, e] of blobs) m = Math.max(m, c.clone().sub(C).dot(d) + Math.hypot(a * d.x, b * d.y, e * d.z)); const w = kind === 'fir' ? 1 : .74 + .34 * R(), p = d.clone().multiplyScalar(m * w * .93).add(C); if (kind === 'fir') { const t = (p.y - lo) / (hi - lo); p.set(d.x * s.W * (1.02 - t) * 1.05, p.y, d.z * s.W * (1.02 - t) * 1.05); } const k = S.p.length / 3; S.p.push(p.x, p.y, p.z); const n = d.clone(); n.y += .35; n.normalize(); S.n.push(n.x, n.y, n.z); S.u.push(.5, .5); S.l.push(2, .50 + .34 * Math.min(1, Math.max(0, (p.y - lo) / (hi - lo))), R(), p.y / s.H); S.c.push(0, 0, 0); seen.set(id, k); } S.i.push(seen.get(id)); }
-  return S.done();
+// 먼 나무의 속: 갓 안쪽을 채우는 어두운 덩이. 겉에 두른 잎 조각 사이로만 보여, 잎 조각이 적어도 뒤가 비치지 않는다
+function core(S, kind, blobs, R, lod) {
+  const s = SPEC[kind], g = (lod < 4 ? new THREE.IcosahedronGeometry(1, 0) : new THREE.OctahedronGeometry(1, 0)).attributes.position, C = blobs.reduce((a, b) => a.add(b[0]), V()).divideScalar(blobs.length), lo = Math.min(...blobs.map(b => b[0].y - b[2])), hi = Math.max(...blobs.map(b => b[0].y + b[2])), seen = new Map(), d = V(); C.y = mix(lo, hi, .5);
+  for (let i = 0; i < g.count; i++) { d.fromBufferAttribute(g, i).normalize(); const id = d.toArray().map(v => v.toFixed(2)).join(); let p = seen.get(id); if (!p) { let m = 0; for (const [c, a, b, e] of blobs) m = Math.max(m, c.clone().sub(C).dot(d) + Math.hypot(a * d.x, b * d.y, e * d.z)); p = d.clone().multiplyScalar(m * (kind === 'pine' ? .50 : .70) * (.82 + .30 * R())).add(C); if (kind === 'fir') { const t = (p.y - lo) / (hi - lo); p.set(d.x * s.W * (1.02 - t) * .9, p.y, d.z * s.W * (1.02 - t) * .9); } seen.set(id, p); }
+    const n = d.clone(); n.y += .5; n.normalize(); S.p.push(p.x, p.y, p.z); S.n.push(n.x, n.y, n.z); S.u.push(i % 3 === 2 ? .5 : .16 + .68 * (i % 3), i % 3 === 2 ? .84 : .16); S.l.push(2, .28 + .42 * Math.min(1, Math.max(0, (p.y - lo) / (hi - lo))), .45, p.y / s.H); S.c.push(1, 0, 0); S.i.push(S.p.length / 3 - 1); }
 }
 
 // ── 빛깔(선형 RGB) [철마다 두 빛깔 사이], 가을에 덜 물든 나무도 섞인다
@@ -103,25 +104,40 @@ const G1 = [[.045, .098, .026], [.080, .150, .036]], TINT = {
   shrub: [[[.095, .170, .036], [.135, .210, .046]], [[.048, .104, .026], [.075, .140, .034]], [[.080, .120, .034], [.16, .13, .040]], [[.066, .088, .034], [.095, .095, .045]]], azalea: [[[.62, .10, .30], [.72, .28, .46]], [[.055, .112, .028], [.080, .140, .034]], [[.30, .085, .035], [.20, .14, .040]], [[.100, .076, .062], [.090, .072, .058]]]
 }, FULL = { oak: .55, zelkova: .6, ginkgo: .5, maple: .6, cherry: .6, willow: .55, azalea: .8 };      // 겨울에 남는 잔가지의 비율. 없으면 늘푸른나무
 
-const VERT = `attribute vec4 aL,aT,aU; attribute vec3 aC; uniform float uWT,uTreeWind; varying vec4 vLf,vTn; varying vec3 vBk,vTW; varying vec2 vLu,vLc;\n`, SWAY = `{ vec4 o=instanceMatrix*vec4(0.,0.,0.,1.); float g=uWT*1.1+o.x*.06+o.z*.04, w=sin(g)*.6+sin(g*2.3+position.y*.6)*.3; transformed.xz+=vec2(w,w*.6)*uTreeWind*aL.w*aL.w*.09; if(aL.x>.5&&aL.x<1.5) transformed+=normal*sin(uWT*3.1+aL.z*40.+o.x)*uTreeWind*.018;
+const VERT = `attribute vec4 aL,aT,aU; attribute vec3 aC; uniform float uWT,uTreeWind; uniform vec3 uToSun; varying vec4 vLf,vTn; varying vec3 vBk,vTW; varying vec2 vLu,vLc;\n`, SWAY = `{ vec4 o=instanceMatrix*vec4(0.,0.,0.,1.); float g=uWT*1.1+o.x*.06+o.z*.04, w=sin(g)*.6+sin(g*2.3+position.y*.6)*.3; transformed.xz+=vec2(w,w*.6)*uTreeWind*aL.w*aL.w*.09; if(aL.x>.5&&aL.x<1.5) transformed+=normal*sin(uWT*3.1+aL.z*40.+o.x)*uTreeWind*.018;
   vLf=aL; vTn=aT; vBk=aC; vLu=uv; vLc=aU.xy; vTW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz; }`;
 const HEAD = `uniform sampler2D uLeafT; uniform float uSnowT; varying vec4 vLf,vTn; varying vec3 vBk,vTW; varying vec2 vLu,vLc; float th(vec3 p){ return fract(sin(dot(floor(p),vec3(12.99,78.23,37.72)))*43758.55); }
-float leafA(out float lum){ vec2 a=clamp(vLu,.012,.988), q=(vec2(mod(vTn.w,4.),floor(vTn.w/4.))+a)*vec2(.25,.5); vec4 t=texture2D(uLeafT,q); vec2 dx=dFdx(vLu*256.), dy=dFdy(vLu*256.); float m=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6)); lum=t.r; return vLf.z>vLc.x?0.:t.a*(1.+m*.20); }\n`;
-const COLOR = `if(vLf.x>.5){ float lum=.66; if(vLf.x<1.5){ diffuseColor.a=leafA(lum); if(distance(vTW,cameraPosition)<.55) discard; } else { vec3 q=vTW+sin(vTW.yzx*1.9)*.35; float a=abs(sin(q.x*1.25)*sin(q.y*1.55+1.)*sin(q.z*1.25+2.)), f=clamp(1.-distance(vTW,cameraPosition)/900.,0.,1.); a=sqrt(sqrt(a)); lum=.62+f*((a-.72)*1.05+(texture2D(uLeafT,vec2(.25,0.)+vec2(.2,.4)*fract(vec2(vTW.x+vTW.y*.5,vTW.z-vTW.y*.6)*.22)+vec2(.02,.04)).r-.65)*.45); if(vLc.x<.99) lum*=.9; } diffuseColor.rgb=vTn.rgb*(.22+1.45*lum)*(.78+.44*fract(vLf.z*7.13))*vLf.y*1.12; }
+float leafA(out float lum){ vec2 z=vLu, k=vec2(.25,.5); float edge=1.;
+  #ifdef FAR
+    if(vTn.w<4.5||vTn.w>6.5){ float g=vLf.z*61.; vec2 c=vLu-.5; edge=1.45-1.45*smoothstep(.42,.66,length(c)+.08*sin(atan(c.y,c.x)*3.+g)); z=mat2(cos(g),-sin(g),sin(g),cos(g))*c*1.8+vLf.z*vec2(7.3,3.1); }      // 먼 단계의 조각은 크다. 잎 무늬를 잘게 되풀이하고 조각마다 돌려 놓는다
+  #endif
+  vec2 a=clamp(z==vLu?z:fract(z),.012,.988), q=(vec2(mod(vTn.w,4.),floor(vTn.w/4.))+a)*k, dx=dFdx(z), dy=dFdy(z); vec4 t=textureGrad(uLeafT,q,dx*k,dy*k); dx*=256.; dy*=256.; float m=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6)); lum=t.r; return vLf.z>vLc.x?0.:t.a*(1.+m*.20)*edge; }\n`;
+const COLOR = `if(vLf.x>.5){ float lum=.66, a=leafA(lum);
+  #ifdef FAR
+    if(a<(vLf.x<1.5?.30:vLc.x<.99?.34:-1.)) discard; lum=.19+.70*lum*min(1.,a+.25); if(vLf.x<1.5) lum*=1.85; else lum*=1.25;
+  #else
+    diffuseColor.a=a; if(distance(vTW,cameraPosition)<.55) discard;
+  #endif
+    diffuseColor.rgb=vTn.rgb*(.22+1.45*lum)*(.78+.44*fract(vLf.z*7.13))*vLf.y*1.12; }
   else { float s=th(vec3(vLu.x*22.,vLu.y*90.,1.))*.35+th(vec3(vLu.x*9.,vLu.y*34.,5.))*.35; diffuseColor.rgb=vBk*(.72+.8*s)*vLf.y; }`;
 const LIGHT = `{ reflectedLight.directSpecular*=.15; reflectedLight.indirectSpecular*=.25;
   #if NUM_DIR_LIGHTS > 0
     if(vLf.x>.5) reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*(.030+.10*pow(max(dot(normalize(vViewPosition),-directionalLights[0].direction),0.),3.))*vLf.y;
   #endif
   }`;
-function dress(m, U, depth) {
+// 먼 단계의 잎 조각은 그림자를 드리우는 잎(자세한 단계) 안쪽에 놓여 스스로 그늘진다. 갓의 두께만큼 해 쪽으로 옮긴 자리에서 그림자를 읽는다
+const FARSHADE = `#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+  if(aL.x>.5) worldPosition.xyz+=uToSun*aC.x*length(instanceMatrix[1].xyz);
+#endif\n`;
+// far: 먼 단계. 잎 무늬를 오려 내되 가장자리를 섞지 않아(alphaToCoverage 없음) 나무가 많아도 가볍다
+function dress(m, U, depth, far) {
   const old = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m);
   m.onBeforeCompile = (s, r) => {
     old?.call(m, s, r); Object.assign(s.uniforms, U); const put = (k, a, b) => { s[k] = s[k].replace(a, () => b); };
-    put('vertexShader', 'void main() {', VERT + 'void main() {'); put('vertexShader', '#include <begin_vertex>', '#include <begin_vertex>\n' + SWAY); put('fragmentShader', 'void main() {', HEAD + 'void main() {');
+    put('vertexShader', 'void main() {', VERT + 'void main() {'); put('vertexShader', '#include <begin_vertex>', '#include <begin_vertex>\n' + SWAY); put('fragmentShader', 'void main() {', (far ? '#define FAR\n' : '') + HEAD + 'void main() {'); if (!depth) put('vertexShader', '#include <shadowmap_vertex>', FARSHADE + '#include <shadowmap_vertex>');
     if (depth) put('fragmentShader', '#include <map_fragment>', 'float lum; if(vLf.x>.5&&vLf.x<1.5&&leafA(lum)<.22) discard;');
-    else { put('fragmentShader', '#include <color_fragment>', '#include <color_fragment>\n' + COLOR); put('fragmentShader', '#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0') + '\nif(uSnowT>0.){ float k=uSnowT*smoothstep(.15,.75,dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)+(th(vTW*4.)-.5)*.5)*(vLf.x>.5?.85:.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.83,.90),k); }'); put('fragmentShader', '#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + LIGHT); }
-  }; m.customProgramCacheKey = () => 'trees' + (key ? key() : ''); return m;
+    else { put('fragmentShader', '#include <color_fragment>', '#include <color_fragment>\n' + COLOR); put('fragmentShader', '#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0') + '\nif(uSnowT>0.){ float k=uSnowT*smoothstep(.15,.75,dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)+(th(vTW*4.)-.5)*.5)*(vLf.x>1.5?.6:vLf.x>.5?(.12+1.9*smoothstep(.45,.95,fract(vLf.z*5.71))):.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.83,.90),k); }'); put('fragmentShader', '#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + LIGHT); }
+  }; m.customProgramCacheKey = () => 'trees' + (far ? 'F' : '') + (key ? key() : ''); return m;
 }
 
 // 숲의 자리. area: [x0, z0, x1, z1], step: 나무 사이[m], mix: { 종류: 비율 }, keep(x, z): 심을 확률(0~1). 길이나 건물에서는 0을 돌려준다
@@ -133,12 +149,12 @@ const NV = 3, O = new THREE.Object3D(), LOOK = V();
 export class Trees {
   // detail: 자세히 그리는 거리의 배율. 넓은 숲이 무거우면 줄인다   far: 이보다 멀면 그리지 않는다   sun: 그림자를 드리우는 DirectionalLight. 주면 화면 밖의 나무도 그림자를 드리운다   shade: 그림자를 드리우는 나무의 최대 수   caps: 단계마다 그리는 최대 수
   constructor(scene, std, list, { ground, sun, season = '여름', detail = 1, far = 1e5, wind = 1, shade = 1500, receive = true, caps = [90, 700, 5000, 14000, 80000], seed = 9 } = {}) {
-    Object.assign(this, { sun, detail, far, list, shade, caps }); this.root = new THREE.Group(); scene.add(this.root); const U = this.U = { uLeafT: { value: leaves() }, uWT: { value: 0 }, uTreeWind: { value: wind }, uSnowT: { value: 0 } }, R = rng(seed), N = this.n = list.length; this.kinds = [...new Set(list.map(t => t.kind))];
+    Object.assign(this, { sun, detail, far, list, shade, caps }); this.root = new THREE.Group(); scene.add(this.root); const U = this.U = { uLeafT: { value: leaves() }, uWT: { value: 0 }, uTreeWind: { value: wind }, uSnowT: { value: 0 }, uToSun: { value: V() } }, R = rng(seed), N = this.n = list.length; this.kinds = [...new Set(list.map(t => t.kind))];
     this.M = new Float32Array(N * 16); this.X = new Float32Array(N * 4); this.T = new Float32Array(N * 4); this.V = new Float32Array(N * 4); this.id = new Uint8Array(N); this.rnd = new Float32Array(N); this.cells = new Map();
     list.forEach((t, i) => { const s = SPEC[t.kind], h = t.h ?? s.H * (.86 + .28 * R()), k = h / s.H, w = k * (.92 + .16 * R()), [x, , z] = t.at, y = (ground ? ground(x, z) ?? t.at[1] : t.at[1]) - .04 * k; O.position.set(x, y, z); O.rotation.set(0, t.turn ?? R() * TAU, 0); O.scale.set(w, k, w); O.updateMatrix(); O.matrix.toArray(this.M, i * 16); this.X.set([x, y, z, h], i * 4); this.id[i] = this.kinds.indexOf(t.kind) * NV + Math.floor(R() * NV); this.rnd[i] = R(); const c = Math.floor(x / 48) + ',' + Math.floor(z / 48); let e = this.cells.get(c); if (!e) this.cells.set(c, e = { i: [], b: new THREE.Box3() }); e.i.push(i); e.b.expandByPoint(V(x - s.W * w, y, z - s.W * w)).expandByPoint(V(x + s.W * w, y + h, z + s.W * w)); });
     for (const c of this.cells.values()) { c.s = c.b.getBoundingSphere(new THREE.Sphere()); c.top = Math.max(...c.i.map(i => this.X[i * 4 + 3])); }
-    const mat = dress(std({ side: THREE.DoubleSide, roughness: .9, alphaTest: .42, alphaToCoverage: true }, {}), U), solid = dress(std({ roughness: .95 }, {}), U), deep = dress(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), U, true), many = new Int32Array(this.kinds.length * NV); Object.assign(mat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); for (const v of this.id) many[v]++;
-    this.sets = Array.from(many, (n, v) => { const kind = this.kinds[Math.floor(v / NV)], seed = v % NV + 1; return n ? [0, 1, 2, 3, 4].map(l => this.mesh(l < 3 ? leafy(kind, seed, l) : lump(kind, seed, 4 - l), l < 3 ? mat : solid, Math.min(n, caps[l]), receive)) : null; });
+    const mat = dress(std({ side: THREE.DoubleSide, roughness: .9, alphaTest: .42, alphaToCoverage: true }, {}), U), rough = dress(std({ side: THREE.DoubleSide, roughness: .9 }, {}), U, false, true), deep = dress(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), U, true), many = new Int32Array(this.kinds.length * NV); Object.assign(mat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); for (const v of this.id) many[v]++;
+    this.sets = Array.from(many, (n, v) => { const kind = this.kinds[Math.floor(v / NV)], seed = v % NV + 1; return n ? [0, 1, 2, 3, 4].map(l => this.mesh(leafy(kind, seed, l), l < 3 ? mat : rough, Math.min(n, caps[l]), receive)) : null; });
     if (sun) this.cast = this.sets.map((s, v) => { if (!s) return null; const k = this.kinds[Math.floor(v / NV)], m = this.mesh(leafy(k, v % NV + 1, k === 'pine' ? 1 : 2), new THREE.MeshBasicMaterial(), Math.min(many[v], shade), false); m.customDepthMaterial = deep; m.castShadow = true; m.onBeforeShadow = () => { m.count = m.want; }; m.onAfterShadow = () => { m.count = 0; }; m.want = 0; m.visible = true; return m; });
     this.setSeason(season); this.last = V(1e9, 0, 0); this.lq = new THREE.Quaternion(0, 0, 0, 0); this.key = '';
   }
@@ -152,7 +168,7 @@ export class Trees {
   put(m, i) { const n = m.want ?? m.count; if (n >= m.instanceMatrix.count) return false; m.instanceMatrix.array.set(this.M.subarray(i * 16, i * 16 + 16), n * 16); const a = m.geometry.attributes; a.aT.array.set(this.T.subarray(i * 4, i * 4 + 4), n * 4); a.aU.array.set(this.V.subarray(i * 4, i * 4 + 4), n * 4); m.want !== undefined ? m.want++ : m.count++; return true; }
   send(m, n) { for (const [a, k] of [[m.instanceMatrix, 16], [m.geometry.attributes.aT, 4], [m.geometry.attributes.aU, 4]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * k); a.needsUpdate = true; } }
   update(dt, cam) {
-    this.U.uWT.value += dt; if (!this.root.visible) return false; cam.updateMatrixWorld(); const p = LOOK.setFromMatrixPosition(cam.matrixWorld), q = cam.quaternion; const cast = this.sun ? this.throw() : false;
+    this.U.uWT.value += dt; if (!this.root.visible) return false; cam.updateMatrixWorld(); const p = LOOK.setFromMatrixPosition(cam.matrixWorld), q = cam.quaternion; const cast = this.sun ? this.throw() : false; if (this.sun) this.U.uToSun.value.copy(this.sun.position).sub(this.sun.target.position).setLength(3.4);
     const f = cam.projectionMatrix.elements[5] * .35; if (!this.stale && this.last.distanceTo(p) < .5 && Math.abs(this.lq.dot(q)) > .99985 && Math.abs(f / this.f - 1) < .02) return cast; this.last.copy(p); this.lq.copy(q); this.f = f; this.stale = false;      // 카메라가 움직였을 때만 고른다
     const fr = this.fr ??= new THREE.Frustum(), pm = this.pm ??= new THREE.Matrix4(), used = [0, 0, 0, 0, 0], near = []; pm.copy(cam.projectionMatrix); pm.elements[0] *= .82; pm.elements[5] *= .82; pm.elements[8] *= .82; pm.elements[9] *= .82; fr.setFromProjectionMatrix(pm.multiply(cam.matrixWorldInverse)); for (const s of this.sets) if (s) for (const m of s) m.count = 0;
     for (const c of this.cells.values()) { const e = Math.max(0, c.s.center.distanceTo(p) - c.s.radius); if (e > this.far || !fr.intersectsSphere(c.s)) continue; const all = e / f / this.detail > Math.max(66 * c.top, 170);

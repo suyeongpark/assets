@@ -4,6 +4,7 @@
     { "dir": "3d/landmarks/sungnyemun", "slug": "sungnyemun", "name": "숭례문", "text": "문루 안으로 올라가 보고, 파수꾼 교대와 옆 시장 거리를 구경합니다.", "day": "day", "night": "night" },
     { "dir": "3d/landmarks/suwon-hwaseong", "slug": "suwon-hwaseong", "name": "수원화성", "text": "성벽을 따라 한 바퀴 걷거나 날고, 열기구에서 내려다봅니다.", "day": "day", "night": "night" },
     { "dir": "3d/landmarks/bulguksa", "slug": "bulguksa", "name": "불국사", "text": "다보탑과 석가탑 사이를 지나 대웅전 안으로 들어갑니다. 밤에는 연등이 켜집니다.", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/guinsa", "slug": "guinsa", "name": "구인사", "text": "소백산 골짜기를 따라 어귀에서 대조사전 안까지 걸어 오릅니다. 네 계절과 새벽안개, 연등이 있습니다.", "day": "day", "night": "night" },
     { "dir": "3d/landmarks/cheomseongdae", "slug": "cheomseongdae", "name": "첨성대", "text": "실제 별자리가 도는 밤하늘 아래에서 신라의 천문대를 봅니다.", "day": "day", "night": "night", "pos": "50% 30%" },
     { "dir": "3d/landmarks/janggyeong-panjeon", "slug": "janggyeong-panjeon", "name": "해인사 장경판전", "text": "살창으로 든 햇빛과 바람길을 보고, 경판에 종이를 대고 찍어 봅니다.", "day": "day", "night": "night" }
   ] },
