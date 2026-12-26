@@ -44,7 +44,8 @@
     { "dir": "3d/objects/bangasayusang", "slug": "bangasayusang", "name": "금동미륵보살반가사유상", "text": "빛을 끌어 옮기면 얼굴의 표정이 달라 보입니다. 처음의 도금과 단면, 만든 순서도 봅니다.", "day": "whole", "night": "candle" },
     { "dir": "3d/objects/goryeo-celadon", "slug": "goryeo-celadon", "name": "청자 상감운학문 매병", "text": "구름 사이로 학 예순아홉 마리가 납니다. 흙이 비색이 되기까지의 과정과 펼친 무늬를 봅니다.", "day": "sun", "night": "whole" },
     { "dir": "3d/objects/baekje-incense-burner", "slug": "baekje-incense-burner", "name": "백제금동대향로", "text": "봉우리 사이에 다섯 악사와 짐승이 삽니다. 향을 피우고, 반으로 잘라 연기의 길을 따라갑니다.", "day": "musicians", "night": "candle" },
-    { "dir": "3d/objects/moon-jar", "slug": "moon-jar", "name": "백자 달항아리", "text": "사발 두 개를 이어 조금 기운 항아리입니다. 아침 햇살과 달빛, 등잔 아래에서 돌려 봅니다.", "day": "morning", "night": "moon" }
+    { "dir": "3d/objects/moon-jar", "slug": "moon-jar", "name": "백자 달항아리", "text": "사발 두 개를 이어 조금 기운 항아리입니다. 아침 햇살과 달빛, 등잔 아래에서 돌려 봅니다.", "day": "morning", "night": "moon" },
+    { "dir": "3d/objects/najeonchilgi", "slug": "najeonchilgi", "name": "고려 나전칠기", "text": "자개 4만 5천여 조각이 빛을 따라 물결칩니다. 60배로 키운 한 조각에서 빛깔의 까닭을 봅니다.", "day": "flower", "night": "whole" }
   ] },
   { "group": "상상", "pages": [
     { "dir": "3d/blue-dragon", "slug": "blue-dragon", "name": "청룡", "text": "하늘을 도는 동양 용입니다. 가까이에서 비늘과 갈기를 볼 수 있습니다.", "day": "full", "night": "head" }

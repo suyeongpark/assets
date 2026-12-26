@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>나전국화넝쿨무늬상자</title>
+<style>/* 공통 모양은 3d/shared/page.css */
+:root{--panel-w:1130px;--pad:104px;--panel:#12151ce0}
+#clock::before{content:"";position:absolute;inset:-40px -90px -34px -60px;z-index:-1;background:radial-gradient(closest-side,#0b0d12c4,#0b0d1290 55%,#0b0d1200)}
+#clock,#clock b,#clock span{text-shadow:0 0 5px #000a,0 1px 14px #000a}#clock b{font-size:32px;font-weight:400}#clock span{font-size:14px;margin-top:9px;max-width:330px;line-height:1.55;word-break:keep-all;color:#f3efe6e6}
+#card{position:fixed;right:20px;top:26px;width:318px;max-height:calc(100vh - 250px);overflow:auto;background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;padding:13px 16px 15px;scrollbar-width:thin}
+#card h2{margin:0;font-size:16px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}#card p{margin:8px 0 0;font-size:13px;line-height:1.62;word-break:keep-all;color:#f3efe6e0}
+#card table{border-collapse:collapse;width:100%;font-size:13px;margin-top:9px;font-variant-numeric:tabular-nums}#card td{padding:4px 0;border-top:1px solid #ffffff1c;vertical-align:top}#card td:first-child{color:var(--dim);white-space:nowrap;padding-right:12px}#card td:last-child{text-align:right;word-break:keep-all}
+#fold{height:26px;padding:0 8px;font-size:12px}#card.fold>*:not(h2){display:none!important}
+#ray{display:none;margin-top:10px}#ray svg{display:block;width:100%;height:auto;border-radius:8px;background:#0b0d12}#ray label{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--dim);margin-top:9px}#ray label b{color:var(--ink);font-weight:500;min-width:52px;text-align:right;font-variant-numeric:tabular-nums}#ray input{flex:1;margin:0}
+#card.piece #ray{display:block}#sw{height:22px;border-radius:7px;margin-top:9px}
+#hour{background:linear-gradient(90deg,#b98a55,#a98e62 12%,#6b5a48 25%,#c9b3c4 37%,#c79a4c 49%,#1c1311 60%,#3a3432 72%,#dcc6da 85%,#8f7f66)}#track .marks span{flex:1;text-align:center;font-size:12px;cursor:pointer}#track .marks span.on{color:var(--ink)}#track .marks{margin:3px -5.5% 0}
+#pad{position:fixed;left:28px;bottom:calc(var(--ph,200px) + 44px);width:var(--pad);height:var(--pad);border-radius:50%;border:1px solid #ffffff40;background:radial-gradient(circle,#ffffff10,#12151c90 70%);touch-action:none;cursor:grab}#pad:active{cursor:grabbing}#pad::before{content:"";position:absolute;left:50%;top:50%;width:22%;height:13%;transform:translate(-50%,-50%);border:1px solid #ffffff70;border-radius:2px}#pad i{position:absolute;width:20px;height:20px;margin:-10px;border-radius:50%;background:radial-gradient(circle,#fff,#ffdf9e 40%,#ffbf5a00 72%);box-shadow:0 0 16px #ffc96a90}#pad span{position:absolute;left:50%;top:calc(100% + 5px);transform:translateX(-50%);white-space:nowrap;font-size:12px;color:var(--dim);text-shadow:0 0 4px #000b}
+#pad:focus-visible{outline-offset:4px}
+#panel{padding:12px 18px 13px}.row+.row{margin-top:9px}
+#tags div{position:fixed;left:0;top:0;pointer-events:none;font-size:12.5px;line-height:1.35;color:#fff;background:#12151cd6;border:1px solid #ffffff33;border-radius:7px;padding:3px 8px;white-space:nowrap}#tags i{position:fixed;left:0;top:0;height:1px;background:#ffffffc8;transform-origin:0 0;pointer-events:none;box-shadow:0 0 2px #000a}
+@media(max-width:640px){:root{--pad:72px}#clock{left:14px;top:12px}#clock b{font-size:24px}#clock span{font-size:12.5px;margin-top:5px;max-width:calc(100vw - 28px)}#pad{left:12px;bottom:calc(var(--ph,250px) + 34px)}#pad span{font-size:10.5px}
+  #card{left:98px;right:10px;width:auto;top:auto;bottom:calc(var(--ph,250px) + 14px);max-height:25vh;padding:8px 12px 9px}#card h2{font-size:14px}#card p{font-size:12.5px;margin-top:6px}#card table{font-size:12.5px;margin-top:6px}
+  #track .marks span{font-size:0}#track .marks span::before{content:attr(data-n);font-size:11px}.scroll{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;max-width:100%;-webkit-mask:linear-gradient(90deg,#000 88%,#0004)}.scroll::-webkit-scrollbar{display:none}#tags div{font-size:11px;padding:2px 6px}}
+</style></head><body class="compact">
+<div id="cut"></div><div id="tags"></div>
+<div id="clock" aria-live="off"><b></b><span></span></div>
+<div id="card"><h2><span id="ttl"></span><button id="fold" aria-expanded="true">접기</button></h2><p id="say"></p><div id="ray"><svg viewBox="0 0 284 168" aria-label="층마다 되비친 빛이 겹치는 그림"></svg><div id="sw"></div><label>판 두께<input id="thk" type="range" min="290" max="510" step="1" value="352" aria-label="진주층 판의 두께"><b></b></label></div><table id="tab"></table></div>
+<div id="pad" role="slider" tabindex="0" aria-label="빛의 방향" aria-valuetext=""><i></i><span>빛을 끌어 옮기기</span></div>
+<div id="panel">
+  <div class="row"><button id="play" aria-pressed="false">재생</button><div id="track"><input id="hour" type="range" min="0" max="8" step="0.005" value="8" aria-label="만드는 과정"><div class="marks"></div></div></div>
+  <div class="row"><div class="group scroll" id="views"><span>시점</span></div></div>
+  <div class="row"><div class="group" id="lights"><span>조명</span></div><div class="group scroll" id="show"><span>보기</span></div></div>
+</div>
+<div id="msg">자개를 오려 붙이는 중입니다</div>
+<script>
+const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
+addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
+addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason&&e.reason.message||e.reason).replace(/</g,'&lt;')));
+if(location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../najeonchilgi.html">najeonchilgi.html</a>을 열어주세요.');
+try{const c=document.createElement('canvas');if(!c.getContext('webgl2'))say('이 브라우저에서는 WebGL2를 쓸 수 없습니다.')}catch(e){}
+</script>
+<script type="module" src="/src/main.js"></script></body></html>
