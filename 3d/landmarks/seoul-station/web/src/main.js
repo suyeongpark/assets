@@ -7,7 +7,7 @@ import { Trains, Boards } from './trains.js';
 import { buildGround } from './ground.js';
 import { City } from './city.js';
 import { Life } from './life.js';
-import { makeRenderer, orbit, makeComposer, cleanPass, fitWindow, skyLight, flight, glide, warm } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, cleanPass, fitWindow, skyLight, flight, glide, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -16,7 +16,8 @@ const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THRE
 const sky = skyMesh(skyMaterial(U, HEAD, { moon: '-.42,.50,.55' }), 3); scene.add(sky);
 // 간접광용 하늘은 파란 기운을 덜고, 지평선 아래는 건물과 길에서 되비친 빛으로 채운다
 const envMat = sky.material.clone(); envMat.uniforms = U; envMat.fragmentShader = envMat.fragmentShader.replace('gl_FragColor=vec4(c,1.);', 'float gy=dot(c,vec3(.3,.55,.15)); c=mix(vec3(gy),c,.45); if(d.y<.12) c=mix(c,vec3(gy)*vec3(.80,.75,.68),smoothstep(.12,-.2,d.y)); gl_FragColor=vec4(c,1.);'); const envLight = skyLight(renderer, scene, sky, envMat);
-const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0xb4bfd6, 0); moon.position.set(-.42, .5, .55); scene.add(moon);
+skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 15초씩 멈춘다
+const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0xb4bfd6, 0); moon.position.set(-.42, .5, .55); scene.add(moon);
 const model = await loadModel(scene), trains = new Trains(scene, model.cars), boards = new Boards(scene); buildGround(scene); const city = new City(scene, sun), life = new Life(scene, city);
 
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .5, .92); comp.insertPass(cleanPass(), 1); const ctl = orbit(camera, renderer, { minDistance: .4, maxDistance: 1100, rotateSpeed: .45, autoRotate: false });
@@ -43,7 +44,7 @@ let playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h
 
 const sh = { x: 1e9, z: 0, r: 0, h: -9, t: 0 };
 function apply(dt) {
-  setHour(hour); follow(U, S, sun); const n = S.night; sun.intensity = S.power; sun.castShadow = S.power > .02; moon.intensity = .13 * n; U.uSunC.value.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(S.power); const room = indoor(camera.position);
+  setHour(hour); follow(U, S, sun); const n = S.night; sun.intensity = S.power; moon.intensity = .13 * n; U.uSunC.value.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(S.power); const room = indoor(camera.position);
   renderer.toneMappingExposure = .90 + .30 * n; bloom.strength = .03 + .22 * S.lamp; envLight(hour, .92 + .8 * S.lamp); city.lamp = [S.lamp, S.city]; for (const P of life.all) P.keep = keys.free ? 1.1 : 2.6;
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const p = camera.position, r = keys.free ? p.y > 70 ? 360 : p.y > 26 ? 170 : 85 : VIEWS[view].r; let x = ctl.target.x, z = ctl.target.z; if (keys.free) { camera.getWorldDirection(want); const l = Math.hypot(want.x, want.z) || 1; x = p.x + want.x / l * r * .6; z = p.z + want.z / l * r * .6; } else { x += (p.x - x) * .3; z += (p.z - z) * .3; }
@@ -76,10 +77,10 @@ let last = 0, shT = 0; function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) { tmin = (tmin + dt / 2) % 1440; hour = fast ? (hour + dt * .28) % 24 : tmin / 60; } step(dt); draw(dt); px.tick(dt); requestAnimationFrame(frame);
 }
 function step(dt) { const mv = trains.update(tmin); boards.update(tmin); model.time(tmin / 60); city.update(dt, hour, camera); life.update(dt, hour, camera.position, zone); move(dt); cull(apply(dt)); shT += dt; if (mv && shT > .2 && S.power > .02 && sh.r < 200 && Math.abs(camera.position.x) < 160) { shT = 0; renderer.shadowMap.needsUpdate = true; } }
-function draw(dt) { if (city.trees.update(dt, camera)) renderer.shadowMap.needsUpdate = true; comp.render(); }
+function draw(dt) { if (city.trees.update(dt, camera)) renderer.shadowMap.needsUpdate = true; if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; sh.h = -9; } comp.render(); }      // 해가 진 뒤에는 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
 go(VIEWS[q.get('v')] ? q.get('v') : '전체', true);
 // 시험용: st=카메라 x,y,h,바라볼 x,y,h,화각 (모델 좌표)
 const spec = c => { fly = null; auto = false; camera.position.copy(V(c[0], c[1], c[2])); ctl.target.copy(V(c[3], c[4], c[5])); if (c[6]) { VIEWS[view] = { ...VIEWS[view], f: c[6], r: c[7] ?? 90, in: 1 }; size(); } }; if (import.meta.env.VITE_TEST && q.has('st')) spec(q.get('st').split(',').map(Number));
-U.uT.value = 5; for (let i = 0; i < 40; i++) { city.S.update(.2, camera); city.cars.update(.2, camera); city.bus.update(.2, camera); } trains.update(tmin); boards.update(tmin); step(.016); apply(9); for (const k in G) G[k].visible = true; life.all.forEach(P => P.root.visible = true); await warm(renderer, scene, camera, comp); step(.016); draw(.016); renderer.getContext().finish(); T = 0;
+U.uT.value = 5; for (let i = 0; i < 40; i++) { city.S.update(.2, camera); city.cars.update(.2, camera); city.bus.update(.2, camera); } trains.update(tmin); boards.update(tmin); step(.016); apply(9); await warm(renderer, scene, camera, comp); step(.016); draw(.016); renderer.getContext().finish(); T = 0;
 ready(); requestAnimationFrame(frame);
 if (import.meta.env.VITE_TEST) window.__ss = { scene, renderer, camera, ctl, model, trains, boards, city, life, comp, px, VIEWS, keys, U, solid, foot, spec, go, light, step, draw, clock: setClock, get T() { return T; }, set T(v) { T = v; }, hill, DROP, nav };
