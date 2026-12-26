@@ -56,6 +56,9 @@ surrounding roads, buildings, water and parks from OpenStreetMap. The derived fi
 ddp/data.json, ddp/web/src/site.json, national-assembly/web/src/city.json and the OpenStreetMap-derived parts of
 sungnyemun/web/src/data.json are also offered under the ODbL 1.0.
 
+3d/landmarks/cheonggyecheon/ uses the retaining walls, stream line, bridges, stairs and building footprints and heights
+from OpenStreetMap. The derived files web/src/city.json and web/src/stream.json are also offered under the ODbL 1.0.
+
 3d/landmarks/suwon-hwaseong/ uses the wall alignment, facilities, buildings, roads, water and parks from OpenStreetMap.
 The OpenStreetMap-derived parts of data/hwaseong.npz and web/src/data/ are also offered under the ODbL 1.0.
 
