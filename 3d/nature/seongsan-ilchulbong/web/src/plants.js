@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { U, std } from './look.js';
 import { rng } from '../../../../shared/noise.js';
+import { weld } from '../../../../shared/batch.js';
+import { Sight } from './cull.js';
 // 유채꽃: 가는 줄기가 갈라져 가지 끝마다 네 잎 꽃이 둥글게 모인다. 가까운 포기는 꽃 하나하나, 먼 포기는 꽃 뭉치로 그린다
 function plant(seed, hi) {
   const R = rng(seed), p = [], n = [], a = []; // a: 높이(흔들림), 종류(0 줄기·잎, 1 꽃), 꽃잎 좌표 둘
@@ -15,7 +17,7 @@ function plant(seed, hi) {
     if (hi) for (let j = 0; j < 13; j++) { const f = j / 12, an = j * 2.4, r = .010 + .036 * Math.sqrt(f), el = 1.25 - 1.45 * f, N = [Math.cos(an) * Math.cos(el), Math.sin(el), Math.sin(an) * Math.cos(el)]; flower([B[0] + Math.cos(an) * r, B[1] + .035 - .085 * f * f, B[2] + Math.sin(an) * r], N, .0165 + .004 * R(), 1); }
     else { flower([B[0], B[1] + .012, B[2]], [.2 * (R() - .5), 1, .2 * (R() - .5)], .052, 2); const an = R() * 3.14; flower([B[0], B[1] - .012, B[2]], [Math.cos(an), .15, Math.sin(an)], .054, 2); flower([B[0], B[1] - .012, B[2]], [-Math.sin(an), .15, Math.cos(an)], .054, 2); }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('aF', new THREE.Float32BufferAttribute(a, 4)); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('aF', new THREE.Float32BufferAttribute(a, 4)); return weld(g);
 }
 const mat = () => std({ roughness: .8, side: THREE.DoubleSide }, {
   vpars: 'attribute vec4 aF; varying vec4 vF;', pars: 'varying vec4 vF;',
@@ -32,7 +34,7 @@ export function canola(scene, list) {
   const G = new THREE.Group(), o = new THREE.Object3D(), R = rng(77), NV = 4, m = mat(), M = [], C = []; scene.add(G);
   for (const v of list) { o.position.set(v[0], v[2], -v[1]); o.rotation.set((R() - .5) * .26, v[4], (R() - .5) * .26); const w = v[3] * (.92 + .16 * R()); o.scale.set(w * 1.05, v[3], w * 1.05); o.updateMatrix(); M.push(o.matrix.clone()); C.push([.75 + .5 * R(), .8 + .4 * R(), .5 + .8 * R()]); }
   const im = [0, 1].flatMap(l => [...Array(NV).keys()].map(k => { const I = new THREE.InstancedMesh(plant(11 + k * 7, !l), m, l ? Math.ceil(list.length / NV) + 1 : 1400), c = new THREE.Color(); for (let i = 0; i < I.count; i++) I.setColorAt(i, c); I.frustumCulled = false; I.receiveShadow = true; G.add(I); return I; }));
-  let last = new THREE.Vector3(1e9, 0, 0);
-  G.userData.lod = cam => { if (last.distanceTo(cam) < 1.5) return; last.copy(cam); const n = Array(NV * 2).fill(0), c = new THREE.Color(); M.forEach((x, i) => { const e = x.elements, d = Math.hypot(e[12] - cam.x, e[13] - cam.y, e[14] - cam.z), k = i % NV; let j = d < 13 && n[k] < 1400 ? k : NV + k; im[j].setMatrixAt(n[j], x); im[j].setColorAt(n[j]++, c.setRGB(...C[i])); }); im.forEach((I, j) => { I.count = n[j]; I.instanceMatrix.needsUpdate = I.instanceColor.needsUpdate = true; }); };
+  const sight = new Sight(1.5), S = Math.max(...list.map(v => v[3])) * 1.5;
+  G.userData.lod = cam => { if (!sight.moved(cam)) return; const { p } = sight, n = Array(NV * 2).fill(0), c = new THREE.Color(); M.forEach((x, i) => { const e = x.elements, d = Math.hypot(e[12] - p.x, e[13] - p.y, e[14] - p.z), k = i % NV; if (!sight.has(e[12], e[13], e[14], d, S)) return; let j = d < 13 && n[k] < 1400 ? k : NV + k; im[j].setMatrixAt(n[j], x); im[j].setColorAt(n[j]++, c.setRGB(...C[i])); }); im.forEach((I, j) => { I.count = n[j]; I.instanceMatrix.needsUpdate = I.instanceColor.needsUpdate = true; }); };
   return G;
 }
