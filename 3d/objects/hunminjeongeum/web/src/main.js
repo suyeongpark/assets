@@ -163,9 +163,10 @@ addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) retur
 let keys = null; keys = moveKeys({ camera, ctl, ground: (x, z) => LABM(mode) ? -.2 : Math.abs(x) < room.half()[0] && Math.abs(z) < room.half()[1] ? .026 : -.24, box: [-1.55, 1.55, -1.0, 1.55, 1.5], walk: .10, max: .7, reach: .35, can: () => !fly, onStart: () => { sway = 0; }, solid: p => (mode === 'why' || mode === 'make') && p.z < .06 && Math.abs(p.x) < .45 && p.y < .55 }); $('#keys').textContent = '← → 책장 · W A S D 이동 · Q E 높이';
 
 // ── 시작
+// 처음에는 두 책 비교로 연다. 한 권을 가리키는 주소 옵션(book, p, v, seg)이 있으면 그 책을 편다
 // 주소 옵션: book(hae, eon), p(넘긴 장), v, light, mode(why, make, eon=두 책 비교), pair(비교할 구절), seg, spin
 if (q.get('book') === 'eon') cur = B.eon; light(q.get('light') || '촛불'); pressed(); toc(); place(); go(+(q.get('p') ?? 1)); instant(); for (const b of [B.hae, B.eon]) b.update(); size(); card(); view(q.get('v') || '읽기', true); if (VIEWS[name].shut) { cur.u.fill(0); cur.update(); }
-{ const m = { both: 'eon', hae: 'book' }[q.get('mode')] || q.get('mode'); if (q.get('pair')) step = +q.get('pair'); if (m) setMode(m, cur); if (mode === 'eon' && q.get('pair')) { diff = false; goStep(step); instant(); } } if (q.get('seg') && mode === 'book') select(+q.get('seg'), true); let shape = lay(); addEventListener('resize', () => { if (mode === 'eon' && lay() !== shape) { shape = lay(); place(); cmpView(near, true); } shape = lay(); });
+{ const m = { both: 'eon', hae: 'book' }[q.get('mode')] || q.get('mode') || (['book', 'p', 'v', 'seg'].some(k => q.has(k)) ? '' : 'eon'); if (q.get('pair')) step = +q.get('pair'); if (m) setMode(m, cur); if (mode === 'eon' && q.get('pair')) { diff = false; goStep(step); instant(); } } if (q.get('seg') && mode === 'book') select(+q.get('seg'), true); let shape = lay(); addEventListener('resize', () => { if (mode === 'eon' && lay() !== shape) { shape = lay(); place(); cmpView(near, true); } shape = lay(); });
 await warm(renderer, scene, camera, comp); shade(); let t0 = performance.now(), time = 0; const lim = new THREE.Spherical(), off = new THREE.Vector3();
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (now - t0) / 1000); t0 = now; time += dt; px.tick(dt); idle += dt;
