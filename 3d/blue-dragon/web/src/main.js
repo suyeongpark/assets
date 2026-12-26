@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Spine, NS } from './spine.js';
 import { makeFilm, DUR, FLY_ON, FLY_OFF, ROAR } from './film.js';
+import { warm } from '../../../shared/stage.js';
 import bin from './dragon.bin.gz?inline';
 import palette from './palette.png?inline'; import glowPng from './palette_glow.png?inline'; import scaleN from './detail_scale.png?inline'; import hairN from './detail_hair.png?inline';
 
@@ -145,6 +146,8 @@ let last = 0, slow = 0, cnt = 0, hold = 0; function loop(now) { const ms = now -
   if (ms < 400) { slow += ms; if (++cnt === 40) { const m = slow / 40; if (m > 24 && ratio > .8) { ratio = Math.max(.8, ratio * .85); hold = 8; size_(); } else if (m < 17.5 && ratio < MAXR && --hold < 0) { ratio = Math.min(MAXR, ratio * 1.1); hold = 20; size_(); } S.ms = m; slow = cnt = 0; } }
   step(dt * S.speed); draw(dt); requestAnimationFrame(loop); }
 const film = FILM && makeFilm(spine);
+// 첫 그림을 그리기 전에 셰이더를 한꺼번에 맡긴다. 빛 번짐도 첫 화면부터 쓰므로 함께 맡긴다
+{ const P = new THREE.Scene(); for (const m of [bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial]) P.add(new THREE.Mesh(bloom._fsQuad._mesh.geometry, m)); const to = renderer.getRenderTarget(); renderer.setRenderTarget(comp.readBuffer); renderer.compile(P, camera); renderer.setRenderTarget(to); await warm(renderer, scene, camera, comp); }
 if (FILM) {      // 영상: 바깥(film.mjs)에서 한 프레임씩 부른다. 실제 시간과 상관없이 늘 같은 결과가 나온다
   ratio = +q.get('ratio') || 1; camera.near = .2; size_(); camera.clearViewOffset(); S.film = 0; let n = 0; const fps = +q.get('fps') || 60; S.dur = DUR;
   const advance = () => { const dt = 1 / fps, a = S.film; if (n++) { S.film = (n - 1) * dt; for (const x of ROAR) if (a < x && S.film >= x) S.roar = 0; S.flying = S.film >= FLY_ON && S.film < FLY_OFF; step(dt); } spine.update(S.travel, S.time, 1 - .55 * S.fly, S.fly); film.track(dt); };
