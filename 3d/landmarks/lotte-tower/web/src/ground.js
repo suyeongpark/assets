@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G, W, YW, pts, walk, bridgeHeights, inHan } from './geo.js';
 import { std } from './look.js';
+import STREET from './street.json';
 import { fbm } from '../../../../shared/noise.js';
 // 땅: 도로, 공원, 물길을 화면 밖 그림 두 장(가까운 곳은 0.5m, 먼 곳은 6m)에 그려 두고 셰이더가 읽는다. 겹친 면이 없어 깜박이지 않는다
 const NEAR = 1150, FAR = 6500;
+// 몰과 타워 둘레의 벽돌 광장. 이 위에 길을 덧그린다
+const PLAZA = [[-178, 22], [-172, 92], [-120, 118], [-40, 150], [90, 208], [255, 278], [330, 160], [300, 70], [190, 10], [80, -52], [-40, -124], [-88, -138]];
 function map(E, S, near) {
   const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), k = S / 2 / E, X = p => (p[0] + E) * k, Y = p => (E - p[1]) * k; g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.lineCap = g.lineJoin = 'round';
   const line = (P, w, s) => { g.strokeStyle = s; g.lineWidth = Math.max(1, w * k); g.beginPath(); P.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](X(p), Y(p))); g.stroke(); }, fill = (P, s) => { g.fillStyle = s; g.beginPath(); P.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](X(p), Y(p))); g.closePath(); g.fill(); };
@@ -12,10 +15,12 @@ function map(E, S, near) {
   if (near) for (const b of G.near) { const P = pts(b, 2); line([...P, P[0]], 7, 'rgba(56,0,0,.9)'); }
   for (const P of [W.lake, ...W.han, ...W.small]) fill(P, '#0000ff');
   if (near) { const L = [...W.lake, W.lake[0]]; line(L, 13, '#5a6000'); fill(W.lake, '#0000ff'); const ring = W.lake; line([...ring, ring[0]], 1.6, '#0000ff'); }   // 호숫가 산책로
+  if (near) { fill(PLAZA, '#00005a'); for (const p of G.parks) if (p[0] !== 1) fill(pts(p, 1), '#00ff00'); fill(W.lake, '#0000ff'); }
   const R = G.roads.map(r => [r[0], r[1] / 10, pts(r, 2)]).filter(r => near ? r[2].some(p => Math.hypot(...p) < E * 1.5) : r[0] < 3 || Math.hypot(...r[2][0]) < 3600);
-  if (near) for (const [lv, w, P] of R) if (lv < 3) line(P, w + 9, '#a00000');
+  if (near) for (const [lv, w, P] of R) if (lv < 3) line(P, w + 12, '#a00000');
   for (const [lv, w, P] of R) line(P, near ? w + .6 : Math.max(w, lv < 2 ? 14 : 5), '#ff0000');
   if (near) for (const P of [W.lake]) { g.globalCompositeOperation = 'destination-over'; fill(P, '#0000ff'); g.globalCompositeOperation = 'source-over'; } else for (const P of W.han) fill(P, '#0000ff');
+  if (near) for (const P of STREET.pits) fill(P, '#0000ff');      // 지하철 출입구의 구멍
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; return t;
 }
 // 가로등이 노면에 떨어뜨리는 빛의 웅덩이. 가로등 자리가 정해진 뒤 lightPools로 그린다
@@ -23,7 +28,7 @@ const PS = 2048, pool = (() => { const c = document.createElement('canvas'); c.w
 const withPool = m => { const was = m.onBeforeCompile; m.onBeforeCompile = s => { was(s); s.uniforms.uPool = { value: pool }; }; return m; };
 export function lightPools(lamps) {
   const g = pool.image.getContext('2d'), k = PS / 2 / NEAR; g.fillStyle = '#000'; g.fillRect(0, 0, PS, PS); g.globalCompositeOperation = 'lighter';
-  for (const [x, h, z] of lamps) { if (h < 4 || Math.max(Math.abs(x), Math.abs(z)) > NEAR) continue; const X = (x + NEAR) * k, Y = (z + NEAR) * k, r = (h > 6 ? 21 : 10) * k, q = g.createRadialGradient(X, Y, 0, X, Y, r); q.addColorStop(0, 'rgba(255,0,0,.85)'); q.addColorStop(.35, 'rgba(255,0,0,.45)'); q.addColorStop(1, 'rgba(255,0,0,0)'); g.fillStyle = q; g.fillRect(X - r, Y - r, r * 2, r * 2); }
+  for (const [x, h, z] of lamps) { if (h < 4 || Math.max(Math.abs(x), Math.abs(z)) > NEAR) continue; const X = (x + NEAR) * k, Y = (z + NEAR) * k, r = (h > 6 ? 21 : h > 4.3 ? 21 : 10) * k, q = g.createRadialGradient(X, Y, 0, X, Y, r); q.addColorStop(0, 'rgba(255,0,0,.85)'); q.addColorStop(.35, 'rgba(255,0,0,.45)'); q.addColorStop(1, 'rgba(255,0,0,0)'); g.fillStyle = q; g.fillRect(X - r, Y - r, r * 2, r * 2); }
   pool.needsUpdate = true;
 }
 export function buildGround(scene) {
@@ -33,10 +38,11 @@ export function buildGround(scene) {
       float cd=distance(vW,cameraPosition), n0=texture2D(uN,vW.xz*.004).r, n1=texture2D(uN,vW.xz*.045).g, n2=texture2D(uN,vW.xz*.6).b, det=exp(-cd*.004);
       float road=mix(smoothstep(.35,.8,mp.r),smoothstep(.72,.86,mp.r),inN), side=inN*smoothstep(.45,.55,mp.r)*(1.-road), apron=inN*smoothstep(.05,.2,mp.r)*(1.-smoothstep(.3,.5,mp.r)), grass=smoothstep(.3,.7,mp.g)*(1.-road)*(1.-side);
       vec2 tl=fract(vW.xz/1.2); float jt=1.-.22*det*max(step(.95,tl.x),step(.95,tl.y));
-      vec3 base=mix(vec3(.20,.195,.18),vec3(.30,.285,.255),n0)*(.82+.3*n1); base=mix(base,vec3(.12,.15,.07),smoothstep(.62,.80,n1)*.5*(1.-inN)); base=mix(base,base*.72,apron);
-      base=mix(base,vec3(.34,.32,.29)*(.85+.25*n1)*jt,side); vec3 gr=mix(vec3(.075,.10,.030),vec3(.16,.135,.055),n1*.8+.2*n2); gr=mix(gr,vec3(.30,.20,.12),step(.3,mp.g)*step(mp.g,.7)*.7*inN); base=mix(base,gr*(.75+.5*n2),grass);
+      vec3 base=mix(vec3(.20,.195,.18),vec3(.30,.285,.255),n0)*(.82+.3*n1); base=mix(base,vec3(.12,.15,.07),smoothstep(.62,.80,n1)*.5*(1.-inN)); base=mix(base,base*.72,apron*step(mp.b,.1));
+      base=mix(base,vec3(.34,.32,.29)*(.85+.25*n1)*jt*(.88+.24*h21(floor(vW.xz/.3)))*(1.-.12*exp(-cd*.05)*max(step(.94,fract(vW.x/.3)),step(.94,fract(vW.z/.3)))),side);
+      float plz=inN*smoothstep(.12,.30,mp.b)*(1.-road)*(1.-side); if(plz>.01){ vec2 e=mat2(.891,.454,-.454,.891)*vW.xz; float nb=exp(-cd*.035), row=floor(e.y/.12); vec2 bq=vec2(e.x/.24+.5*mod(row,2.),e.y/.12), bf=fract(bq); float bj=max(step(.93,bf.x),step(.88,bf.y)); vec2 bw=abs(fract(e/vec2(9.6))-.5)*9.6; float band=smoothstep(4.42,4.46,max(bw.x,bw.y)), cen=step(.80,h21(floor(e/9.6)+7.)); vec3 br=mix(vec3(.25,.155,.115),vec3(.31,.215,.16),h21(floor(bq))*nb+.5*(1.-nb))*(.82+.36*n1); vec2 sq=e/vec2(.6,.6); vec3 st=vec3(.40,.38,.345)*(.86+.2*h21(floor(sq))*nb+.12*n1); vec3 pv=mix(br*(1.-.30*bj*nb),st*(1.-.3*nb*max(step(.975,fract(sq.x)),step(.975,fract(sq.y)))),max(band,cen)); base=mix(base,pv,plz); } vec3 gr=mix(vec3(.075,.10,.030),vec3(.16,.135,.055),n1*.8+.2*n2); gr=mix(gr,vec3(.30,.20,.12),step(.3,mp.g)*step(mp.g,.7)*.7*inN); base=mix(base,gr*(.75+.5*n2),grass);
       vec3 as=vec3(.058,.060,.064)*(.80+.25*n1+.25*n2*det); diffuseColor.rgb=mix(base,as,road);`,
-    emit: POOL + `totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.80,.56)*uLamp*pl*inN*1.8; float lv=road*(.55+.45*n0); totalEmissiveRadiance+=vec3(1.,.56,.24)*uCity*(lv*mix(.34,.030,inN)+side*.02+(1.-road)*(1.-grass)*.016+grass*.010*inN)*(1.-.5*smoothstep(3000.,7000.,cd));` });
+    emit: POOL + `totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.80,.56)*uLamp*inN*(pl*1.8+plz*.26); float lv=road*(.55+.45*n0); totalEmissiveRadiance+=vec3(1.,.56,.24)*uCity*(lv*mix(.34,.030,inN)+side*.02+(1.-road)*(1.-grass)*.016+grass*.010*inN)*(1.-.5*smoothstep(3000.,7000.,cd));` });
   const was = m.onBeforeCompile; m.onBeforeCompile = s => { was(s); s.uniforms.uG0 = { value: near }; s.uniforms.uG1 = { value: far }; s.uniforms.uPool = { value: pool }; };
   const g = new THREE.Mesh(new THREE.CircleGeometry(17000, 96).rotateX(-Math.PI / 2), m); g.receiveShadow = true; scene.add(g);
   // 물가의 비탈
@@ -51,6 +57,7 @@ export function buildGround(scene) {
   marks(scene); bridges(scene); hills(scene);
 }
 // 차선, 정지선, 횡단보도: 다른 큰길과 엇갈리는 곳에서는 끊는다
+export const CROSS = [];      // 횡단보도의 가운데
 function marks(scene) {
   const R = G.roads.filter(r => r[0] < 3 && r[1] > 78).map(r => ({ w: r[1] / 10, S: walk(pts(r, 2), 4) })).filter(r => r.S.length > 4 && r.S.some(s => Math.hypot(s[0], s[1]) < 1050)), hash = new Map(), K = (x, y) => Math.floor(x / 12) * 8192 + Math.floor(y / 12);
   R.forEach((r, i) => r.S.forEach(s => { const k = K(s[0], s[1]); hash.has(k) ? hash.get(k).push([i, s]) : hash.set(k, [[i, s]]); }));
@@ -58,7 +65,7 @@ function marks(scene) {
   R.forEach((r, i) => {
     const cut = r.S.map(s => { for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const [j, q] of hash.get(K(s[0] + a * 12, s[1] + b * 12)) || []) if (j !== i && Math.abs(s[2] * q[3] - s[3] * q[2]) > .5 && Math.hypot(s[0] - q[0], s[1] - q[1]) < R[j].w / 2 + 6) return true; return inHan(s[0], s[1]); });
     for (let k = 1; k < cut.length; k++) if (!cut[k - 1] && cut[k]) { for (let e = k; e < Math.min(cut.length, k + 9); e++) if (!cut[e] && cut.slice(e, e + 9).some(Boolean)) cut[e] = true; }
-    for (let k = 0; k < r.S.length - 1; k++) { if (cut[k] || cut[k + 1]) continue; const s = r.S[k], e = r.S[k + 1], ends = k > 2 && cut[k - 1] || cut[k + 2]; if (ends && r.w > 9 && k > 1 && k < r.S.length - 3) quad(s, e, -r.w / 2, r.w / 2, .05, 1, r.w, 0, 4); else quad(s, e, -r.w / 2, r.w / 2, .05, 0, r.w, s[4], e[4]); }
+    for (let k = 0; k < r.S.length - 1; k++) { if (cut[k] || cut[k + 1]) continue; const s = r.S[k], e = r.S[k + 1], ends = k > 2 && cut[k - 1] || cut[k + 2]; if (ends && r.w > 9 && k > 1 && k < r.S.length - 3) CROSS.push([(s[0] + e[0]) / 2, (s[1] + e[1]) / 2]), quad(s, e, -r.w / 2, r.w / 2, .05, 1, r.w, 0, 4); else quad(s, e, -r.w / 2, r.w / 2, .05, 0, r.w, s[4], e[4]); }
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aM', new THREE.Float32BufferAttribute(u, 4)); g.setIndex(id); g.computeVertexNormals();
   const m = std({ roughness: .7, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -12 }, { vpars: 'attribute vec4 aM; varying vec4 vM;', vert: 'vM=aM;', pars: 'varying vec4 vM; uniform sampler2D uPool;',

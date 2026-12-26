@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { rng, noise } from '../../../../shared/noise.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { G, W, pts, walk, inPoly, block, inWater } from './geo.js';
+import { G, W, ISLEPATH, pts, walk, inPoly, block, inWater } from './geo.js';
 import { std } from './look.js';
+import STREET from './street.json';
+import ISLE from './isle.json';
+import { Trees } from '../../../../shared/trees.js';
+const seg = (x, y, a, b) => { const u = b[0] - a[0], v = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v))); return Math.hypot(x - a[0] - u * t, y - a[1] - v * t); };
 const R = rng(21), o = new THREE.Object3D();
 // 창문 격자. vB: 벽을 따라 간 거리, 바닥에서의 높이, 지붕인지   vR: 종류(0 주택과 상가, 1 아파트, 2 높은 건물) + 난수   vH: 건물 높이
 const WIN = {
@@ -23,7 +26,7 @@ export function buildCity(scene, hidden) {
   // 가까운 건물은 바닥 모양 그대로 세운다
   const p = [], n = [], b = [], extra = [];
   for (const B of G.near) {
-    const P = pts(B, 2), H = B[1] / 10, k = B[0] + R() * .98, m = P.length; block(P, H + 1.5); let d = 0;
+    const P = pts(B, 2), H = B[1] / 10, k = B[0] + R() * .98, m = P.length; block(P, H + 1.5); let d = 0; if (STREET.pits.some(q => inPoly(P, (q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2))) continue;      // 지하철 출입구는 모델에 있다
     for (let i = 0; i < m; i++) { const a = P[i], c = P[(i + 1) % m], dx = c[0] - a[0], dy = c[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = dy / L, nz = dx / L; for (const [q, y, s] of [[a, 0, 0], [c, 0, 1], [c, H, 1], [a, 0, 0], [c, H, 1], [a, H, 0]]) { p.push(q[0], y, -q[1]); n.push(nx, 0, nz); b.push(d + s * L, y, k, H); } d += L; }
     for (const t of THREE.ShapeUtils.triangulateShape(P.map(q => new THREE.Vector2(...q)), [])) for (const i of t) { p.push(P[i][0], H, -P[i][1]); n.push(0, 1, 0); b.push(0, H, k, H); }
     const c = P.reduce((s, q) => [s[0] + q[0] / m, s[1] + q[1] / m], [0, 0]), a = Math.atan2(P[1][1] - P[0][1], P[1][0] - P[0][0]); if (H > 7 && inPoly(P, ...c)) { const s = H > 40 ? 7 : 3.4; extra.push([0, c[0], c[1], s, s * .8, a, H > 40 ? 5 : 2.6, H]); }
@@ -42,36 +45,23 @@ export function buildCity(scene, hidden) {
 }
 // 나무: 소나무(가지가 층진 우산 모양), 둥근 나무, 메타세쿼이아(원뿔). 늦가을이라 일부는 물들었다
 // 시점 카메라 둘레에는 나무를 두지 않는다: [x, y, 반지름]
-const CLEAR = [[-268, 100, 24], [-28, -88, 40], [-135, -535, 55], [-190, -565, 35]];
-export function buildTrees(scene, hidden) {
-  const lump = (r, cx, cy, cz, sx, sy, k, det = 1) => { const g = new THREE.IcosahedronGeometry(r, det), p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = .74 + .52 * noise(x * 1.2 + z * .7 + k * 9 + 20, y * 1.2 - z * .6 + 20); p.setXYZ(i, x * q * sx + cx, y * q * sy + cy, z * q * sx + cz); v.set(x + cx * .5, y * 1.3 + (cy - 5) * .3 + .8, z + cz * .5).normalize(); n.setXYZ(i, v.x, v.y, v.z); } g.deleteAttribute('uv'); return g; };
-  const trunk = (h, r, n) => { const g = new THREE.CylinderGeometry(r * .7, r, h, n, 1, n < 5).translate(0, h / 2, 0).toNonIndexed(); g.deleteAttribute('uv'); return g; }, tag = (g, k) => { g.setAttribute('aL', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(k), 1)); return g; }, C = 6.283;
-  // 가까운 나무(D=2)와 중간 나무(D=1)는 덩어리의 촘촘함만 다르고, 먼 나무(D=0)는 덩어리 하나다
-  const make = L => { const D = L - 1; if (!L) return [[2.9, 7.3, .5, 1.25], [3.3, 5.4, 1, .95], [2.3, 6.6, .85, 2.3]].map(([a, y, sy, sx], i) => mergeGeometries([tag(trunk(4.5, .24, 3), 0), tag(lump(a * 1.12, 0, y, 0, i === 0 ? sx : i === 1 ? 1 : .85, i === 0 ? sy : i === 1 ? .95 : 2.1, i + 3, 0), 1)])); const r = rng(9), T = (h, w) => tag(trunk(h, w, D ? 6 : 3), 0); return [
-    mergeGeometries([T(7.4, .26), ...[0, 1, 2, 3, 4, 5].map(i => tag(lump(1.7 + r() * .6, Math.cos(i * C / 5) * (i < 5 ? 1.9 : 0), 6.8 + (i < 5 ? r() * 1.2 : 1.7), Math.sin(i * C / 5) * (i < 5 ? 1.9 : 0), 1.15, .55, i, D), 1))]),
-    mergeGeometries([T(4, .24), ...[0, 1, 2, 3, 4].map(i => tag(lump(2 + r() * .7, Math.cos(i * C / 4) * (i < 4 ? 1.6 : 0), 4.6 + (i < 4 ? r() * 1.4 : 2.4), Math.sin(i * C / 4) * (i < 4 ? 1.6 : 0), 1, .95, i + 7, D), 1))]),
-    mergeGeometries([T(4, .24), ...[0, 1, 2, 3, 4, 5].map(i => tag(lump(2.35 - i * .33, (i % 2 - .5) * .5, 2.9 + i * 1.55, (i % 3 - 1) * .35, .95, 1.5, i + 13, D), 1))])]; };
-  const bins = [[], [], []], add = (k, x, y, s) => { if (inWater(x, y) || CLEAR.some(c => Math.hypot(x - c[0], y - c[1]) < c[2])) return; bins[k].push([x, y, s]); };
+const CLEAR = [...STREET.keep, ...STREET.shelters.map(s => [s[0], s[1], 5.5]), [-187, 66, 9], [-172, 60, 12], [-150, 52, 9], [-130, 47, 9], [-268, 100, 24], [-28, -88, 40], [-135, -535, 55], [-190, -565, 35]];
+const PARK = ['zelkova', 'zelkova', 'oak', 'maple', 'cherry', 'ginkgo'], pick = a => a[Math.floor(R() * a.length)];
+// 심을 자리와 종류. 나무의 모양은 공용 모듈이 만든다. 메타세쿼이아는 없어서 전나무에 붉은 빛깔을 곱해 대신한다
+export function buildTrees(scene, sun) {
+  const L = [], add = (kind, x, y, s, z = -.05) => { if (inWater(x, y) || CLEAR.some(c => Math.hypot(x - c[0], y - c[1]) < c[2])) return; L.push({ kind: kind === 'meta' ? 'fir' : kind, at: [x, z, -y], h: H[kind] * s, tint: kind === 'meta' ? [3.6, .95, .55] : undefined }); }, H = { pine: 10, oak: 10, zelkova: 11, ginkgo: 11, maple: 7.5, cherry: 7.5, willow: 9.5, meta: 15 };
   const roads = G.roads.filter(r => r[0] < 3 && Math.hypot(r[2], r[3]) < 16000).map(r => [r[1] / 20 + 2, pts(r, 2)]), hash = new Set(); for (const [w, P] of roads) for (const s of walk(P, 3)) for (let e = -w; e <= w; e += 2.5) hash.add(Math.round((s[0] + s[3] * e) / 3) * 9000 + Math.round((s[1] - s[2] * e) / 3)); const onRoad = (x, y) => hash.has(Math.round(x / 3) * 9000 + Math.round(y / 3));
   const near = G.near.map(b => pts(b, 2)).filter(P => Math.hypot(...P[0]) < 1700), solid = (x, y) => near.some(P => Math.abs(P[0][0] - x) < 120 && Math.abs(P[0][1] - y) < 120 && inPoly(P, x, y));
-  for (const pk of G.parks) { const P = pts(pk, 1), xs = P.map(p => p[0]), ys = P.map(p => p[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys), dist = Math.hypot((a + b) / 2, (c + d) / 2); if (pk[0] === 1 || dist > 2600) continue; const n = Math.min(dist < 700 ? 1500 : (b - a) > 900 ? 1300 : 260, (b - a) * (d - c) / (pk[0] === 2 ? 60 : dist < 700 ? 88 : 170)); for (let i = 0; i < n; i++) { const x = a + R() * (b - a), y = c + R() * (d - c); if (!inPoly(P, x, y) || onRoad(x, y) || solid(x, y)) continue; const f = noise(x * .02 + 9, y * .02); add(f < .42 ? 0 : f < .80 ? 1 : 2, x, y, .85 + R() * .6); } }
+  for (const pk of G.parks) { const P = pts(pk, 1), xs = P.map(p => p[0]), ys = P.map(p => p[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys), dist = Math.hypot((a + b) / 2, (c + d) / 2); if (pk[0] === 1 || dist > 2600) continue; const n = Math.min(dist < 700 ? 1500 : (b - a) > 900 ? 8000 : 500, (b - a) * (d - c) / (pk[0] === 2 ? 60 : dist < 700 ? 88 : 110)); for (let i = 0; i < n; i++) { const x = a + R() * (b - a), y = c + R() * (d - c); if (!inPoly(P, x, y) || inPoly(W.isle, x, y) || onRoad(x, y) || solid(x, y)) continue; if (dist > 700 && noise(x * .011 + 40, y * .011) < .43) continue; const f = noise(x * .02 + 9, y * .02); add(f < (dist > 700 ? .5 : .42) ? 'pine' : f < .80 ? pick(PARK) : 'meta', x, y, .85 + R() * .45); } }
   // 호숫가 벚나무 두 줄과 큰길의 가로수
-  { const L = [...W.lake, W.lake[0]]; for (const s of walk(L, 7.5)) for (const e of [9, 17]) for (const q of [-1, 1]) { const x = s[0] + s[3] * e * q + (R() - .5) * 2, y = s[1] - s[2] * e * q + (R() - .5) * 2; if (!inPoly(W.lake, x, y) && !onRoad(x, y) && !solid(x, y)) add(R() < .8 ? 1 : 2, x, y, .8 + R() * .5); } }
-  for (const m of G.main) { const w = m.k * 1.65 + 4.2; for (const s of walk(pts(m.p), 11)) { if (Math.hypot(s[0], s[1]) > 1400) continue; const x = s[0] + s[3] * w, y = s[1] - s[2] * w; if (!onRoad(x, y) && !solid(x, y) && Math.hypot(x, y) > 60) add(m.n === '송파대로' ? 0 : 1, x, y, .75 + R() * .35); } }
+  { const L = [...W.lake, W.lake[0]]; for (const s of walk(L, 7.5)) for (const e of [9, 17]) for (const q of [-1, 1]) { const x = s[0] + s[3] * e * q + (R() - .5) * 2, y = s[1] - s[2] * e * q + (R() - .5) * 2; if (!inPoly(W.lake, x, y) && !onRoad(x, y) && !solid(x, y)) add(R() < .82 ? 'cherry' : R() < .5 ? 'willow' : 'meta', x, y, .85 + R() * .35); } }
+  for (const m of G.main) { const w = m.k * 1.65 + 4.2; for (const s of walk(pts(m.p), 11)) { if (Math.hypot(s[0], s[1]) > 1400) continue; const x = s[0] + s[3] * w, y = s[1] - s[2] * w; if (!onRoad(x, y) && !solid(x, y) && Math.hypot(x, y) > 60) add(m.n === '송파대로' ? 'pine' : m.n === '올림픽로' ? 'zelkova' : 'ginkgo', x, y, .8 + R() * .3); } }
   // 매직아일랜드
-  for (let i = 0; i < 260; i++) { const x = -335 + R() * 200, y = -490 + R() * 175; if (!inPoly(W.isle, x, y) || G.isleb.some(b => { const P = pts(b); return inPoly(P, x, y) || P.some(p => Math.hypot(p[0] - x, p[1] - y) < 4); }) || Math.hypot(x + 298, y + 424) < 30 || Math.hypot(x + 236, y + 405) < 12) continue; add(R() < .3 ? 2 : 1, x, y, .5 + R() * .35); }
-  const TEAR = `if(vL>.5&&ld<220.){ float fc=abs(dot(fn3,normalize(cameraPosition-vW))); if(l3*.6+l2*.4<.24+.42*smoothstep(.62,.05,fc)*smoothstep(220.,120.,ld)) discard; }`;
-  const mat = std({ roughness: .95, envMapIntensity: .6 }, { vpars: 'attribute float aL; varying float vL,vS;', vert: 'vL=aL;', inst: 'vS=fract(instanceMatrix[3].x*.137+instanceMatrix[3].z*.071);', pars: 'varying float vL,vS;',
-    albedo: `vec3 fn3=normalize(cross(dFdx(vW),dFdy(vW))), an=abs(fn3); vec2 lq=an.y>max(an.x,an.z)?vW.xz:an.x>an.z?vW.zy:vW.xy; float ld=distance(vW,cameraPosition), l1=texture2D(uN,lq*.13).g, l2=texture2D(uN,lq*.45).b, l3=texture2D(uN,lq*1.9).r*.6+texture2D(uN,lq.yx*.83+.3).g*.4, lk=exp(-ld*.012), lf=smoothstep(.30,.72,l1*.45+l2*.55); lf=mix(lf,smoothstep(.34,.66,l2*.35+l3*.65),lk*.8);
-      DISCARD vec3 c=mix(COL_A,COL_B,vS); diffuseColor.rgb=vL<.5?vec3(.10,.07,.05):c*(.35+1.0*lf)*(.55+.45*smoothstep(-.6,.6,vN0.y));`,
-    emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.66,.34)*uLamp*(.20+1.5*lf*lf)*smoothstep(12.,3.,vW.y)*(1.-.6*vN0.y)*.62; totalEmissiveRadiance+=diffuseColor.rgb*vec3(.42,.55,.95)*uLamp*(.25+.75*max(vN0.y,0.))*.42;' });
-  const colors = [['vec3(.030,.060,.024)', 'vec3(.055,.085,.030)'], ['vec3(.10,.095,.022)', 'vec3(.17,.065,.022)'], ['vec3(.20,.070,.020)', 'vec3(.14,.060,.018)']];
-  // 타워에 가까운 순서로 두면, 물에 비칠 때는 앞의 몇 그루만 그리면 된다
-  bins.forEach(L => L.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])));
-  const M = [0, 1, 2].map(k => bins[k].map(([x, y, s]) => { o.position.set(x, -.1, -y); o.rotation.set(0, R() * 6.3, 0); o.scale.set(s, s * (.9 + R() * .3), s); o.updateMatrix(); return o.matrix.clone(); }));
-  const set = [0, 1, 2].map(D => make(D).map((g, k) => { const m = mat.clone(), was = mat.onBeforeCompile; m.onBeforeCompile = s => { was(s); s.fragmentShader = s.fragmentShader.replace('COL_A', colors[k][0]).replace('COL_B', colors[k][1]).replace('DISCARD', D > 1 ? TEAR : ''); }; m.customProgramCacheKey = () => 'tree' + k + (D > 1);
-    const q = new THREE.InstancedMesh(g, m, D > 1 ? Math.min(900, M[k].length) : M[k].length); q.frustumCulled = false; q.castShadow = q.receiveShadow = true; scene.add(q); return q; }));
-  // 카메라가 움직이면 거리에 따라 세 가지로 다시 나눈다
-  let px = 1e9, pz = 0; const inner = [[0, 0, 0], [0, 0, 0]], update = c => { if (Math.hypot(c.x - px, c.z - pz) < 25) return; px = c.x; pz = c.z; M.forEach((L, k) => { const n = [0, 0, 0], cap = set[2][k].instanceMatrix.count; inner[0][k] = inner[1][k] = 0; for (const m of L) { const e = m.elements, d = Math.hypot(e[12] - px, e[13] - c.y, e[14] - pz), D = d < 230 && n[2] < cap ? 2 : d < 620 ? 1 : 0; m.toArray(set[D][k].instanceMatrix.array, n[D]++ * 16); if (D < 2 && Math.hypot(e[12], e[14]) < 640) inner[D][k] = n[D]; } for (const D of [0, 1, 2]) { set[D][k].count = n[D]; set[D][k].instanceMatrix.needsUpdate = true; } }); };
-  return { update, mirror: on => [0, 1].forEach(D => set[D].forEach((q, k) => { if (on) { q.userData.n = q.count; q.count = inner[D][k]; } else q.count = q.userData.n; })) };
+  for (let i = 0; i < 620; i++) { const x = -335 + R() * 200, y = -490 + R() * 175; if (!inPoly(W.isle, x, y) || G.isleb.some(b => { const P = pts(b); return inPoly(P, x, y) || P.some(p => Math.hypot(p[0] - x, p[1] - y) < 4); }) || ISLE.keep.some(([a, b, c]) => Math.hypot(x - a, y - b) < c + 1.5) || ISLEPATH.some(([P]) => P.some(([a, b], i) => i && seg(x, y, P[i - 1], P[i]) < 2.4))) continue; { const south = y < -455 && x > -285; if (south && R() < .45) continue; add(south ? pick(['maple', 'cherry', 'willow']) : pick(['maple', 'maple', 'ginkgo', 'cherry', 'meta', 'pine']), x, y, (south ? .66 : .68) + R() * .25, .6); } }
+  for (const [x, y, z, h, pink] of STREET.beds) L.push({ kind: pink ? 'azalea' : 'shrub', at: [x, z, -y], h });
+  // 호수와 섬, 타워 둘레는 멀리서도 잎이 보이게, 나머지는 가볍게
+  const mine = t => Math.hypot(t.at[0], t.at[2] - 250) < 520, look = k => (o, p) => std({ envMapIntensity: .7, ...o }, { ...p, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.66,.34)*(.10+.62*smoothstep(13.,2.,vW.y))+vec3(.42,.55,.95)*.16)*uLamp*' + k + ';' });
+  const both = [[L.filter(mine), 1.25, [40, 420, 1800, 4000, 4000], 900, true], [L.filter(t => !mine(t)), .8, [20, 200, 1500, 6000, 30000], 500, false]].map(([l, detail, caps, shade, receive]) => new Trees(scene, look(receive ? '1.' : '.35'), l, { sun, season: '가을', detail, caps, shade, receive })); if (import.meta.env.VITE_TEST) console.log('나무', ...both.map(T => T.n));
+  // 물에 비칠 때는 가장 자세한 단계와 아주 먼 단계를 뺀다
+  return { both, hit: p => both.some(T => T.hit(p)), update: (dt, cam) => both.map(T => T.update(dt, cam)).some(Boolean), mirror: on => { both[1].root.visible = !on; for (const S of both[0].sets) if (S) S.forEach((m, l) => { m.visible = m.count > 0 && !(on && (l < 1 || l > 3)); }); } };
 }

@@ -6,7 +6,7 @@
 |---|---|---|
 | <a href="3d/blue-dragon/README.md"><img src="3d/blue-dragon/preview_full.jpg" width="220" alt="청룡"></a> | [`3d/blue-dragon/`](3d/blue-dragon/README.md) | 청룡 모델, 움직이는 웹페이지 |
 | <a href="3d/landmarks/namsan-tower/README.md"><img src="3d/landmarks/namsan-tower/preview_day.jpg" width="110" alt="남산타워"></a> | [`3d/landmarks/namsan-tower/`](3d/landmarks/namsan-tower/README.md) | N서울타워(남산타워)와 정상 광장, 팔각정, 케이블카 모델, 낮밤과 계절이 바뀌고 전망대 안을 걸어 다니는 웹페이지 |
-| <a href="3d/landmarks/lotte-tower/README.md"><img src="3d/landmarks/lotte-tower/preview_day.jpg" width="160" alt="롯데월드타워"></a> | [`3d/landmarks/lotte-tower/`](3d/landmarks/lotte-tower/README.md) | 롯데월드타워와 석촌호수 모델, 외벽 조명과 불꽃놀이, 새해 카운트다운이 나오는 웹페이지 |
+| <a href="3d/landmarks/lotte-tower/README.md"><img src="3d/landmarks/lotte-tower/preview_day.jpg" width="160" alt="롯데월드타워"></a> | [`3d/landmarks/lotte-tower/`](3d/landmarks/lotte-tower/README.md) | 롯데월드타워와 118층 전망대, 몰 앞 거리, 석촌호수의 섬 모델, 유리 바닥을 걷고 외벽 조명과 불꽃놀이, 새해 카운트다운이 나오는 웹페이지 |
 | <a href="3d/landmarks/national-assembly/README.md"><img src="3d/landmarks/national-assembly/preview_day.jpg" width="220" alt="국회의사당"></a> | [`3d/landmarks/national-assembly/`](3d/landmarks/national-assembly/README.md) | 국회의사당 본관과 로텐더홀, 본회의장 모델, 낮밤과 계절이 바뀌고 안으로 걸어 들어가는 웹페이지 |
 | <a href="3d/landmarks/ddp/README.md"><img src="3d/landmarks/ddp/preview_night.jpg" width="220" alt="동대문디자인플라자"></a> | [`3d/landmarks/ddp/`](3d/landmarks/ddp/README.md) | 동대문디자인플라자(DDP) 모델, 외벽에 영상이 흐르고 LED 장미가 켜지는 웹페이지 |
 | <a href="3d/landmarks/gwangan-bridge/README.md"><img src="3d/landmarks/gwangan-bridge/preview_night.jpg" width="220" alt="광안대교"></a> | [`3d/landmarks/gwangan-bridge/`](3d/landmarks/gwangan-bridge/README.md) | 광안대교 모델, 차가 달리고 야간 조명과 불꽃놀이가 나오는 웹페이지 |

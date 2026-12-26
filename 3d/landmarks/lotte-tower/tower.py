@@ -1,12 +1,13 @@
 """롯데월드타워 모델. 단위 m, 땅이 z=0, 타워 중심이 원점. +x 동쪽, +y 북쪽(잠실역 사거리는 북서쪽, 석촌호수는 남쪽).
   python tower.py [출력 폴더]   -> lotte_tower.blend / .glb / .usdz, 미리보기 그림
-빠른 확인: PREVIEW=day|night|lantern|base|all (한 장만), SCALE=50, SAMPLES=16, EXPORT=0
+빠른 확인: PREVIEW=day|night|lantern|base|all (한 장만), SCALE=50, SAMPLES=16, EXPORT=0(파일을 쓰지 않는다)|glb(그것만 쓴다)
 층마다의 평면 크기는 OpenStreetMap의 층별 외곽선에서, 높이에 따른 폭은 사진의 윤곽에서 쟀다. README 참고."""
 import bpy, bmesh, sys, os, time, json, numpy as np
 from math import pi, cos, sin, hypot, radians, sqrt
 from mathutils import Vector
+sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else HERE)
-ONLY, SCALE, SAMPLES, EXPORT = os.environ.get('PREVIEW', 'all'), int(os.environ.get('SCALE', 100)), int(os.environ.get('SAMPLES', 96)), os.environ.get('EXPORT', '1') == '1'
+ONLY, SCALE, SAMPLES, EXPORT = os.environ.get('PREVIEW', 'all'), int(os.environ.get('SCALE', 100)), int(os.environ.get('SAMPLES', 96)), {'0': 0, 'glb': 2}.get(os.environ.get('EXPORT'), 1)
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene
 def col(n): c = bpy.data.collections.new(n); SC.collection.children.link(c); return c
 TOWER, AROUND = col('Tower'), col('Surroundings'); MAT = {}
@@ -42,7 +43,17 @@ class Part:
         m.polygons.foreach_set('material_index', s.mi); m.polygons.foreach_set('use_smooth', s.sm)
         if fix: b = bmesh.new(); b.from_mesh(m); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(m); b.free()
         m.update(); return m
+def glass(n, a):
+    """비치는 유리. a: 불투명한 정도"""
+    MAT[n].node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = a; MAT[n].surface_render_method = 'BLENDED'
 def place(name, mesh, c=TOWER): o = bpy.data.objects.new(name, mesh); c.objects.link(o); return o
+
+def inside(P, X, Y):
+    r = np.zeros(X.shape, bool); x0, y0 = P[-1]
+    for x1, y1 in P:
+        if y0 != y1: r ^= ((y1 > Y) != (y0 > Y)) & (X < (x0-x1)*(Y-y1)/(y0-y1)+x1)
+        x0, y0 = x1, y1
+    return r
 
 # ── 외형 ─────────────────────────────────────────────────────────────
 # 평면은 모서리 둘(서북서, 동남동)이 세로로 갈라지고 나머지 둘이 둥근 네모다. u: 틈이 있는 대각선, v: 둥근 모서리의 대각선
@@ -67,15 +78,12 @@ NM = 40                                                                # 한쪽 
 def shell(z, n, off=0., s=None):
     """높이 z의 외곽 점. off만큼 바깥으로 민다. s: 0~1 자리를 직접 줄 때"""
     P = curve(z); T = np.gradient(P, axis=0); T /= np.hypot(*T.T)[:, None]; P = P+np.stack([T[:, 1], -T[:, 0]], 1)*-off if False else P+np.stack([-T[:, 1], T[:, 0]], 1)*-off; t = (np.linspace(0, 1, n+1) if s is None else np.asarray(s))*240; i = np.minimum(t.astype(int), 239); f = (t-i)[:, None]; return P[i]*(1-f)+P[i+1]*f
-# 층 높이: 로비와 상업층 8개 층(43m), 그 위로 일정, 117층 바닥 478m(공개값), 123층 약 500m
-FL = list(np.linspace(0, 43, 9))+list(np.linspace(43, 478, 109)[1:])+[482.4, 486.8, 491.2, 495.6, 500., 506., 512.]; ZL = 512.; ZB = 6.4
+# 층 높이: 로비와 상업층 8개 층(43m), 그 위로 일정, 118층 바닥 478m와 120층 486m(공개값), 123층 약 500m
+FL = list(np.linspace(0, 43, 9))+list(np.linspace(43, 478, 109)[1:])+[482., 486., 490., 495., 500., 506., 512.]; ZL = 512.; ZB = 6.4
 
 # ── 유리와 핀 ──────────────────────────────────────────────────────────
-ZS = [ZB, 14, 24, 34, 43]+list(np.linspace(43, 120, 7)[1:])+list(np.linspace(120, ZL, 46)[1:]); ZT = list(np.linspace(ZL, H, 8))
-SK = Part('Skin')
-for sd in (1, -1):
-    for m, zz in (('LobbyGlass', [z for z in ZS if z <= 43]), ('Glass', [z for z in ZS if z >= 43])): SK.grid(m, [world(shell(z, NM*2), z, sd) for z in zz], flip=sd > 0)
-SK.mesh_ = SK.mesh(); 
+ZD = 476.8                                                             # 여기부터 위는 이름에 High를 붙여 따로 묶는다. 웹 화면이 전망대 안에 있을 때 숨긴다
+ZS = [ZB, 14, 24, 34, 43]+list(np.linspace(43, 120, 7)[1:])+list(np.linspace(120, ZD, 42)[1:])+list(np.linspace(ZD, ZL, 5)[1:]); ZT = list(np.linspace(ZL, H, 8))
 # 유리의 UV: u는 핀 칸(0~40, 뒤쪽 껍질은 100부터), v는 높이. 그림과 조명 무늬에 쓴다
 def add_uv(me, sides):
     uv = me.uv_layers.new(name='UVMap'); k = 0
@@ -84,18 +92,24 @@ def add_uv(me, sides):
             for j in range(NM*2):
                 q = [(j/2, zz[i]), ((j+1)/2, zz[i]), ((j+1)/2, zz[i+1]), (j/2, zz[i+1])]; q = q[::-1] if sd > 0 else q
                 for a, b in q: uv.data[k].uv = (a+(100 if sd < 0 else 0), b/H); k += 1
-add_uv(SK.mesh_, [(sd, zz) for sd in (1, -1) for zz in ([z for z in ZS if z <= 43], [z for z in ZS if z >= 43])]); place('Skin', SK.mesh_)
-FN = Part('Fins')
+for nm, parts in (('Skin', (('LobbyGlass', [z for z in ZS if z <= 43]), ('Glass', [z for z in ZS if 43 <= z <= ZD]))), ('SkinHigh', (('Glass', [z for z in ZS if z >= ZD]),))):
+    SK = Part(nm)
+    for sd in (1, -1):
+        for m, zz in parts: SK.grid(m, [world(shell(z, NM*2), z, sd) for z in zz], flip=sd > 0)
+    me = SK.mesh(); add_uv(me, [(sd, zz) for sd in (1, -1) for m, zz in parts]); place(nm, me)
 def fin(m, s, sd, zz, w, d, off=0.):
     """껍질을 따라 오르는 세로 막대. w 폭, d 튀어나온 길이"""
     A_, B_ = [], []
     for z in zz:
         L = curve(z); per = np.hypot(*np.diff(L, axis=0).T).sum(); o, e = shell(z, 0, off+d, [s])[0], shell(z, 0, off-.1, [s])[0]; n = (o-e)/np.hypot(*(o-e)); t = np.array((-n[1], n[0]))*w/2; A_.append([e-t, o-t, o+t, e+t]); B_.append(z)
     P = np.array([[world(p, z, sd) for p in r] for r, z in zip(A_, B_)]); return FN.grid(m, P, smooth=False, flip=False)
-ZF = [ZB]+ZS[4:11:2]+list(np.linspace(120, ZL, 30)[1:])+ZT[1:]
-for sd in (1, -1):
-    for k in range(NM+1): fin('Fin', k/NM, sd, ZF, .30 if k % 2 else .36, .62 if 14 < k < 26 else .48)
-place('Fins', FN.mesh(True))
+FINS = [.30 if k % 2 else .36 for k in range(NM+1)]
+ZF = [ZB]+ZS[4:11:2]+list(np.linspace(120, ZD, 27)[1:])
+for nm, zz in (('Fins', ZF), ('FinsHigh', [ZD, 488., 500., ZL]+ZT[1:])):
+    FN = Part(nm)
+    for sd in (1, -1):
+        for k in range(NM+1): fin('Fin', k/NM, sd, zz, FINS[k], .62 if 14 < k < 26 else .48)
+    place(nm, FN.mesh(True))
 SP = Part('Floors')                                                      # 층마다 두르는 띠와 기계실의 어두운 창살
 for sd in (1, -1):
     for z in FL[2:-1]:
@@ -110,21 +124,33 @@ for zs, spans in (((181.5, 186, 190.5), ((5.5, 13.5), (26.5, 34.5))), ((99.5, 10
 place('Louvers', LV.mesh())
 
 # ── 세로 틈: 안으로 접힌 금속 옆면과 어두운 유리, 117~118층의 둥근 전망대 ──────────────────
-SM = Part('Seam'); ZM = [0, 6.4, 20, 43, 80, 120, 160, 200, 240, 280, 320, 360, 400, 438, 470, 490, ZL]; ZR = ZM+[526, 540, H]
+ZM = [0, 6.4, 20, 43, 80, 120, 160, 200, 240, 280, 320, 360, 400, 438, 470, ZD, 490, ZL]; ZR = ZM+[526, 540, H]
+def pod(z, k=1., n=15): g = G(z)+.2; e = U(468)-REC(468)-.2; o = U(z)+2.4*k; return np.array([(e+(o-e)*sqrt(max(0, 1-abs(t)**2.6)), t*g) for t in np.linspace(-1, 1, n)])
+for nm, lo, hi in (('Seam', 0, ZD), ('SeamHigh', ZD, H)):
+    SM = Part(nm); cut = lambda T: [z for z in T if lo <= z <= hi]
+    for sd in (1, -1):
+        for q in (1, -1):                                                 # q=1: 앞 껍질의 끝, q=-1: 뒤 껍질의 끝
+            rows = []
+            for z in cut(ZR): g, u, d = G(z), U(z), REC(z); rows.append(world(np.array([(u-.4, q*(g+.9)), (u+.30, q*(g+.55)), (u+.34, q*g), (u-d*.5, q*(g+.12)), (u-d, q*(g+.25))]), z, sd))
+            SM.grid('Panel', rows, smooth=False, flip=q > 0)
+            SM.grid('SeamLED', [world(np.array([(U(z)+.37, q*(G(z)+.12)), (U(z)+.36, q*(G(z)+.48))]), z, sd) for z in cut(ZR)], smooth=False, flip=q > 0)
+        SM.grid('SeamGlass', [world(np.array([(U(z)-REC(z), t*(G(z)+.25)) for t in np.linspace(-1, 1, 5)]), z, sd) for z in cut(ZM)], smooth=False)
+        for z in cut(FL[2:-1]): w = np.array([(U(z)-REC(z)+.10, t*(G(z)+.2)) for t in (-1, 1)]); SM.grid('Spandrel', [world(w, z-.18, sd), world(w, z+.18, sd)])
+        for t in (-.5, 0, .5): SM.grid('Louver', [[world(np.array((U(z)-REC(z)+.09, t*(G(z)+.2)+a)), z, sd) for a in (-.09, .09)] for z in cut(ZM[2:])])
+    place(nm, SM.mesh())
+# 양 끝의 둥근 유리 방(스카이데크). 창은 위로 갈수록 바깥으로 기운다
+P0, P1 = 468.5, 485.4; PD = Part('PodHigh'); POD = [(P0, .55), (P0+3.5, .82), (478., .95), (P1, 1.50)]; podk = lambda z: float(np.interp(z, *zip(*POD)))
 for sd in (1, -1):
-    for q in (1, -1):                                                     # q=1: 앞 껍질의 끝, q=-1: 뒤 껍질의 끝
-        rows = []
-        for z in ZR: g, u, d = G(z), U(z), REC(z); rows.append(world(np.array([(u-.4, q*(g+.9)), (u+.30, q*(g+.55)), (u+.34, q*g), (u-d*.5, q*(g+.12)), (u-d, q*(g+.25))]), z, sd))
-        SM.grid('Panel', rows, smooth=False, flip=q > 0)
-        SM.grid('SeamLED', [world(np.array([(U(z)+.37, q*(G(z)+.12)), (U(z)+.36, q*(G(z)+.48))]), z, sd) for z in ZR], smooth=False, flip=q > 0)
-    SM.grid('SeamGlass', [world(np.array([(U(z)-REC(z), t*(G(z)+.25)) for t in np.linspace(-1, 1, 5)]), z, sd) for z in ZM], smooth=False)
-    for z in FL[2:-1]: w = np.array([(U(z)-REC(z)+.10, t*(G(z)+.2)) for t in (-1, 1)]); SM.grid('Spandrel', [world(w, z-.18, sd), world(w, z+.18, sd)])
-    for t in (-.5, 0, .5): SM.grid('Louver', [[world(np.array((U(z)-REC(z)+.09, t*(G(z)+.2)+a)), z, sd) for a in (-.09, .09)] for z in ZM[2:]])
-    P0, P1 = 468.5, 485.; arc = np.linspace(-1, 1, 15)
-    def pod(z, k=1.): g = G(z)+.2; e = U(468)-REC(468)-.2; o = U(z)+2.4*k; return np.array([(e+(o-e)*sqrt(max(0, 1-abs(t)**2.6)), t*g) for t in arc])
-    SM.grid('PodGlass', [world(pod(z, k), z, sd) for z, k in ((P0, .55), (P0+3.5, .85), (P0+9.6, 1), (P1, 1.25))]); 
-    for z, h, k in ((P0-.9, 1.1, .62), (P0+4.4, .5, .90), (P0+9.4, .9, 1.06), (P1-.1, .35, 1.32)): w = world(pod(z, k), z, sd); w2 = w+np.array((0, 0, h)); SM.grid('Panel', [w, w2], smooth=False); SM.add('Panel', np.concatenate([w, w2]), [list(range(len(w)))[::-1], list(range(len(w), 2*len(w)))])
-place('Seam', SM.mesh())
+    PD.grid('PodGlass', [world(pod(z, k), z, sd) for z, k in POD])
+    for z, h, k in ((P0-.9, 1.1, .62), (P0+4.4, .5, .90), (P0+9.1, .5, 1.0), (P1-.1, .5, 1.56)): w = world(pod(z, k), z, sd); w2 = w+np.array((0, 0, h)); PD.grid('Panel', [w, w2], smooth=False); PD.add('Panel', np.concatenate([w, w2]), [list(range(len(w)))[::-1], list(range(len(w), 2*len(w)))])
+    for a, b in zip(*[world(pod(z, podk(z)+.03), z, sd)[2:-2] for z in (P0+.2, 478.)]): PD.beam('Panel', a, b, .12, .16)
+    for a, b in zip(*[world(pod(z, podk(z)+.03), z, sd)[2:-2] for z in (478., P1)]): PD.beam('Panel', a, b, .12, .16)
+    for z in (480.3, 482.9): w = world(pod(z, podk(z)+.03), z, sd); [PD.beam('Panel', a, b, .10, .12) for a, b in zip(w[:-1], w[1:])]
+place('PodHigh', PD.mesh())
+
+# ── 전망대 안
+from types import SimpleNamespace
+sys.path.insert(0, HERE); import deck; deck.build(SimpleNamespace(**globals()))
 
 # ── 랜턴: 유리 위로 열린 격자, 마름모꼴 철골, 두 껍질을 잇는 꼭대기 다리 ──────────────────────
 LT = Part('Lantern')
@@ -152,7 +178,7 @@ for t in np.linspace(-13, 13, 14): LT.beam('Fin', world(np.array((-2.2, t)), 540
 for q in (-2.2, 2.2): LT.beam('Fin', world(np.array((q, -13.6)), 542.4), world(np.array((q, 13.6)), 542.4), .08)
 for sd in (1, -1):                                                       # 안쪽 기둥
     for s in np.linspace(.06, .94, 9): LT.beam('Core', world(shell(ZL, 0, -1.6, [s])[0], ZL, sd), world(shell(H-2, 0, -1.6, [s])[0], H-2, sd), .45)
-place('Lantern', LT.mesh()); BC = Part('Beacons')
+place('Lantern', LT.mesh()); SEATS = {}; import crown; crown.build(SimpleNamespace(**globals())); BC = Part('Beacons')
 for z in (105, 187, 270, 325, 427, 505, 554.6):
     for sd in (1, -1):
         for s in (0, .5, 1): p = world(shell(z, 0, .75, [s])[0], z, sd); BC.add('Beacon', [p+np.array(q)*.42 for q in ((1, 0, 0), (0, 1, 0), (-1, 0, 0), (0, -1, 0), (0, 0, 1.3), (0, 0, -1.3))], [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4], [1, 0, 5], [2, 1, 5], [3, 2, 5], [0, 3, 5]])
@@ -187,26 +213,23 @@ def relief(P, z0, z1, nz, w=4.6):
             for j in range(nz):
                 f = lambda t, o, z: (*(a+(b-a)*(i+t)/c+n*o), z0+(j+z)*h); V_ = [f(0, .1, 0), f(1, .1, 0), f(1, .1, 1), f(0, .1, 1), f(.5, .95, .5), f(0, .1, .5), f(1, .1, .5)] if (i+j) % 2 == 0 else [f(0, .1, 0), f(1, .1, 0), f(1, .1, 1), f(0, .1, 1), f(.5, .35, .5), f(0, .95, .5), f(1, .95, .5)]
                 ML.add('MallRelief', V_, [[0, 1, 4], [1, 6, 4], [6, 2, 4], [2, 3, 4], [3, 5, 4], [5, 0, 4]])
-WE = SW[1:12][::1]; relief(WE, 7, 43.4, 8); relief(NW[2:12], 7, 37.4, 7)
-for P_ in (WE, NW[2:12]):
-    for a, b in zip(P_[:-1], P_[1:]): wall('ShopGlass', a, b, .2, 6.2, .15)
+WE = SW[1:12][::1]; relief(WE, 7, 43.4, 8); relief(NW[2:12][::-1], 7, 37.4, 7)
 S0, S1 = SW[11], SW[14]
 f = lambda t: (S0[0]+(S1[0]-S0[0])*t, S0[1]+(S1[1]-S0[1])*t)
-for k in range(6): wall('MallGlass', f(.02), f(.62), 1+k*7.1, 6.6+k*7.1, .35); wall('MallTeal', f(.02), f(.62), 6.7+k*7.1, 7.9+k*7.1, .30)
-wall('ShopGlass', f(.66), f(.99), .5, 6, .2)
+for k in range(1, 6): wall('MallGlass', f(.02), f(.62), 1+k*7.1, 6.6+k*7.1, .35); wall('MallTeal', f(.02), f(.62), 6.7+k*7.1, 7.9+k*7.1, .30)
 for t in np.linspace(.64, .995, 9): a = f(t); ML.beam('MallGrey', (a[0]+.2, a[1]-.3, 6.5), (a[0]+.2, a[1]-.3, 44), .12)
-for a, b in zip(NW[13:-1], NW[14:]):
-    for k in range(5): wall('MallGlass', a, b, 1+k*7.3, 6.8+k*7.3, .3)
-for a, b in ((NW[11], NW[12]), (NW[12], NW[13])): wall('MallTeal', a, b, 7, 36, .3)
+for b, a in zip(NW[13:-1], NW[14:]):
+    for k in range(1, 5): wall('MallGlass', a, b, 1+k*7.3, 6.8+k*7.3, .3)
+for b, a in ((NW[11], NW[12]), (NW[12], NW[13])): wall('MallTeal', a, b, 7, 36, .3)
 # 유리 지붕 통로
 a0, b0 = np.array((-105.5, 40.)), np.array((-46., 20.2)); d = (b0-a0)/np.hypot(*(b0-a0)); n = np.array((-d[1], d[0])); W2 = 8.2
 def vault(t, k, o=0.): p = a0+(b0-a0)*t+n*W2*cos(k)*(1 if o == 0 else 1.02); return (*p, 34+4.6*sin(k)+o)
 ML.grid('Skylight', [[vault(t, k) for k in np.linspace(0, pi, 11)] for t in np.linspace(0, 1, 13)], smooth=True)
 for t in np.linspace(0, 1, 13): [ML.beam('Rim', vault(t, k, .1), vault(t, k+pi/8, .1), .22) for k in np.arange(8)*pi/8]
 for k in np.linspace(0, pi, 6): ML.beam('Rim', vault(0, k, .1), vault(1, k, .1), .16)
-e0, e1 = a0+n*W2, a0-n*W2; ML.add('ShopGlass', [(*e0, 0), (*e1, 0), (*e1, 34), *[vault(0, k) for k in np.linspace(pi, 0, 9)[1:-1]], (*e0, 34)], [list(range(11))[::-1]])
-for z in (6, 13, 20, 27, 34): ML.beam('Rim', (*e0, z), (*e1, z), .3)
-for t in np.linspace(0, 1, 7): p = e0+(e1-e0)*t; ML.beam('Rim', (*p, 0), (*p, 34), .25)
+e0, e1 = a0+n*W2, a0-n*W2; ML.add('ShopGlass', [(*e0, 6.2), (*e1, 6.2), (*e1, 34), *[vault(0, k) for k in np.linspace(pi, 0, 9)[1:-1]], (*e0, 34)], [list(range(11))[::-1]])
+for z in (13, 20, 27, 34): ML.beam('Rim', (*e0, z), (*e1, z), .3)
+for t in np.linspace(0, 1, 7): p = e0+(e1-e0)*t; ML.beam('Rim', (*p, 6.2), (*p, 34), .25)
 ML.prism('RoofGarden', inset(SW, 14), 61, 61.3); 
 # 동쪽 동: 앞뒤가 둥글게 넘어가는 지붕과 은빛 타원 건물
 AX = radians(27.); eU, eN = np.array((cos(AX), sin(AX))), np.array((-sin(AX), cos(AX)))
@@ -239,59 +262,17 @@ ML.prism('MallSilver', OV, 0, 78, 'Roof'); OS = OV[13:]
 for a, b in zip(OS[:-1], OS[1:]): wall('ShopGlass', b, a, .3, 6, -.2); wall('MallGlass', b, a, 27, 32, -.2)
 wall('MallTeal', OS[4], OS[2], 7, 26, .25); wall('MallTeal', OS[2], OS[4], 7, 26, .25)
 place('Mall', ML.mesh())
-# ── 석촌호수 서호의 섬: 성과 작은 집들, 자이로 탑, 하늘 열차. 건물 자리는 OpenStreetMap, 모양은 사진을 보고 단순화 ────────
-CT = json.load(open(HERE+'/web/src/city.json')); pts = lambda a, o=0: np.array(a[o:], float).reshape(-1, 2)/10; rg = np.random.default_rng(3)
-for a in [('IsleGround', (.36, .29, .23), 0, .95), ('IsleBank', (.26, .20, .13), 0, .95), ('IsleWall', (.76, .71, .64), 0, .75), ('IsleBlue', (.20, .46, .62), 0, .55), ('IslePink', (.55, .42, .62), 0, .6), ('IsleGreen', (.16, .34, .22), 0, .6), ('IsleDark', (.12, .09, .07), 0, .7), ('IsleBeam', (.45, .16, .10), 0, .7), ('IsleYellow', (.75, .50, .06), 0, .5), ('IsleRail', (.40, .60, .74), .2, .45)]: mat(*a)
-IP = Part('MagicIsle'); IW, IR = 'IsleWall', ('IsleBlue', 'IsleBlue', 'IslePink', 'IsleGreen')
-for q in CT['water']['isle']:
-    P = pts(q); IP.prism('IsleGround', P, -.2, .6, wall=False); c = P.mean(0); O = [p+(c-p)/np.hypot(*(c-p))*-3.2 for p in P]; m = len(P); sg = sum(P[i][0]*P[(i+1) % m][1]-P[(i+1) % m][0]*P[i][1] for i in range(m)) > 0
-    IP.add('IsleBank', [(*p, .6) for p in P]+[(*p, -5.) for p in O], [[i, i+m, (i+1) % m+m, (i+1) % m][::1 if sg else -1] for i in range(m)])
-    for a, b in zip(P, np.roll(P, -1, 0)): IP.beam(IW, (*a, 1.6), (*b, 1.6), .25)
-def turret(x, y, r, h, cone, roof='IsleBlue', base=.6, crown=True, n=14):
-    a = np.arange(n)/n*2*pi; ring = lambda k, z: [(x+r*k*cos(t), y+r*k*sin(t), z) for t in a]; L = [ring(1, base), ring(1, h-1.6), ring(1.16, h-1), ring(1.16, h)] if crown else [ring(1, base), ring(1, h)]
-    IP.grid(IW, [q+[q[0]] for q in L], smooth=True, flip=True); IP.add(roof, ring(1.30, h-.2)+[(x, y, h+cone)], [[i, (i+1) % n, n] for i in range(n)], True); IP.add(roof, ring(1.30, h-.2), [list(range(n))[::-1]]); IP.beam('IsleYellow', (x, y, h+cone-.3), (x, y, h+cone+1.6), .12)
-    for z in np.arange(base+4, h-3, 5.5): t = rg.random()*6; IP.beam('IsleDark', (x+r*.96*cos(t), y+r*.96*sin(t), z), (x+r*.96*cos(t), y+r*.96*sin(t), z+1.7), .8 if r > 2 else .5)
-def house(P, h, roof, k=.42):
-    """발자국 위에 벽을 세우고 가장 작은 사각형에 맞춘 박공지붕을 얹는다"""
-    best = min(((np.ptp(P@u)*np.ptp(P@v), i, u, v) for i in range(len(P)) for d in [P[(i+1) % len(P)]-P[i]] if np.hypot(*d) > 1 for u in [d/np.hypot(*d)] for v in [np.array((-u[1], u[0]))]), key=lambda t: t[0]); u, v = best[2], best[3]
-    if np.ptp(P@u) < np.ptp(P@v): u, v = v, -u
-    a0, a1, b0, b1 = (P@u).min()-.5, (P@u).max()+.5, (P@v).min()-.5, (P@v).max()+.5; w = b1-b0; rh = w*k; W_ = lambda a, b, z: (*(u*a+v*b), z); IP.prism(IW, P, .6, h, wall=True); hip = min(w*.3, (a1-a0)*.3); V_ = [W_(a0, b0, h), W_(a1, b0, h), W_(a1, b1, h), W_(a0, b1, h), W_(a0+hip, (b0+b1)/2, h+rh), W_(a1-hip, (b0+b1)/2, h+rh)]; IP.add(roof, V_, [[0, 1, 5, 4], [1, 2, 5], [2, 3, 4, 5], [3, 0, 4], [3, 2, 1, 0]])
-    for a, b in zip(P, np.roll(P, -1, 0)):                               # 나무 뼈대와 창
-        L = np.hypot(*(b-a)); d = (b-a)/max(L, .1); n = np.array((d[1], -d[0]))*.06
-        if L < 3: continue
-        for z in np.arange(1.4, h-1.6, 3.2):
-            for t in np.arange(1.2, L-1.2, 2.7): q = a+d*t+n; IP.add('IsleDark', [(*q, z), (*(q+d*1.1), z), (*(q+d*1.1), z+1.5), (*q, z+1.5)], [[0, 1, 2, 3]])
-            IP.beam('IsleBeam', (*(a+n), z-.5), (*(b+n), z-.5), .18)
-for i, q in enumerate(CT['isleb']):
-    P = pts(q)
-    if np.hypot(*(P.mean(0)-(-300, -425))) < 16: continue                 # 성 자리
-    if np.prod(np.ptp(P, 0)) > 480: house(P, 8.+(i % 3), IR[i % 4], .22)
-    else: house(P, 5.+(i % 4)*1.5, IR[(i*3) % 4], .55 if min(np.ptp(P, 0)) < 13 else .35)
-cx, cy = -298, -424                                                       # 성: 층층이 물러나는 몸채와 뾰족탑
-for w_, d_, z0, z1 in ((17, 21, .6, 12), (13, 15, 12, 20), (8.5, 9.5, 20, 31)):
-    P = [(cx-w_, cy-d_), (cx+w_, cy-d_), (cx+w_, cy+d_), (cx-w_, cy+d_)]; IP.prism(IW, P, z0, z1)
-    for a, b in zip(P, P[1:]+P[:1]):
-        L = hypot(b[0]-a[0], b[1]-a[1]); nx_, ny_ = (b[1]-a[1])/L*.06, -(b[0]-a[0])/L*.06
-        for t in np.arange(.7, L, 1.7): x, y = a[0]+(b[0]-a[0])*t/L, a[1]+(b[1]-a[1])*t/L; IP.beam(IW, (x, y, z1), (x, y, z1+1.1), .8)
-        for t in np.arange(3, L-2, 4.): x, y = a[0]+(b[0]-a[0])*t/L+nx_, a[1]+(b[1]-a[1])*t/L+ny_; IP.add('IsleDark', [(x, y, z0+(z1-z0)*.4), (x+(b[0]-a[0])/L*1.1, y+(b[1]-a[1])/L*1.1, z0+(z1-z0)*.4), (x+(b[0]-a[0])/L*1.1, y+(b[1]-a[1])/L*1.1, z0+(z1-z0)*.75), (x, y, z0+(z1-z0)*.75)], [[0, 1, 2, 3]])
-for x, y, r_, h, k in ((0, 0, 4.2, 43, 17), (-7.5, 8.5, 2.4, 36, 11), (7.5, 8.5, 2.4, 35, 11), (-7.5, -8.5, 2.4, 33, 10), (7.5, -8.5, 2.6, 38, 12), (-13, 15, 2.6, 25, 10), (13, 15, 2.6, 26, 10), (13, -15, 2.8, 25, 10), (-13, -15, 2.6, 24, 10), (-17, -21, 3.2, 16, 9), (17, -21, 3.2, 17, 9), (17, 21, 3.2, 16, 9), (-17, 21, 3.2, 16, 9), (17, 0, 2.8, 19, 9), (0, -21, 2.6, 18, 8)): turret(cx+x, cy+y, r_, h, k)
-IP.beam('IsleDark', (cx+17.3, cy+6, .6), (cx+17.3, cy+6, 7), 5.); GX, GY = -236.5, -405.5
-for x, y, r_, h, k, m in ((-150, -418, 3.4, 13, 8, 'IsleBlue'), (-206, -432, 2.8, 12, 9, 'IsleBlue'), (-181, -398, 2.2, 9, 7, 'IslePink'), (-228, -474, 2.4, 11, 7, 'IsleBlue'), (-262, -466, 2.6, 12, 8, 'IsleBlue'), (-192, -340, 3.6, 18, 5, 'IsleGreen'), (-205, -328, 3., 14, 5, 'IsleGreen')): turret(x, y, r_, h, k, m)
-a_ = np.arange(12)/12*2*pi; IP.grid('Rim', [[(GX+r_*cos(t), GY+r_*sin(t), z) for t in np.append(a_, 0)] for r_, z in ((3, .6), (3, 3), (1.9, 3.4), (1.9, 68), (3, 68.5), (3, 71), (.3, 73))], flip=True)     # 자이로 탑. 오르내리는 고리는 웹 화면에서 움직인다
-for z in np.arange(6, 24, 1.8):
-    for i in range(0, 12, 2): t = a_[(i+int(z/1.8) % 2) % 12]; t1 = t+pi/6; IP.add('IsleRail', [(GX+1.95*cos(t), GY+1.95*sin(t), z), (GX+1.95*cos(t1), GY+1.95*sin(t1), z), (GX+1.95*cos(t1), GY+1.95*sin(t1), z+1.8), (GX+1.95*cos(t), GY+1.95*sin(t), z+1.8)], [[0, 1, 2, 3]])
-RAIL = [(-276, -441), (-262, -436), (-250, -429), (-232, -432), (-214, -424), (-203, -414), (-206, -396), (-214, -384), (-222, -374), (-240, -372), (-262, -378), (-277, -388), (-279, -404), (-275, -424)]; R3 = np.array(RAIL+RAIL[:1], float); T_ = np.linspace(0, len(RAIL), 97); RL = np.stack([np.interp(T_, np.arange(len(R3)), R3[:, i]) for i in (0, 1)], 1)
-for _ in range(6): RL[:-1] = (np.roll(RL[:-1], 1, 0)+RL[:-1]*2+np.roll(RL[:-1], -1, 0))/4; RL[-1] = RL[0]
-for a, b in zip(RL[:-1], RL[1:]): IP.beam('IsleRail', (*a, 8.2), (*b, 8.2), .9, .9)
-for p in RL[::8]: IP.beam('IsleRail', (*p, .6), (*p, 8), .6)
-for k in range(7): t = np.linspace(-1.1, 1.1, 14); [IP.beam('IsleYellow', (GX+24+16*a, GY+22+k%2*2.4, 14-12*cos(a*1.3)), (GX+24+16*b, GY+22+k%2*2.4, 14-12*cos(b*1.3)), .5) for a, b in zip(t[:-1], t[1:])] if k < 2 else None
-place('MagicIsle', IP.mesh())
+CT = json.load(open(HERE+'/web/src/city.json')); pts = lambda a, o=0: np.array(a[o:], float).reshape(-1, 2)/10
+import street; street.build(SimpleNamespace(**globals()), SW, NW, e0, e1)
+# ── 석촌호수 서호의 섬: 성, 바위 요새, 나무 뼈대 집, 놀이기구
+rg = np.random.default_rng(3); import isle; isle.build(SimpleNamespace(**globals()))
 OBJ = [o for o in TOWER.objects]; print('면', {o.name: len(o.data.polygons) for o in OBJ}, flush=True)
 if EXPORT:
     for o in OBJ: o.select_set(True)
     bpy.context.view_layer.objects.active = OBJ[0]
-    bpy.ops.export_scene.gltf(filepath=OUT+'/lotte_tower.glb', use_selection=True, export_apply=True, export_animations=False); bpy.ops.wm.usd_export(filepath=OUT+'/lotte_tower.usdz', selected_objects_only=True, export_materials=True, export_animation=False)
-if not EXPORT and ONLY == 'none': sys.exit()
+    bpy.ops.export_scene.gltf(filepath=OUT+'/lotte_tower.glb', use_selection=True, export_apply=True, export_animations=False)
+    if EXPORT == 1: bpy.ops.wm.usd_export(filepath=OUT+'/lotte_tower.usdz', selected_objects_only=True, export_materials=True, export_animation=False)
+if EXPORT != 1 and ONLY == 'none': sys.exit()
 
 # ── 주변: OpenStreetMap을 줄인 자료(web/src/city.json)로 만든 땅, 물, 길, 건물. .blend와 그림에만 쓴다 ────────────
 for a in [('Land', (.20, .20, .185), 0, .95), ('Park', (.085, .12, .045), 0, .95), ('Water', (.012, .040, .042), 0, .05), ('Road', (.055, .056, .06), 0, .9), ('Line', (.7, .7, .66), 0, .7), ('Tree', (.045, .085, .025), 0, .95), ('Hill', (.05, .085, .035), 0, 1), ('CityLow', (.44, .35, .29), 0, .85), ('CityApt', (.60, .57, .52), 0, .8), ('CityTall', (.17, .23, .28), .3, .4), ('Street', (1, .8, .5), 0, .5, (1, .62, .28))]: mat(*a)
@@ -328,19 +309,18 @@ B = np.array(CT['box'], float).reshape(-1, 7)
 for k, x, y, a, b_, an, h in B:
     c, s = cos(radians(an)), sin(radians(an)); CI[KN[int(k)]].prism(KN[int(k)], [(x+c*i*a/2-s*j*b_/2, y+s*i*a/2+c*j*b_/2) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 0, h)
 for k in CI: place(k, CI[k].mesh(), AROUND)
-def inside(P, X, Y):
-    r = np.zeros(X.shape, bool); x0, y0 = P[-1]
-    for x1, y1 in P:
-        if y0 != y1: r ^= ((y1 > Y) != (y0 > Y)) & (X < (x0-x1)*(Y-y1)/(y0-y1)+x1)
-        x0, y0 = x1, y1
-    return r
-# 나무: 공원과 호숫가. 울퉁불퉁한 둥근 잎 뭉치
-ico = bpy.data.meshes.new('Tree'); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1); [setattr(v, 'co', v.co*(.8+.4*rg.random())) for v in bm.verts]; bm.to_mesh(ico); bm.free(); ico.materials.append(MAT['Tree']); [setattr(p, 'use_smooth', True) for p in ico.polygons]; n_ = 0
+# 나무: 공원과 호숫가. 줄기 하나와 작은 잎 조각을 뭉치마다 뿌린 모양 둘을 되풀이해 심는다
+def leafy(seed):
+    r = np.random.default_rng(seed); n, per = 24, 80; d = r.normal(size=(n, 3)); d /= np.linalg.norm(d, axis=1)[:, None]; C = d*(.30+.42*r.random((n, 1)))*(1, 1, .9)
+    e = r.normal(size=(n*per, 3)); e /= np.linalg.norm(e, axis=1)[:, None]; P = np.repeat(C, per, 0)+e*.34*(.7+.3*r.random((n*per, 1))); t = np.cross(e+r.normal(size=e.shape)*.5, r.normal(size=e.shape)); t /= np.linalg.norm(t, axis=1)[:, None]; b = np.cross(e, t); k = .062+.03*r.random((n*per, 1))
+    V = np.stack([P-t*k-b*k, P+t*k-b*k, P+t*k+b*k, P-t*k+b*k], 1).reshape(-1, 3).tolist(); F = [[i*4+j for j in range(4)] for i in range(n*per)]; o = len(V); V += [(cos(i*pi/3)*q, sin(i*pi/3)*q, z) for z, q in ((-1.22, .075), (.1, .04)) for i in range(6)]; F += [[o+i, o+(i+1) % 6, o+6+(i+1) % 6, o+6+i] for i in range(6)]
+    m = bpy.data.meshes.new('Tree'); m.from_pydata(V, [], F); m.materials.append(MAT['Tree']); m.materials.append(MAT['Dark']); m.polygons.foreach_set('material_index', [0]*(n*per)+[1]*6); return m
+ico = [leafy(i) for i in (1, 2)]; rg.random(42); n_ = 0
 for p in CT['parks']:
     P = pts(p, 1); lo, hi = P.min(0), P.max(0); A_ = np.prod(hi-lo)
     if p[0] == 1 or np.hypot(*P.mean(0)) > 1500: continue
     m = min(900, int(A_/95)); X = rg.uniform(lo[0], hi[0], m); Y = rg.uniform(lo[1], hi[1], m); ok = inside(P, X, Y) & ~inside(LAKE, X, Y)
-    for x, y in zip(X[ok], Y[ok]): h = 3+rg.random()*2.6; o = bpy.data.objects.new('Tree', ico); o.location = (x, y, h*1.25); o.scale = (h*.95, h*.95, h*1.05); o.rotation_euler.z = rg.random()*6; AROUND.objects.link(o); n_ += 1
+    for x, y in zip(X[ok], Y[ok]): h = 3+rg.random()*2.6; o = bpy.data.objects.new('Tree', ico[n_ % 2]); o.location = (x, y, h*1.25); o.scale = (h*.95, h*.95, h*1.05); o.rotation_euler.z = rg.random()*6; AROUND.objects.link(o); n_ += 1
 print('나무', n_, flush=True)
 nt = MAT['Tree'].node_tree; oi, cr = nt.nodes.new('ShaderNodeObjectInfo'), nt.nodes.new('ShaderNodeValToRGB'); nt.links.new(oi.outputs['Random'], cr.inputs[0]); nt.links.new(cr.outputs[0], nt.nodes['Principled BSDF'].inputs['Base Color'])      # 늦가을: 나무마다 다른 빛깔
 for p, c in ((0., (.045, .085, .025)), (.35, (.10, .10, .025)), (.7, (.22, .085, .022)), (1., (.16, .05, .018))): e = cr.color_ramp.elements[0] if p == 0 else cr.color_ramp.elements[-1] if p == 1 else cr.color_ramp.elements.new(p); e.color = (*c, 1)
@@ -371,7 +351,7 @@ except Exception as e: print('CPU render', e)
 def mood(night):
     a, b = ((.028, .026, .050), (.004, .007, .022)) if night else ((.56, .70, .84), (.10, .26, .58)); el = ramp.color_ramp.elements; el[0].color = (*a, 1); el[1].color = (*b, 1); el[1].position = .5; bg.inputs[1].default_value = .6 if night else .9; L_.energy = .05 if night else 3.6; L_.color = (.5, .6, 1) if night else (1, .93, .82); so.rotation_euler = Vector((-.62, -.50, .55)).to_track_quat('Z', 'Y').to_euler()
     for h in HZ: h.inputs[0].default_value = (*a, 1); h.inputs[1].default_value = .5 if night else .8
-    for n, c, e in (('SeamLED', (1, .95, .85), 14), ('Diagrid', (1, .95, .88), 5), ('Spandrel', (.10, .25, 1), 1.5), ('Beacon', (1, .04, .02), 25), ('Street', (1, .62, .28), 45), ('MallTop', (.95, .95, 1), 1.1), ('MallRelief', (.6, .55, 1), .35), ('ShopGlass', (1, .8, .52), 1.5), ('Filigree', (1, .30, .22), .55), ('Skylight', (1, .85, .6), .8), ('MallTeal', (1, .85, .6), .3), ('MallGold', (1, .7, .35), .4), ('Rim', (1, .9, .75), .15), ('IsleWall', (1, .72, .62), .45), ('IsleDark', (1, .75, .4), 1.6), ('PodGlass', (.9, .95, 1), .7)): b = MAT[n].node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = e if night else 0
+    for n, c, e in (('SeamLED', (1, .95, .85), 14), ('Diagrid', (1, .95, .88), 5), ('Spandrel', (.10, .25, 1), 1.5), ('Beacon', (1, .04, .02), 25), ('Street', (1, .62, .28), 45), ('MallTop', (.95, .95, 1), 1.1), ('MallRelief', (.6, .55, 1), .35), ('ShopGlass', (1, .8, .52), 1.5), ('Filigree', (1, .30, .22), .55), ('Skylight', (1, .85, .6), .8), ('MallTeal', (1, .85, .6), .3), ('MallGold', (1, .7, .35), .4), ('Rim', (1, .9, .75), .15), ('IsWall', (1, .72, .62), .45), ('IsPlaster', (1, .70, .45), .25), ('IsSand', (1, .66, .38), .35), ('IsWin', (1, .75, .4), 1.6), ('IsLamp', (1, .85, .6), 8), ('StLamp', (1, .85, .6), 6), ('StShop', (1, .84, .6), 1.2), ('StSign', (1, .92, .8), 1.5), ('PodGlass', (.9, .95, 1), .7)): b = MAT[n].node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = e if night else 0
     for n, e in (('CityLow', 1.6), ('CityApt', 1.6), ('CityTall', 1.7), ('Glass', 1.8), ('LobbyGlass', .9), ('SeamGlass', 1.)): MAT[n].node_tree.nodes['NightK'].inputs[1].default_value = e if night else 0
 def shot(n, p, t, lens, w, h):
     if ONLY not in ('all', n): return
@@ -384,5 +364,5 @@ shot('day', (-560, -900, 190), (30, -10, 235), 30, 1300, 1000); shot('night', (-
 bpy.context.preferences.filepaths.save_version = 0
 r.filepath = '//'+'_'*1000; r.filepath = '//'   # 내 컴퓨터의 경로를 파일에 남기지 않는다
 for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'   # 앞의 긴 값은 버퍼에 남은 글자를 덮는다
-if EXPORT: mood(False); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/lotte_tower.blend', compress=True)
+if EXPORT == 1: mood(False); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/lotte_tower.blend', compress=True)
 print('done', flush=True)
