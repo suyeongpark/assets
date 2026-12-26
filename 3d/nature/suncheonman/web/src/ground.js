@@ -32,6 +32,9 @@ const inNear = (x, y) => Math.max(Math.abs(x + 596), Math.abs(y + 796)) < 2200;
 export const height = (x, y) => inNear(x, y) ? bil(HN, N, X0, Y0, CELL, x, y) : bil(HM, D.mid.n, ...D.mid_grid.slice(0, 3), x, y);
 const cell = (a, x, y) => inNear(x, y) ? a[Math.floor((y - Y0) / CELL) * N + Math.floor((x - X0) / CELL)] : 0;
 export const reedAt = (x, y) => (cell(reed, x, y) - 128) / 6, suaAt = (x, y) => (cell(sua, x, y) - 128) / 6, kindAt = (x, y) => cell(kind, x, y), bundAt = (x, y) => cell(bund, x, y) / 8, wetAt = (x, y) => inNear(x, y) ? wet[Math.floor((y - Y0) / CELL / 2) * N / 2 + Math.floor((x - X0) / CELL / 2)] > 0 : false, woodAt = (x, y) => inNear(x, y) ? wood[Math.floor((y - Y0) / CELL / 2) * N / 2 + Math.floor((x - X0) / CELL / 2)] : 0;
+// 바닥이 땅에 가깝게(1.2m 안) 놓인 탐방로에서 떨어진 거리. 풀과 벼가 바닥을 뚫지 않게 한다. 3m 밖은 9
+const near = new Map(), CK = (i, j) => i * 4096 + j; for (const p of BOARD) p.forEach(([x, y, z], k) => { if (!k || z - height(x, y) > 1.2) return; const s = [...p[k - 1], x, y], I = Math.floor(x / 4), J = Math.floor(y / 4); for (let i = I - 1; i <= I + 1; i++) for (let j = J - 1; j <= J + 1; j++) { const c = CK(i, j); near.has(c) ? near.get(c).push(s) : near.set(c, [s]); } });
+export const boardAt = (x, y) => { let d = 9; for (const [ax, ay, , bx, by] of near.get(CK(Math.floor(x / 4), Math.floor(y / 4))) ?? []) { const u = bx - ax, v = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * u + (y - ay) * v) / (u * u + v * v))); d = Math.min(d, Math.hypot(x - ax - t * u, y - ay - t * v)); } return d > 3 ? 9 : d; };
 
 // ── 카메라를 따라다니는 겹 격자: 가까울수록 촘촘하다. 꼭짓점의 높이는 셰이더가 텍스처에서 읽는다
 const K = 64, S0 = 1.5, LV = 10;
