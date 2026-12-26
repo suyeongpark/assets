@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>자격루</title>
+<style>
+:root{--panel-w:1190px}#credit{text-align:right;color:#fff;text-shadow:0 0 3px #000c,0 1px 8px #000b}
+#clock b{font-size:46px;font-weight:400}#clock b small{font-size:19px;font-weight:500;margin-left:10px;letter-spacing:0}#clock,#now{text-shadow:0 0 5px #000a,0 1px 14px #000c}
+#ge{display:inline-block;margin-top:7px;padding:2px 9px;border-radius:7px;background:#0d1524c4;color:#ffd98e;font-size:14px}#ge:empty{display:none}#keys{margin-top:7px}
+#track{padding-top:1px}#track input{margin:0;display:block}#track .marks{font-size:12px;margin-top:4px;position:relative;height:16px}#track .marks i{position:absolute;transform:translateX(-50%);font-style:normal;color:#f3efe6c9}#track .marks i.on{color:#ffd98e;font-weight:700}
+#now{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--ph,170px) + 32px);max-width:min(640px,calc(100vw - 32px));text-align:center;font-size:16px;line-height:1.5;padding:7px 16px;border-radius:10px;background:#0d1017b8;opacity:0;transition:opacity .35s;pointer-events:none;word-break:keep-all}#now.on{opacity:1}
+#qi{font:inherit;font-size:13px;color:var(--ink);background:#1c2028;border:1px solid var(--line);border-radius:8px;height:32px;padding:0 8px}
+#card{position:fixed;right:18px;top:54px;width:316px;max-height:calc(100vh - 270px);overflow:auto;background:#12151ce0;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;padding:13px 16px 15px;scrollbar-width:thin}#card[hidden]{display:none}
+#card h2{margin:0;font-size:15px;font-weight:650;color:#ffd98e;display:flex;justify-content:space-between;align-items:center;gap:8px}#card p{margin:8px 0 0;font-size:14.5px;line-height:1.62;word-break:keep-all;overflow-wrap:break-word}#card p.n{font-size:12.5px;color:#f3efe6b8}#card button{height:26px;padding:0 9px;font-size:12px}
+#pin{position:fixed;left:0;top:0;width:16px;height:16px;margin:-8px 0 0 -8px;border:2px solid #ffd98e;border-radius:50%;box-shadow:0 0 0 2px #0008,0 0 12px #ffd98e90;pointer-events:none;display:none}
+@media(max-width:640px){#clock b{font-size:30px}#clock b small{font-size:14px;margin-left:7px}#clock span{font-size:12px!important;margin-top:4px!important}#ge{font-size:12px;margin-top:5px}#now{font-size:13.5px;padding:6px 11px;width:max-content;bottom:calc(var(--ph,190px) + 18px)}#card{left:10px;right:10px;width:auto;top:auto;bottom:calc(var(--ph,190px) + 18px);max-height:34vh}#panel .group{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;padding:2px}#panel .group::-webkit-scrollbar{display:none}#play{width:auto}#track{flex:1 1 100%;order:9}.row:first-child{flex-wrap:wrap}.row:first-child button{flex:1}#track .marks{font-size:11px}.compact #credit{max-width:120px;font-size:9px}#qi{height:29px;font-size:12px}}
+</style></head><body>
+<div id="credit">글자 TW-Kai(전자해서체) © 臺灣 數位發展部, SIL OFL 1.1</div>
+<div id="cut"></div>
+<div id="clock" aria-live="off"><b>자격루</b><span></span><div id="ge"></div></div>
+<div id="now" aria-live="polite"></div><div id="pin"></div>
+<div id="card" hidden></div>
+<div id="panel">
+  <div class="row"><button id="play" aria-pressed="false">재생</button><button id="prev" title="앞서 울린 때로">앞 때</button><div id="track"><input id="hour" type="range" min="8.75" max="32.74" step="0.01" value="9" aria-label="시각 고르기"><div class="marks"></div></div><button id="next" title="다음에 울릴 때로">다음 때</button></div>
+  <div class="row"><div class="group" id="views"><span>시점</span></div></div>
+  <div class="row"><div class="group" id="see"><span>보기</span></div><div class="group" id="speed"><span>빠르기</span></div><div class="group" id="etc"><select id="qi" aria-label="절기"></select></div></div>
+</div>
+<div id="msg">구리를 녹여 항아리를 붓는 중입니다</div>
+<script>
+const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
+addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
+addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason).replace(/</g,'&lt;')));
+if(location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../jagyeongnu.html">jagyeongnu.html</a>을 열어주세요.');
+</script>
+<script type="module" src="/src/main.js"></script>
+</body></html>
