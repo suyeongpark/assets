@@ -32,6 +32,7 @@
 | <a href="3d/nature/boseong-tea/README.md"><img src="3d/nature/boseong-tea/preview_day.jpg" width="220" alt="보성 녹차밭"></a> | [`3d/nature/boseong-tea/`](3d/nature/boseong-tea/README.md) | 보성 녹차밭 모델, 새벽 물안개가 걷히고 새순이 차 한 잔이 되며 겨울밤 빛축제가 열리는 웹페이지 |
 | <a href="3d/space/solar-system/README.md"><img src="3d/space/solar-system/preview_all.jpg" width="220" alt="태양계"></a> | [`3d/space/solar-system/`](3d/space/solar-system/README.md) | 태양계 모델, 고른 날짜의 실제 자리에 놓인 행성과 위성을 찾아가고 일식과 토성 고리 비행을 보는 웹페이지 |
 | <a href="3d/objects/hunminjeongeum/README.md"><img src="3d/objects/hunminjeongeum/preview_read.jpg" width="220" alt="훈민정음 해례본"></a> | [`3d/objects/hunminjeongeum/`](3d/objects/hunminjeongeum/README.md) | 훈민정음 해례본 모델, 33장을 넘기며 구절의 풀이를 읽고 글자의 원리와 글자 만들기를 해 보는 웹페이지 |
+| <a href="3d/objects/angbuilgu/README.md"><img src="3d/objects/angbuilgu/preview_whole.jpg" width="220" alt="앙부일구"></a> | [`3d/objects/angbuilgu/`](3d/objects/angbuilgu/README.md) | 앙부일구 모델, 날짜와 시각에 따라 바늘 그림자가 시각선과 절기선 위에 떨어지고 옛 시각을 읽어 주는 웹페이지 |
 | | [`3d/shared/`](3d/shared/) | 모델 웹페이지들이 함께 쓰는 코드 |
 
 웹페이지(`.html`)에는 모델이 들어 있어 그 파일만 받으면 열립니다. 다른 툴에서 쓸 때는 `.glb`를, Blender에서 고칠 때는 `.blend`를 사용합니다. `.glb`, `.blend`, `.usdz`는 용량이 커서 모두 [Releases](https://github.com/suyeongpark/assets/releases)에 있습니다.

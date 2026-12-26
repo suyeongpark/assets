@@ -125,6 +125,12 @@ The Chinese characters in 3d/objects/hunminjeongeum/ are converted to distance f
 © 2026 Ministry of Digital Affairs, Taiwan (https://data.cns11643.gov.tw). The font is offered under the Open Government
 Data License 1.0 or the SIL Open Font License 1.1; it is used here under the SIL Open Font License 1.1
 (https://openfontlicense.org). Only the shapes of the 740 characters needed are included; the font file is not.
+The names of the solar terms in 3d/objects/angbuilgu/ are converted from the same font under the same licence.
+
+## Seal script characters
+
+The seal script characters in 3d/objects/angbuilgu/ are adapted from the Shuowen Jiezi seal script images on Wikimedia Commons
+(https://commons.wikimedia.org), which are in the public domain.
 
 ## Copernicus DEM
 
