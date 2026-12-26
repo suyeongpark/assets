@@ -37,7 +37,8 @@
     { "dir": "3d/objects/hunminjeongeum", "slug": "hunminjeongeum", "name": "훈민정음 해례본과 언해본", "text": "두 책을 넘기며 풀이를 읽고 나란히 견줍니다. 글자가 만들어진 원리도 봅니다.", "day": "read", "night": "candle" },
     { "dir": "3d/objects/angbuilgu", "slug": "angbuilgu", "name": "앙부일구", "text": "날짜와 시각을 바꾸면 바늘 그림자가 움직입니다. 그림자 끝에서 옛 시각과 절기를 읽습니다.", "day": "whole", "night": "tip" },
     { "dir": "3d/objects/jagyeongnu", "slug": "jagyeongnu", "name": "자격루", "text": "물이 구슬을 떨어뜨려 종과 북과 징을 울립니다. 구슬을 따라가며 시각을 알리는 과정을 봅니다.", "day": "day", "night": "night" },
-    { "dir": "3d/objects/geobukseon", "slug": "geobukseon", "name": "거북선", "text": "노를 젓고 돛을 올리고 포를 쏩니다. 덮개를 열거나 배를 잘라 안을 들여다봅니다.", "day": "day", "night": "night" }
+    { "dir": "3d/objects/geobukseon", "slug": "geobukseon", "name": "거북선", "text": "노를 젓고 돛을 올리고 포를 쏩니다. 덮개를 열거나 배를 잘라 안을 들여다봅니다.", "day": "day", "night": "night" },
+    { "dir": "3d/objects/singijeon", "slug": "singijeon", "name": "신기전과 화차", "text": "화차에서 로켓 화살 100발을 줄지어 쏩니다. 한 발을 따라가거나 약통의 단면을 봅니다.", "day": "day", "night": "night" }
   ] },
   { "group": "상상", "pages": [
     { "dir": "3d/blue-dragon", "slug": "blue-dragon", "name": "청룡", "text": "하늘을 도는 동양 용입니다. 가까이에서 비늘과 갈기를 볼 수 있습니다.", "day": "full", "night": "head" }

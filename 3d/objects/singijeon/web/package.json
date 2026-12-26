@@ -1,0 +1,6 @@
+{
+  "name": "singijeon-web", "private": true, "type": "module",
+  "scripts": { "model": "node ../../../shared/get-model.js v1.4 ../singijeon.glb", "predev": "npm run model", "prebuild": "npm run model", "dev": "vite --open", "build": "vite build && cp dist/index.html ../singijeon.html" },
+  "dependencies": { "three": "^0.188.0" },
+  "devDependencies": { "vite": "^8.4.6", "vite-plugin-singlefile": "^2.3.4" }
+}
