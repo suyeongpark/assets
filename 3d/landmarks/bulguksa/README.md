@@ -12,7 +12,7 @@
 | `bulguksa.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
 | `bulguksa.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `bulguksa.blend` | Blender 4.5 이상에서 편집 (주변 산과 나무, 조명, 카메라 포함) (Releases) |
-| `preview_*.jpg` | 낮, 밤, 다보탑, 마당 미리보기와 대웅전 안(`preview_inside.jpg`, 상호작용 화면을 찍은 것) |
+| `preview_*.jpg` | 상호작용 화면을 찍은 낮, 밤, 다보탑, 마당, 대웅전 안 미리보기 |
 
 `(Releases)`로 표시한 파일은 용량이 커서 저장소에 없습니다. [Releases](https://github.com/suyeongpark/assets/releases)에서 내려받거나 `bulguksa.py`를 실행해 만듭니다.
 
@@ -67,7 +67,7 @@
     SIGN_FONT=/경로/NotoSerifCJKkr-Bold.otf python bulguksa.py
     cd web && npm install && npm run build
 
-`bpy==4.5.18`, `numpy`, `pillow`가 있는 Python 3.11이면 다른 환경에서도 됩니다. `PREVIEW=day`를 앞에 붙이면 그림 하나만 작게 그립니다.
+`bpy==4.5.18`, `numpy`, `pillow`가 있는 Python 3.11이면 다른 환경에서도 됩니다. `PREVIEW=day PDIR=/tmp`를 앞에 붙이면 모델 파일은 그대로 두고 그림 하나만 `/tmp`에 작게 그립니다.
 
 현판 글씨에는 Noto Serif CJK KR Bold(© Adobe, SIL Open Font License 1.1)를 썼습니다. 글꼴 파일은 저장소에 없으니 https://github.com/notofonts/noto-cjk 의 `Serif/OTF/Korean/NotoSerifCJKkr-Bold.otf`를 받아 `SIGN_FONT`로 넘깁니다.
 

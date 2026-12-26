@@ -2,7 +2,7 @@
   python tower.py [출력 폴더]   -> lotte_tower.blend / .glb / .usdz, 미리보기 그림
 빠른 확인: PREVIEW=day|night|lantern|base|all (한 장만), SCALE=50, SAMPLES=16, EXPORT=0(파일을 쓰지 않는다)|glb(그것만 쓴다)
 층마다의 평면 크기는 OpenStreetMap의 층별 외곽선에서, 높이에 따른 폭은 사진의 윤곽에서 쟀다. README 참고."""
-import bpy, bmesh, sys, os, time, json, numpy as np
+import bpy, bmesh, sys, os, time, json, tempfile, numpy as np
 from math import pi, cos, sin, hypot, radians, sqrt
 from mathutils import Vector
 sys.dont_write_bytecode = True
@@ -355,7 +355,9 @@ def mood(night):
     for n, e in (('CityLow', 1.6), ('CityApt', 1.6), ('CityTall', 1.7), ('Glass', 1.8), ('LobbyGlass', .9), ('SeamGlass', 1.)): MAT[n].node_tree.nodes['NightK'].inputs[1].default_value = e if night else 0
 def shot(n, p, t, lens, w, h):
     if ONLY not in ('all', n): return
-    t0 = time.time(); mood(n == 'night'); SC.view_settings.exposure = .35 if n == 'night' else .12; cam.location = p; cam.rotation_euler = (Vector(t)-Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; r.resolution_x, r.resolution_y = w, h; r.filepath = f'{OUT}/preview_{n}.jpg'; r.image_settings.file_format = 'JPEG'; bpy.ops.render.render()
+    t0 = time.time(); mood(n == 'night'); SC.view_settings.exposure = .35 if n == 'night' else .12; cam.location = p; cam.rotation_euler = (Vector(t)-Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; r.resolution_x, r.resolution_y = w, h; r.filepath = f'{os.environ.get("PDIR", tempfile.gettempdir())}/preview_{n}.jpg'; r.image_settings.file_format = 'JPEG'
+    if 'PREVIEW' not in os.environ: return       # 저장소의 미리보기는 상호작용 화면을 찍은 것이다. 여기서는 카메라 자리만 잡는다
+    bpy.ops.render.render()
     for q in (88, 82, 76, 70, 64, 58, 52, 46):   # 150KB 아래로 들어갈 때까지 화질을 낮춘다
         r.image_settings.quality = q; bpy.data.images['Render Result'].save_render(r.filepath)
         if os.path.getsize(r.filepath) < 148e3: break

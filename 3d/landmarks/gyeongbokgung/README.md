@@ -14,7 +14,7 @@
 | `gyeongbokgung.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
 | `gyeongbokgung.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `gyeongbokgung.blend` | Blender 4.5 이상에서 편집 (주변 산, 나무, 조명, 카메라 포함) (Releases) |
-| `preview_*.jpg` | 광화문 낮, 경회루 밤, 근정전, 광화문 처마 미리보기와 근정전 안(`preview_inside.jpg`), 경회루 2층(`preview_loft.jpg`), 국립민속박물관(`preview_folk.jpg`), 향원정(`preview_hyangwon.jpg`). 근정전과 처마는 `palace.py`가 그리고, 나머지는 상호작용 화면을 찍은 것 |
+| `preview_*.jpg` | 광화문 낮, 경회루 밤, 근정전, 광화문 처마 미리보기와 근정전 안(`preview_inside.jpg`), 경회루 2층(`preview_loft.jpg`), 국립민속박물관(`preview_folk.jpg`), 향원정(`preview_hyangwon.jpg`). 모두 상호작용 화면을 찍은 것 |
 
 `(Releases)`로 표시한 파일은 용량이 커서 저장소에 없습니다. [Releases](https://github.com/suyeongpark/assets/releases)에서 내려받거나 `palace.py`를 실행해 만듭니다.
 

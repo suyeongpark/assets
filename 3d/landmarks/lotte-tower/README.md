@@ -13,7 +13,7 @@
 | `lotte_tower.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
 | `lotte_tower.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `lotte_tower.blend` | Blender 4.5 이상에서 편집 (호수, 길, 도시, 조명, 카메라 포함) (Releases) |
-| `preview_*.jpg` | 낮, 밤, 꼭대기 랜턴, 저층부 미리보기. 전망대, 섬, 거리, 유리 바닥은 상호작용 화면을 찍은 것 |
+| `preview_*.jpg` | 상호작용 화면을 찍은 미리보기 |
 | `tower.py` | 타워와 몰, 주변 도시를 만들고 파일로 내보내는 스크립트 |
 | `deck.py`, `crown.py` | 118층 전망대의 안 / 꼭대기의 점검 통로, 사다리, 청소 크레인과 곤돌라 |
 | `street.py`, `isle.py` | 몰의 가게와 입구, 거리의 시설 / 석촌호수의 섬과 놀이기구 |
@@ -68,7 +68,7 @@
 
     python tower.py
 
-`bpy==4.5.18`과 `numpy`가 있는 Python 3.11에서 돌립니다. `PREVIEW=day SCALE=50 SAMPLES=16 EXPORT=0`처럼 환경 변수를 주면 그림 한 장만 빨리 볼 수 있습니다.
+`bpy==4.5.18`과 `numpy`가 있는 Python 3.11에서 돌립니다. `PREVIEW=day PDIR=/tmp SCALE=50 SAMPLES=16 EXPORT=0`처럼 환경 변수를 주면 그림 한 장만 `/tmp`에 빨리 그립니다.
 
 주변 도시 자료 `web/src/city.json`은 저장소에 들어 있습니다. OpenStreetMap 원자료를 새로 받았을 때만 `python prepare_data.py <원자료 폴더>`로 다시 만듭니다.
 

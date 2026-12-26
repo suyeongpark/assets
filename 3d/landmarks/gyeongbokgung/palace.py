@@ -456,7 +456,9 @@ def mood(night):      # 야간 개장 조명
     b = MAT['Lamp'].node_tree.nodes['Principled BSDF']; b.inputs['Emission Strength'].default_value = 20 if night else 0
 def shot(n, p, t, lens, w=1500, h=950):
     if PREVIEW and n not in PREVIEW.split(',') and PREVIEW != 'all': return
-    t0 = time.time(); cam.location = p; cam.rotation_euler = (Vector(t)-Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; k = float(os.environ.get('RES', .6)) if PREVIEW else 1; r.resolution_x, r.resolution_y = int(w*k), int(h*k); r.image_settings.file_format = 'JPEG'; r.image_settings.quality = 52 if n == 'detail' else 76; r.filepath = f'{OUT if not PREVIEW else os.environ.get("PDIR", TMP)}/preview_{n}.jpg'; bpy.ops.render.render(write_still=True); print(n, round(time.time()-t0, 1), r.filepath, flush=True)
+    t0 = time.time(); cam.location = p; cam.rotation_euler = (Vector(t)-Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; k = float(os.environ.get('RES', .6)) if PREVIEW else 1; r.resolution_x, r.resolution_y = int(w*k), int(h*k); r.image_settings.file_format = 'JPEG'; r.image_settings.quality = 52 if n == 'detail' else 76; r.filepath = f'{OUT if not PREVIEW else os.environ.get("PDIR", TMP)}/preview_{n}.jpg'
+    if not PREVIEW: return      # 저장소의 미리보기는 상호작용 화면을 찍은 것이다. 여기서는 카메라 자리만 잡는다
+    bpy.ops.render.render(write_still=True); print(n, round(time.time()-t0, 1), r.filepath, flush=True)
 def blank():      # 내 컴퓨터의 경로를 .blend 에 남기지 않는다. 앞의 긴 값은 버퍼에 남은 글자를 덮는다
     r.filepath = '//'
     for im in bpy.data.images:
