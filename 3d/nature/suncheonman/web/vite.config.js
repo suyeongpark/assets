@@ -1,7 +1,7 @@
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import page from '../../../shared/vite.js';
-// 땅, 물, 갈대, 나무는 화면에서 직접 그리므로 모델에서 덜어 낸다(DROP). slim은 인천대교 페이지에서 가져왔다
-const DROP = /^(Landform|Water|ReedBeds|ReedClumps|Pines)/, pad = (b, c) => Buffer.concat([b, Buffer.alloc((4 - b.length % 4) % 4, c)]);
+// 땅, 물, 갈대, 나무, 사람, 백로와 오리는 화면에서 직접 그리므로 모델에서 덜어 낸다(DROP). slim은 인천대교 페이지에서 가져왔다
+const DROP = /^(Landform|Water|ReedBeds|ReedClumps|Pines|Person|Egret|Duck)/, pad = (b, c) => Buffer.concat([b, Buffer.alloc((4 - b.length % 4) % 4, c)]);
 function slim(d) {
   const n = d.readUInt32LE(12), j = JSON.parse(d.subarray(20, 20 + n)), bin = d.subarray(28 + n), av = new Map(), bv = new Map(), acc = [], views = [], out = []; let at = 0;
   const view = i => { if (!bv.has(i)) { const v = j.bufferViews[i], b = pad(bin.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength), 0); bv.set(i, views.length); views.push({ ...v, byteOffset: at }); out.push(b); at += b.length; } return bv.get(i); }, take = i => { if (!av.has(i)) { const a = j.accessors[i]; av.set(i, acc.length); acc.push({ ...a, bufferView: view(a.bufferView) }); } return av.get(i); };
