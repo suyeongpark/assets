@@ -1,5 +1,5 @@
 """국회의사당 본관 모델. 단위 m, 앞마당 바닥이 z=0. 정면은 -y(실제로는 남동쪽), 한강은 +y(북서쪽).
-  python assembly.py [출력 폴더]      -> national_assembly.blend / .glb / .usdz 와 미리보기 그림
+  python assembly.py [출력 폴더]      -> national_assembly.blend / .glb / .usdz (README의 그림은 web 화면에서 찍는다)
   PREVIEW=day,dome python assembly.py  -> 그 그림만 작게 뽑고 내보내기는 생략 (이름은 맨 아래 SHOTS)
 공개 수치: 본체 122 x 81, 돔 밑지름 64, 기둥 24개 높이 32.5. 나머지는 사진과 위성 사진에서 잰 비율이나 추정이다(README 참고)."""
 import bpy, bmesh, sys, os, time, numpy as np
@@ -102,7 +102,9 @@ for w in (Rr, Lf): m = (2*BY-30*PITCH)/2; cells(w, m, 30, PITCH); [w.rect(P['Gra
 DP = 5.2; c = BX; g = P['Granite']
 for s, e in ((c-RW, 1), (c+RW, -1)):                       # 옆벽
     a, b = (F.p(s, PZ, 0), F.p(s, PZ, -DP)) if e == 1 else (F.p(s, PZ, -DP), F.p(s, PZ, 0)); g.quad(a, b, (b[0], b[1], CEIL), (a[0], a[1], CEIL))
-F.rect(P['LatticeBack'], c-RW, c+RW, 15.7, CEIL, -DP); F.bar(P['DrumWhite'], c-RW, c+RW, 13.3, 15.7, -DP, -DP+.9); F.rect(P['Glass'], c-RW, c+RW, PZ, 13.3, -DP)
+F.rect(P['LatticeBack'], c-RW, c+RW, 15.7, CEIL, -DP); F.bar(P['DrumWhite'], c-RW, c+RW, 13.3, 15.7, -DP, -DP+.9); part('EntryGlass')
+for a, b, z in ((c-RW, c-1.19, PZ), (c+1.19, c+RW, PZ), (c-1.19, c+1.19, 7.6)): F.rect(P['EntryGlass'], a, b, z, 13.3, -DP)     # 가운데 칸은 문이 열려 있다
+for s in (-1, 1): x = s*1.16; y0 = -BY+DP; P['EntryGlass'].quad((x, y0, PZ+.03), (x, y0+1.12, PZ+.03), (x, y0+1.12, 7.5), (x, y0, 7.5)); [P['Frame'].box(x-.03, x+.03, y0+a, y0+b, PZ+.02, 7.52) for a, b in ((.02, .09), (1.05, 1.12))]; [P['Frame'].box(x-.03, x+.03, y0, y0+1.12, *z) for z in ((PZ+.02, PZ+.14), (7.42, 7.52))]; P['Steel'].box(x-s*.10-.02, x-s*.10+.02, y0+.92, y0+.96, PZ+.8, PZ+1.6)
 la = P['Lattice']; nx, nz = 12, 18; dx, dz = 2*RW/nx, (37.6-15.9)/nz
 for i in range(nx+1): s = c-RW+i*dx; F.bar(la, s-.07, s+.07, 15.7, 37.6, -DP+.05, -DP+.38)
 for j in range(nz+1): z = 15.9+j*dz; F.bar(la, c-RW, c+RW, z-.07, z+.07, -DP+.05, -DP+.34)
@@ -114,9 +116,9 @@ for i in range(nx):
 for i in range(6): s = c-RW+.35+i*(2*RW-.7)/5; F.bar(P['DrumWhite'], s-.28, s+.28, PZ, 13.3, -DP, -DP+.7)
 for i in range(5):
     s = c-RW+.35+(i+.5)*(2*RW-.7)/5
-    for k in (-.65, 0, .65): F.bar(P['Frame'], s+k-.04, s+k+.04, PZ, 13.3 if k == 0 else 7.6, -DP, -DP+.14)
+    for k in (-.65, 0, .65): F.bar(P['Frame'], s+k-.04, s+k+.04, 7.6 if i == 2 else PZ, 13.3 if k == 0 else 7.7, -DP, -DP+.14)
     for z in (7.6, 10.4): F.bar(P['Frame'], s-1.25, s+1.25, z-.07, z+.07, -DP, -DP+.16)
-    for k in (-.10, .10): F.bar(P['Steel'], s+k-.02, s+k+.02, PZ+.8, PZ+1.6, -DP+.14, -DP+.22)
+    for k in (-.10, .10) if i != 2 else (): F.bar(P['Steel'], s+k-.02, s+k+.02, PZ+.8, PZ+1.6, -DP+.14, -DP+.22)
 for s in (-1, 1): part('EntranceLamp', 'Globe').lathe([(.01, 11.2), (.28, 11.4), (.28, 12.0), (.01, 12.2)], 14, s*5.6, -BY+DP-1.3, 0)
 
 # ── 기둥 24개: 팔각, 위로 갈수록 가늘고 돌 이음이 있다. 메시 하나를 함께 쓴다.
@@ -174,14 +176,14 @@ panels(fp, -1.40, 37.72, -1.40, 38.85, 2.56, 1); panels(fp, -1.02, 38.93, -.86, 
 # ── 지붕 바닥, 채광정 2곳, 옥탑 4곳과 설비
 rd = P['RoofDeck']; X0, Y0 = RX-4.2, RY-4.2; WX0, WX1, WY = 34.0, 45.2, 19.
 def deck(x0, x1, y0, y1): rd.quad((x0, y0, DECK), (x1, y0, DECK), (x1, y1, DECK), (x0, y1, DECK))
-deck(-X0, X0, -Y0, -WY); deck(-X0, X0, WY, Y0); deck(-WX0, WX0, -WY, WY); deck(WX1, X0, -WY, WY); deck(-X0, -WX1, -WY, WY)
+deck(-X0, X0, -Y0, -WY); deck(-X0, X0, WY, Y0); [deck(*q) for q in ((-WX0, WX0, -WY, -14.), (-WX0, WX0, 14., WY), (-WX0, -14., -14., 14.), (14., WX0, -14., 14.))]; deck(WX1, X0, -WY, WY); deck(-X0, -WX1, -WY, WY)
 for s in (-1, 1):
-    x0, x1 = sorted((s*WX0, s*WX1)); g = P['Granite']; zb = 14.
+    x0, x1 = sorted((s*WX0, s*WX1)); g = P['Granite']; zb = 28.6                              # 바닥 아래에는 본회의장이 있다
     rd.quad((x0, -WY, zb), (x1, -WY, zb), (x1, WY, zb), (x0, WY, zb))
     for w, L in ((Wall((x1, -WY), (-1, 0)), WX1-WX0), (Wall((x0, WY), (1, 0)), WX1-WX0), (Wall((x0, -WY), (0, 1)), 2*WY), (Wall((x1, WY), (0, -1)), 2*WY)):
         w.rect(g, 0, L, zb, DECK+.7); n = int(L/2.6); o = (L-n*2.6)/2
         for i in range(n):
-            for f in range(5): a = o+i*2.6+.5; z = zb+1.2+f*4.95; w.rect(P['Glass'], a, a+1.6, z, z+2.8, .03); w.bar(P['Frame'], a, a+1.6, z+1.1, z+1.2, .03, .09)
+            for f in (3, 4): a = o+i*2.6+.5; z = 15.2+f*4.95; w.rect(P['Glass'], a, a+1.6, z, z+2.8, .03); w.bar(P['Frame'], a, a+1.6, z+1.1, z+1.2, .03, .09)
     for a in ((x0-.35, x0, -WY-.35, WY+.35), (x1, x1+.35, -WY-.35, WY+.35), (x0, x1, -WY-.35, -WY), (x0, x1, WY, WY+.35)): P['DrumWhite'].box(*a, DECK, DECK+.75)
     for y, w in ((9., 5.), (-9., 4.)): P['Equipment'].cbox(s*39.6, y, zb, 4., w*1.6, 3.)
     for t in (-1, 1):                                     # 옥탑(승강기, 계단)과 냉각탑
@@ -430,7 +432,9 @@ for k in range(4): a = k*pi/2-pi/2; extra.append(put(ch, 1.95*cos(a), FY+1.95*si
 for k in range(8): a = (k+.5)*pi/4; extra.append(put(li, 6.25*cos(a), FY+6.25*sin(a), 1.35, a+pi/2))
 print('조각', round(time.time()-t0, 1), 's', flush=True)
 
-objs = [o for o in (p.done() for p in P.values()) if o]+cols+extra+[do]
+ROOM = dict(globals()); exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'inside.py'), encoding='utf-8').read(), 'inside.py', 'exec'), ROOM)      # 로텐더홀과 본회의장
+
+objs = [o for o in (p.done() for p in P.values()) if o]+cols+extra+ROOM['copies']+[do]
 tri = {o.name: sum(len(p.vertices)-2 for p in o.data.polygons) for o in objs}; print('삼각형', sum(tri.values()), sorted(((v, k) for k, v in tri.items()), reverse=True)[:12]); allz = [v.co.z for o in objs if o.name.startswith(('Dome', 'Steel')) for v in o.data.vertices]; print('꼭대기', round(max(allz), 2), flush=True)
 root = bpy.data.objects.new('NationalAssembly', None); HALL.objects.link(root); [setattr(o, 'parent', root) for o in objs]
 if not FAST:
@@ -498,7 +502,8 @@ SHOTS = dict(night=(1, (-62, -170, 8), (4, 0, 28), 26, 1400, 933), dome=(0, (-78
 def shot(n):
     dark, p, t, lens, w_, h = SHOTS[n]; mood(dark); t0 = time.time(); cam.location = p; cam.rotation_euler = (Vector(t)-Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; r.resolution_x, r.resolution_y = w_, h; r.resolution_percentage = 70 if FAST else 100
     r.image_settings.file_format = 'JPEG'; r.image_settings.quality = 82; r.filepath = f'{OUT}/preview_{n}.jpg'; bpy.ops.render.render(write_still=True); print(n, round(time.time()-t0, 1), flush=True)
-[shot(n) for n in (ONLY or ('night', 'dome', 'portico', 'day'))]
+[shot(n) for n in ONLY]
+if not FAST: dark, p, t, lens, w_, h = SHOTS['day']; mood(dark); cam.location = p; cam.rotation_euler = (Vector(t)-Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; r.resolution_x, r.resolution_y = w_, h
 bpy.context.scene.render.filepath = '//'   # 내 컴퓨터의 경로를 파일에 남기지 않는다
 for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'
 if not FAST: bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=OUT+'/national_assembly.blend', compress=True)

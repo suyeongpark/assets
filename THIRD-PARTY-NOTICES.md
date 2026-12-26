@@ -46,9 +46,10 @@ the ODbL 1.0.
 from OpenStreetMap. The OpenStreetMap-derived parts of data.json and web/src/geo.json are also offered under the ODbL
 1.0.
 
-3d/landmarks/lotte-tower/, 3d/landmarks/ddp/ and 3d/landmarks/sungnyemun/ use the surrounding roads, buildings, water
-and parks from OpenStreetMap. The derived files lotte-tower/web/src/city.json, ddp/data.json, ddp/web/src/site.json and
-the OpenStreetMap-derived parts of sungnyemun/web/src/data.json are also offered under the ODbL 1.0.
+3d/landmarks/lotte-tower/, 3d/landmarks/ddp/, 3d/landmarks/sungnyemun/ and 3d/landmarks/national-assembly/ use the
+surrounding roads, buildings, water and parks from OpenStreetMap. The derived files lotte-tower/web/src/city.json,
+ddp/data.json, ddp/web/src/site.json, national-assembly/web/src/city.json and the OpenStreetMap-derived parts of
+sungnyemun/web/src/data.json are also offered under the ODbL 1.0.
 
 3d/landmarks/suwon-hwaseong/ uses the wall alignment, facilities, buildings, roads, water and parks from OpenStreetMap.
 The OpenStreetMap-derived parts of data/hwaseong.npz and web/src/data/ are also offered under the ODbL 1.0.
