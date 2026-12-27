@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { U, HEAD, std } from './look.js';
 import G from './geo.json';
 import { Cars, traffic } from '../../../../shared/cars.js';
-// 차: 크기는 1:100 그대로다. 가까운 차는 shared/cars.js의 모형으로, 먼 차는 화소 하나보다 작아지지 않는 점으로 그린다. 오른쪽 통행이고, 앞차를 보고 달린다
+// 차: 크기는 1:100 그대로다. 가까운 차는 shared/cars.js의 모형으로, 먼 차는 화소 하나보다 작아지지 않는 점으로 그린다. 오른쪽 통행이고, 앞차를 보고 달린다. 잠수교에는 차가 다니지 않는다(stroll.js)
 const M = .01, NEAR = 24, SH = 13, SKIP = 8;      // 1m, 모형으로 그리는 거리, 그림자와 노면의 전조등 빛을 그리는 거리, 먼 길은 이만큼의 화면마다 한 번 움직인다(한 화소도 안 되는 거리다)
 const CITY = { sedan: 5, suv: 3.2, hatch: 1, van: 1, taxi: 1.3, minitruck: .8, truck: .6, bus: .8 }, FAST = { sedan: 5, suv: 3.4, hatch: .7, van: 1.1, taxi: .8, minitruck: .8, truck: 1.1, bus: .5, coach: .4 };
 // 길 목록. edge: 차로의 왼쪽 끝(off)에서 잰 노면의 왼쪽과 오른쪽 끝[m]. 그림자를 거기서 자른다   gap: 붐빌 때 한 차로에서 차 사이의 거리[m]
 function roads() {
   const R = [], add = (path, o) => { const len = path.reduce((a, p, i) => i ? a + Math.hypot(p[0] - path[i - 1][0], p[2] - path[i - 1][2]) : 0, 0) / M; if (len > 300 || len > o.gap / 2) R.push({ path, ...o }); };
-  for (const b of G.bridges) { if (b.rail) continue; const y = b.lay, dk = b.dk.filter(d => !d.rail), P = b.p.map(q => [q[0], q[2], -q[1]]); for (const sg of [1, -1]) { const d = sg > 0 ? dk.at(-1).c : dk[0].c, e = sg > 0 ? d : [-d[1], -d[0]]; add(sg > 0 ? P : [...P].reverse(), { lanes: y.n[sg > 0 ? 0 : 1], lw: y.lw / M, off: y.yi / M, edge: e.map(v => v / M), gap: b.n === '잠수교' ? 160 : 92, speed: y.hw ? 25 : 19, mix: y.hw ? FAST : CITY }); } }
+  for (const b of G.bridges) { if (b.rail || b.n === '잠수교') continue; const y = b.lay, dk = b.dk.filter(d => !d.rail), P = b.p.map(q => [q[0], q[2], -q[1]]); for (const sg of [1, -1]) { const d = sg > 0 ? dk.at(-1).c : dk[0].c, e = sg > 0 ? d : [-d[1], -d[0]]; add(sg > 0 ? P : [...P].reverse(), { lanes: y.n[sg > 0 ? 0 : 1], lw: y.lw / M, off: y.yi / M, edge: e.map(v => v / M), gap: 92, speed: y.hw ? 25 : 19, mix: y.hw ? FAST : CITY }); } }
   for (const [k, gap, speed] of [['river', 190, 24], ['express', 360, 25], ['primary', 800, 13]]) for (const [one, q] of G[k]) add(q.map(p => [p[0], (p[2] ?? 0) + .0045, -p[1]]), { lanes: one ? 4 : 2, two: !one, lw: 3.4, edge: [-8.5, 8.5], gap, speed, mix: k === 'primary' ? CITY : FAST });
   return R;
 }

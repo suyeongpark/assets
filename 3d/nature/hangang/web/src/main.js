@@ -6,6 +6,7 @@ import { Water, dry } from './water.js';
 import { landMat, coverTex, buildTrees, buildRoads, bridgeRibbons, buildCity, height } from './land.js';
 import { lamps, Trains, Boats, fountain } from './life.js';
 import { Traffic } from './traffic.js';
+import { Stroll } from './stroll.js';
 import { Path } from './path.js';
 import { PATH, buildDecks, deckLOD, inDeck } from './bridge.js';
 import { Labels } from './labels.js';
@@ -54,6 +55,7 @@ await build(); const traffic = new Traffic(scene, hidden, sun), trains = new Tra
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .9);
 const ctl = orbit(camera, renderer, { enablePan: true, screenSpacePanning: false, minDistance: 1.2, maxDistance: 480, zoomSpeed: .8, rotateSpeed: .5, panSpeed: .8 });
+const stroll = new Stroll(scene, renderer, comp);
 const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 54 : 36, lift: .38, draw, after: (w, h, r) => { water.size(w * r, h * r); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
 // 시점: 카메라 [x, y, 높이], 바라볼 곳, 그림자 반경. fly는 물길을 따라 동쪽에서 서쪽으로 난다
 const VIEWS = {
@@ -112,12 +114,12 @@ function move(dt) {
 }
 size(); let last = 0, frames = 0;
 function draw() { deckLOD(camera); batch.update(camera); water.render(renderer, camera); comp.render(); }
-function life(dt) { traffic.update(dt, hour, camera); trains.update(dt); boats.update(dt); }
+function life(dt) { traffic.update(dt, hour, camera); trains.update(dt); boats.update(dt); stroll.update(dt, hour, camera, U.uLamp.value); }
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .16) % 24; move(dt); life(dt); apply(dt); draw(); if (frames++ % 6 === 0) labels.layout(camera, V, $('#panel').getBoundingClientRect().top); labels.place(camera);
   px.tick(dt);
   requestAnimationFrame(frame);
 }
 T = U.uT.value = 3; go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (!VIEWS[q.get('v')] && BR.some(b => b.n === q.get('v'))) jump(q.get('v'), true); setHour(hour); move(.016); life(.01); apply(0); await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
-if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, batch, water, traffic, trains, boats, fount };
+if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, batch, water, traffic, trains, boats, fount, stroll };
 ready(); requestAnimationFrame(frame);
