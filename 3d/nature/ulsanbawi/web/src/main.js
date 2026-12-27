@@ -10,6 +10,7 @@ import { Life } from './life.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
+import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 // 짜임은 백록담의 main.js에서 가져왔다
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 120000); scene.add(sky, dome); renderer.setClearColor(0, 1);
@@ -18,6 +19,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096
 const parts = build(scene), plant = forest(scene), life = new Life(scene, sun);
 // 장면은 늘 2번 판(MSAA)에 그리고, 뒤의 처리는 1번 판에서 한다
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .95), vapor = new Vapor(camera); comp.renderTarget1.samples = 0; comp.renderTarget2.samples = 2; comp.renderTarget2.depthTexture = new THREE.DepthTexture(4, 4); const draw = () => { comp.readBuffer = comp.renderTarget2; comp.writeBuffer = comp.renderTarget1; comp.render(); }; comp.insertPass(vapor, 1); { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => f(w >> 1, h >> 1); }
+const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { minDistance: 4, maxDistance: 26000, rotateSpeed: .5 });
 const { px, size } = fitWindow({ renderer, comp, camera, draw, fov: tall => tall ? 58 : 36, lift: .4, after: (w, h, r) => { starPx.value = r; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
 
@@ -79,4 +81,4 @@ function frame(now) {
 }
 setSeason(season, true); const v0 = q.get('v'); if (v0 === '붉은 바위벽') redWall(true); else if (v0 === '계단 오르기') startWalk(CL, q.has('k') ? +q.get('k') : D.krock - 14, true); else if (v0 === '숲길 걷기') startWalk(WD, q.has('k') ? +q.get('k') : WD.length - 420, true); else go(VIEWS[v0] ? v0 : '미시령 쪽에서', true); if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); go('', true, { p: c.slice(0, 3), t: c.slice(3, 6), r: c[6] || 900, sway: .05 }); }
 T = U.uT.value = 3; move(.016); life.update(.01, 3, hour, 0, camera); apply(.016); await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
-if (import.meta.env.VITE_TEST) window.__dbg = { renderer, scene, camera, ctl, px, draw, comp, life, sun, U, D, height, rock };
+if (import.meta.env.VITE_TEST) window.__scene = window.__dbg = { style, renderer, scene, camera, ctl, px, draw, comp, life, sun, U, D, height, rock };
