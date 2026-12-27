@@ -7,11 +7,12 @@ import { floor, blocked, inside } from './solid.js';
 import { flakes, birds, wind } from './life.js';
 import modelGlb from '../../janggyeong_panjeon.glb?gz';
 import printUrl from './data/print.png';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, loadGlb, warm } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, loadGlb, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, milkyWay, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
+skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, .08, 16000);
 const skyMat = skyMaterial(U, HEAD, { moon: '-.50,.46,.60', more: milkyWay('.55') }), sky = skyMesh(skyMat, 2000); scene.add(sky); const envLight = skyLight(renderer, scene, sky);
 const sun = new THREE.DirectionalLight(0xffffff, 1), sc = sun.shadow.camera; sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); scene.add(sun, sun.target);
@@ -57,7 +58,7 @@ const lampB = new THREE.PointLight(0xffd9a8, 0, 2.2, 1.6); scene.add(lampB); lam
 
 // ── 화면과 시점
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .55, .9), beam = new BeamPass(camera, sun, comp), ctl = orbit(camera, renderer, { autoRotate: true, rotateSpeed: .5 }), note = $('#note'); comp.insertPass(beam, 1);
-const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 60 : 40 });
+const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 60 : 40, draw: () => draw() });
 // [카메라, 바라볼 곳, 거리 범위, 좌우로 도는 폭(도, 0이면 한 바퀴), 설명]
 const A1 = -YH - 1.62, VIEWS = {
   '판전 전경': [[-41, -45, 14], [2, -9, 1.2], [14, 90], 16, '팔만대장경판을 두는 네 채의 창고. 앞이 수다라장, 뒤가 법보전, 양 끝에 동·서사간전이 있다.'],
@@ -101,7 +102,7 @@ function shadows() {                                             // 실내에서
   U.uSM.value.copy(sun.shadow.matrix);
 }
 function apply() {
-  setHour(hour, season); follow(U, S, sun, .4); const n = S.night; U.uSunCol.value.copy(S.col).multiplyScalar(S.power); sun.intensity = S.power * .95; sun.castShadow = S.power > .02; moon.intensity = .40 * n * (1 - inn);
+  setHour(hour, season); follow(U, S, sun, .4); const n = S.night; U.uSunCol.value.copy(S.col).multiplyScalar(S.power); sun.intensity = S.power * .95; moon.intensity = .40 * n * (1 - inn);
   seaV.set(...SEA[season]); U.uSea.value.lerp(seaV, .2); snow += ((season === '겨울' ? 1 : 0) - snow) * .2; U.uSnow.value = snow; U.uBare.value = season === '겨울' ? 1 : 0;
   const k = season === '겨울' ? 3 : season === '가을' ? 2 : 1; fall.m.uniforms.uKind.value = k; fall.o.visible = season !== '여름'; fall.o.geometry.instanceCount = k === 3 ? 1500 : k === 2 ? 170 : 220; fall.m.uniforms.uLit.value.copy(S.hor).multiplyScalar(.8).addScaledVector(U.uSunCol.value, .22).addScalar(.16 * n); fall.m.uniforms.uC.value.copy(camera.position);
   shadows(); exposure = (.98 + .42 * n) * (1 + inn * (.75 + 1.0 * (1 - S.lamp)) * (1 - n * .55)); renderer.toneMappingExposure = exposure; bloom.strength = .05 + .16 * S.lamp + .05 * inn; envLight(hour, .9 * (season === '겨울' ? 1.05 : 1)); showTime(hour, phase(hour) + ' · ' + season);
@@ -110,7 +111,8 @@ size(); let last = 0, reach = 1;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt; if (playing) hour = (hour + dt * (inn > .5 ? .16 : .42)) % 24; adapt(1 - Math.exp(-dt * 5)); apply(); step(dt); px.tick(dt); requestAnimationFrame(frame);
 }
-function step(dt) {
+function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; snapH = -9; } comp.render(); }      // 해가 진 뒤에는 나무가 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
+function step(dt, paint = draw) {
   if (fly) { glide(fly, dt, 2.4, camera, ctl.target, d => Math.min(24, d * .3)); if (fly.u >= 1) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } }
   U.uCut.value = windOn && !keys.free ? -BAY * .93 : 99; flow.visible = windOn && !keys.free;
   const ip = camera.position; for (const [o, k] of INNER) o.visible = windOn || Math.abs(ip.x) < 60 && Math.abs(ip.z - (k ? -YH : YH)) < 24;
@@ -128,11 +130,9 @@ function step(dt) {
     let ok = 1; for (let i = 60; i >= 14; i--) { v.lerpVectors(ctl.target, keep, i / 60); ok = i / 60; if (!blocked(v.x, -v.z, v.y) && v.y > floor(v.x, -v.z) + .25) break; } if (view === '바람길') ok = 1; reach += (ok - reach) * (ok < reach ? .5 : .06); if (Math.abs(reach - 1) > 1e-3) camera.position.lerpVectors(ctl.target, keep, reach);
   }
   for (const o of PARTS) { const s = o.boundingSphere; o.renderOrder = Math.max(0, Math.round((s.center.distanceTo(camera.position) - s.radius) * 2)) / 2; }   // 가까운 것부터 그려 가려질 곳을 셈하지 않는다
-  wood.update(camera, false, inn > .5); beam.enabled = inn > .02 && S.power > .02; fly2(U.uT.value, S.night < .5 && inn < .5); comp.render(); camera.position.copy(keep);
+  wood.update(camera, false, inn > .5); beam.enabled = inn > .02 && S.power > .02; fly2(U.uT.value, S.night < .5 && inn < .5); paint(); camera.position.copy(keep);
 }
 go(VIEWS[q.get('v')] ? q.get('v') : '판전 전경', true); if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(P(c[0], c[1], c[2])); ctl.target.copy(P(c[3], c[4], c[5])); fly = null; ctl.autoRotate = false; ctl.minDistance = .1; if (q.get('f')) note.textContent = ''; } if (q.get('print')) { setPrint(true); curl = +q.get('print'); } if (q.get('spin') === '0') { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }
 if (q.get('walk')) { wb.click(); walk = { d: +q.get('walk') }; }
-setSeason(season, true); adapt(1); apply(); wood.update(camera, true, inn > .5); await warm(renderer, scene, camera, comp); step(.001); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
-// 해가 지거나 뜨면 그림자를 끄고 켜며 셰이더가 모두 바뀐다. 첫 화면을 보인 뒤에 그쪽도 미리 맡겨 둔다. 판전 안에서만 쓰는 빛줄기도 함께 맡긴다
-setTimeout(() => { beam.warm(renderer); const s = sun.castShadow; sun.castShadow = !s; warm(renderer, scene, camera, comp); sun.castShadow = s; }, 300);
+setSeason(season, true); adapt(1); apply(); wood.update(camera, true, inn > .5); step(.001, () => {}); await warm(renderer, scene, camera, comp, { draw }); step(.001); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
 if (import.meta.env.VITE_TEST) window.__page = { U, PARTS, renderer, scene, camera, ctl, get px() { return px.ratio; }, comp, step, VIEWS, go, blocked, floor, inside };
