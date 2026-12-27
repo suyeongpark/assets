@@ -119,5 +119,5 @@ function frame(now) {
   placeTags(); comp.render();
 }
 if (import.meta.env.VITE_TEST) window.__t = { U, comp, body, frame, light, scene, camera, ctl, renderer, go, setStep, set angle(v) { angle = v; }, get angle() { return angle; }, inlay, room, P, stop: () => { spinOn = false; } };
-light.fire.visible = true; await warm(renderer, scene, camera, comp); light.fire.visible = false; // 가마의 불빛은 구울 때만 켠다. 처음 켤 때 멈칫하지 않게 두 경우를 모두 준비한다
-await warm(renderer, scene, camera, comp); renderer.shadowMap.needsUpdate = true; renderer.setAnimationLoop(frame); requestAnimationFrame(() => requestAnimationFrame(ready));
+light.fire.visible = heat > 0; // 가마의 불빛은 구울 때만 켠다. 처음 켤 때 멈칫하지 않게 반대 경우도 첫 화면 뒤에 준비한다
+await warm(renderer, scene, camera, comp, { states: [() => { const v = light.fire.visible; light.fire.visible = !v; return () => { light.fire.visible = v; }; }] }); renderer.shadowMap.needsUpdate = true; renderer.setAnimationLoop(frame); requestAnimationFrame(() => requestAnimationFrame(ready));
