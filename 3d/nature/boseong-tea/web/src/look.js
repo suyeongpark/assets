@@ -22,4 +22,13 @@ float festAt(vec2 p){ return uFest*smoothstep(-300.,-285.,p.x)*smoothstep(75.,55
 `;
 export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vI;', vhead: 'uniform float uT;', wrap: o => ({ ...o, pre: 'vI=0.;' + (o.pre ?? ''), inst: 'vI=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);' + (o.inst ?? '') }) });
 export const std = (o, p = {}) => patch(new THREE.MeshStandardMaterial(o), p);
+// 무늬만 다른 재질들이 셰이더 하나를 함께 쓴다. 이름이 같은 묶음의 무늬 코드를 모두 한 셰이더에 담고, 어느 것인지는 재질마다의 값(uPart)으로 고른다. 셰이더가 많으면 페이지가 열리기까지 몇 초씩 더 걸린다
+//   p: 재질마다의 무늬(albedo, emit, occ), common: 묶음이 똑같이 쓰는 코드, values: 재질마다의 값
+const KITS = {};
+export function kit(name, t, p, common = {}, values = {}) {
+  const L = KITS[name] ??= [], i = L.push({ paint: [p.albedo, p.emit].filter(Boolean).join('\n'), occ: p.occ }) - 1;
+  const pick = k => { const C = new Map(); L.forEach((q, j) => q[k] && C.set(q[k], [...(C.get(q[k]) ?? []), j])); return [...C].map(([c, I]) => `if(${I.map(j => 'uPart==' + j).join('||')}){ ${c} }`).join('\nelse '); };
+  t.onBeforeCompile = s => { const m = {}; patch(m, { ...common, pars: 'uniform int uPart;\n' + (common.pars ?? ''), albedo: pick('paint'), occ: (common.occ ?? '') + pick('occ') }); m.onBeforeCompile(s); Object.assign(s.uniforms, { uPart: { value: i } }, values); };
+  t.customProgramCacheKey = () => 'kit ' + name; return t;
+}
 export const SNOWY = (k, lo = '.35', hi = '.85') => `diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.85,.93),uSnow*${k}*smoothstep(${lo},${hi},normalize(vN0).y+(texture2D(uN,vW.xz*.31).r-.5)*.4));`;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import modelGlb from '../../boseong_tea.glb?gz';
 import { D, height, P } from './data.js';
-import { U, HEAD, std, SNOWY } from './look.js';
+import { U, HEAD, std, kit, SNOWY } from './look.js';
 import { loadGlb } from '../../../../shared/stage.js';
 // 건물과 시설, 그리고 다른 파일이 가져다 심는 모양(나무, 사람, 잎, 다기)
 const g = await loadGlb(modelGlb, true); g.scene.updateMatrixWorld(true);
@@ -12,7 +12,7 @@ const SHADE = {
   Gloss: {}, Metal: {}, Cloth: {}, TeaLeaf: {}, Sign: {}, Bark: {}, Leaf: {}, Crown: {}
 }; for (const n of ['Wood', 'Paint', 'Roof', 'Cloth']) SHADE[n].occ = 'reflectedLight.directSpecular*=.3; reflectedLight.indirectSpecular*=.3;';
 const OPT = { Glass: { roughness: .12, metalness: .1 }, Gloss: { roughness: .16 }, Metal: { roughness: .42, metalness: .8 }, TeaLeaf: { roughness: .42, side: THREE.DoubleSide }, Roof: { roughness: .7 } }, mats = {};
-export const material = (n, extra = '') => mats[n + extra] ??= std({ vertexColors: true, roughness: .85, ...OPT[n] }, SHADE[n] ?? {});
+export const material = (n, extra = '') => mats[n + extra] ??= kit('site', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, ...OPT[n] }), SHADE[n] ?? {});
 export const model = {}, kits = {}, single = {}, BOX = []; const site = new THREE.Group();
 export function build(scene) {
   const bins = new Map();
