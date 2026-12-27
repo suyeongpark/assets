@@ -1,0 +1,55 @@
+import * as THREE from 'three';
+// 여러 화풍이 함께 쓰는 단계. 단계마다 [조각 셰이더, 판 이름, 크기를 나누는 수, 자료형, 밉맵]이고, 판이 없으면 화면에 그린다. 판은 이름, 크기, 자료형이 같으면 하나를 함께 쓴다. 셰이더 안에 쓴 판 이름은 저절로 유니폼이 된다
+//   COMMON의 유니폼: tSrc(다 그린 화면) tDepth(깊이) uPI,uCW(화면에서 세계로) uR(배율 1의 한 화소) uS(화소 배율) uAng(한 화소의 각도) uT(초) uN(noiseTex) uV(3차원 잔무늬)
+export const HF = THREE.HalfFloatType, B8 = THREE.UnsignedByteType, F32 = THREE.FloatType;
+export const COMMON = `varying vec2 vU; uniform sampler2D tSrc,tDepth,uN; uniform mat4 uPI,uCW; uniform vec2 uR; uniform float uS,uAng,uT;
+const vec3 LW=vec3(.299,.587,.114); float lum(vec3 c){ return dot(c,LW); }
+// 깊이의 역수(1/거리). 평평한 면에서는 화면을 따라 고르게 변하므로, 굽거나 끊긴 곳만 골라낼 수 있다. 하늘은 0
+float inv(vec2 uv){ float d=texture2D(tDepth,uv).r; return d>.9999999?0.:max(uPI[2][3]*(d*2.-1.)+uPI[3][3],1e-7); }
+// 작은 그림(밉맵) l을 네 번 읽어 모난 자국 없이 흐리게
+vec4 soft(sampler2D t, vec2 u, float l){ vec2 o=uR*exp2(l); return (textureLod(t,u+o*vec2(.5,1.),l)+textureLod(t,u+o*vec2(-1.,.5),l)+textureLod(t,u+o*vec2(-.5,-1.),l)+textureLod(t,u+o*vec2(1.,-.5),l))*.25; }
+`;
+export const VERT = 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,1.,1.); }';
+
+// 장면을 그린 판을 뒤의 단계가 다시 쓰는 페이지에서는 깊이가 지워지므로 미리 옮겨 둔다
+const KEEP = 'void main(){ gl_FragColor=vec4(texture2D(tDepth,vU).r); }';
+// 색을 넷씩 모아 절반 크기로. 작은 그림들(밉맵)은 넓은 둘레의 평균으로 쓴다
+const HALF = 'void main(){ gl_FragColor=vec4(texture2D(tSrc,vU).rgb,inv(vU)>0.?1.:0.); }';
+// 구조 텐서: 색과 깊이가 가장 크게 변하는 방향
+const TENSOR = `float far(vec2 u){ float w=inv(u); return w>0.?-log2(w):0.; } vec4 at(vec2 o){ vec2 u=vU+o*uR*2.; float w=inv(u); return vec4(texture2D(tHalf,u).rgb,w<=0.?4.5:clamp(-log2(w)*.32,-3.,4.2)); }
+void main(){ vec4 a=at(vec2(-1,-1)),b=at(vec2(0,-1)),c=at(vec2(1,-1)),d=at(vec2(-1,0)),e=at(vec2(1,0)),f=at(vec2(-1,1)),g=at(vec2(0,1)),h=at(vec2(1,1));
+  vec4 x=(c+2.*e+h-a-2.*d-f)*.25, y=(f+2.*g+h-a-2.*b-c)*.25; gl_FragColor=vec4(dot(x,x),dot(y,y),dot(x,y),far(vU)); }`;
+const BLUR = dir => `void main(){ vec4 s=vec4(0.); float w=0.; for(int i=-5;i<=5;i++){ float k=exp(-float(i*i)*.09); s+=texture2D(${dir ? 'tB' : 'tA'},vU+${dir ? 'vec2(0.,1.)' : 'vec2(1.,0.)'}*float(i)*uR*2.)*k; w+=k; } s/=w;
+  ${dir ? `// 밋밋한 곳은 더 넓은 둘레의 방향을 따르고, 하늘처럼 아무 방향도 없는 곳은 비스듬한 붓질로 채운다
+  vec3 t=s.xyz; for(int l=2;l<6;l++) t+=textureLod(tA,vU,float(l)).xyz*.10; t+=vec3(.00002,.00006,-.00002);
+  float D=t.x-t.y, q=sqrt(D*D+4.*t.z*t.z), l1=.5*(t.x+t.y+q); vec2 v=vec2(l1-t.x,-t.z); if(dot(v,v)<1e-14) v=vec2(0.,1.); v=normalize(v); gl_FragColor=vec4(v,q/(t.x+t.y+1e-7),sqrt(l1));` : 'gl_FragColor=s;'} }`;
+// 비등방 쿠와하라 필터(Kyprianidis): 붓이 닿는 자리를 여러 갈래로 나눠 색이 가장 고른 쪽을 고른다. 자리는 흐름을 따라 길쭉해진다
+//   px: 표본 사이의 거리(화소), R: 반지름(표본), lod: 읽을 밉맵. 갈래마다의 합을 네 개씩 묶어(p: 네 갈래, q: 그 사이의 네 갈래) 한꺼번에 더한다
+//   small: 작은 붓. 네 갈래만 쓰고, 표본을 바둑판처럼 하나씩 건너뛰고, 밋밋한 곳은 큰 붓의 결과를 그대로 쓴다
+const KUWA = (src, px, R, lod, small) => { const q = (x, y = '') => small ? y : x; return `void main(){ vec4 F=texture2D(tFlow,vU); ${q('', 'if(F.w<.009){ gl_FragColor=texture2D(tKuw,vU); return; }')} float k=clamp(1.+F.z,1.,2.), r=${R}, a=r*k, b=r/k; vec2 t=F.xy; mat2 M=mat2(.5/a,0.,0.,.5/b)*mat2(t.x,-t.y,t.y,t.x);
+  ivec2 N=ivec2(sqrt(a*a*t.x*t.x+b*b*t.y*t.y),sqrt(a*a*t.y*t.y+b*b*t.x*t.x)); float ze=2./r, et=(ze+.3827)/.8536; const vec4 O=vec4(1.); vec4 Wp=vec4(1e-6), Rp=vec4(0.), Gp=Rp, Bp=Rp, Sp=Rp${q(', Wq=Wp, Rq=Rp, Gq=Rp, Bq=Rp, Sq=Rp')};
+  for(int j=-N.y;j<=N.y;j++) for(int i=-N.x${q('', '+((N.x+j+64)&1)')};i<=N.x;i${q('++', '+=2')}){ vec2 v=M*vec2(i,j); float d=dot(v,v); if(d>.25) continue; vec3 c=textureLod(${src},vU+vec2(i,j)*uR*${px}.,${lod}).rgb; float s=dot(c,c), g=1.-2.3*d; vec2 v2=ze-et*v*v; vec4 p=max(vec4(v.y+v2.x,v2.y-v.x,v2.x-v.y,v.x+v2.y),0.); p*=p;
+    ${q('vec2 u=.70711*vec2(v.x-v.y,v.x+v.y), u2=ze-et*u*u; vec4 q=max(vec4(u.y+u2.x,u2.y-u.x,u2.x-u.y,u.x+u2.y),0.); q*=q; g*=g/(dot(p,O)+dot(q,O)+1e-6); q*=g; Wq+=q; Rq+=c.r*q; Gq+=c.g*q; Bq+=c.b*q; Sq+=s*q;', 'g*=g/(dot(p,O)+1e-6);')} p*=g; Wp+=p; Rp+=c.r*p; Gp+=c.g*p; Bp+=c.b*p; Sp+=s*p; }
+  Rp/=Wp; Gp/=Wp; Bp/=Wp; vec4 p=max(Sp/Wp-Rp*Rp-Gp*Gp-Bp*Bp,0.)*260.; p*=p; p=1./(1.+p*p); vec4 o=vec4(dot(Rp,p),dot(Gp,p),dot(Bp,p),dot(p,O));
+  ${q('Rq/=Wq; Gq/=Wq; Bq/=Wq; vec4 q=max(Sq/Wq-Rq*Rq-Gq*Gq-Bq*Bq,0.)*260.; q*=q; q=1./(1.+q*q); o+=vec4(dot(Rq,q),dot(Gq,q),dot(Bq,q),dot(q,O));')} gl_FragColor=vec4(o.rgb/o.a,1.); }`; };
+// 붓털과 먹의 얼룩이 될 잔무늬. 세계의 자리에서 읽어 물체에 붙어 있고, 거리에 따라 두 크기를 섞어 화면에서는 늘 비슷한 굵기다
+const GRAIN = `precision highp sampler3D; uniform sampler3D uV; float foot; float solid(vec3 p, float unit, float size){ float s=log2(unit*size), k=floor(s), f=s-k, l=max(log2(foot)-k,0.); vec3 q=p*exp2(-k)/32.; float a=textureLod(uV,q,l).r-.5, b=textureLod(uV,q*.5+.31,max(l-1.,0.)).r-.5; return (a*(1.-f)+b*f)/sqrt((1.-f)*(1.-f)+f*f)+.5; }
+void main(){ float d=texture2D(tDepth,vU).r; bool sky=d>.9999999; vec4 v=uPI*vec4(vU*2.-1.,min(d,.9999999)*2.-1.,1.); v/=v.w; vec3 p=sky?normalize(mat3(uCW)*v.xyz)*1000.:(uCW*v).xyz; float unit=(sky?1000.:-v.z)*uAng; foot=max(length(dFdx(p)),length(dFdy(p))); if(foot>.25*max(-v.z,1e-6)) foot=unit;      // 물체의 가장자리는 이웃한 화소와 거리가 크게 달라 그대로 쓰면 무늬가 뭉개진다
+  vec4 F=texture2D(tFlow,vU);
+  float calm=1.-smoothstep(.01,.09,F.w); gl_FragColor=vec4(solid(p,unit,2.4),solid(p+7.7,unit,mix(6.,13.,calm)),solid(p+3.1,unit,34.),solid(p+5.3,unit,120.)); }`;
+// 먹선의 바탕. r: 앞뒤로 떨어진 윤곽, g: 면이 꺾이는 모서리, b: 문살이나 돌 틈처럼 색으로만 보이는 가는 선. 밝기로 나누므로 밤에도 같다
+//   깊이는 화소의 한가운데에서만 읽는다. 어긋나게 읽으면 평평한 면에 물결무늬가 생긴다
+const EDGE = `void main(){ vec2 T=vec2(textureSize(tDepth,0)), c=(floor(vU*T)+.5)/T; float o=max(1.,floor(uS+.5)), w=inv(c), n0=uPI[3][3]-uPI[2][3], r=0., g=0.; vec2 D[4]; D[0]=vec2(1,0); D[1]=vec2(0,1); D[2]=vec2(1,1); D[3]=vec2(1,-1);
+  if(w>0.) for(int i=0;i<4;i++){ vec2 d=D[i]*o/T; float an=uAng*o/uS*length(D[i]), a=inv(c+d), b=inv(c-d), k=(2.*w-a-b)/(w*an); k=sign(k)*max(abs(k)-n0*4e-7/(w*an),0.); float jump=1.-min(a,b)/w; r=max(r,step(0.,k)*smoothstep(.012,.12,jump-an*12.)*smoothstep(2.,8.,k)); g=max(g,smoothstep(.35,1.3,abs(k))*(k>0.?1.:.7)); }
+  vec2 F=texture2D(tFlow,vU).xy, n=vec2(-F.y,F.x)*uR; float a=0., b=0., wa=0., wb=0., lo=9., hi=0.; for(int i=-5;i<=5;i++){ float x=float(i), l=lum(texture2D(tSrc,vU+n*x).rgb); lo=min(lo,l); hi=max(hi,l); float p=exp(-x*x*.55), q=exp(-x*x*.09); a+=l*p; wa+=p; b+=l*q; wb+=q; } a/=wa; b/=wb; float see=smoothstep(mix(.022,.06,smoothstep(6.,10.,-log2(max(w,1e-7)))),mix(.11,.24,smoothstep(6.,10.,-log2(max(w,1e-7)))),(hi-lo)/(b+.04)); vec2 e=min(vU,1.-vU)/uR; see*=smoothstep(1.,4.,min(e.x,e.y));      // 안개나 구름에 묻혀 그림에서 보이지 않는 윤곽은 긋지 않는다
+  gl_FragColor=vec4(r*see,g*see,clamp((b-a)/(b+.035)*2.4,0.,1.)*step(4.,min(e.x,e.y)),1.); }`;
+
+// 화면 전체의 평균. 왼쪽 반: 색의 평균과 평균 거리(로그), 오른쪽 반: 하늘을 뺀 색의 평균과 하늘 아닌 곳의 몫. 가장 작은 밉맵은 가로세로가 홀수인 단계에서 끝줄을 버려 한쪽으로 치우치므로 쓰지 않는다
+const MEAN = `void main(){ vec4 s=vec4(0.), l=vec4(0.); float z=0.; for(int j=0;j<6;j++) for(int i=0;i<8;i++){ vec2 u=(vec2(i,j)+.5)/vec2(8.,6.); vec4 c=textureLod(tHalf,u,4.5); s+=c; l+=vec4(c.rgb,1.)*c.a*c.a; z+=textureLod(tA,u,4.5).a; } gl_FragColor=vU.x<.5?vec4(s.rgb/48.,z/max(s.a,.01)):vec4(l.rgb/max(l.a,.01),s.a/48.); }`;
+
+export const STEPS = {
+  keep: [KEEP, 'tKeep', 1, F32], half: [HALF, 'tHalf', 2, B8, true], tensor: [TENSOR, 'tA', 2, HF, true], blurX: [BLUR(0), 'tB', 2, HF], blurY: [BLUR(1), 'tFlow', 2, HF],
+  kuwa: [KUWA('tHalf', 3, '4.', '.6'), 'tKuw', 3, B8, true], fine: [KUWA('tSrc', 1, '2.8', '0.', true), 'tFine', 1, B8], grain: [GRAIN, 'tGrain', 1, B8], edge: [EDGE, 'tE', 1, B8, true], mean: [MEAN, 'tMean', 64, HF],
+};
+// 형태를 따르는 화풍이 먼저 거치는 차례. 색을 줄이고, 흐름의 방향을 구하고, 면을 고르게 한다
+export const FLOW = ['half', 'tensor', 'blurX', 'blurY', 'kuwa'];
