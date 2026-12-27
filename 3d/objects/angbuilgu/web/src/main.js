@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
-import { makeRenderer, orbit, makeComposer, warm, cleanPass, fitWindow, skyLight, flight, glide } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, warm, cleanPass, fitWindow, skyLight, flight, glide, skipDark } from '../../../../shared/stage.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { follow } from '../../../../shared/shader.js';
 import { S, setHour, phase, place, SEOUL, LONMIN, DAYS, TERMS, termDay, dateText, today, oldTime, clock, termText } from './time.js';
@@ -17,7 +17,7 @@ const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.P
 const { comp } = makeComposer(renderer, scene, camera, .10, .5, 1.0); comp.insertPass(cleanPass(), 1); const syncCompact = () => document.body.classList.toggle('compact', compact()); syncCompact(); addEventListener('resize', syncCompact);
 
 // ── 해와 그림자. 그림자 지도는 보는 거리에 맞춰 넓이를 바꾼다(반구 안의 그림자는 지도가 아니라 metal.js의 셰이더가 광선으로 계산한다)
-const sun = new THREE.DirectionalLight(0xffffff, 0), RANGE = [.30, .75, 3.2]; let range = 1, tick = 0; sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.normalBias = .0006; scene.add(sun, sun.target);
+skipDark(); const sun = new THREE.DirectionalLight(0xffffff, 0), RANGE = [.30, .75, 3.2]; let range = 1, tick = 0; sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.normalBias = .0006; scene.add(sun, sun.target);
 const tx = await loadTex(), sky = makeSky(), yard = makeYard(scene, S, sun); scene.add(sky.sky); const envLight = skyLight(renderer, scene, sky.sky, sky.env, { size: 256 });
 const dials = Object.fromEntries(Object.keys(DIALS).map(k => [k, makeDial(k, tx)])), pocket = makePocket(tx, [.243, .085]), paths = makePaths(scene), F = field(); for (const k in dials) scene.add(dials[k].g); scene.add(pocket.g);
 
@@ -27,7 +27,7 @@ const PLACES = [['서울', SEOUL.lat], ['제주', 33.50], ['하노이', 21.03], 
 const readAt = () => { const [H, dec] = readDir(S.sun.toArray(), D.d.phi); return { H, dec }; }, canRead = () => S.sun.y > 0 && dull < .5 && open < .001;
 const tip = new THREE.Vector3(), tipNow = () => tip.copy(S.sun).multiplyScalar(-D.d.R).add(D.O);
 function light() {
-  setHour(hour, day); follow(U, S, sun, .4); U.uLow.value = S.low; U.uDull.value = dull; U.uSunC.value.copy(S.col); const pow = S.power * (1 - dull * .985); U.uPow.value = pow; sun.intensity = pow; sun.visible = pow > .001;
+  setHour(hour, day); follow(U, S, sun, .4); U.uLow.value = S.low; U.uDull.value = dull; U.uSunC.value.copy(S.col); const pow = S.power * (1 - dull * .985); U.uPow.value = pow; sun.intensity = pow > .001 ? pow : 0;
   sky.uCl.value.set(.52 - .34 * dull, .84 - .36 * dull); sky.uGnd.value.copy(S.col).multiplyScalar(pow * Math.max(0, S.sun.y) * .105).addScaledVector(S.zen, .22).addScaledVector(S.hor, .14 + .12 * dull); if (dull) { const g = sky.uGnd.value; g.lerp(off.setScalar(g.x * .3 + g.y * .6 + g.z * .1), dull); }
   envLight(hour + day * 40 + place.lat * 1000 + Math.round(dull * 6) * 3, 1, S.elev < -8 ? 1 : .2); scene.environmentIntensity = 1.05 + .3 * dull + 5 * S.night; renderer.toneMappingExposure = .82 + .5 * S.night + .25 * dull;
   shade();
@@ -120,7 +120,7 @@ function frame(now) {
   }
   ctl.minDistance = v?.near ?? .05; ctl.maxDistance = v?.far ?? 9; ctl.maxPolarAngle = v?.top ?? 1.62; ctl.enabled = !fly; keys.move(dt); if (!fly) ctl.update();
   { const p = camera.position, g = ground(p.x, p.z); if (p.y < g) p.y = g; for (let i = 0; i < 40 && !keys.free && solid(p); i++) p.y += .004; if (!fly) camera.lookAt(T); }
-  const dist = camera.position.distanceTo(D.O), r = dist < .62 ? 0 : dist < 2.4 ? 1 : 2; if (r !== range) { range = r; shade(); } if (yard.trees.update(dt, camera)) renderer.shadowMap.needsUpdate = true; drawTags(); comp.render(dt);
+  const dist = camera.position.distanceTo(D.O), r = dist < .62 ? 0 : dist < 2.4 ? 1 : 2; if (r !== range) { range = r; shade(); } if (yard.trees.update(dt, camera)) renderer.shadowMap.needsUpdate = true; drawTags(); if (!sun.intensity) renderer.shadowMap.needsUpdate = false; comp.render(dt);
 }
 let season = -1; function update(now) { if (!dirty) return; dirty = false; light(); { const s = ((day - 60 + DAYS) % DAYS) / DAYS * 4, i = Math.floor(s) % 4; if (i !== season) { season = i; yard.trees.setSeason(['봄', '여름', '가을', '겨울'][i]); } } if (!playing || now - readAtT > 90) { read(); readAtT = now; } else dirty = true; paths.update(D, { h: hour, a: S.at, sun: S.sun, lit: canRead() }); }
 
