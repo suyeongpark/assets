@@ -123,7 +123,7 @@ let graphAt = 0; function tick(dt) {
 }
 fold = compact(); setLight(light); size(); boot = true; nodes(); card(); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true);
 if (q.has('cut')) { setCut(1); land(); cut = .999; } if (q.has('vib')) { vibB.click(); if (fly) land(); } if (q.has('step')) setMake(clamp(+q.get('step') - 1, 0, 6)); if (q.has('tab')) { tab = q.get('tab'); card(); }
-// 셰이더를 한꺼번에 미리 만든다. 자른 재질도 함께
-{ const box = new THREE.Group(), g = bell.items.find(i => i.name === 'pipe').ms.at(-1).geometry; for (const k in bell.mats) box.add(new THREE.Mesh(g, bell.mats[k])); scene.add(box); const v = cast.g.visible; cast.g.visible = true; await warm(renderer, scene, camera, comp); cast.g.visible = v; scene.remove(box); if (making >= 0) setMake(making); }
+// 자른 재질은 숨긴 물체에 입혀 두어 첫 화면 뒤에 준비되게 한다
+{ const box = new THREE.Group(), g = bell.items.find(i => i.name === 'pipe').ms.at(-1).geometry; for (const k in bell.mats) box.add(new THREE.Mesh(g, bell.mats[k])); box.visible = false; scene.add(box); (await warm(renderer, scene, camera, comp)).rest.then(() => scene.remove(box)); }
 if (import.meta.env.VITE_TEST) window.__b = { LIGHTS, camera, ctl, T, bell, house, renderer, U, W, S, go, tick, comp, solid, beater, sound, scene, setLight, setMake, setCut, strike, cast, sun, side, lamp, VIEWS, set: (p, t) => { fly = null; held = true; auto = false; camera.position.set(...p); T.set(...t); }, hit: (t = 0) => { hitAt = time - t; }, get age() { return age(); }, get az() { return az; } };
 let last = 0; const hold = q.has('still'); function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || .016); last = now; if (!hold) px.tick(dt); tick(hold && frame.on ? 0 : dt); comp.render(dt); if (!frame.on) { frame.on = 1; ready(); } } requestAnimationFrame(frame);
