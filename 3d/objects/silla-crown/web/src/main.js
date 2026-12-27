@@ -109,6 +109,6 @@ function frameAt(now) {
 
 const light0 = LIGHTS[q.get('light')] ? q.get('light') : '전시실'; room.set(light0); if (q.has('la')) room.aim(+q.get('la'), +(q.get('le') ?? 30)); size(); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); lightB(); if (room.tombOn) { st.fold = 1; } if (explodeTo) { explode = 1; st.explode = 1; }
 crown.settle(q.has('walk') ? 60 : 200); if (q.has('az')) { camera.position.sub(T).applyAxisAngle(UP, +q.get('az') * (VIEWS[view]?.sway || 0)).add(T); held = true; } if (q.has('dist')) { camera.position.sub(T).multiplyScalar(+q.get('dist')).add(T); held = true; } camera.lookAt(T); if (q.has('step')) { setStep(clamp(+q.get('step'), 1, 6)); fly.u = .999; mk = step - 1 + clamp(+(q.get('mk') ?? .5), 0, .99); if (q.has('mk')) SPEED.fill(0); }
-root.updateMatrixWorld(true); U.uInv.value.copy(root.matrixWorld).invert(); { const w = crown.waste, p = room.punch; w.visible = p.visible = room.tomb.visible = true; await warm(renderer, scene, camera, comp); w.visible = p.visible = false; room.tomb.visible = room.tombOn; } comp.render();
+root.updateMatrixWorld(true); U.uInv.value.copy(root.matrixWorld).invert(); await warm(renderer, scene, camera, comp); comp.render();
 if (import.meta.env.VITE_TEST) window.__crown = { crown, room, camera, ctl, renderer, scene, U, THREE, go, get time() { return time; } };
 requestAnimationFrame(t => { t0 = t; frameAt(t); ready(); });
