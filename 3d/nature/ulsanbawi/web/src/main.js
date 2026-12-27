@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { S, DATES, setHour, phase, sunrise } from './day.js';
-import { U } from './look.js';
+import { U, std, NIGHTL } from './look.js';
 import { sky, envMat, dome, starPx, turn } from './sky.js';
-import { D, height, rows } from './data.js';
+import { D, height, ground, rows } from './data.js';
 import { build } from './land.js';
 import { forest } from './forest.js';
 import { Vapor } from './clouds.js';
@@ -12,6 +12,8 @@ import { q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from 
 import { follow } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
+import { Character } from '../../../../shared/character.js';
+import { Kestrel } from '../../../../shared/hero.js';
 // 짜임은 백록담의 main.js에서 가져왔다
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 120000); scene.add(sky, dome); renderer.setClearColor(0, 1);
 const envLight = skyLight(renderer, scene, sky, envMat);
@@ -19,9 +21,9 @@ const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096
 const parts = build(scene), plant = forest(scene), life = new Life(scene, sun);
 // 장면은 늘 2번 판(MSAA)에 그리고, 뒤의 처리는 1번 판에서 한다
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .95), vapor = new Vapor(camera); comp.renderTarget1.samples = 0; comp.renderTarget2.samples = 2; comp.renderTarget2.depthTexture = new THREE.DepthTexture(4, 4); const draw = () => { comp.readBuffer = comp.renderTarget2; comp.writeBuffer = comp.renderTarget1; comp.render(); }; comp.insertPass(vapor, 1); { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => f(w >> 1, h >> 1); }
-const style = new Style({ comp, camera });
+const style = new Style({ comp, camera }); let hero;
 const ctl = orbit(camera, renderer, { minDistance: 4, maxDistance: 26000, rotateSpeed: .5 });
-const { px, size } = fitWindow({ renderer, comp, camera, draw, fov: tall => tall ? 58 : 36, lift: .4, after: (w, h, r) => { starPx.value = r; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
+const { px, size } = fitWindow({ renderer, comp, camera, draw, fov: tall => hero?.on ? hero.fov : tall ? 58 : 36, lift: .4, after: (w, h, r) => { starPx.value = r; grain(); } }); function grain() { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (innerHeight * starPx.value); }      // 한 화소가 차지하는 각. 화각이 바뀌면 다시 구한다
 
 // ── 시점: 카메라 [x, y(북), 높이], 바라볼 곳, 그림자 반경, 흔들림
 const on = (x, y, h) => [x, y, height(x, y) + h], [tx, ty, tz] = D.top, st = D.stone, CL = rows('climb', 3), WD = rows('woods', 3).map(p => [p[0], p[1], height(p[0], p[1])]), BU = D.buddha;
@@ -31,7 +33,7 @@ const VIEWS = {
 };
 const v3 = a => new THREE.Vector3(a[0], a[2], -a[1]); let fly = null, view = '미시령 쪽에서', auto = true, T = 0, shadowR = 900, shH = -99, drag = false, climb = null, rock = { a: 0, v: 0, push: 0, t: 0 };
 let beside = false; function go(n, instant, over) {
-  const V = over ?? VIEWS[n]; view = n; beside = over === PUSH_AT; climb = null; markScene(); keys.stop(); shadowR = V.r; shH = -99; markView(over ? '' : n); const p1 = v3(V.p), t1 = v3(V.t); if (camera.aspect < 1 && V.r > 800) p1.sub(t1).multiplyScalar(1.25).add(t1); const f = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; if (instant) return f(); if (camera.position.distanceTo(p1) > 500) return cutTo(f); fly = flight(camera, ctl.target, p1, t1);
+  if (hero?.on) { hero.leave(); grain(); } const V = over ?? VIEWS[n]; view = n; beside = over === PUSH_AT; climb = null; markScene(); keys.stop(); shadowR = V.r; shH = -99; markView(over ? '' : n); const p1 = v3(V.p), t1 = v3(V.t); if (camera.aspect < 1 && V.r > 800) p1.sub(t1).multiplyScalar(1.25).add(t1); const f = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; if (instant) return f(); if (camera.position.distanceTo(p1) > 500) return cutTo(f); fly = flight(camera, ctl.target, p1, t1);
 }
 const press = (box, v) => mark(`${box} button[data-s]`, b => b.dataset.s === String(v)); let hour = q.has('t') ? +q.get('t') : 9, playing;
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n; const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
@@ -55,7 +57,8 @@ function apply(dt) {
   setHour(hour, season); turn(); follow(U, S, sun, .35); const n = S.night, sn = U.uSnow.value; U.uLow.value = S.low; vapor.sea += (WX[wx] - vapor.sea) * Math.min(1, dt * .8);  if (fadeS < 1) { fadeS = Math.min(1, fadeS + dt * .6); seasonStep(fadeS >= 1 ? 1 : Math.min(1, dt * 4)); if (fadeS >= 1) envLight.reset(); }
   U.uSunC.value.copy(S.col).multiplyScalar(S.power); sun.intensity = S.power * (1 - .16 * sn); moon.intensity = .62 * n * (1 - .4 * sn);
   renderer.toneMappingExposure = (1.0 + .55 * n - .06 * S.low) * (1 - .14 * sn); bloom.strength = .24 * S.lamp + .10 * S.low * (S.sun.y > -.02 ? 1 : .3); bloom.enabled = bloom.strength > .004; vapor.enabled = bloom.enabled || vapor.sea > .012; envLight(hour, .68 + .55 * n, S.low > .02 ? .09 : .3);
-  if (plant(camera, !!climb || keys.free)) { const r = shadowR; if (r < 500) shH = -99; }
+  if (plant(camera, !!climb || keys.free || hero.on, hero.on && S.night > .5 ? 640 : 900)) {      // 어두울 때 새로 날면 먼 나무를 줄여 빠르게 한다
+    const r = shadowR; if (r < 500) shH = -99; }
   const c = ctl.target, r = shadowR; if (Math.abs(hour - shH) > (r > 800 ? .06 : .075) || c.distanceTo(sun.target.position) > r * .3 || sun.shadow.camera.right !== r) { Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: Math.max(20, 2300 - r * 3), far: 3700 + r * 3 }); sun.shadow.bias = -r * .0011 / (1400 + r * 6); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0010; sun.target.position.copy(c); sun.position.copy(S.sun); sun.position.y = Math.max(.03, sun.position.y); sun.position.multiplyScalar(3200).add(c); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   showTime(hour, `${season}, ${phase(hour)}`, 1);
 }
@@ -64,12 +67,16 @@ function shake(dt) {      // 흔들바위: 사람이 밀면 제자리에서 끄�
 }
 const solid = p => Math.hypot(p.x - st[0], p.z + st[1]) < 2.1 && p.y < st[2] + 3.2 || Math.hypot(p.x - BU[0], p.z + BU[1]) < 9.5 && p.y < BU[2] + 20;
 const keys = moveKeys({ camera, ctl, ground: (x, z) => height(x, -z) + 1.7, solid, box: [-8000, 9000, -8000, 9000, 6000], look: [-9e9, 9e9, -9e9, 9e9], walk: 7, max: 220, reach: 500, can: () => !fly, onStart: () => { climb = null; markScene(); ctl.enabled = true; auto = false; spin.setAttribute('aria-pressed', false); shadowR = Math.max(shadowR, 420); } });
+// 새가 되어 날기. 바위와 땅과 건물은 그리는 도형으로, 나무와 바위 덩이는 둥근 모양으로 부딪힘을 본다
+hero = new Character({ Hero: Kestrel, label: '새가 되어 날기', box: '#scenes', scene, camera, renderer, ctl, sun, std, comp, emit: NIGHTL, solid: { meshes: () => { const L = []; scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.geometry.index && (o.renderOrder === 2 || o.renderOrder === 3 || parts[o.name] === o && !/Lakes/.test(o.name))) L.push(o); }); return L; }, ground: (x, z) => ground(x, -z), round: plant.near },
+  start: () => ({ at: [640, 742, -330], yaw: Math.atan2(-240, -640) }), limit: [-1500, 2200, -1450, 2450, 1250], onStart: () => { if (climb) go('미시령 쪽에서', true); climb = null; fly = null; keys.stop(); markScene(); shadowR = 520; shH = -99; }, onStop: () => { grain(); shadowR = (VIEWS[view] ?? VIEWS['미시령 쪽에서']).r; shH = -99; } });
 const dir = new THREE.Vector3();
 function stepClimb(dt) {
   const CL = climb.w, n = CL.length - 6; climb.s = Math.min(n, climb.s + dt * (still ? 0 : .95)); const at = s => { s = Math.max(0, Math.min(CL.length - 1.001, s)); const k = s | 0, f = s - k; return CL[k].map((v, i) => v + (CL[k + 1][i] - v) * f); }, m = at(climb.s), a = at(climb.s + 7), yaw = Math.atan2(a[1] - m[1], a[0] - m[0]); if (climb.yaw === null) climb.yaw = yaw; let d = yaw - climb.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); climb.yaw += d * Math.min(1, dt * .9);
   const w = still ? 0 : 1, y = climb.yaw - look.yaw, pi = Math.atan2(a[2] - m[2], 7) * .45 + look.pitch; camera.position.set(m[0], m[2] + 1.72 + w * .035 * Math.sin(T * 5.4), -m[1]); dir.set(Math.cos(y) * Math.cos(pi), Math.sin(pi), -Math.sin(y) * Math.cos(pi)); ctl.target.copy(camera.position).addScaledVector(dir, 12); camera.lookAt(ctl.target); if (climb.s >= n) go(CL === WD ? '흔들바위' : '정상에서');
 }
 function move(dt) {
+  if (hero.on) { hero.update(dt); return grain(); }
   const V = VIEWS[view]; if (climb) { stepClimb(dt); if (climb) { camera.near = .15; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); return; } } if (fly) { glide(fly, dt, 2.3, camera, ctl.target, d => Math.min(120, d * .16)); const g = height(camera.position.x, -camera.position.z) + 1.4; if (camera.position.y < g) camera.position.y = g; if (fly.u >= 1) fly = null; }
   const p = camera.position, g = height(p.x, -p.z) + 1.3; ctl.maxPolarAngle = fly ? Math.PI : polarAbove(camera, ctl.target, g); ctl.minDistance = shadowR < 100 ? 3.4 : 6; ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = (V?.sway ?? .06) * Math.cos(T * .16); ctl.enabled = !fly; keys.move(dt); ctl.update(dt); if (!keys.free && !fly) { const h = height(p.x, -p.z) + 1.2; if (p.y < h) p.y = h; }
   camera.near = Math.min(60, Math.max(.3, (p.y - g) * .10)); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
@@ -80,5 +87,5 @@ function frame(now) {
   shake(dt); move(dt); life.update(dt, T, hour, rock.push, camera, climb && { n: climb.w === CL ? 'climb' : 'woods', s: climb.s }); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
 }
 setSeason(season, true); const v0 = q.get('v'); if (v0 === '붉은 바위벽') redWall(true); else if (v0 === '계단 오르기') startWalk(CL, q.has('k') ? +q.get('k') : D.krock - 14, true); else if (v0 === '숲길 걷기') startWalk(WD, q.has('k') ? +q.get('k') : WD.length - 420, true); else go(VIEWS[v0] ? v0 : '미시령 쪽에서', true); if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); go('', true, { p: c.slice(0, 3), t: c.slice(3, 6), r: c[6] || 900, sway: .05 }); }
-T = U.uT.value = 3; move(.016); life.update(.01, 3, hour, 0, camera); apply(.016); await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
-if (import.meta.env.VITE_TEST) window.__scene = window.__dbg = { style, renderer, scene, camera, ctl, px, draw, comp, life, sun, U, D, height, rock };
+T = U.uT.value = 3; move(.016); life.update(.01, 3, hour, 0, camera); apply(.016); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish(); ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
+if (import.meta.env.VITE_TEST) window.__scene = window.__dbg = { hero, style, renderer, scene, camera, ctl, px, draw, comp, life, sun, U, D, height, rock };
