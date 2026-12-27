@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { S, setHour, phase } from './day.js';
-import { U, patch } from './look.js';
+import { U, kit } from './look.js';
 import { sky, skyMat } from './sky.js';
 import { Water, dry } from './water.js';
 import { landMat, coverTex, buildTrees, buildRoads, bridgeRibbons, buildCity, height } from './land.js';
@@ -14,17 +14,18 @@ import G from './geo.json';
 import glb from '../../hangang.glb?gz';
 import cityBin from './city.bin?gz';
 import coverPng from './cover.png?inline';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, bytes, gunzip, loadGlb, warm } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, bytes, gunzip, loadGlb, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Batch, weld } from '../../../../shared/batch.js';
 
 const still = q.get('play') === '0', clamp = THREE.MathUtils.clamp;
+skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다
 const renderer = makeRenderer();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, .1, 1600); scene.add(sky);
 const envMat = skyMat.clone(); envMat.uniforms = U; envMat.fragmentShader = envMat.fragmentShader.replace('gl_FragColor=vec4(c,1.);', 'c=mix(vec3(dot(c,vec3(.3,.5,.2))),c,.6); if(d.y<0.) c*=.6; gl_FragColor=vec4(c,1.);'); const envLight = skyLight(renderer, scene, sky, envMat);
-const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0005; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(.62, .40, .52); scene.add(moon);
+const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0005; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(.62, .40, .52); scene.add(moon);
 
 // ── 모형 읽기: 다리와 랜드마크는 꼭짓점에 적힌 밤 조명 색(_light)으로 빛난다
 const THIN = { Cable: .0010, Red: .0045, Orange: .0045, Green: .004, Amber: .004, Sky: .0045, White: .006, Dark: .0011, Grey: .0045 }, FADE = { Cable: 1, Dark: 1 }, hidden = [];
@@ -39,10 +40,10 @@ async function build() {
   for (const m of L) {
     const t = m.material.name.split('.')[0]; if (t === 'Building' || t === 'Road') continue; m.receiveShadow = true; m.castShadow = !/Asphalt|Land|Bank/.test(t); scene.attach(m); if (t !== 'Water' && t !== 'Stream') (FADE[t] ? thin[t] ??= [] : solid).push(m);
     if (t === 'Land') { m.material = land; m.castShadow = true; continue; } if (t === 'Water' || t === 'Stream') { water.add(m); continue; }
-    if (!seen.has(t)) { const a = new THREE.MeshStandardMaterial({ color: m.material.color, roughness: m.material.roughness, metalness: m.material.metalness, side: THREE.DoubleSide, transparent: !!FADE[t] }); seen.set(t, a);
+    if (!seen.has(t)) {
       const al = t === 'Bank' ? 'diffuseColor.rgb*=.7+.5*texture2D(uN,vec2((vW.x+vW.z)*.9,vW.y*3.)).r;' : t === 'Glass' ? 'float gy=fract(vW.y/.05), gx=fract((vW.x+vW.z)/.035); diffuseColor.rgb*=mix(1.,.72+.5*step(.25,gy)*step(.2,gx),smoothstep(26.,9.,distance(vW,cameraPosition)));' : '';
       const em = t === 'Glass' ? LIT.replace('*1.25', '*.42*(.55+.45*step(.3,fract(vW.y/.12)))') + 'if(abs(vN0.y)<.5){ float o=step(h21(floor(vec2((vW.x+vW.z)/.035,vW.y/.05))),.42); totalEmissiveRadiance+=vec3(1.,.82,.55)*uCity*mix(.24,o*.75,smoothstep(26.,9.,distance(vW,cameraPosition))); }' : LIT;
-      patch(a, { vpars: 'attribute vec3 _light; varying vec3 vL;', vert: 'vL=_light;', pars: 'varying vec3 vL;', albedo: al, emit: em, thin: THIN[t] || 0, fade: FADE[t] || 0 }); }
+      seen.set(t, kit(FADE[t] ? 'fine' : 'model', { color: m.material.color, roughness: m.material.roughness, metalness: m.material.metalness, side: THREE.DoubleSide, transparent: !!FADE[t] }, { vpars: 'attribute vec3 _light; varying vec3 vL;', vert: 'vL=_light;', pars: 'varying vec3 vL;', albedo: al, emit: em, thin: THIN[t] || 0, fade: FADE[t] || 0 })); }
     if (t === 'Bank' || /^(Bridge|Weirs)/.test(m.name)) dry(m); m.material = seen.get(t); lit0(m.geometry);
   }
   for (const t in thin) thinMesh(thin[t], seen.get(t));
@@ -86,7 +87,7 @@ let drag = null; renderer.domElement.addEventListener('pointerdown', e => drag =
 const w1 = new THREE.Vector3(), w2 = new THREE.Vector3(), o1 = {}, o2 = {}; let foK = 0;
 function apply(dt) {
   setHour(hour); follow(U, S, sun); const n = S.night; U.uSunC.value.copy(S.col).multiplyScalar(S.power);
-  sun.intensity = S.power; sun.castShadow = true; moon.intensity = .22 * n; renderer.toneMappingExposure = 1.08 + .22 * n; bloom.strength = .03 + .27 * S.lamp;
+  sun.intensity = S.power; moon.intensity = .22 * n; renderer.toneMappingExposure = 1.08 + .22 * n; bloom.strength = .03 + .27 * S.lamp;
   U.uHz.value = 250 + clamp(camera.position.y - 6, 0, 200) * 6.5; { const c = COL[color], t = U.uTint.value; if (c) { t.x = c[0]; t.y = c[1]; t.z = c[2]; } t.w += ((c ? .92 : 0) - t.w) * (dt ? 1 - Math.exp(-dt * 3) : 1); }
   envLight(hour, .80 - .22 * S.night);
   // 분수는 실제 저녁 공연 시간(19:30~21:50 무렵)에 저절로 켜진다
@@ -117,6 +118,6 @@ function frame(now) {
   px.tick(dt);
   requestAnimationFrame(frame);
 }
-T = U.uT.value = 3; go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (!VIEWS[q.get('v')] && BR.some(b => b.n === q.get('v'))) jump(q.get('v'), true); setHour(hour); move(.016); life(.01); apply(0); await warm(renderer, scene, camera, comp); draw(); renderer.getContext().finish();
+T = U.uT.value = 3; go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (!VIEWS[q.get('v')] && BR.some(b => b.n === q.get('v'))) jump(q.get('v'), true); setHour(hour); move(.016); life(.01); apply(0); await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
 if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, batch, water, traffic, trains, boats, fount };
 ready(); requestAnimationFrame(frame);

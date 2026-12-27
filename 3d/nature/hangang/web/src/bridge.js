@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { std, LINES } from './look.js';
+import { std, kit, LINES } from './look.js';
 import { Path } from './path.js';
 import G from './geo.json';
 // 다리의 상판: 아스팔트와 차선, 연석, 보도, 난간, 중앙분리대, 가로등, 선로. 자리와 단면은 hangang.py가 정한 값(geo.json)을 그대로 쓴다
@@ -9,7 +9,7 @@ export const SP = .35, PATH = {}; for (const b of G.bridges) PATH[b.n] = new Pat
 export function lampSpots() { const o = [], q = {}; G.bridges.forEach((b, bi) => { if (!b.lamp || b.rail) return; const p = PATH[b.n], d = b.dk.filter(d => !d.rail), c0 = d[0].c[0], c1 = d.at(-1).c[1], both = b.lay.n[0] > 2; for (let s = .2, i = 0; s < p.L - .05; s += SP, i++) for (const sg of [-1, 1]) { if (!both && i % 2 === (sg > 0 ? 1 : 0)) continue; p.at(s, q); const y = sg > 0 ? c1 + .0022 : c0 - .0022; o.push({ bi, x: q.x + q.dy * y, y: q.y - q.dx * y, z: q.z, ix: -q.dy * sg, iy: q.dx * sg, c: b.lamp }); } }); return o; }
 const near = [];      // 돌려주는 값: batch로 묶을 불투명한 부재. 노면은 물에 비치지 않게 1번 층에 둔다
 export function buildDecks(scene, hidden) {
-  const solid = [], road = std({ roughness: .93, envMapIntensity: .75 }, {
+  const solid = [], road = kit('deck', { roughness: .93, envMapIntensity: .75 }, {
     vpars: 'attribute vec4 aR,aL,aK; attribute vec3 aB; varying vec2 vR; varying vec4 vL4,vK; varying vec3 vB;', vert: 'vR=aR.xy; vL4=aL; vK=aK; vB=aB;', pars: 'varying vec2 vR; varying vec4 vL4,vK; varying vec3 vB;' + LINES,
     // vL4: 안쪽 끝, 차로 폭, 차로 수(남, 북). vK: 가운데 꼴(1 겹노란선), 고속도로인가, 신축이음 간격, 종류(0 도로, 1 선로)
     albedo: `float s=vR.x, y=vR.y, Y=abs(y), fs=max(fwidth(s),1e-5), fy=max(fwidth(y),1e-5), cd=distance(vW,cameraPosition), mark=0., yel=0.; vec3 pool=vec3(0.);
@@ -26,9 +26,9 @@ export function buildDecks(scene, hidden) {
         float r=lineA(t,.7175,.075,fy); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.37,.32),max(r,lineA(t,.7175,.30,fy)*.35)); }`,
     emit: `if(vK.w<.5){ float q=abs(fract((s-20.)/${(SP * 100).toFixed(1)}+.5)-.5)*${(SP * 100).toFixed(1)}; q=mix(exp(-q*q/110.),.52,smoothstep(4.,14.,fs)); totalEmissiveRadiance+=diffuseColor.rgb*vB*uLamp*(.55+1.9*q); } else totalEmissiveRadiance+=diffuseColor.rgb*vec3(.6,.6,.7)*uLamp*.35; totalEmissiveRadiance+=diffuseColor.rgb*vec3(.5,.55,.8)*.14*uNight;` });
   // 난간벽, 보도, 거더. aT: 0 콘크리트, 1 보도, 2 거더, 3 난간 손잡이
-  const body = std({ roughness: .78, envMapIntensity: .85 }, {
-    vpars: 'attribute vec3 aR,aC,aG,aB; varying vec3 vR,vC,vG,vB;', vert: 'vR=aR; vC=aC; vG=aG; vB=aB;', pars: 'varying vec3 vR,vC,vG,vB;' + LINES,
-    albedo: `float s=vR.x, h=vR.y, T=vR.z, fs=max(fwidth(s),1e-5), nn=texture2D(uN,vec2(s*.03,h*.09+T*.3)).r; vec3 a=vC; if(T<.5) a*=(.84+.26*nn)*(1.-.35*dashA(s,10.,.006,fs)); else if(T<1.5) a=mix(vec3(.36,.345,.32),vec3(.44,.42,.385),nn)*(1.-.18*dashA(s,1.,.05,fs)); else if(T<2.5) a*=(.90+.18*nn)*(1.-.30*dashA(s,6.,.028,fs)); diffuseColor.rgb=a;`,
+  const body = kit('deck', { roughness: .78, envMapIntensity: .85 }, {
+    vpars: 'attribute vec4 aR; attribute vec3 aC,aG,aB; varying vec3 vQ,vC,vG,vB;', vert: 'vQ=aR.xyz; vC=aC; vG=aG; vB=aB;', pars: 'varying vec3 vQ,vC,vG,vB;' + LINES,
+    albedo: `float s=vQ.x, h=vQ.y, T=vQ.z, fs=max(fwidth(s),1e-5), nn=texture2D(uN,vec2(s*.03,h*.09+T*.3)).r; vec3 a=vC; if(T<.5) a*=(.84+.26*nn)*(1.-.35*dashA(s,10.,.006,fs)); else if(T<1.5) a=mix(vec3(.36,.345,.32),vec3(.44,.42,.385),nn)*(1.-.18*dashA(s,1.,.05,fs)); else if(T<2.5) a*=(.90+.18*nn)*(1.-.30*dashA(s,6.,.028,fs)); diffuseColor.rgb=a;`,
     emit: `totalEmissiveRadiance+=lightOf(vG)*(.55*diffuseColor.rgb+.20)*uLamp*1.1; if(T<1.5||T>2.5) totalEmissiveRadiance+=diffuseColor.rgb*vB*uLamp*.8*(.35+.65*max(vN0.y,0.)); totalEmissiveRadiance+=diffuseColor.rgb*vec3(.5,.55,.8)*.14*uNight;` });
   // 난간: 기둥(2m), 가는 살, 가로대 셋. 판 한 장에 덮는 넓이로 그린다
   const rail = std({ roughness: .5, metalness: .2, transparent: true, depthWrite: false, side: THREE.DoubleSide }, {

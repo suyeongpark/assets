@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { U, HEAD, LINES, std } from './look.js';
+import { U, HEAD, LINES, std, kit } from './look.js';
 import { underDeck } from './bridge.js';
 import G from './geo.json';
 // 땅, 도로, 건물. 자료는 hangang.py가 만든 geo.json, city.bin, cover.png에서 읽는다
@@ -9,7 +9,7 @@ export async function coverTex(url) { const im = new Image(); im.src = url; awai
 // 땅 재질: 건물 밀도(r), 풀밭(g), 숲(b)을 나타낸 그림 위에 지붕 무늬, 나무, 바위를 셰이더로 그린다
 export function landMat(tex) {
   U.uCover = { value: tex };
-  return std({ roughness: .96, envMapIntensity: .75 }, {
+  return kit('land', { roughness: .96, envMapIntensity: .75 }, {
     pars: `uniform sampler2D uCover; vec4 cov(vec2 w, float b){ return texture2D(uCover,vec2((w.x-(${X0.toFixed(1)}))/${(X1 - X0).toFixed(1)},(-w.y-(${Y0.toFixed(1)}))/${(Y1 - Y0).toFixed(1)}),b); }`,
     albedo: `float cd=distance(vW,cameraPosition), up=vN0.y; vec4 c0=cov(vW.xz,-.6), c1=cov(vW.xz,4.6); vec2 rw=mat2(.82,.57,-.57,.82)*vW.xz; float fd=smoothstep(30.,170.,cd);
       float n0=texture2D(uN,vW.xz*.021).r, n1=texture2D(uN,rw*.17).g, n2=texture2D(uN,vW.xz*1.3+vW.y).b, urban=smoothstep(.02,.11,cov(vW.xz,5.4).r);
@@ -23,9 +23,9 @@ export function landMat(tex) {
       vec3 rock=vec3(.36,.335,.30)*(.6+.7*n2);
       vec3 g=mix(field,town,urban); g=mix(g,grass,smoothstep(.25,.6,c0.g)); float hill=smoothstep(.62,.95,vW.y+n1*.35)*(1.-smoothstep(.18,.45,c0.r)); hill=max(hill,smoothstep(.985,.955,up)*(1.-smoothstep(.2,.5,c0.r))); g=mix(g,wood,max(hill,smoothstep(.3,.6,c0.b)));
       g=mix(g,rock,smoothstep(5.6,8.6,vW.y+n1*3.)*smoothstep(.93,.70,up)*.9); g=mix(g,mix(vec3(.10,.15,.045),vec3(.22,.20,.13),n1),smoothstep(.055,.018,vW.y)*.75*(1.-max(c0.g,c0.b)));
-      diffuseColor.rgb=g; float town01=urban*(1.-hill)*(1.-smoothstep(.25,.6,c0.g)), wd=max(hill,smoothstep(.3,.6,c0.b));`,
+      diffuseColor.rgb=g; float town01=urban*(1.-hill)*(1.-smoothstep(.25,.6,c0.g)), wd=max(hill,smoothstep(.3,.6,c0.b)); kB=vec4(wd,cd,rw);`,
     // 숲은 나무갓이 울퉁불퉁하게 보이도록 법선을 흔든다
-    bump: `{ float k=wd*smoothstep(150.,25.,cd)*1.5; vec2 b1=texture2D(uWN,rw*.55).xy-.5, b2=texture2D(uWN,rw.yx*1.9).xy-.5; vec3 wn=normalize(vN0+vec3(b1.x+b2.x*.8,0.,b1.y+b2.y*.8)*k*1.7); normal=normalize((viewMatrix*vec4(wn,0.)).xyz); }`,
+    bump: `{ float k=kB.x*smoothstep(150.,25.,kB.y)*1.5; vec2 rw=kB.zw; vec2 b1=texture2D(uWN,rw*.55).xy-.5, b2=texture2D(uWN,rw.yx*1.9).xy-.5; vec3 wn=normalize(vN0+vec3(b1.x+b2.x*.8,0.,b1.y+b2.y*.8)*k*1.7); normal=normalize((viewMatrix*vec4(wn,0.)).xyz); }`,
     emit: `float lit=step(.45,h21(floor(vW.xz/.13)+9.))*(.35+1.4*h21(floor(vW.xz/.13))); lit=mix(lit,.62,smoothstep(25.,110.,cd)); vec3 lc=mix(vec3(1.,.56,.24),vec3(.85,.90,1.),step(.72,h21(floor(vW.xz/.9)+3.))*.8); totalEmissiveRadiance+=lc*uCity*town01*(.05+.50*smoothstep(.08,.5,c0.r))*lit*.26*(.45+n0); totalEmissiveRadiance+=diffuseColor.rgb*vec3(.55,.62,.9)*uNight*.13;` });
 }
 // ── 도로: 폭을 지키되 멀어도 한 화소보다 가늘어지지 않게 셰이더에서 넓힌다
@@ -75,6 +75,6 @@ export function buildTrees(scene, tex, r) {
   const im = tex.image, c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data, ax = G.axis, near = (px, py) => { let m = 1e9; for (const a of ax) m = Math.min(m, (a[0] - px) ** 2 + (a[1] - py) ** 2); return Math.sqrt(m); }, L = [];
   for (let i = 0; i < 400000 && L.length < 24000; i++) { const px = -150 + r() * 320, py = -60 + r() * 130, k = (Math.floor((Y1 - py) / (Y1 - Y0) * c.height) * c.width + Math.floor((px - X0) / (X1 - X0) * c.width)) * 4; if (d[k] > 60 || (d[k + 1] < 140 && d[k + 2] < 140)) continue; const h = height(px, py), n = near(px, py); if (n > 34 || h < .045 || r() > (n < 14 ? .85 : .35) || underDeck(px, py)) continue; L.push([px, h - .01, py, .032 + r() * .03]); }
   const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), e = p.getZ(i), q = .82 + .3 * Math.abs(Math.sin(a * 5 + b * 3) * Math.cos(e * 4)); p.setXYZ(i, a * q, b * q * .95 + .75, e * q); } { const u = g.attributes.normal; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i) - .75, e = p.getZ(i), l = Math.hypot(a, b, e); u.setXYZ(i, a / l, b / l, e / l); } } g.deleteAttribute('uv');   // 둥근 나무갓
-  const mat = std({ roughness: 1, envMapIntensity: .8 }, { albedo: 'float t=h21(floor(vW.xz*4.)); diffuseColor.rgb=mix(vec3(.055,.105,.028),vec3(.115,.165,.045),t)*(.60+.5*clamp(vN0.y*.5+.5,0.,1.))*(.75+.5*texture2D(uN,vW.xz*3.+vW.y*4.).r);', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(.5,.55,.8)*.14*uNight+vec3(1.,.6,.3)*uLamp*.25);' }), o = new THREE.Object3D(), cells = new Map(); L.forEach(([a, h, b, s], i) => { o.position.set(a, h, -b); o.rotation.y = i; o.scale.set(s, s * (.9 + (i % 5) * .08), s); o.updateMatrix(); const k = Math.floor(a / 27) + ',' + Math.floor(b / 27); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(o.matrix.clone()); });
+  const mat = kit('land', { roughness: 1, envMapIntensity: .8 }, { albedo: 'float t=h21(floor(vW.xz*4.)); diffuseColor.rgb=mix(vec3(.055,.105,.028),vec3(.115,.165,.045),t)*(.60+.5*clamp(vN0.y*.5+.5,0.,1.))*(.75+.5*texture2D(uN,vW.xz*3.+vW.y*4.).r);', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(.5,.55,.8)*.14*uNight+vec3(1.,.6,.3)*uLamp*.25);' }), o = new THREE.Object3D(), cells = new Map(); L.forEach(([a, h, b, s], i) => { o.position.set(a, h, -b); o.rotation.y = i; o.scale.set(s, s * (.9 + (i % 5) * .08), s); o.updateMatrix(); const k = Math.floor(a / 27) + ',' + Math.floor(b / 27); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(o.matrix.clone()); });
   return [...cells.values()].map(L => { const m = new THREE.InstancedMesh(g, mat, L.length); L.forEach((x, i) => m.setMatrixAt(i, x)); m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; m.layers.set(1); scene.add(m); return m; });
 }

@@ -20,5 +20,16 @@ float dashI(float x,float d){ return floor(x)*d+min(fract(x),d); }
 float dashA(float s,float p,float d,float f){ f/=p; s/=p; return clamp((dashI(s+f*.5,d)-dashI(s-f*.5,d))/f,0.,1.); }
 `;
 // thin: 부재 반지름. 멀리서 한 화소보다 가늘어지면 법선 쪽으로 부풀려 깜박임을 막는다. fade: 부풀린 만큼 옅게 한다
-export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx;', wrap: ({ thin = 0, px = .5, fade = 0, albedo = '', ...o }) => ({ ...o, albedo: albedo + (fade ? 'diffuseColor.a*=clamp(vThin*1.15,0.,1.);' : ''), pre: thicken(thin, px, thin * 9) }) });
+export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx;', wrap: ({ thin = 0, px = .5, fade = 0, albedo = '', ...o }) => ({ ...o, albedo: albedo + (fade ? 'diffuseColor.a*=clamp(vThin*1.15,0.,1.);' : ''), pre: thin === 'kit' ? KITTHIN : thicken(thin, px, thin * 9) }) });
+const KITTHIN = thicken(1, 1, 9).replace('vThin=1.;', 'vThin=1.; if(uThin.x>0.)').replaceAll('9.0000', 'uThin.x*9.').replaceAll('1.0000', 'uThin.x').replace('1.00*uPx', 'uThin.y*uPx');
 export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
+// 무늬만 다른 재질들이 셰이더 하나를 함께 쓴다. 이름이 같은 묶음의 무늬 코드를 모두 한 셰이더에 담고, 어느 것인지는 재질마다의 값(uPart)으로 고른다. 셰이더가 많으면 페이지가 열리기까지 몇 초씩 더 걸린다
+//   묶을 재질은 셰이더의 갈래(인스턴스, 양면, 투명)가 같아야 한다. albedo와 emit은 한자리에서 이어 돌고, bump가 쓸 값은 kB에 넣어 넘긴다
+const KITS = {}, WORD = /(uniform|varying|attribute)\s+(\w+)\s+([\w\s,]+);/g;
+export function kit(name, o, { thin = 0, px = .5, fade, ...p } = {}) {
+  const L = KITS[name] ??= [], i = L.push({ ...p, paint: [p.albedo, p.emit].filter(Boolean).join('\n') }) - 1, t = new THREE.MeshStandardMaterial(o);
+  const decl = k => { const D = new Set(), F = new Set(); for (const q of L) { const rest = (q[k] || '').replace(WORD, (_, a, b, c) => { c.split(',').forEach(v => D.add(`${a} ${b} ${v.trim()};`)); return ''; }).trim(); if (rest) F.add(rest); } return [...D, ...F].join('\n') + '\n'; };
+  const pick = k => { const C = new Map(); L.forEach((q, j) => q[k] && C.set(q[k], [...(C.get(q[k]) ?? []), j])); return C.size === 1 && L.every(q => q[k]) ? [...C.keys()][0] : [...C].map(([c, I]) => `if(${I.map(j => 'uPart==' + j).join('||')}){ ${c} }`).join('\nelse '); };
+  t.onBeforeCompile = s => { const m = {}; patch(m, { thin: 'kit', fade, vpars: 'uniform int uPart; uniform vec2 uThin;\n' + decl('vpars'), vert: pick('vert'), pars: 'uniform int uPart;\n' + decl('pars'), albedo: 'vec4 kB=vec4(0.);\n' + pick('paint'), bump: pick('bump') }); m.onBeforeCompile(s); Object.assign(s.uniforms, { uPart: { value: i }, uThin: { value: new THREE.Vector2(thin, px) } }); };
+  t.customProgramCacheKey = () => 'kit ' + name; return t;
+}
