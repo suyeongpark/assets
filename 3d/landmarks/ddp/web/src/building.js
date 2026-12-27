@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import glb from '../../ddp.glb?gz';
 import { loadGlb } from '../../../../shared/stage.js';
-import { patch, std, SHOW } from './look.js';
+import { patch, kit, SHOW } from './look.js';
+import { paint } from './city.js';
 import { light, POOL } from './town.js';
 import { lit } from '../../../../shared/street.js';
 import { G } from './site.js';
@@ -52,13 +53,17 @@ const LOOK = {
   Glass: { ...UVS, albedo: AO + `float al=vA.x>500.?vA.x:0., gm=vA.x>500.?1.-smoothstep(.035,.05+fwidth(al),abs(fract(al/1.5)-.5)*1.5):0., gr=h21(vec2(floor(al/1.5),2.)); diffuseColor.rgb=mix(vec3(.21,.25,.275)*(.9+.2*gr)*mix(.7,1.,ao),vec3(.33),gm);`, rough: 'roughnessFactor=mix(.06,.4,gm);', occ: 'reflectedLight.indirectSpecular*=mix(.65,1.,ao);', emit: `float fl=.35+.65*texture2D(uN,vec2(al*.037,vW.y*.09)).r; totalEmissiveRadiance+=vec3(1.,.82,.56)*fl*(.75+.5*gr)*(1.-.85*gm)*uLamp*.62;` },
   Steel: { albedo: AO, occ: OCC, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.85,.65)*uLamp*.10;' }, Lamp: { albedo: AO, emit: 'totalEmissiveRadiance+=vec3(1.,.93,.80)*uLamp*1.6;' }, Dark: { albedo: AO }, Tactile: { albedo: AO }
 };
+// 외피와 잔디 지붕은 따로, 가로등 빛을 받는 바닥 셋과 나머지는 셰이더 하나씩에 담는다. 여러 자리에서 쓰는 값은 고르기 전에 만들어 둔다
+const FLOORS = ['Paving', 'Plaza', 'Lawn'], ALONE = ['Skin', 'Grass'], SHARED = { ...UVS, albedo: AO + 'float p0=0., al=0., gm=0., gr=0.;\n' }, strip = c => c.replace(AO, '').replace('float p0=', 'p0=').replace(/^float al=(.*), gm=/, 'al=$1, gm=');
+const set = f => kit(Object.fromEntries(Object.entries(LOOK).filter(([n]) => f(n)).map(([n, o]) => [n, { ...o, albedo: strip(o.albedo) }])), SHARED), floorKit = set(n => FLOORS.includes(n)), restKit = set(n => !FLOORS.includes(n) && !ALONE.includes(n));
 export async function loadBuilding(scene) {
   const g = await loadGlb(glb, true), inner = [];
   g.scene.traverse(m => {
     if (!m.isMesh) return; const t = m.material, n = t.name.split('.')[0]; if (n.startsWith('In')) { inner.push(m); return; } m.castShadow = !/Paving|Plaza|Grass|Lawn|Soil|Floor/.test(n); m.receiveShadow = true; t.emissive.set(0); t.side = n === 'Skin' || n === 'Grass' ? THREE.FrontSide : THREE.DoubleSide; t.shadowSide = THREE.DoubleSide;
     if (n === 'Glass') { t.roughness = .07; t.metalness = .92; } if (/Lawn|Grass/.test(n)) t.envMapIntensity = .7;
-    if (n !== 'Skin') { t.map = null; } const { metal = '', ...o } = LOOK[n] ?? {}; patch(t, metal ? { ...o, edit: f => f.replace('#include <map_fragment>', '').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + metal) } : o); if (/Paving|Plaza|Lawn/.test(n)) lit(() => t, light)();      // 바닥은 가로등 빛도 받는다
+    if (n !== 'Skin') { t.map = null; } if (FLOORS.includes(n)) { floorKit(t, n); lit(() => t, light)(); return; } if (LOOK[n] && !ALONE.includes(n)) { restKit(t, n); return; }      // 바닥은 가로등 빛도 받는다
+    const { metal = '', ...o } = LOOK[n] ?? {}; patch(t, metal ? { ...o, edit: f => f.replace('#include <map_fragment>', '').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + metal) } : o);
   }); inner.forEach(m => m.removeFromParent()); scene.add(g.scene);
   // 안을 그리지 않을 때 두 문을 막는 어두운 유리
-  const shut = new THREE.Group(); for (const k of [7, 5]) { const [x, y, nx, ny, z, w, h] = G.doors[k], m = new THREE.Mesh(new THREE.PlaneGeometry(w - .3, h), std({ color: 0x1a2226, roughness: .07, metalness: .9, side: THREE.DoubleSide }, { emit: 'totalEmissiveRadiance+=vec3(1.,.86,.64)*(.10+.42*uLamp)*(.6+.5*texture2D(uN,vW.xy*.13).r);' })); m.position.set(x - nx * .52, z + h / 2, -(y - ny * .52)); m.rotation.y = Math.atan2(nx, -ny); shut.add(m); } scene.add(shut); return { root: g.scene, inner, shut };
+  const shut = new THREE.Group(); for (const k of [7, 5]) { const [x, y, nx, ny, z, w, h] = G.doors[k], m = new THREE.Mesh(new THREE.PlaneGeometry(w - .3, h), paint({ color: 0x1a2226, roughness: .07, metalness: .9 }, 'door')); m.position.set(x - nx * .52, z + h / 2, -(y - ny * .52)); m.rotation.y = Math.atan2(nx, -ny); shut.add(m); } scene.add(shut); return { root: g.scene, inner, shut };
 }

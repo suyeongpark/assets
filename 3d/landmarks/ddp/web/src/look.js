@@ -25,3 +25,9 @@ vec3 showP(float k, vec2 p, vec3 w){ if(k<.5) return vec3(0.); if(k<1.5) return 
 vec3 show(vec2 p, vec3 w){ vec3 b=showP(uPatB,p,w); return uPatMix<.999?mix(showP(uPatA,p,w),b,uPatMix):b; }
 `;
 export const patch = makePatch({ uniforms: U, head: HEAD }), std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
+// 여러 재질을 셰이더 하나에 담는다(셰이더가 적을수록 페이지가 빨리 열린다). L: 이름마다의 조각, all: 모두가 함께 쓰는 조각. 어느 것인지는 재질마다의 값(uPart)으로 고른다
+export function kit(L, all = {}) {
+  const N = Object.keys(L), pick = k => { const C = new Map(); N.forEach((n, i) => { const c = L[n][k]; if (c) C.set(c, [...(C.get(c) ?? []), i]); }); return [...C].map(([c, I]) => `if(${I.map(i => 'uPart==' + i).join('||')}){ ${c} }`).join('\n else '); };
+  const code = { ...all, pars: 'uniform int uPart;\n' + (all.pars ?? '') }; for (const k of ['albedo', 'rough', 'emit', 'occ']) code[k] = (all[k] ?? '') + pick(k);
+  return (m, n) => { patch(m, code); const was = m.onBeforeCompile, i = N.indexOf(n); m.onBeforeCompile = s => { was(s); s.uniforms.uPart = { value: i }; }; return m; };
+}

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise, fbm, ridged, smooth } from '../../../../shared/noise.js';
 import { D, G, inside, edgeD, pairs, walk, landY } from './site.js';
-import { std } from './look.js';
+import { std, kit } from './look.js';
 import { glow, setGlow } from './glow.js';
 // 둘레의 시가지. 가까운 건물은 OSM의 윤곽과 높이로 고르고(BLOCKS, 세우는 일은 town.js), 전광판, 골목길, 먼 시가지, 땅과 산은 여기서 만든다
 const R = rng(23), o = new THREE.Object3D(), geom = (at, idx) => { const g = new THREE.BufferGeometry(); for (const k in at) g.setAttribute(k, new THREE.Float32BufferAttribute(at[k][0], at[k][1])); if (idx) g.setIndex(idx); return g; };
@@ -44,13 +44,30 @@ export const BLOCKS = [], tops = [], NEON = [];
     }
   }
 }
+// 땅과 먼 산, 개울, 흥인지문, 전광판처럼 무늬만 다른 재질은 셰이더 하나에 담는다. vQ: 전광판의 자리와 번호
+const PARTS = {
+  screen: { emit: 'vec2 q=vQ.xy; float s=floor(uT*.12+vQ.z), k=h21(vec2(s,vQ.z)); float n=texture2D(uN,q*vec2(.5,.35)+vec2(k,uT*.02+k)).r; vec3 a=mix(hue(k),vec3(1.),.25), b=mix(hue(k+.35),vec3(.9),.2); float sh=k<.4?smoothstep(.02,.0,abs(length((q-.5)*vec2(1.5,1.))-.12-.3*fract(uT*.12+vQ.z))-.06):k<.7?step(.5,fract(q.x*3.+q.y*2.-uT*.2)):smoothstep(.45,.55,n+q.y*.3); float ed=step(.02,min(min(q.x,1.-q.x),min(q.y,1.-q.y))); totalEmissiveRadiance+=mix(a*.35,b,sh)*(.35+1.25*uCity)*ed;' },
+  neon: { emit: 'totalEmissiveRadiance+=mix(hue(vQ.z*3.7+.1),vec3(1.),.10)*uCity*1.15;' },
+  ground: {
+    albedo: 'float cd=distance(vW,cameraPosition), n0=texture2D(uN,vW.xz*.004).r, n1=texture2D(uN,vW.xz*.05).g; vec2 bq=vW.xz/vec2(.9,.45); float bp=length(fwidth(bq)); bq.x+=.5*mod(floor(bq.y),2.); vec2 bf=fract(bq); float jl=(1.-smoothstep(0.,.04+bp,min(bf.x,bf.y)))*smoothstep(.9,.15,bp); diffuseColor.rgb=mix(vec3(.27,.262,.25),vec3(.36,.35,.335),n0)*(.8+.35*n1)*(1.-.25*jl); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.115,.11),smoothstep(700.,1200.,length(vW.xz)));',
+    emit: 'float rr=length(vW.xz); totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uCity*.22*(1.-.6*smoothstep(600.,1500.,rr)); totalEmissiveRadiance+=vec3(1.,.62,.28)*uCity*.05*smoothstep(700.,1400.,rr)*texture2D(uN,vW.xz*.011).r;' },
+  stream: { emit: 'totalEmissiveRadiance+=vec3(1.,.7,.4)*uCity*.05*texture2D(uN,vW.xz*.05).r;' },
+  hill: { albedo: 'float l0=texture2D(uN,vW.xz*.0009).r, l1=texture2D(uN,vec2(vW.x+vW.y*.7,vW.z-vW.y*.5)*.017).g; diffuseColor.rgb=mix(vec3(.022,.040,.014),vec3(.075,.085,.028),smoothstep(.3,.75,l0*.6+l1*.4))*(.6+.6*l1); if(vW.y<2.) diffuseColor.rgb=vec3(.15,.15,.14);' },
+  tower: { emit: 'totalEmissiveRadiance+=vec3(.25,.45,1.)*uLamp*.55;' },
+  gateStone: { albedo: 'diffuseColor.rgb*=.7+.6*texture2D(uN,vec2(vW.x+vW.z,vW.y*2.)*.12).r;', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.36)*uLamp*(.35+.9*exp(-vW.y*.2));' },
+  gateWood: { albedo: 'float b=step(.5,fract((vW.x+vW.z)/2.6)); diffuseColor.rgb=mix(vec3(.23,.055,.03),vec3(.06,.15,.12),smoothstep(.55,.8,fract(vW.y/4.2+.3))*.8+.1*b);', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.76,.44)*uLamp*1.7;' },
+  gateRoof: { albedo: 'diffuseColor.rgb*=.6+.5*smoothstep(.2,.5,abs(fract(dot(vW.xz,vec2(.75,.1)))-.5));', emit: 'totalEmissiveRadiance+=vec3(1.,.72,.4)*uLamp*.035;' },
+  door: { emit: 'totalEmissiveRadiance+=vec3(1.,.86,.64)*(.10+.42*uLamp)*(.6+.5*texture2D(uN,vW.xy*.13).r);' }
+};
+const flat = kit(PARTS, { vpars: 'attribute float aQ; varying vec3 vQ;', vert: 'vQ=vec3(uv,aQ);', pars: 'varying vec3 vQ;' });
+export const paint = (o, n) => flat(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o }), n);
 export function buildCity(scene) {
   // 전광판: 색면이 천천히 흐르는 추상 영상
   const sg = SCREENS.map((s, i) => { const w = Math.min(s.l * .5, 17), h = Math.min(s.h * .34, w * .72), g = new THREE.PlaneGeometry(w, h); g.rotateY(Math.atan2(s.n[0], -s.n[1])).translate(s.m[0] + s.n[0] * .4, s.h * .60, -(s.m[1] + s.n[1] * .4)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(new Float32Array(4).fill(s.q * 9 + i), 1)); return g; });
-  if (sg.length) scene.add(new THREE.Mesh(mergeGeometries(sg), std({ roughness: .3, color: 0x050607 }, { vpars: 'attribute float aQ; varying vec3 vQ;', vert: 'vQ=vec3(uv,aQ);', pars: 'varying vec3 vQ;', emit: 'vec2 q=vQ.xy; float s=floor(uT*.12+vQ.z), k=h21(vec2(s,vQ.z)); float n=texture2D(uN,q*vec2(.5,.35)+vec2(k,uT*.02+k)).r; vec3 a=mix(hue(k),vec3(1.),.25), b=mix(hue(k+.35),vec3(.9),.2); float sh=k<.4?smoothstep(.02,.0,abs(length((q-.5)*vec2(1.5,1.))-.12-.3*fract(uT*.12+vQ.z))-.06):k<.7?step(.5,fract(q.x*3.+q.y*2.-uT*.2)):smoothstep(.45,.55,n+q.y*.3); float ed=step(.02,min(min(q.x,1.-q.x),min(q.y,1.-q.y))); totalEmissiveRadiance+=mix(a*.35,b,sh)*(.35+1.25*uCity)*ed;' })));
+  if (sg.length) scene.add(new THREE.Mesh(mergeGeometries(sg), paint({ roughness: .3, color: 0x050607 }, 'screen')));
   // 상가 옥상의 테두리를 두르는 빛띠
   const ng = NEON.map(({ P, h, q }) => { const n = P.length, w = area(P) > 0 ? 1 : -1, p = [], id = []; let run = 0; for (let i = 0; i <= n; i++) { const a = P[(i + n - 1) % n], b = P[i % n], c = P[(i + 1) % n], u = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, v = Math.hypot(c[0] - b[0], c[1] - b[1]) || 1, x = ((b[1] - a[1]) / u + (c[1] - b[1]) / v) * w, y = -((b[0] - a[0]) / u + (c[0] - b[0]) / v) * w, l = Math.max(.6, Math.hypot(x, y)); for (const k of [-1.5, -.75]) p.push(b[0] + x / l * .14, h + k, -(b[1] + y / l * .14)); if (i) { const k = i * 2; id.push(k - 2, k, k - 1, k - 1, k, k + 1); } } const g = geom({ position: [p, 3], aQ: [new Array(p.length / 3).fill(q), 1] }, id); g.computeVertexNormals(); return g; });
-  if (ng.length) scene.add(new THREE.Mesh(mergeGeometries(ng), std({ roughness: .5, color: 0x8a8a88, side: THREE.DoubleSide }, { vpars: 'attribute float aQ; varying float vQ;', vert: 'vQ=aQ;', pars: 'varying float vQ;', emit: 'totalEmissiveRadiance+=mix(hue(vQ*3.7+.1),vec3(1.),.10)*uCity*1.15;' })));
+  if (ng.length) scene.add(new THREE.Mesh(mergeGeometries(ng), paint({ roughness: .5, color: 0x8a8a88 }, 'neon')));
   // 옥상의 붉은 장애등
   const gl = glow(tops.length); tops.forEach(([x, y, h, k], i) => setGlow(gl, i, x, h + 2, -y, 1.6, .08, .05, 0, k ? 1.4 : .8)); scene.add(gl);
   // 먼 시가지
@@ -62,9 +79,7 @@ export function buildCity(scene) {
 const ribbon = (L, w, y, out) => { const n = L.length; let run = 0; for (let i = 0; i < n; i++) { const a = L[Math.max(0, i - 1)], b = L[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l; if (i) run += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]); for (const s of [1, -1]) { out.p.push(L[i][0] + nx * w * s, y, -(L[i][1] + ny * w * s)); out.u.push(w * s, run); } if (i) { const k = out.p.length / 3; out.i.push(k - 4, k - 3, k - 2, k - 2, k - 3, k - 1); } } return run; };
 export function buildGround(scene, near) {   // near(x, y): 공용 거리 모듈로 만든 큰길까지의 거리
   // 평평한 도심 바닥. DDP 터는 따로 만들었으므로 비워 둔다
-  const s = new THREE.Shape(ringP(0, 0, 5400, 90).map(p => new THREE.Vector2(...p))); s.holes.push(new THREE.Path(G.site.map(p => new THREE.Vector2(...p)))); const g = new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2).translate(0, -.16, 0), gm = new THREE.Mesh(g, std({ roughness: .92 }, {
-    albedo: 'float cd=distance(vW,cameraPosition), n0=texture2D(uN,vW.xz*.004).r, n1=texture2D(uN,vW.xz*.05).g; vec2 bq=vW.xz/vec2(.9,.45); float bp=length(fwidth(bq)); bq.x+=.5*mod(floor(bq.y),2.); vec2 bf=fract(bq); float jl=(1.-smoothstep(0.,.04+bp,min(bf.x,bf.y)))*smoothstep(.9,.15,bp); diffuseColor.rgb=mix(vec3(.27,.262,.25),vec3(.36,.35,.335),n0)*(.8+.35*n1)*(1.-.25*jl); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.115,.11),smoothstep(700.,1200.,length(vW.xz)));',
-    emit: 'float rr=length(vW.xz); totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uCity*.22*(1.-.6*smoothstep(600.,1500.,rr)); totalEmissiveRadiance+=vec3(1.,.62,.28)*uCity*.05*smoothstep(700.,1400.,rr)*texture2D(uN,vW.xz*.011).r;' })); gm.receiveShadow = true; scene.add(gm);
+  const s = new THREE.Shape(ringP(0, 0, 5400, 90).map(p => new THREE.Vector2(...p))); s.holes.push(new THREE.Path(G.site.map(p => new THREE.Vector2(...p)))); const g = new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2).translate(0, -.16, 0), gm = new THREE.Mesh(g, paint({ roughness: .92 }, 'ground')); gm.receiveShadow = true; scene.add(gm);
   // 골목과 먼 길. 큰길은 town.js가 만든다. uv = 가운데에서 옆으로, 길을 따라 [m]
   const FAR = ROADS.filter(r => r.k > 2 ? !r.L.every(p => near(...p) < 4) : !r.L.some(p => near(...p) < 14));
   const jn = new Map(); ROADS.forEach(r => { if (r.k < 4) for (const p of [r.L[0], r.L.at(-1)]) { const k = p.join(); jn.set(k, (jn.get(k) ?? 0) + 1); } });
@@ -75,19 +90,19 @@ export function buildGround(scene, near) {   // near(x, y): 공용 거리 모듈
       float st=smoothstep(14.4,14.5,vR.w-s)*smoothstep(15.1,15.,vR.w-s)*jb*step(abs(x),W*.5); if(kk<1.5) diffuseColor.rgb=mix(diffuseColor.rgb,mk,st*.8);`, rough: 'roughnessFactor=.86-.22*n0;',
     emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.74,.44)*uCity*(kk<2.5?(.55+.75*smoothstep(.45,.0,abs(fract(vS.y/32.)-.5)))*(1.-.35*smoothstep(0.,W*.6,abs(abs(x)-W*.5))):.5);' })); rm.receiveShadow = true; scene.add(rm);
   // 청계천
-  for (const L of D.stream) { const W = { p: [], u: [], i: [] }; ribbon(L, 9, -.02, W); const g = geom({ position: [W.p, 3], uv: [W.u, 2] }, W.i); g.computeVertexNormals(); scene.add(new THREE.Mesh(g, std({ color: 0x16201e, roughness: .12, metalness: .2, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -10 }, { emit: 'totalEmissiveRadiance+=vec3(1.,.7,.4)*uCity*.05*texture2D(uN,vW.xz*.05).r;' }))); }
+  for (const L of D.stream) { const W = { p: [], u: [], i: [] }; ribbon(L, 9, -.02, W); const g = geom({ position: [W.p, 3], uv: [W.u, 2] }, W.i); g.computeVertexNormals(); scene.add(new THREE.Mesh(g, paint({ color: 0x16201e, roughness: .12, metalness: .2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -10 }, 'stream'))); }
   // 먼 산과 땅
   const N = 200, rs = []; for (let r = 950; r < 11500; r *= 1.034) rs.push(r); const p = [], id = [], n = rs.length; for (let i = 0; i <= N; i++) for (const r of rs) { const a = i % N / N * 6.28318, x = r * Math.cos(a), y = r * Math.sin(a); p.push(x, hill(x, y) - (r < 5300 ? 1.5 : 0), -y); } for (let i = 0; i < N; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j, b = a + n; id.push(a, a + 1, b, a + 1, b + 1, b); } const hg = geom({ position: [p, 3] }, id); hg.computeVertexNormals();
-  scene.add(new THREE.Mesh(hg, std({ roughness: 1, envMapIntensity: .5, side: THREE.DoubleSide }, { albedo: 'float l0=texture2D(uN,vW.xz*.0009).r, l1=texture2D(uN,vec2(vW.x+vW.y*.7,vW.z-vW.y*.5)*.017).g; diffuseColor.rgb=mix(vec3(.022,.040,.014),vec3(.075,.085,.028),smoothstep(.3,.75,l0*.6+l1*.4))*(.6+.6*l1); if(vW.y<2.) diffuseColor.rgb=vec3(.15,.15,.14);' })));
+  scene.add(new THREE.Mesh(hg, paint({ roughness: 1, envMapIntensity: .5 }, 'hill')));
   // 남산의 탑
-  const tw = mergeGeometries([[0, 0, 135, 6, 7], [0, 88, 26, 17, 18], [0, 135, 90, 1, 3]].map(([, y, h, a, b]) => new THREE.CylinderGeometry(a, b, h, 14).translate(0, y + h / 2, 0))); tw.translate(-1750, 240, 1500); scene.add(new THREE.Mesh(tw, std({ color: 0x9a9894 }, { emit: 'totalEmissiveRadiance+=vec3(.25,.45,1.)*uLamp*.55;' })));
+  const tw = mergeGeometries([[0, 0, 135, 6, 7], [0, 88, 26, 17, 18], [0, 135, 90, 1, 3]].map(([, y, h, a, b]) => new THREE.CylinderGeometry(a, b, h, 14).translate(0, y + h / 2, 0))); tw.translate(-1750, 240, 1500); scene.add(new THREE.Mesh(tw, paint({ color: 0x9a9894 }, 'tower')));
 }
 // 흥인지문: 홍예가 난 돌 축대, 반달 모양 옹성, 두 층 우진각지붕. 배경이라 단순하게 만든다
 export function buildGate(scene) {
   const S = [], W = [], T = [], put = (A, g, x, y, z) => A.push(g.index ? g.translate(x, y, z).toNonIndexed() : g.translate(x, y, z)), roof = (w, d, y, h, e) => { const p = [], K = 16; for (let i = 0; i <= K; i++) for (let j = 0; j <= 8; j++) { const u = i / K * 2 - 1, v = j / 8 * 2 - 1, m = Math.max(Math.abs(v), Math.max(0, (Math.abs(u) - .42) / .58)); p.push(u * w / 2, y + h * Math.pow(Math.max(0, 1 - m), 1.35) + e * Math.pow(Math.abs(u), 5) * Math.abs(v) ** 3, v * d / 2); } const id = []; for (let i = 0; i < K; i++) for (let j = 0; j < 8; j++) { const a = i * 9 + j; id.push(a, a + 1, a + 9, a + 1, a + 10, a + 9); } const g = geom({ position: [p, 3] }, id); g.computeVertexNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); return g; };
   const base = new THREE.Shape([[-17, 0], [17, 0], [16, 8], [-16, 8]].map(p => new THREE.Vector2(...p))), h = new THREE.Path(); h.moveTo(-2.7, 0.01); h.lineTo(2.7, .01); h.lineTo(2.7, 3.2); h.absarc(0, 3.2, 2.7, 0, Math.PI, false); base.holes.push(h); put(S, new THREE.ExtrudeGeometry(base, { depth: 13, bevelEnabled: false }), 0, 0, -6.5); put(W, new THREE.BoxGeometry(23, 4.2, 8.4), 0, 10, 0); put(W, new THREE.BoxGeometry(19, 3.4, 6), 0, 15.6, 0); put(T, roof(31, 15.5, 11.9, 3.4, .9), 0, 0, 0); put(T, roof(28, 13.5, 16.8, 4.6, 1.0), 0, 0, 0);
   const os = new THREE.Shape(); os.absarc(0, 0, 21, -1.45, 1.45, false); os.absarc(0, 0, 17.5, 1.45, -1.45, true); put(S, new THREE.ExtrudeGeometry(os, { depth: 7, bevelEnabled: false, curveSegments: 24 }).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2), 0, 0, 7);
-  const q = new THREE.Group(), add = (A, m) => { const x = new THREE.Mesh(mergeGeometries(A), m); x.castShadow = x.receiveShadow = true; q.add(x); }; add(S, std({ color: 0x8c8370, roughness: .95 }, { albedo: 'diffuseColor.rgb*=.7+.6*texture2D(uN,vec2(vW.x+vW.z,vW.y*2.)*.12).r;', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.36)*uLamp*(.35+.9*exp(-vW.y*.2));' })); add(W, std({ color: 0x4a2a1c, roughness: .8 }, { albedo: 'float b=step(.5,fract((vW.x+vW.z)/2.6)); diffuseColor.rgb=mix(vec3(.23,.055,.03),vec3(.06,.15,.12),smoothstep(.55,.8,fract(vW.y/4.2+.3))*.8+.1*b);', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.76,.44)*uLamp*1.7;' })); add(T, std({ color: 0x3a3d40, roughness: .7, side: THREE.DoubleSide }, { albedo: 'diffuseColor.rgb*=.6+.5*smoothstep(.2,.5,abs(fract(dot(vW.xz,vec2(.75,.1)))-.5));', emit: 'totalEmissiveRadiance+=vec3(1.,.72,.4)*uLamp*.035;' }));
+  const q = new THREE.Group(), add = (A, m) => { const x = new THREE.Mesh(mergeGeometries(A), m); x.castShadow = x.receiveShadow = true; q.add(x); }; add(S, paint({ color: 0x8c8370, roughness: .95, shadowSide: THREE.BackSide }, 'gateStone')); add(W, paint({ color: 0x4a2a1c, roughness: .8, shadowSide: THREE.BackSide }, 'gateWood')); add(T, paint({ color: 0x3a3d40, roughness: .7 }, 'gateRoof'));
   q.position.set(27, 0, -493); q.rotation.y = -1.35; scene.add(q);
 }
 // 바닥등과 조명탑의 불빛
