@@ -10,9 +10,9 @@ import { Traffic } from './traffic.js';
 import { Ships } from './ships.js';
 import { Planes } from './planes.js';
 import glb from '../../incheon_bridge.glb?gz';
-import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, loadGlb, warm } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, loadGlb, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
-import { follow } from '../../../../shared/shader.js';
+import { follow, thicken } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
 const TEST = import.meta.env.VITE_TEST;
@@ -20,7 +20,8 @@ const still = q.get('play') === '0';
 const renderer = makeRenderer();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 42000); scene.add(sky);
 const envMat = skyMat.clone(); envMat.uniforms = U; envMat.fragmentShader = envMat.fragmentShader.replace('gl_FragColor=vec4(c,1.);', 'c=mix(vec3(dot(c,vec3(.3,.5,.2))),c,.6); if(d.y<0.) c*=.60; gl_FragColor=vec4(c,1.);'); const envLight = skyLight(renderer, scene, sky, envMat);
-const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.42, .46, .60); scene.add(moon);
+skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다
+const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.42, .46, .60); scene.add(moon);
 
 // ── 땅, 도시, 항만, 공항
 const lights = [], hidden = []; buildLand(scene); const { posco, inside } = buildCity(scene); buildPort(scene, lights); buildAirport(scene, lights); const lh = lighthouse(scene);
@@ -41,13 +42,18 @@ const ALBEDO = {
   Asphalt: 'float a0=texture2D(uN,vec2(vW.x*.012,vW.z*.05)).r, a1=texture2D(uN,vW.xz*.7).g; diffuseColor.rgb*=.76+.30*a0+.28*a1;', Steel: 'diffuseColor.rgb*=.88+.20*texture2D(uN,vec2(vW.x*.05,vW.z*.2)).r; if(abs(vW.x)<741.){ vec2 pn=vec2(vW.x/5.,vW.z/2.4), fw=fwidth(pn), e=smoothstep(.5-fw-.012,vec2(.5),abs(fract(pn)-.5))*smoothstep(.5,.1,fw); diffuseColor.rgb*=1.-.28*max(e.x,e.y*step(.5,abs(vN0.y))); }'
 };
 const THIN = { Cable: .09, Rail: .05, Pole: .08, White: .06 };
+const CLEAR = 'diffuseColor.a=smoothstep(.10,.55,vThin);', ALPHA = { Cable: 'diffuseColor.a=clamp(pow(vThin,.62)*(1.+.5*uLamp),0.,1.);', Rail: CLEAR, Pole: CLEAR };
+// 다리의 재질 열여덟을 셰이더 셋(주탑, 비치는 것, 나머지)에 나눠 담고, 어느 것인지는 재질마다의 값(uPart)으로 고른다. 화면을 채우는 주탑은 느려지지 않게 따로 둔다. uThin은 부재의 반지름
+const KITS = [['Pylon'], Object.keys(ALPHA)], KIT = {}, THICK = thicken(9, .62).replaceAll('9.0000', 'uThin').replace('vThin=1.;', 'vThin=1.; if(uThin>0.)');
+const kit = n => { const L = KITS.find(k => k.includes(n)) ?? [...new Set([...Object.keys(EMIT), ...Object.keys(ALBEDO)])].filter(n => !KITS.flat().includes(n)), pick = f => { const C = new Map(); L.forEach((n, i) => { const c = f(n); if (c) C.set(c, [...(C.get(c) ?? []), i]); }); return [...C].map(([c, I]) => `if(${I.map(i => 'uPart==' + i).join('||')}){ ${c} }`).join('\n else '); };
+  return KIT[L[0]] ??= { L, code: { pars: 'uniform int uPart;\n', vpars: 'uniform float uThin;\n', pre: THICK, emit: pick(n => EMIT[n]), albedo: pick(n => (ALBEDO[n] ?? '') + (ALPHA[n] ?? '')) } }; };
 async function loadBridge() {
   const g = await loadGlb(glb, true), seen = new Set(), bins = new Map(); g.scene.updateMatrixWorld(true);
   g.scene.traverse(m => { if (!m.isMesh) return; const k = m.geometry.uuid + m.material.uuid; if (!bins.has(k)) bins.set(k, { g: m.geometry, t: m.material, l: [] }); bins.get(k).l.push(m.matrixWorld.clone()); });
   for (const { g, t, l } of bins.values()) {
     const n = t.name.split('.')[0]; if (!seen.has(t)) {
-      seen.add(t); t.emissive.set(0); t.side = THREE.DoubleSide; if (n === 'Marking' || n === 'Yellow') { t.polygonOffset = true; t.polygonOffsetFactor = -1; t.polygonOffsetUnits = -8; } const fade = n === 'Cable' || n === 'Rail' || n === 'Pole'; if (fade) t.transparent = true;
-      patch(t, { emit: EMIT[n] ?? '', albedo: (ALBEDO[n] ?? '') + (fade ? (n === 'Cable' ? 'diffuseColor.a=clamp(pow(vThin,.62)*(1.+.5*uLamp),0.,1.);' : 'diffuseColor.a=smoothstep(.10,.55,vThin);') : ''), thin: THIN[n] || 0 });
+      seen.add(t); t.emissive.set(0); t.side = THREE.DoubleSide; if (n === 'Marking' || n === 'Yellow') { t.polygonOffset = true; t.polygonOffsetFactor = -1; t.polygonOffsetUnits = -8; } if (ALPHA[n]) t.transparent = true;
+      const { L, code } = kit(n); patch(t, code); const was = t.onBeforeCompile; t.onBeforeCompile = s => { was(s); Object.assign(s.uniforms, { uPart: { value: L.indexOf(n) }, uThin: { value: THIN[n] ?? 0 } }); };
     }
     const m = new THREE.InstancedMesh(g, t, l.length); l.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = !/Marking|Yellow|Asphalt|Lamp|Beacon/.test(n); m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
   }
@@ -92,7 +98,7 @@ function apply(dt) {
   setHour(hour); follow(U, S, sun); const n = S.night, e = init ? 1 : 1 - Math.exp(-dt * 1.4); U.uBeacon.value = S.lamp * (1.5 + 12 * Math.pow(Math.max(0, Math.sin(U.uT.value * 2.2)), 6));
   U.uTide.value += (tideAt(hour) - U.uTide.value) * (init ? 1 : 1 - Math.exp(-dt * 1.1)); U.uFog.value += (+fog - U.uFog.value) * (init ? 1 : 1 - Math.exp(-dt * .9)); const F = U.uFog.value;
   const up = THREE.MathUtils.smoothstep, ck = up(S.sun.y, .22, .42) * up(camera.position.y, 95, 180) * (1 - F); U.uClear.value += (ck - U.uClear.value) * (init ? 1 : 1 - Math.exp(-dt * 2.5));
-  U.uSunC.value.copy(S.col).multiplyScalar(S.power * (1 - .45 * F)); sun.intensity = S.power * (1 - .35 * F) * (1 + .16 * U.uClear.value); sun.castShadow = S.power > .02; moon.intensity = .24 * n;
+  U.uSunC.value.copy(S.col).multiplyScalar(S.power * (1 - .45 * F)); sun.intensity = S.power * (1 - .35 * F) * (1 + .16 * U.uClear.value); moon.intensity = .24 * n;
   renderer.toneMappingExposure = 1.02 + .12 * n; bloom.strength = .04 + .24 * S.lamp; { const k = U.uClear.value, i = .74 + .30 * S.lamp; U.uClear.value = 0; envLight(hour, i); U.uClear.value = k; scene.environmentIntensity = i * (1 - .34 * k); }
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const c = VIEWS[view].ride || keys.free ? camera.position : ctl.target, r = shadowR; if (Math.abs(hour - shH) > .02 || c.distanceTo(shC) > r * .3 || sun.shadow.camera.right !== r) { shC.copy(c); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 4200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0009; sun.target.position.copy(shC); sun.position.copy(S.sun); sun.position.y = Math.max(.02, sun.position.y); sun.position.multiplyScalar(2100).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
@@ -128,14 +134,13 @@ function move(dt) {
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 size(); let last = 0;
-function draw() { sea.render(renderer, camera); comp.render(); }
+// 해가 진 뒤에는 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
+function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shH = -9; } sea.render(renderer, camera); comp.render(); }
 function step(dt) { traffic.update(dt, hour, camera, VIEWS[view].ride === 'car'); ships.update(dt, T, U.uTide.value); planes.update(dt, T); move(dt); apply(dt); }
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .28) % 24; step(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
 }
-await loadBridge(); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); T = U.uT.value = 3; U.uTide.value = tideAt(hour); step(.01); shH = -9; step(.001); await warm(renderer, scene, camera, comp); draw(); renderer.getContext().finish();
+await loadBridge(); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); T = U.uT.value = 3; U.uTide.value = tideAt(hour); step(.01); shH = -9; step(.001); await warm(renderer, scene, camera, comp, { draw }); renderer.shadowMap.needsUpdate = true; draw(); renderer.getContext().finish();
 if (TEST && q.has('cam')) { const c = q.get('cam').split(',').map(Number); go('전체', true); camera.position.set(c[0], c[1], -c[2]); ctl.target.set(c[3], c[4], -c[5]); ctl.update(); step(.001); }
 if (TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, traffic };
 ready(); requestAnimationFrame(frame);
-// 해가 지거나 뜨면 그림자를 끄고 켜며 셰이더가 모두 바뀐다. 첫 화면을 보인 뒤에 그쪽도 미리 맡겨 둔다
-setTimeout(() => { const s = sun.castShadow; sun.castShadow = !s; warm(renderer, scene, camera, comp); sun.castShadow = s; }, 300);

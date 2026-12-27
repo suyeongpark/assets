@@ -29,6 +29,6 @@ float zroad(float x){ float d=abs(x), m=min(d,500.); return 83.3-3.05e-5*m*m-.03
 float fan(vec3 w){ float d=abs(abs(w.x)-400.); return .80+.20*sin(d*.035-uT*.8+w.y*.02); }
 `;
 // thin: 부재 반지름. 멀리서 한 화소보다 가늘어지면 법선 쪽으로 부풀리고 그만큼 옅게(vThin) 해서 깜박임을 막는다. bump: 높이 hg의 기울기로 법선을 흔든다
-export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx,uTide,uT;', wrap: ({ thin = 0, px = .62, bump, ...o }) => ({ ...o, pre: thicken(thin, px),
+export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx,uTide,uT;', wrap: ({ thin = 0, px = .62, bump, ...o }) => ({ ...o, pre: o.pre ?? thicken(thin, px),
   bump: relief(bump, undefined, false) }) });
 export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
