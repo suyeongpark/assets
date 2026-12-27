@@ -31,6 +31,7 @@
 | [거리와 시가지](shared/city.md) | `street.js` `buildings.js` `cars.js` `props.js` |
 | [모양과 도구](shared/shapes-and-tools.md) | `mold.js` `noise.js` `batch.js` |
 | [화풍](shared/style.md) | `style.js` |
+| [동물이 되어 보기](shared/character.md) | `character.js` `hero.js` |
 
 ## 문서를 고칠 때
 
