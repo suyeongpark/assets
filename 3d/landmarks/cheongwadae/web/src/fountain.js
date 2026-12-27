@@ -1,0 +1,13 @@
+import * as THREE from 'three';
+import { U, std } from './look.js';
+import { chunks } from './site.js';
+import { relief } from '../../../../shared/shader.js';
+import { rng } from '../../../../shared/noise.js';
+// 분수대의 물: 못의 수면과 가장자리에서 안쪽으로, 단에서 바깥으로 솟는 물줄기
+export function buildFountain(scene) {
+  const G = new THREE.Group(), R = rng(5), n = 24, K = 46, g = new THREE.InstancedBufferGeometry(), a = [], b = []; G.position.copy(chunks.foun.at); scene.add(G);
+  const w = new THREE.Mesh(new THREE.RingGeometry(3.9, 10.62, 48).rotateX(-Math.PI / 2), std({ color: 0x14282a, roughness: .08 }, { snow: false, wet: 1, albedo: 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.62,.66),uSea.w*.7);', rough: 'roughnessFactor=mix(.08,.6,uSea.w);', bump: relief('hg=(texture2D(uN,vW.xz*.23+uT*.03).r+texture2D(uN,vW.xz*.47-uT*.04).g)*.10*(1.-.9*uSea.w);'), emit: '{ vec3 V=normalize(vW-cameraPosition), R=reflect(V,normalize((vec4(normal,0.)*viewMatrix).xyz)); R.y=abs(R.y); totalEmissiveRadiance+=skyAt(R)*(.05+.95*pow(1.-max(-V.y,0.),4.))*(1.-.6*uSea.w); }' })); w.position.y = .56; w.receiveShadow = true; scene.add(w); w.position.add(G.position);
+  for (let i = 0; i < n; i++) for (let j = 0; j < K; j++) { const t = i / n * Math.PI * 2, out = i % 2; a.push(Math.cos(t), Math.sin(t), j / K + R() / K, R()); b.push(out ? 5.0 : 9.6, out ? 1.5 : .6, out ? 2.1 : -3.0, out ? 4.6 : 6.6); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aA', new THREE.InstancedBufferAttribute(new Float32Array(a), 4)); g.setAttribute('aB', new THREE.InstancedBufferAttribute(new Float32Array(b), 4)); g.instanceCount = n * K;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'attribute vec4 aA,aB; uniform float uT; varying vec2 vQ; varying float vA; void main(){ vQ=position.xy; float T=aB.w/9.8*2.1, t=fract(aA.z+uT/T)*T; float r=aB.x+aB.z*t; vec3 p=vec3(aA.x*r,aB.y+aB.w*t-4.9*t*t,aA.y*r); p+=(vec3(aA.w,fract(aA.w*7.),fract(aA.w*31.))-.5)*.10*t; vA=smoothstep(.45,.6,p.y)*mix(.75,.38,t/T); vec4 v=modelViewMatrix*vec4(p,1.); vec3 u=(modelViewMatrix*vec4(aA.x*aB.z,aB.w-9.8*t,aA.y*aB.z,0.)).xyz; vec2 d=normalize(u.xy+1e-4); float s=.060+.085*t; v.xy+=vec2(-d.y,d.x)*position.x*s+d*position.y*(s+.12); gl_Position=projectionMatrix*v; }', fragmentShader: 'uniform vec3 uHor,uSunCol; uniform float uLamp; varying vec2 vQ; varying float vA; void main(){ float r=length(vQ); if(r>1.) discard; gl_FragColor=vec4(uHor*.95+uSunCol*.14+vec3(.9,.72,.5)*uLamp*.45,(1.-r)*vA); }' })); m.frustumCulled = false; m.renderOrder = 7; G.add(m); return G;
+}
