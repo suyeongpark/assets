@@ -25,13 +25,15 @@ const BLUR = dir => `void main(){ vec4 s=vec4(0.); float w=0.; for(int i=-5;i<=5
   float D=t.x-t.y, q=sqrt(D*D+4.*t.z*t.z), l1=.5*(t.x+t.y+q); vec2 v=vec2(l1-t.x,-t.z); if(dot(v,v)<1e-14) v=vec2(0.,1.); v=normalize(v); gl_FragColor=vec4(v,q/(t.x+t.y+1e-7),sqrt(l1));` : 'gl_FragColor=s;'} }`;
 // 비등방 쿠와하라 필터(Kyprianidis): 붓이 닿는 자리를 여러 갈래로 나눠 색이 가장 고른 쪽을 고른다. 자리는 흐름을 따라 길쭉해진다
 //   px: 표본 사이의 거리(화소), R: 반지름(표본), lod: 읽을 밉맵. 갈래마다의 합을 네 개씩 묶어(p: 네 갈래, q: 그 사이의 네 갈래) 한꺼번에 더한다
-//   small: 작은 붓. 네 갈래만 쓰고, 표본을 바둑판처럼 하나씩 건너뛰고, 밋밋한 곳은 큰 붓의 결과를 그대로 쓴다
-const KUWA = (src, px, R, lod, small) => { const q = (x, y = '') => small ? y : x; return `void main(){ vec4 F=texture2D(tFlow,vU); ${q('', 'if(F.w<.009){ gl_FragColor=texture2D(tKuw,vU); return; }')} float k=clamp(1.+F.z,1.,2.), r=${R}, a=r*k, b=r/k; vec2 t=F.xy; mat2 M=mat2(.5/a,0.,0.,.5/b)*mat2(t.x,-t.y,t.y,t.x);
+//   small: 작은 붓. 네 갈래만 쓰고, 표본을 바둑판처럼 하나씩 건너뛰고, 밋밋한 곳(변화의 세기가 calm 아래)은 큰 붓의 결과를 그대로 쓴다
+const KUWA = (src, px, R, lod, small, calm = '.009') => { const q = (x, y = '') => small ? y : x; return `void main(){ vec4 F=texture2D(tFlow,vU); ${q('', `if(F.w<${calm}){ gl_FragColor=texture2D(tKuw,vU); return; }`)} float k=clamp(1.+F.z,1.,2.), r=${R}, a=r*k, b=r/k; vec2 t=F.xy; mat2 M=mat2(.5/a,0.,0.,.5/b)*mat2(t.x,-t.y,t.y,t.x);
   ivec2 N=ivec2(sqrt(a*a*t.x*t.x+b*b*t.y*t.y),sqrt(a*a*t.y*t.y+b*b*t.x*t.x)); float ze=2./r, et=(ze+.3827)/.8536; const vec4 O=vec4(1.); vec4 Wp=vec4(1e-6), Rp=vec4(0.), Gp=Rp, Bp=Rp, Sp=Rp${q(', Wq=Wp, Rq=Rp, Gq=Rp, Bq=Rp, Sq=Rp')};
   for(int j=-N.y;j<=N.y;j++) for(int i=-N.x${q('', '+((N.x+j+64)&1)')};i<=N.x;i${q('++', '+=2')}){ vec2 v=M*vec2(i,j); float d=dot(v,v); if(d>.25) continue; vec3 c=textureLod(${src},vU+vec2(i,j)*uR*${px}.,${lod}).rgb; float s=dot(c,c), g=1.-2.3*d; vec2 v2=ze-et*v*v; vec4 p=max(vec4(v.y+v2.x,v2.y-v.x,v2.x-v.y,v.x+v2.y),0.); p*=p;
     ${q('vec2 u=.70711*vec2(v.x-v.y,v.x+v.y), u2=ze-et*u*u; vec4 q=max(vec4(u.y+u2.x,u2.y-u.x,u2.x-u.y,u.x+u2.y),0.); q*=q; g*=g/(dot(p,O)+dot(q,O)+1e-6); q*=g; Wq+=q; Rq+=c.r*q; Gq+=c.g*q; Bq+=c.b*q; Sq+=s*q;', 'g*=g/(dot(p,O)+1e-6);')} p*=g; Wp+=p; Rp+=c.r*p; Gp+=c.g*p; Bp+=c.b*p; Sp+=s*p; }
   Rp/=Wp; Gp/=Wp; Bp/=Wp; vec4 p=max(Sp/Wp-Rp*Rp-Gp*Gp-Bp*Bp,0.)*260.; p*=p; p=1./(1.+p*p); vec4 o=vec4(dot(Rp,p),dot(Gp,p),dot(Bp,p),dot(p,O));
   ${q('Rq/=Wq; Gq/=Wq; Bq/=Wq; vec4 q=max(Sq/Wq-Rq*Rq-Gq*Gq-Bq*Bq,0.)*260.; q*=q; q=1./(1.+q*q); o+=vec4(dot(Rq,q),dot(Gq,q),dot(Bq,q),dot(q,O));')} gl_FragColor=vec4(o.rgb/o.a,1.); }`; };
+// 멀리 있는 숲(0~1). 한 화소에 담긴 길이(미터)가 길고 잔무늬가 빽빽하며, 화면의 평균(A)에 견주어 빛깔이 있고 푸른빛이 적은 곳, 또는 고른 땅에 점이 아주 빽빽한 곳(눈 덮인 숲)이다. 나무를 하나씩 세운 숲과 산에 무늬로만 그린 숲을 다 고르고, 잿빛 바위와 건물은 뺀다. 이런 곳은 아주 큰 붓(tBroad)으로 덩어리를 칠한다
+export const CROWD = 'float crowd(vec3 A){ float w=inv(vU); if(w<=0.) return 0.; vec3 c=soft(tBroad,vU,2.).rgb/max(A,.02), e=textureLod(tE,vU,4.5).rgb; float m=max(c.r,c.g), t=(m-c.b)/m; float even=1.-smoothstep(.08,.20,e.g), hue=smoothstep(.015,.06,(max(m,c.b)-min(c.r,min(c.g,c.b)))/max(m,c.b)); return smoothstep(.22,.60,uAng/w)*max(hue*max(smoothstep(.05,.17,t)*smoothstep(.06,.20,e.g),smoothstep(-.14,-.06,t)*even*smoothstep(.006,.025,e.b)),even*smoothstep(.030,.065,e.b)*.85); }\n';
 // 붓털과 먹의 얼룩이 될 잔무늬. 세계의 자리에서 읽어 물체에 붙어 있고, 거리에 따라 두 크기를 섞어 화면에서는 늘 비슷한 굵기다
 const GRAIN = `precision highp sampler3D; uniform sampler3D uV; float foot; float solid(vec3 p, float unit, float size){ float s=log2(unit*size), k=floor(s), f=s-k, l=max(log2(foot)-k,0.); vec3 q=p*exp2(-k)/32.; float a=textureLod(uV,q,l).r-.5, b=textureLod(uV,q*.5+.31,max(l-1.,0.)).r-.5; return (a*(1.-f)+b*f)/sqrt((1.-f)*(1.-f)+f*f)+.5; }
 void main(){ float d=texture2D(tDepth,vU).r; bool sky=d>.9999999; vec4 v=uPI*vec4(vU*2.-1.,min(d,.9999999)*2.-1.,1.); v/=v.w; vec3 p=sky?normalize(mat3(uCW)*v.xyz)*1000.:(uCW*v).xyz; float unit=(sky?1000.:-v.z)*uAng; foot=max(length(dFdx(p)),length(dFdy(p))); if(foot>.25*max(-v.z,1e-6)) foot=unit;      // 물체의 가장자리는 이웃한 화소와 거리가 크게 달라 그대로 쓰면 무늬가 뭉개진다
@@ -49,7 +51,9 @@ const MEAN = `void main(){ vec4 s=vec4(0.), l=vec4(0.); float z=0.; for(int j=0;
 
 export const STEPS = {
   keep: [KEEP, 'tKeep', 1, F32], half: [HALF, 'tHalf', 2, B8, true], tensor: [TENSOR, 'tA', 2, HF, true], blurX: [BLUR(0), 'tB', 2, HF], blurY: [BLUR(1), 'tFlow', 2, HF],
-  kuwa: [KUWA('tHalf', 3, '4.', '.6'), 'tKuw', 3, B8, true], fine: [KUWA('tSrc', 1, '2.8', '0.', true), 'tFine', 1, B8], grain: [GRAIN, 'tGrain', 1, B8], edge: [EDGE, 'tE', 1, B8, true], mean: [MEAN, 'tMean', 64, HF],
+  kuwa: [KUWA('tHalf', 3, '4.', '.6'), 'tKuw', 3, B8, true], rough: [KUWA('tHalf', 3, '4.', '.6'), 'tKuw', 4, B8, true], fine: [KUWA('tSrc', 1, '2.8', '0.', true), 'tFine', 1, B8], loose: [KUWA('tSrc', 1, '1.8', '0.', true, '.02'), 'tFine', 1, B8], broad: [KUWA('tHalf', 9, '4.', '2.2'), 'tBroad', 8, B8, true], grain: [GRAIN, 'tGrain', 1, B8], edge: [EDGE, 'tE', 1, B8, true], mean: [MEAN, 'tMean', 64, HF],
 };
 // 형태를 따르는 화풍이 먼저 거치는 차례. 색을 줄이고, 흐름의 방향을 구하고, 면을 고르게 한다
 export const FLOW = ['half', 'tensor', 'blurX', 'blurY', 'kuwa'];
+// 번지고 겹쳐 칠하는 화풍(수채화, 청록산수)은 같은 판에 조금 성기게 그려 시간을 아낀다
+export const LOOSE = ['half', 'tensor', 'blurX', 'blurY', 'rough', 'broad', 'loose'];
