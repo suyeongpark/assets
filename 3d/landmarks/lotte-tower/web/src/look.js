@@ -19,5 +19,21 @@ vec3 ledP(float p, float a, float h){
 vec3 led(vec3 w){ float a=atan(w.z,w.x)/6.28319+.5; vec3 b=ledP(uPatB,a,w.y); return uPatMix<.999?mix(ledP(uPatA,a,w.y),b,uPatMix):b; }
 `;
 // thin: 부재 반지름. 멀리서 한 화소보다 가늘어지면 법선 쪽으로 부풀리고 그만큼 옅게(vThin) 해서 깜박임을 막는다 (광안대교 페이지에서 가져옴)
-export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx,uT;', wrap: ({ thin = 0, px = .5, ...o }) => ({ ...o, pre: (o.pre || '') + thicken(thin, px) }) });
+export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx,uT;', wrap: ({ thin = 0, px = .5, ...o }) => ({ ...o, pre: (o.pre || '') + (thin === 'kit' ? KITTHIN : thicken(thin, px)) }) });
+const KITTHIN = thicken(1, 1).replace('vThin=1.;', 'vThin=1.; if(uThin.x>0.)').replaceAll('1.0000', 'uThin.x').replace('1.00*uPx', 'uThin.y*uPx');
 export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
+// 무늬만 다른 재질들이 셰이더 하나를 함께 쓴다. 이름이 같은 묶음의 무늬 코드를 모두 한 셰이더에 담고, 어느 것인지는 재질마다의 값(uPart)으로 고른다. 셰이더가 많으면 페이지가 열리기까지 몇 초씩 더 걸린다
+//   kit(묶음, 재질, 무늬, 재질마다의 값)   묶을 재질은 셰이더의 갈래(인스턴스, 양면, 투명)가 같아야 한다. 양면이 아니던 닫힌 물체는 closed를 쓴다
+// albedo와 emit은 한자리에서 이어 돈다. rough와 bump가 쓸 값은 kB에 넣어 넘긴다
+const KITS = {}, WORD = /(uniform|varying|attribute)\s+(\w+)\s+([\w\s,]+);/g;
+export const closed = { side: THREE.DoubleSide, shadowSide: THREE.BackSide };
+export function kit(name, t, { thin = 0, px = .5, E, ...p } = {}, uniforms = {}) {
+  const L = KITS[name] ??= [], i = L.push({ ...p, uniforms, paint: [p.albedo, p.emit].filter(Boolean).join('\n') }) - 1; if (E) Object.assign(uniforms, { uE1: { value: new THREE.Vector4(...E[0]) }, uE2: { value: new THREE.Vector4(...E[1]) }, uEh: { value: E[2] } });
+  const decl = k => { const D = new Set(), F = new Set(); for (const q of L) { const rest = (q[k] || '').replace(WORD, (_, a, b, c) => { c.split(',').forEach(v => D.add(`${a} ${b} ${v.trim()};`)); return ''; }).trim(); if (rest) F.add(rest); } return [...D, ...F].join('\n') + '\n'; };
+  const pick = k => { const C = new Map(); L.forEach((q, j) => q[k] && C.set(q[k], [...(C.get(q[k]) ?? []), j])); return [...C].map(([c, I]) => `if(${I.map(j => 'uPart==' + j).join('||')}){ ${c} }`).join('\nelse '); };
+  t.onBeforeCompile = s => { const m = {}; patch(m, { thin: 'kit', vpars: 'uniform int uPart; uniform vec2 uThin;\n' + decl('vpars'), vert: pick('vert'), pars: 'uniform int uPart;\n' + decl('pars'), albedo: 'vec4 kB=vec4(0.);\n' + pick('paint'), rough: pick('rough'), bump: pick('bump') }); m.onBeforeCompile(s); Object.assign(s.uniforms, ...L.map(q => q.uniforms), { uPart: { value: i }, uThin: { value: new THREE.Vector2(thin, px) } }, uniforms); };      // 제가 안 쓰는 값도 채운다. 그림이 비면 그리지 못한다
+  t.customProgramCacheKey = () => 'kit ' + name; return t;
+}
+
+// 밤에 등불을 받아 내는 빛의 세기(k)만 다른 재질. 세기는 값으로 넘겨 셰이더를 함께 쓴다
+export const glowing = (k, light, more) => (o, p = {}) => { const m = std({ ...more, ...o }, { ...p, pars: (p.pars || '') + 'uniform float uGlowK;\n', emit: `totalEmissiveRadiance+=diffuseColor.rgb*${light}*uLamp*uGlowK;` }), was = m.onBeforeCompile; m.onBeforeCompile = s => { was(s); s.uniforms.uGlowK = { value: k }; }; return m; };

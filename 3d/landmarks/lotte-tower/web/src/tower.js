@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import glb from '../../lotte_tower.glb?gz';
 import { loadGlb } from '../../../../shared/stage.js';
-import { patch } from './look.js';
+import { kit } from './look.js';
 import { Deck } from './deck.js';
 import { SHOP } from './shop.js';
 import { Fold, foldable } from './fold.js';
@@ -12,9 +12,9 @@ const Q = { vpars: 'varying vec2 vQ;', vert: 'vQ=uv;', pars: 'varying vec2 vQ;' 
 const WARM = 'vec3(1.,.72,.42)';
 // 유리: 층 띠와 창살, 판마다 조금씩 다른 반사, 방마다 켜지는 불, 층 띠의 LED, 글자
 const GLASS = { ...Q, albedo: FL + `float mx=fract(vQ.x*2.), mw=fwidth(vQ.x*2.), cd=distance(vW,cameraPosition); vec2 cell=vec2(floor(vQ.x*2.),fn); float sp=mix(smoothstep(.13+fw,.13-fw,abs(ff-.5+.37)),.24,smoothstep(.35,.9,fw)), mu=mix(smoothstep(.04+mw,.04,min(mx,1.-mx)),.09,smoothstep(.3,.9,mw));
-    float pv=h21(cell+floor(vQ.x/90.)*31.); diffuseColor.rgb*=.86+.24*pv; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.54,.57),max(sp*.55,mu*.6)); float solid=max(sp,mu);`,
-  rough: 'roughnessFactor=mix(roughnessFactor+.05*pv,.42,solid);',
-  bump: '{ vec3 jn=vec3(h21(cell+3.)-.5,h21(cell+9.)-.5,h21(cell+17.)-.5)*.030+vec3(texture2D(uN,vec2(vQ.x*.13,vW.y*.011)).rg-.5,0.)*.035; normal=normalize(normal+jn*exp(-distance(vW,cameraPosition)*.0006)); }',
+    float pv=h21(cell+floor(vQ.x/90.)*31.); diffuseColor.rgb*=.86+.24*pv; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.54,.57),max(sp*.55,mu*.6)); float solid=max(sp,mu); kB=vec4(pv,solid,cell);`,
+  rough: 'roughnessFactor=mix(roughnessFactor+.05*kB.x,.42,kB.y);',
+  bump: '{ vec2 cell=kB.zw; vec3 jn=vec3(h21(cell+3.)-.5,h21(cell+9.)-.5,h21(cell+17.)-.5)*.030+vec3(texture2D(uN,vec2(vQ.x*.13,vW.y*.011)).rg-.5,0.)*.035; normal=normalize(normal+jn*exp(-distance(vW,cameraPosition)*.0006)); }',
   emit: `float zone=step(.55,h21(vec2(fn*1.7,3.))), rm=h21(vec2(floor(vQ.x/2.)+floor(vQ.x/90.)*37.,fn)), rm2=h21(vec2(floor(vQ.x/5.)+floor(vQ.x/90.)*13.,fn+90.)); float late=uCity*(.10+.22*zone); float on=step(rm,late)*step(rm2,.55)+step(rm2,late*.32); float full=step(.955,h21(vec2(fn,71.)))*uCity; on=clamp(on,0.,1.);
     float inner=step(.18,ff)*(1.-.75*mu); vec3 lc=mix(vec3(1.,.66,.34),vec3(1.,.90,.74),h21(cell+40.)); totalEmissiveRadiance+=lc*mix(on*inner,late*.33,smoothstep(.45,1.1,fw))*(.35+.55*h21(cell+7.))*.95+vec3(1.,.93,.80)*full*inner*.62;
     float led0=mix(smoothstep(.055+fw,.055,abs(ff-.13)),.11,smoothstep(.35,1.,fw)); float dim=1.-.92*uTxtOn; totalEmissiveRadiance+=led(vW)*led0*uLamp*2.1*dim*smoothstep(43.,48.,hh)*(1.-smoothstep(430.,437.,hh)*.80);
@@ -25,7 +25,7 @@ const LOBBY = { ...Q, albedo: FL + 'float mx=fract(vQ.x), mw=fwidth(vQ.x); float
 // 무늬 없이 한 가지 빛만 내는 재질은 값만 다르고 셰이더는 함께 쓴다. c: 빛깔, d: 재질의 빛깔을 곱하는지, a: 늘 내는 빛, b: 밤의 빛, e: 높이 h 둘레에서 더 밝은 정도(k: 줄어드는 빠르기)
 const SOFT = (c, d, a, b, e = 0, h = 0, k = 0) => ({ E: [[...c, d], [a, b, e, k], h], pars: 'uniform vec4 uE1,uE2; uniform float uEh;', emit: 'totalEmissiveRadiance+=uE1.rgb*mix(vec3(1.),diffuseColor.rgb,uE1.w)*(uE2.x+uLamp*(uE2.y+uE2.z*exp(-abs(vW.y-uEh)*uE2.w)));' });
 const NEARLAMP = 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.82,.58)*uLamp*(.16+.30*exp(-abs(vW.y-2.5)*.5));';
-const LEAFY = (a, b) => ({ albedo: `float l1=texture2D(uN,vW.xz*1.7+vW.y*1.1).g, l2=texture2D(uN,vW.zx*4.3+vW.y*2.3).b, lf=smoothstep(.32,.68,l1*.45+l2*.55); diffuseColor.rgb=mix(${a},${b},lf)*(.55+.6*max(vN0.y,.25));`, bump: 'normal=normalize(normal+(vec3(l1,l2,lf)-.5)*1.1);', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.8,.5)*uLamp*.30;' });
+const LEAFY = (a, b) => ({ albedo: `float l1=texture2D(uN,vW.xz*1.7+vW.y*1.1).g, l2=texture2D(uN,vW.zx*4.3+vW.y*2.3).b, lf=smoothstep(.32,.68,l1*.45+l2*.55); diffuseColor.rgb=mix(${a},${b},lf)*(.55+.6*max(vN0.y,.25)); kB=vec4(l1,l2,lf,0.);`, bump: 'normal=normalize(normal+(kB.xyz-.5)*1.1);', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.8,.5)*uLamp*.30;' });
 const EDGE = 'float nr=exp(-distance(vW,cameraPosition)*.004);';
 const EMIT = {
   Glass: GLASS, LobbyGlass: LOBBY,
@@ -70,17 +70,17 @@ for (const n of ['IsTimber', 'IsGold', 'IsSteel', 'IsDark']) EMIT[n] = SOFT([1, 
 const FLAT = /Diagrid|SeamLED|Beacon|Louver|StPane|StPaint|StShop|StSign|StTactile|StLamp|IsWin|IsLamp|IsDeep|IsFall/;
 // 돌려주는 fixed: 움직이지 않고 불투명한 조각. main.js가 batch로 묶는다. 무늬만 다른 재질은 타워와 거리, 섬, 움직이는 것마다 하나로 접는다
 export async function loadTower(scene) {
-  const g = await loadGlb(glb, true), seen = new Set(), names = [], fold = new Fold(), fixed = [], panes = [], node = n => g.scene.children.filter(c => n.test(c.name)), high = node(/High$|^Lantern|^Beacons/), room = node(/^Deck$/)[0];
+  const g = await loadGlb(glb, true), seen = new Set(), names = [], fold = new Fold(), fixed = [], panes = [], drop = [], node = n => g.scene.children.filter(c => n.test(c.name)), high = node(/High$|^Lantern|^Beacons/), room = node(/^Deck$/)[0];
   g.scene.traverse(m => {
     for (let q = m; q; q = q.parent) if (q === room) return;
-    if (!m.isMesh) return; const t = m.material, n = t.name.split('.')[0]; if (n.startsWith('StBed')) { m.visible = false; return; }      // 화단은 나무 모듈의 관목으로 심는다
-    if (n === 'Spandrel') { let q = m, hide = false; while (q) { if (/^Floors/.test(q.name)) hide = true; q = q.parent; } if (hide) { m.visible = false; return; } }
+    if (!m.isMesh) return; const t = m.material, n = t.name.split('.')[0]; if (n.startsWith('StBed')) { drop.push(m); return; }      // 화단은 나무 모듈의 관목으로 심는다
+    if (n === 'Spandrel') { let q = m, hide = false; while (q) { if (/^Floors/.test(q.name)) hide = true; q = q.parent; } if (hide) { drop.push(m); return; } }
     let top = m; while (top.parent !== g.scene) top = top.parent; const moving = /^(Ride|Gondola)/.test(top.name);
     m.castShadow = !FLAT.test(n) && n !== 'Fin'; m.receiveShadow = true; if (n === 'StPane') panes.push(m); else if (!moving) fixed.push(m); if (n !== 'SeamLED' && n !== 'StPaint' && n !== 'StTactile' && n !== 'StPane' && foldable(EMIT[n])) { if (!EMIT[n] && n !== 'Spandrel' && !names.includes(n)) names.push(n); fold.add(m, moving ? 'ride' : top.name === 'PlayIsle' ? 'isle' : 'town', EMIT[n]); return; } if (seen.has(t)) return; seen.add(t); if (!EMIT[n] && n !== 'Spandrel') names.push(n); t.emissive.set(0); t.side = THREE.DoubleSide;
     if (n === 'Glass') { t.roughness = .10; t.metalness = .82; t.color.set(0x8fa3b4); t.envMapIntensity = 1.12; } if (n === 'SeamLED') { t.polygonOffset = true; t.polygonOffsetFactor = -2; t.polygonOffsetUnits = -4; }
-    if (n === 'StPaint' || n === 'StTactile') { t.polygonOffset = true; t.polygonOffsetFactor = -2; t.polygonOffsetUnits = -12; } if (n === 'StPane') { t.depthWrite = false; t.opacity = .16; }
-    const { E, ...code } = EMIT[n] || {}; patch(t, code); if (E) { const f = t.onBeforeCompile; t.onBeforeCompile = s => { f(s); s.uniforms.uE1 = { value: new THREE.Vector4(...E[0]) }; s.uniforms.uE2 = { value: new THREE.Vector4(...E[1]) }; s.uniforms.uEh = { value: E[2] }; }; }
-  }); if (import.meta.env.VITE_TEST && names.length) console.log('재질에 밤 조명 없음', names); fold.seal();
+    if (n === 'StPaint' || n === 'StTactile') { t.polygonOffset = true; t.polygonOffsetFactor = -2; t.polygonOffsetUnits = -12; } if (n === 'StPane') { t.depthWrite = false; t.opacity = .16; t.forceSinglePass = true; }
+    kit(n === 'StPane' ? 'clear' : 'town', t, EMIT[n]);
+  }); if (import.meta.env.VITE_TEST && names.length) console.log('재질에 밤 조명 없음', names); fold.seal(); drop.forEach(m => m.removeFromParent());
   { const [a, ...L] = panes; a.geometry = mergeGeometries(panes.map(m => m.geometry)); L.forEach(m => m.removeFromParent()); g.scene.add(a); a.layers.set(1); }      // 반투명한 유리는 하나로 모은다. 물에는 비치지 않는다
   scene.add(g.scene); return { deck: new Deck(room, high), node, fixed };
 }

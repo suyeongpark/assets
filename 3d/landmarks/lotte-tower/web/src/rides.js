@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import ISLE from './isle.json';
 import { People } from '../../../../shared/people.js';
+import { glowing } from './look.js';
+const dim = glowing(0, 'vec3(1.)');      // 셰이더를 호숫가 사람들과 함께 쓴다. 여기서는 등불을 받지 않는다
 // 움직이는 것: 섬의 놀이기구와 열차, 꼭대기의 외벽 청소 곤돌라. 물체는 모델(이름 Ride*, Gondola*)에서 가져온다
 const TIP = 556.9, V = new THREE.Vector3(), E = new THREE.Vector3(), smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // 함께 움직이는 조각들을 한 그물로 합친다. 재질은 이미 하나로 접혀 있다(fold.js)
@@ -16,7 +18,7 @@ class Track {
   }
 }
 export class Rides {
-  constructor(node, scene, std) {
+  constructor(node, scene) {
     const g = n => node(new RegExp('^' + n + '$'))[0]; this.o = {}; for (const n of ['RideHorse', 'RideDrop', 'RideBungee', 'RideSwing', 'RideDisc', 'RideDisk', 'Gondola', 'GondolaRope']) this.o[n] = g(n);
     for (const o of node(/^Ride|^Gondola/)) { weld(o); o.traverse(m => { m.castShadow = false; }); }      // 그림자는 가끔만 다시 그리므로 움직이는 것은 뺀다
     this.loop = new Track(ISLE.loop); this.flume = new Track(ISLE.flume); // 열차와 배는 한 그물을 여러 번 그린다. 물체(Object3D)는 자리만 맡는다
@@ -24,8 +26,8 @@ export class Rides {
     this.cars = line('RideCar', 10, this.loop); this.boats = line('RideBoat', 4, this.flume); this.disk0 = this.o.RideDisk.position.clone(); const { RideSwing: s, RideDisc: d } = this.o; this.yaw = s.rotation.y; d.position.set(0, -ISLE.arm, 0); d.rotation.set(0, 0, 0); s.add(d); s.rotation.order = 'YXZ';
     // 탄 사람. 기울거나 도는 기구에는 사람 묶음을 통째로 매달고, 열차와 배의 사람은 자리를 옮긴다
     const who = (n, i, o) => { const [x, y, z, a, sit] = ISLE.seats[n][i]; return { kind: ['man', 'woman', 'man', 'woman', 'dress'][i % 5 === 4 && n === 'RideHorse' ? 4 : i % 4], act: sit ? 'sit' : 'talk', seat: .45, h: 1.6 + (i * 7 % 5) * .035, at: [x, z - (sit ? .45 : 0), -y], face: a, o, l: [x, z - (sit ? .45 : 0), -y], a }; };
-    this.on = [['RideHorse', o0 => o0.RideHorse], ['RideDrop', o0 => o0.RideDrop], ['RideBungee', o0 => o0.RideBungee], ['RideDisc', () => d], ['RideDisk', o0 => o0.RideDisk], ['Gondola', o0 => o0.Gondola]].map(([n, f]) => { const o = f(this.o), k = n === 'RideDisc' || n === 'RideDisk' ? 1 : 0; return { o, far: n === 'Gondola' ? 160 : 420, P: new People(o, std, ISLE.seats[n].map((_, i) => who(n, i)).filter((_, i) => n === 'Gondola' || (i * 7 + k) % 5), { near: 40, far: 1e4, keep: 0, cast: false, blob: 0 }) }; });
-    this.mov = [['RideCar', this.cars], ['RideBoat', this.boats]].flatMap(([n, L]) => L.flatMap((o, j) => ISLE.seats[n].map((_, i) => who(n, i, o)).filter((_, i) => (i * 3 + j) % 4))); this.P = new People(scene, std, this.mov, { near: 40, far: 420, cast: false, blob: 0 }); this.hidden = [this.P.root, ...this.on.map(e => e.P.root)];
+    this.on = [['RideHorse', o0 => o0.RideHorse], ['RideDrop', o0 => o0.RideDrop], ['RideBungee', o0 => o0.RideBungee], ['RideDisc', () => d], ['RideDisk', o0 => o0.RideDisk], ['Gondola', o0 => o0.Gondola]].map(([n, f]) => { const o = f(this.o), k = n === 'RideDisc' || n === 'RideDisk' ? 1 : 0; return { o, far: n === 'Gondola' ? 160 : 420, P: new People(o, dim, ISLE.seats[n].map((_, i) => who(n, i)).filter((_, i) => n === 'Gondola' || (i * 7 + k) % 5), { near: 40, far: 1e4, keep: 0, cast: false, blob: 0 }) }; });
+    this.mov = [['RideCar', this.cars], ['RideBoat', this.boats]].flatMap(([n, L]) => L.flatMap((o, j) => ISLE.seats[n].map((_, i) => who(n, i, o)).filter((_, i) => (i * 3 + j) % 4))); this.P = new People(scene, dim, this.mov, { near: 40, far: 420, cast: false, blob: 0 }); this.hidden = [this.P.root, ...this.on.map(e => e.P.root)];
   }
   update(dt, T, cam) {
     const o = this.o; o.RideHorse.rotation.y = T * .42;
