@@ -34,8 +34,8 @@ export class Rooms {
     if (mdc) { this.crew.update(dt, st.camera.position); if ((this.t += dt) > .16) { this.t = 0; this.draw(st); } this.main.map = st.T < 34 ? this.live : this.C.t; } if (mab) { this.team.update(dt, st.camera.position); this.hats.set(); }
   }
   // 큰 화면에 나올 발사대의 모습을 따로 그린다
-  render(renderer) {
-    if (!this.on || this.st.T >= 34 || this.n++ % 2) return; const { T, f } = this.st, c = this.cam, y = Math.max(23, f.alt * .92 + 20); c.position.set(-78, 26, -46); c.lookAt(1, Math.min(y, 23 + f.alt), 0); c.fov = T < 0 ? 42 : 46; c.updateProjectionMatrix(); c.updateMatrixWorld(); const k = [U.uIn.value, renderer.toneMapping, this.mdc.visible, this.crew.root.visible]; U.uIn.value = 0; this.mdc.visible = this.crew.root.visible = false; renderer.setRenderTarget(this.rt); renderer.render(this.scene, c); renderer.setRenderTarget(null); U.uIn.value = k[0]; this.mdc.visible = k[2]; this.crew.root.visible = k[3];
+  render(renderer, now) {
+    if (!now && (!this.on || this.st.T >= 34 || this.n++ % 2)) return; const { T, f } = this.st, c = this.cam, y = Math.max(23, f.alt * .92 + 20); c.position.set(-78, 26, -46); c.lookAt(1, Math.min(y, 23 + f.alt), 0); c.fov = T < 0 ? 42 : 46; c.updateProjectionMatrix(); c.updateMatrixWorld(); const k = [U.uIn.value, renderer.toneMapping, this.mdc.visible, this.crew.root.visible]; U.uIn.value = 0; this.mdc.visible = this.crew.root.visible = false; renderer.setRenderTarget(this.rt); renderer.render(this.scene, c); renderer.setRenderTarget(null); U.uIn.value = k[0]; this.mdc.visible = k[2]; this.crew.root.visible = k[3];
   }
 }
 // 안전모: 사람의 머리 위에 얹는다

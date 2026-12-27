@@ -3,6 +3,8 @@ import { S } from './day.js';
 import { baseUniforms, H21, air, thicken, makePatch } from '../../../../shared/shader.js';
 import { waterNormals } from '../../../../shared/noise.js';
 import { lightField, lit } from '../../../../shared/street.js';
+import { skipDark } from '../../../../shared/stage.js';
+skipDark();      // 빛이 0인 해나 달은 셈하지 않는다
 // 모든 재질이 함께 쓰는 값
 //   uH: 카메라의 해발 높이[m], uGeo: 화면의 축을 지구 좌표로 돌리는 행렬, uKm: 구름 무늬의 자리[km], uVeil: 구름 속을 지날 때의 짙기
 //   uFire: 엔진 불꽃의 자리(xyz)와 밝기(w), uFrost: 로켓의 성에, uFlood: 투광등

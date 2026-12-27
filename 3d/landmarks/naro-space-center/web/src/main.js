@@ -33,7 +33,7 @@ const envLight = skyLight(renderer, scene, sky, envMat);
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .95); comp.insertPass(cleanPass(), 1); { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => f(w / 2, h / 2); } comp.renderTarget1.samples = 0;
 const ctl = orbit(camera, renderer, { minDistance: 5, maxDistance: 2600, rotateSpeed: .5 }); let tall = false, Hpx = 800, ratio = 1;
-const { px, size } = fitWindow({ renderer, comp, camera, fov: t => (tall = t) ? 56 : 40, lift: .4, after: (w, h, r) => { starPx.value = r; Hpx = h; ratio = r; } });
+const { px, size } = fitWindow({ renderer, comp, camera, fov: t => (tall = t) ? 56 : 40, lift: .4, after: (w, h, r) => { starPx.value = r; Hpx = h; ratio = r; }, draw: () => draw() });
 const FIRST = '중계'; let fly = null, view = FIRST, auto = true, clockT = 0, shift = 0, drag = false, yaw = 0, pitch = 0, inSky = false, run = MISSIONS[q.get('m')] ? q.get('m') : '4차', M = RUNS[run], p = 0, T = 0, playing = !still, f = M.fly(0), hour = 0, cutOn = q.get('cut') === '1', shotKey = '', far = 0;
 const spot = V(), aim = V(), axis = V(0, 1, 0), fwd = V(0, 0, 1), side = V(1, 0, 0), qa = new THREE.Quaternion(), m3 = new THREE.Matrix3(), tmp = V(), box = [-1950, 2600, -3100, 2400, 900], roomOf = n => root.getObjectByName(n);
 const place = (r, a) => V(a[0], a[2], -a[1]).applyMatrix4(roomOf(r).matrixWorld);
@@ -119,5 +119,5 @@ function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || .016); las
 marks(); mark('#runs button', b => b.dataset.r === run); land.season(M.season); setPlay(playing); clockT = U.uT.value = 3;
 p = q.has('p') ? +q.get('p') : q.has('T') ? M.at(+q.get('T')) : M.at(-9); T = M.T(p); if (q.has('t')) shift = +q.get('t') - M.hour(T);
 pad.update(M, T); shot = director(M, T, p, S_); locate(); shot = director(M, T, p, S_); go(VIEWS[q.get('v')] ? q.get('v') : FIRST, true); if (TEST && q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(v3(c)); ctl.target.copy(v3(c.slice(3))); }
-step(.016); show(); await warm(renderer, scene, camera, comp); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+step(.016); show(); await warm(renderer, scene, camera, comp, { draw, more: [() => rooms.render(renderer, true)] }); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
 if (TEST) window.__pg = { scene, camera, ctl, renderer, U, S, life, land, rocket, pad, smoke, M: () => M, at: (t, v) => { p = M.at(t); if (v) go(v, true); step(.016); step(.016); }, go, spinAt: a => { const o = camera.position.clone().sub(ctl.target).applyAxisAngle(V(0, 1, 0), a); camera.position.copy(ctl.target).add(o); step(1e-4); }, info: () => ({ T, p, inSky, h: U.uH.value, alt: f.alt, cam: camera.position.toArray(), calls: renderer.info.render.calls, tris: renderer.info.render.triangles }), set: (o) => { if ('p' in o) p = o.p; if ('shift' in o) shift = o.shift; if ('auto' in o) auto = o.auto; if ('play' in o) setPlay(o.play); if ('run' in o) pick(o.run); if ('hour' in o) shift = o.hour - M.hour(T); step(1e-4); step(1e-4); } };
