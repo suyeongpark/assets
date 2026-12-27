@@ -5,6 +5,7 @@
     { "dir": "3d/landmarks/suwon-hwaseong", "slug": "suwon-hwaseong", "name": "수원화성", "text": "성벽을 따라 한 바퀴 걷거나 날고, 열기구에서 내려다봅니다.", "day": "day", "night": "night" },
     { "dir": "3d/landmarks/bulguksa", "slug": "bulguksa", "name": "불국사", "text": "다보탑과 석가탑 사이를 지나 대웅전 안으로 들어갑니다. 밤에는 연등이 켜집니다.", "day": "day", "night": "night" },
     { "dir": "3d/landmarks/guinsa", "slug": "guinsa", "name": "구인사", "text": "소백산 골짜기를 따라 어귀에서 대조사전 안까지 걸어 오릅니다. 네 계절과 새벽안개, 연등이 있습니다.", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/myeongdong-cathedral", "slug": "myeongdong-cathedral", "name": "명동성당", "text": "들머리 계단을 올라 색유리 빛이 드는 성당 안까지 걸어 들어갑니다. 종을 울리고 성탄 밤을 봅니다.", "day": "day", "night": "night" },
     { "dir": "3d/landmarks/cheomseongdae", "slug": "cheomseongdae", "name": "첨성대", "text": "실제 별자리가 도는 밤하늘 아래에서 신라의 천문대를 봅니다.", "day": "day", "night": "night", "pos": "50% 30%" },
     { "dir": "3d/landmarks/janggyeong-panjeon", "slug": "janggyeong-panjeon", "name": "해인사 장경판전", "text": "살창으로 든 햇빛과 바람길을 보고, 경판에 종이를 대고 찍어 봅니다.", "day": "day", "night": "night" }
   ] },
@@ -14,6 +15,7 @@
     { "dir": "3d/landmarks/ddp", "slug": "ddp", "name": "동대문디자인플라자", "text": "외벽에 흐르는 영상을 고르고, 로비와 조형 계단, 둘레길을 걷습니다.", "day": "day", "night": "night" },
     { "dir": "3d/landmarks/gwanghwamun-square", "slug": "gwanghwamun-square", "name": "광화문 광장", "text": "분수를 지나 해치마당으로 내려가고, 감사의 정원에서 스물세 나라의 돌기둥과 밤의 빛줄기를 봅니다.", "day": "day", "night": "night" },
     { "dir": "3d/landmarks/seoul-station", "slug": "seoul-station", "name": "서울역", "text": "1925년에 지은 옛 역사와 지금의 역을 걷고, 전광판에 맞춰 들어오는 열차를 기다립니다.", "day": "old", "night": "night" },
+    { "dir": "3d/landmarks/cheongwadae", "slug": "cheongwadae", "name": "청와대", "text": "빛에 따라 빛깔이 달라지는 청기와 지붕과 북악산 자락의 정원을 네 계절로 걸어 봅니다.", "day": "day", "night": "night" },
     { "dir": "3d/landmarks/cheonggyecheon", "slug": "cheonggyecheon", "name": "청계천", "text": "물가를 걷고 징검다리를 건넙니다. 밤에는 등불 축제가 열립니다.", "day": "day", "night": "night" },
     { "dir": "3d/landmarks/national-assembly", "slug": "national-assembly", "name": "국회의사당", "text": "돔 아래 로텐더홀을 지나 본회의장까지 걸어 들어갑니다.", "day": "day", "night": "night" },
     { "dir": "3d/landmarks/gwangan-bridge", "slug": "gwangan-bridge", "name": "광안대교", "text": "다리 위를 달리고 광안리 해변을 걸으며 조명과 불꽃놀이를 봅니다.", "day": "day", "night": "night" },
