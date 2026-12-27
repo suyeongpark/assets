@@ -30,6 +30,7 @@
 | [사람, 동물, 나무](shared/people-animals-trees.md) | `people.js` `animals.js` `trees.js` `flock.js` |
 | [거리와 시가지](shared/city.md) | `street.js` `buildings.js` `cars.js` `props.js` |
 | [모양과 도구](shared/shapes-and-tools.md) | `mold.js` `noise.js` `batch.js` |
+| [화풍](shared/style.md) | `style.js` |
 
 ## 문서를 고칠 때
 

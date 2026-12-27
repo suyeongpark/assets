@@ -9,6 +9,7 @@ import TREES from './trees.json';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, loadGlb, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, timeBar, showTime, ready } from '../../../../shared/ui.js';
 import { baseUniforms, follow, H21, haze, makePatch, skyMaterial, skyMesh } from '../../../../shared/shader.js';
+import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { People } from '../../../../shared/people.js';
 import { Trees } from '../../../../shared/trees.js';
@@ -125,6 +126,7 @@ const lotus = new THREE.Group(); lotus.visible = false; scene.add(lotus);
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9);
 const ctl = orbit(camera, renderer, { autoRotate: true, rotateSpeed: .55 });
+const style = new Style({ comp, camera });
 const wide = () => (keys.free ? within >= 0 : look(view) !== undefined) ? innerWidth < innerHeight ? 72 : keys.free ? 52 : VIEWS[view][5] ?? 52 : innerWidth < innerHeight ? 58 : 38;     // 집 안에서는 넓게 본다
 let within = -1, seen = -2; const { px, size } = fitWindow({ renderer, comp, camera, fov: () => wide(), draw: () => draw() });
 // 시점: [카메라, 바라볼 곳, 거리 범위, 좌우로 도는 폭(도). 0 이면 한 바퀴 돈다]
@@ -202,5 +204,5 @@ function frame(now) {
 const wood = new Trees(scene, (o, p) => std(o, { ...p, roof: true }), TREES.map(([kind, x, y, z, h]) => ({ kind, at: [x, z, -y], h })), { sun, season: [0, .3, .7, 0], detail: .75 });
 wood.root.traverse(o => { o.renderOrder = 4; });     // 건물, 산, 나무, 하늘 차례로 그려 가려진 잎의 계산을 줄인다
 await Promise.all([load(templeGlb, 0), load(aroundGlb, 1), load(insideGlb, 2)]); go(VIEWS[q.get('v')] ? q.get('v') : '석단 앞', true); camera.position.copy(fly.p1); ctl.target.copy(fly.t1); if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(P(c[0], c[1], c[2])); ctl.target.copy(P(c[3], c[4], c[5])); fly = null; ctl.autoRotate = false; ctl.minDistance = .5; } [up, lo] = MODES[mode]; cull(); bright = within >= 0 ? 1 : 0; camera.fov = wide(); camera.updateProjectionMatrix(); life(0); apply(); await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
-if (import.meta.env.VITE_TEST) window.__scene = { renderer, comp, scene, camera, wood, people, inner, fire, U };
+if (import.meta.env.VITE_TEST) window.__scene = { style, renderer, comp, scene, camera, wood, people, inner, fire, U };
 ready(); requestAnimationFrame(frame);
