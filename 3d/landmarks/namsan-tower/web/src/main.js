@@ -10,7 +10,7 @@ import { buildRoom, roomFloor, roomSolid, Z as DECK } from './room.js';
 import { Life } from './life.js';
 import { Drive, LOOP } from './drive.js';
 import { Folk } from './folk.js';
-import { makeRenderer, orbit, makeComposer, cleanPass, fitWindow, skyLight, flight, glide, polarAbove, warm } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, cleanPass, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { glow, setGlow } from '../../../../shared/glow.js';
@@ -21,7 +21,8 @@ const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THRE
 const skyMat = skyMaterial(U, HEAD, { moon: '-.52,.50,.42', below: 'c=mix(c,uHor*.80,smoothstep(0.,-.03,d.y));' }), sky = skyMesh(skyMat); scene.add(sky);
 // 반사와 간접광용 하늘: 지평선 아래는 숲과 도시의 빛깔
 const envMat = skyMat.clone(); envMat.uniforms = U; envMat.fragmentShader = envMat.fragmentShader.replace('gl_FragColor=vec4(c,1.);', 'if(d.y<0.) c=mix(c,vec3(dot(c,vec3(.33)))*vec3(.40,.42,.36),smoothstep(0.,-.2,d.y)); gl_FragColor=vec4(c,1.);'); const envLight = skyLight(renderer, scene, sky, envMat);
-const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.52, .5, .42); scene.add(moon);
+skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다
+const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.52, .5, .42); scene.add(moon);
 
 // ── 장면
 const SEA = { 봄: [1, 0, 0], 여름: [0, 0, 0], 가을: [0, 1, 0] }; let season = SEA[q.get('s')] ? q.get('s') : '여름'; const sea = new THREE.Vector3(...SEA[season]); U.uSea.value.copy(sea);
@@ -37,7 +38,7 @@ const { g: model, deck, hide, cabins, lamps, locks } = await loadTower(summit), 
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9), ctl = orbit(camera, renderer, { minDistance: 48, maxDistance: 1500, rotateSpeed: .6, autoRotateSpeed: -.9 }); comp.insertPass(cleanPass(), 1);
 const mirror = new Mirror(scene, [city]); U.uM.value = mirror.uniforms.uM.value; U.uTM.value = mirror.uniforms.uTM.value;
 const floorM = deck.children.find(m => m.material?.name === 'Floor'), outer = [...cabins, ...model.getObjectByName('Summit').children, ...model.getObjectByName('Tower').children, drive.park.root];
-let baseFov = 36, init = true; const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 50 : 36, after: (w, h, r) => { baseFov = camera.fov; mirror.size(w * r * .8, h * r * .8); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
+let baseFov = 36, init = true; const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 50 : 36, after: (w, h, r) => { baseFov = camera.fov; mirror.size(w * r * .8, h * r * .8); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); }, draw: () => draw() });
 // 시점: 카메라 [x, 높이, z(남쪽 +)], 바라볼 곳, 화각 f, 그림자 반경 r. deck은 전망층 안, ride는 케이블카 안
 const VIEWS = {
   '전체': { p: [-235, 52, 385], t: [0, 108, 0], r: 330 }, '전망대 앞': { p: [-62, 128, 74], t: [0, 114, 0], r: 200 }, '올려다보기': { p: [-27.4, 6.3, 25.6], t: [-1, 62, 0], r: 120, f: 62, near: 5 }, '하늘에서': { p: [-190, 330, 250], t: [0, 84, 0], r: 330 },
@@ -61,7 +62,7 @@ let drag = null; renderer.domElement.addEventListener('pointerdown', e => drag =
 
 function apply(dt) {
   setHour(hour); follow(U, S, sun); const n = S.night; U.uBeacon.value = S.lamp * (1.5 + 14 * Math.pow(Math.max(0, Math.sin(T * 4.2)), 6));
-  sun.intensity = S.power * .95; sun.castShadow = S.power > .02; moon.intensity = .16 * n; renderer.toneMappingExposure = (1 + .10 * n) * (mode === 'deck' ? 1.12 : 1); bloom.strength = (.05 + .23 * S.lamp) * (mode === 'deck' ? .6 : 1); envLight(hour, 1);
+  sun.intensity = S.power * .95; moon.intensity = .16 * n; renderer.toneMappingExposure = (1 + .10 * n) * (mode === 'deck' ? 1.12 : 1); bloom.strength = (.05 + .23 * S.lamp) * (mode === 'deck' ? .6 : 1); envLight(hour, 1);
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const c = mode === 'deck' ? shT.set(0, DECK, 0) : mode === 'ride' ? camera.position : ctl.target, step = playing ? .05 : .02; if (S.power > .02 && (Math.abs(hour - shH) > step || c.distanceTo(shC) > shadowR * .3 || sun.shadow.camera.right !== shadowR)) { shC.copy(c); const r = shadowR; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 2600 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = Math.min(.5, r * .0011); sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(1300).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   want.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2.4) % 5]]); tw.lerp(want, init ? 1 : 1 - Math.exp(-dt * 3)); U.uSea.value.lerp(sea, init ? 1 : 1 - Math.exp(-dt * 1.6)); showTime(hour, phase(hour));
@@ -94,12 +95,14 @@ function move(dt) {
   lens(init ? 9 : dt); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 let DT = .016;
+// 전망층 바닥에 비친 모습
+function reflect() { mirror.aim(camera, DECK, .02); forest.show(false); mirror.draw(renderer, { hide: [city, floorM, ...outer], shadow: 'keep' }); forest.show(true); }
 function draw() {
   if (forest.update(DT, camera)) renderer.shadowMap.needsUpdate = true; const near = Math.hypot(camera.position.x, camera.position.z) < 150 && camera.position.y < 60; locks.forEach(m => { m.visible = near; });
-  if (mode === 'deck') { mirror.aim(camera, DECK, .02); forest.show(false); mirror.draw(renderer, { hide: [city, floorM, ...outer], shadow: 'keep' }); forest.show(true); }
-  comp.render();
+  if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shH = -9; }      // 해가 진 뒤에는 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
+  if (mode === 'deck') reflect(); comp.render();
 }
 size(); let last = 0;
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; DT = dt; T += dt; U.uT.value += dt * (playing ? 1.6 : 1); if (playing) hour = (hour + dt * .55) % 24; life.update(dt, T, hour, S); move(dt); folk.update(dt, camera.position, mode, S.night, life); apply(dt); drive.update(dt * (playing ? 1.6 : 1), camera, hour, S.lamp); draw(); px.tick(dt); requestAnimationFrame(frame); }
-go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); T = U.uT.value = 3; if (q.has('ride')) life.t = +q.get('ride'); setHour(hour); life.update(.016, T, hour, S); move(.016); folk.update(.016, camera.position, mode, S.night, life); apply(.016); drive.update(.016, camera, hour, S.lamp); await warm(renderer, scene, camera, comp); draw(); init = false; renderer.getContext().finish();
+go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); T = U.uT.value = 3; if (q.has('ride')) life.t = +q.get('ride'); setHour(hour); life.update(.016, T, hour, S); move(.016); folk.update(.016, camera.position, mode, S.night, life); apply(.016); drive.update(.016, camera, hour, S.lamp); await warm(renderer, scene, camera, comp, { draw, more: [() => { const p = folk.inn.root, was = p.visible; room.show(true); p.visible = true; reflect(); p.visible = was; room.show(mode === 'deck'); }] }); draw(); init = false; renderer.getContext().finish();
 ready(); requestAnimationFrame(frame);

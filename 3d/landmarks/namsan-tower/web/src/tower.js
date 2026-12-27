@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import glb from '../../namsan_tower.glb?gz';
 import lockRaw from './locks.bin.gz?b64';
 import { loadGlb, gunzip, bytes } from '../../../../shared/stage.js';
+import { thicken } from '../../../../shared/shader.js';
 import { U, patch, std } from './look.js';
 import { ROOM, FLOOR } from './room.js';
 // 탑과 정상부: Blender에서 만든 모델에 밤 조명을 입히고, 자물쇠를 건다
@@ -31,8 +32,16 @@ const SKIN = {
 const POOLED = ['Paving', 'Stone', 'Deck', 'Wood', 'Basalt', 'Asphalt', 'Iron', 'Plank', 'RoofMetal', 'RoofBlue', 'Yellow', 'Leaf', 'Bench', 'Ridge', 'Soil', 'Joint', 'Frame', 'RoomDark', 'SignGreen'];
 const lamp3 = m => { const p = m.geometry.attributes.position, seen = new Map(), v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const k = Math.round(v.x / 1.2) + ',' + Math.round(v.z / 1.2); const e = seen.get(k) || seen.set(k, [0, 0, 0, 0]).get(k); e[0] += v.x; e[1] += v.y; e[2] += v.z; e[3]++; } const L = [...seen.values()].map(e => [e[0] / e[3], e[1] / e[3], e[2] / e[3]]), out = []; for (const a of L) if (out.every(b => Math.hypot(a[0] - b[0], a[2] - b[2], a[1] - b[1]) > 1.6)) out.push(a); return out; };
 
+// 모델의 재질 예순여 가지를 셰이더 몇 개에 나눠 담고, 어느 재질인지는 재질마다의 값(uPart)으로 고른다. 화면을 채우는 콘크리트 몸통과 전망층 바닥은 따로 둔다. uThin은 가는 부재의 반지름
+const THICK = thicken(9, .4).replaceAll('9.0000', 'uThin').replace('vThin=1.;', 'vThin=1.; if(uThin>0.)');
+function kit(L) {
+  const pick = k => { const C = new Map(); L.forEach(([, o], i) => { if (o[k]) C.set(o[k], [...(C.get(o[k]) ?? []), i]); }); return [...C].map(([c, I]) => `if(${I.map(i => 'uPart==' + i).join('||')}){ ${c} }`).join('\n else '); };
+  const one = L.length === 1, code = one ? L[0][1] : { pars: 'uniform int uPart;\n', vpars: 'uniform float uThin;\n', pre: THICK, albedo: pick('albedo'), emit: pick('emit'), occ: pick('occ') }, edit = L.find(([, o]) => o.edit)?.[1].edit; if (edit && !one) Object.assign(code, { edit, occ: 'vec3 rl=vec3(0.);\n' + code.occ.replace('vec3 rl=', 'rl=') });      // 방의 빛(rl)은 맨 끝에 더한다. 등과 표지에는 없다
+  L.forEach(([t, o], i) => { patch(t, { ...code }); if (one) return; const was = t.onBeforeCompile; t.onBeforeCompile = s => { was(s); Object.assign(s.uniforms, { uPart: { value: i }, uThin: { value: o.thin ?? 0 } }); }; });
+}
+
 export async function loadTower(scene) {
-  const g = (await loadGlb(glb, true)).scene, made = new Map(), lampPos = []; g.updateMatrixWorld(true); const cabin = g.getObjectByName('Cabin'), deck = g.getObjectByName('Deck'), hide = [];
+  const g = (await loadGlb(glb, true)).scene, made = new Map(), lampPos = [], KIT = { tower: [], floor: [], room: [], rest: [] }; g.updateMatrixWorld(true); const cabin = g.getObjectByName('Cabin'), deck = g.getObjectByName('Deck'), hide = [];
   g.traverse(m => {
     if (!m.isMesh) return; const [grp] = m.name.split('_'), n = m.material.name.split('.')[0], key = (grp === 'Deck' || grp === 'Cabin' ? grp : 'Out') + n; m.castShadow = m.receiveShadow = true;
     if (/^(Pane|CabinGlass|DeckGlass|Lamp|Globe|Rope|Joint|Mesh)$/.test(n)) m.castShadow = n === 'Mesh' ? false : n === 'DeckGlass'; if (n === 'DeckGlass') hide.push(m); if (grp === 'Deck') m.castShadow = !/Lamp|Sign|Chrome/.test(n);
@@ -41,11 +50,10 @@ export async function loadTower(scene) {
     if (/^(Glass|DeckGlass)$/.test(n)) { t.roughness = .06; t.metalness = .6; t.color.set(0x24343c); } if (n === 'GlassBlue') { t.roughness = .07; t.metalness = .55; }
     if (/^(Pane|CabinGlass)$/.test(n)) { t.transparent = true; t.depthWrite = false; m.renderOrder = 8; }
     const opt = grp === 'Deck' ? n === 'Floor' ? FLOOR : ROOM(n) : grp === 'Cabin' ? { emit: n === 'RoomLamp' ? EMIT.RoomLamp : n === 'Lamp' ? EMIT.Lamp : n === 'CabinGlass' ? '' : `totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.84,.62)*(.02+.20*uLamp)*(.62+.38*vN0.y);`, ...(n === 'CabinIn' || n === 'CabinFloor' || n === 'Bench' ? { occ: 'reflectedLight.indirectDiffuse*=.55;' } : {}) } : { emit: (EMIT[n] ?? '') + (POOLED.includes(n) ? pool('3.2') : ''), albedo: SKIN[n] ?? '' };
-    if (/^(Steel|Rope|Mesh)$/.test(n)) { opt.thin = { Steel: .03, Rope: .05, Mesh: .006 }[n]; opt.px = .4; } if (n === 'Mesh') opt.edit = f => f;
-    patch(t, opt);
+    if (/^(Steel|Rope|Mesh)$/.test(n)) opt.thin = { Steel: .03, Rope: .05, Mesh: .006 }[n]; KIT[key === 'OutConcrete' ? 'tower' : key === 'DeckFloor' ? 'floor' : grp === 'Deck' ? 'room' : 'rest'].push([t, opt]);
   }); scene.add(g);
   // 조명 띠: 전망대 위아래와 몸통 끝
-  const led = (r, y, w, code) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, w, 8, 160).rotateX(Math.PI / 2), std({ color: 0x555555 }, { emit: `totalEmissiveRadiance+=${code}*uLamp;` })); m.position.y = y; scene.add(m); }; led(13.32, 126.1, .13, 'vec3(1.,.10,.05)*5.'); led(6.35, 97.2, .16, 'uTw*6.'); led(16.05, 100.4, .13, 'uTw*2.5');
+  const led = (r, y, w, code) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, w, 8, 160).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x555555, side: THREE.DoubleSide })); KIT.rest.push([m.material, { emit: `totalEmissiveRadiance+=${code}*uLamp;` }]); m.position.y = y; scene.add(m); }; led(13.32, 126.1, .13, 'vec3(1.,.10,.05)*5.'); led(6.35, 97.2, .16, 'uTw*6.'); led(16.05, 100.4, .13, 'uTw*2.5'); Object.values(KIT).forEach(kit);
   const cab2 = cabin.clone(); g.add(cab2); return { g, deck, hide, cabins: [cabin, cab2], lamps: lampPos.filter(p => p[1] < 9), locks: await locks(scene) };
 }
 
