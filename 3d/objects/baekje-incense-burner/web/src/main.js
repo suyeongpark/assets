@@ -87,8 +87,8 @@ function tick(dt) {
   smoke.tick(dt, camera); tags(); burner.cull(camera, dirty || cut > 0 || open > 0, renderer.domElement.height); if (dirty) { renderer.shadowMap.needsUpdate = true; dirty = false; }
 }
 foldC = compact(); card(); setLight(light); pose(); size(); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (q.has('cut')) { setCut(1); fly && (fly.u = 1, land()); } if (q.has('find')) find(ALL.find(f => f[0] === q.get('find')), true); if (q.has('dig')) { showDig(0); if (+q.get('dig')) showDig(+q.get('dig')); mud = mudTo; sink = sinkTo; pose(); if (fly) { fly.u = 1; land(); } }
-// 셰이더를 한꺼번에 미리 만든다(자른 재질과 진흙도 함께)
-{ const d = Object.values(parts).map(p => { const m = new THREE.Mesh(p.mesh.geometry, p.cut); m.castShadow = false; scene.add(m); return m; }); flow.visible = true; await warm(renderer, scene, camera, comp); d.forEach(m => scene.remove(m)); flow.visible = false; pose(); }
+// 자른 재질은 숨긴 물체에 입혀 두어 첫 화면 뒤에 준비되게 한다
+{ const d = new THREE.Group(); d.visible = false; for (const p of Object.values(parts)) { const m = new THREE.Mesh(p.mesh.geometry, p.cut); m.customDepthMaterial = p.depth; m.castShadow = m.receiveShadow = true; d.add(m); } scene.add(d); pose(); (await warm(renderer, scene, camera, comp)).rest.then(() => scene.remove(d)); }
 smoke.warm(+(q.get('age') ?? 6)); let last = 0, hold = q.has('still');
 if (import.meta.env.VITE_TEST) window.__b = { camera, ctl, T, smoke, burner, room, renderer, parts, U, go, find: n => find(ALL.find(f => f[0] === n), true), tick, comp, solid, set: (p, t) => { fly = null; held = true; auto = false; camera.position.set(...p); T.set(...t); }, FIND: ALL.map(f => f[0]), VIEWS, get az() { return az; } };
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || .016); last = now; if (!hold) px.tick(dt); tick(hold ? 0 : dt); comp.render(dt); if (!frame.on) { frame.on = 1; ready(); } } requestAnimationFrame(frame);
