@@ -117,7 +117,7 @@ keys = moveKeys({ camera, ctl, ground: () => .12, box: [ROOM.x0 + .4, ROOM.x1 - 
 
 // ── 시작
 strip(); setPlay(playing); size(); if (q.get('v') && VIEWS[q.get('v')]) view(q.get('v'), true); else view('전체', true); if (q.get('cut')) setCut(+q.get('cut')); if (q.get('open')) setOpen(+q.get('open')); oV = open; U.uOpen.value = -1; cV = [0, 1].map(i => cut && i === S.pot ? 1 : 0); reveal(0); M.update(S, qi); light(S); if (q.get('follow')) { setFollow(true); chase(1); }
-{ panels.forEach(m => { m.visible = true; }); caps.forEach(c => { c.visible = true; }); ring.visible = true; room.flames.forEach(f => { f.visible = true; }); await warm(renderer, scene, camera, comp); U.uOpen.value = -1; oV = open; reveal(0); }
+room.front.visible = camera.position.z < ROOM.z1; await warm(renderer, scene, camera, comp);
 let t0 = performance.now(), time = 0, shadowT = 0, runWas = S.run, lastS = -1; const lim = new THREE.Spherical(), off = V3(), lastBig = V3();
 function frame(ms) {
   requestAnimationFrame(frame); const dt = min(.05, (ms - t0) / 1000); t0 = ms; time += dt; U.uT.value = time; px.tick(dt); idle += dt;
