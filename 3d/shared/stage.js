@@ -59,11 +59,11 @@ export async function warm(renderer, scene, camera, comp, { draw = () => comp.re
   const one = ({ o, c, s }) => { const { children } = o; o.children = []; try { renderer.compile(o, c, s); } finally { o.children = children; } };
   // 그리는 대신 셰이더만 맡기고, 무엇이 어디에 그려질지 적어 둔다. any: 화면 밖에 있는 것도 적는다
   const record = (f, any) => {
-    const jobs = []; REAL = real; renderer.render = (s, c) => {
+    const jobs = [], need = sm.needsUpdate; REAL = real; renderer.render = (s, c) => {
       const rt = renderer.getRenderTarget(); if (!s.isScene) { if (!drawn(s)) return; const k = key(s, rt); if (done.has(k)) return; done.add(k); renderer.compile(s, c); jobs.push({ s, c, rt, m: s.material }); return; }
       if (!any) renderer.compile(s, c); if (s === scene && !shaded) { shaded = true; shade(0); } if (c.parent === null) c.updateMatrixWorld(); F.setFromProjectionMatrix(M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); const cam = c.clone(false);
       s.traverseVisible(o => { if (!drawn(o) || !o.layers.test(c.layers)) return; const k = key(o, rt); if (done.has(k) || !any && o.frustumCulled && !(o.isSprite ? F.intersectsSprite(o) : F.intersectsObject(o))) return; done.add(k); jobs.push({ s, c: cam, rt, o, m: o.material }); });
-    }; try { f(); } finally { renderer.render = real; REAL = null; } return jobs;
+    }; try { f(); } finally { renderer.render = real; REAL = null; sm.needsUpdate = need; } return jobs;      // 거울(mirror.js)은 그림자 지도를 구운 줄 알고 needsUpdate를 끈다. 되돌리지 않으면 멈춘 채 연 첫 화면에 그림자가 없다
   };
   await nextFrame(); await tick(30);     // 글자와 단추부터 그리게 한다
   const kids = new Map(later.map(o => [o.parent, o.parent.children])); for (const [p, c] of kids) p.children = c.filter(o => !later.includes(o)); let jobs; try { jobs = record(draw); } finally { for (const [p, c] of kids) p.children = c; }
