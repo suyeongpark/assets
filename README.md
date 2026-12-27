@@ -76,7 +76,7 @@
 
 웹페이지(`.html`)에는 모델이 들어 있어 그 파일만 받으면 열립니다. 다른 툴에서 쓸 때는 `.glb`를, Blender에서 고칠 때는 `.blend`를 사용합니다. `.glb`, `.blend`, `.usdz`는 용량이 커서 모두 [Releases](https://github.com/suyeongpark/assets/releases)에 있습니다.
 
-모델 웹페이지들이 함께 쓰는 코드는 [`3d/shared/`](3d/shared/)에 있습니다.
+모델 웹페이지들이 함께 쓰는 코드는 [`3d/shared/`](3d/shared/)에 있습니다. 새 모델을 만드는 법, 코드 작성 규칙, 공용 모듈의 사용법은 [`docs/`](docs/README.md)에 정리했습니다.
 
 ## 라이선스
 
