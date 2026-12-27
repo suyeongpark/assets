@@ -69,4 +69,4 @@ function frame(now) {
   px.tick(dt);
   requestAnimationFrame(frame);
 }
-setSeason(season, true); go(VIEWS[q.get('v')] ? q.get('v') : '해돋이', true); T = U.uT.value = 3; life.update(.01, 3, hour, camera.position); move(.016); apply(.016); await warm(renderer, scene, camera, comp); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+setSeason(season, true); go(VIEWS[q.get('v')] ? q.get('v') : '해돋이', true); T = U.uT.value = 3; life.update(.01, 3, hour, camera.position); move(.016); apply(.016); await warm(renderer, scene, camera, comp, { draw }); renderer.shadowMap.needsUpdate = true; draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
