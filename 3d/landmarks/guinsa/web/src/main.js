@@ -6,7 +6,7 @@ import { skyMat, envMat, sky, dome, starPx, turn, buildLand, buildWater, buildTr
 import { life, WALK } from './life.js';
 import { Under } from './under.js';
 import { router } from './route.js';
-import { makeRenderer, orbit, makeComposer, cleanPass, fitWindow, skyLight, flight, warm, polarAbove } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, cleanPass, fitWindow, skyLight, flight, warm, skipDark, polarAbove } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { smooth } from '../../../../shared/noise.js';
@@ -19,6 +19,7 @@ const VIEWS = {
   '장독대 마당': [[52, -24, 63.5], [24, 6, 63], [10, 46], 12, 52], '지붕 숲': [[-3, -139, 119], [30, -14, 64], [40, 260], 7, 44], '대조사전': [[-56, -211, 119.6], [-106, -231, 125.4], [16, 80], 10, 44], '대조사전 안': [[-101.6, -229, 119.9], [-109.6, -232.4, 121.9], [3.4, 9.4], 7, 62, 0], '내려다보기': [[-60, -214, 131], [40, -20, 60], [60, 300], 4, 40]
 };
 const BACK = ['하늘에서', '대법당', '사천왕문'];      // 세로 화면에서도 물러서지 않는 시점
+skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, .5, 26000), D2 = Math.PI / 180, mix = (a, b, t) => a + (b - a) * t, tall = () => innerWidth < innerHeight;
 await textures; buildSite(scene); const pieces = new Pieces(scene); const land = buildLand(scene); buildWater(scene);
 sky.renderOrder = 9; scene.add(sky, dome); const envLight = skyLight(renderer, scene, sky, envMat);
@@ -34,7 +35,7 @@ const ctl = orbit(camera, renderer, { autoRotate: true, rotateSpeed: .55 });
 let near = -1, route; let view = '전체', hour = q.has('t') ? +q.get('t') : 9.6, playing, season = q.get('s') || '여름', fest = q.get('l') === '1', ride = null, fly = null, base = 0, dir = 1, inside = -1, bright = 0, shadowAt = null, mist = 0, msg = null;
 const fovOf = () => { const f = ride ? 56 : keys?.free ? 52 : VIEWS[view][4]; return tall() ? Math.min(74, f * 1.32) : f; }; let keys;
 let ph = 800; const pxUp = () => { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / ph; };
-const { px, size } = fitWindow({ renderer, comp, camera, fov: () => fovOf(), after: (w, h, k) => { starPx.value = k; ph = h * k; pxUp(); } });
+const { px, size } = fitWindow({ renderer, comp, camera, fov: () => fovOf(), after: (w, h, k) => { starPx.value = k; ph = h * k; pxUp(); }, draw: () => draw() });
 const say = t => { const e = $('#view-name'); e.textContent = t; e.style.opacity = 1; clearTimeout(msg); msg = setTimeout(() => { e.style.opacity = 0; }, 2600); };
 const stopRide = () => { if (ride) { ride = null; markRide(); } };
 function go(n, instant) {
@@ -87,11 +88,12 @@ function shade() {
 function apply(dt) {
   setHour(hour, season); follow(U, S, sun); turn(S.night > .01); U.uLow.value = S.low; U.uSunCol.value.copy(S.col).multiplyScalar(S.power); const n = S.night, e = S.elev, am = hour < 12, dim = Math.max(n, smooth(7, -5, e));      // dim: 해가 지면 눈이 어둠에 익는 만큼 밝힌다
   const want = (am ? smooth(-12, -2, e) * smooth(17, 4, e) : smooth(-16, -4, e) * smooth(4, -2, e) * .13) * (season === '겨울' ? .55 : 1); mist = dt ? mix(mist, want, 1 - Math.exp(-dt * 3)) : want; U.uMist.value = mist;
-  sun.intensity = S.power * .92; sun.castShadow = S.power > .02; moon.intensity = 1.15 * dim; U.uFest.value = fest ? 1 : 0; lotus.visible = fest && inside < 0; glows.visible = S.lamp > .01 && inside < 0; U.uDayIn.value.copy(S.hor).lerp(S.zen, .4).multiplyScalar(1.1).addScaledVector(S.col, S.power * .09);
+  sun.intensity = S.power * .92; moon.intensity = 1.15 * dim; U.uFest.value = fest ? 1 : 0; lotus.visible = fest && inside < 0; glows.visible = S.lamp > .01 && inside < 0; U.uDayIn.value.copy(S.hor).lerp(S.zen, .4).multiplyScalar(1.1).addScaledVector(S.col, S.power * .09);
   bright = dt ? mix(bright, inside >= 0 ? 1 : 0, 1 - Math.exp(-dt * 5)) : inside >= 0 ? 1 : 0; renderer.toneMappingExposure = mix(1.0 + .75 * dim + .4 * dim * (1 - n), .92, bright); bloom.strength = mix(.05 + .26 * S.lamp, .14, bright); envLight(hour, mix(.95, 1.5, dim), .3);
   showTime(hour, phase(hour));
 }
 let last = 0, reach = 1; const keep = new THREE.Vector3(), v = new THREE.Vector3();
+function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shadowAt = null; } comp.render(); }      // 해가 진 뒤에는 나무가 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt; if (playing) hour = (hour + dt * .30) % 24; apply(dt);
   if (ride) drive(dt); if (fly) { fly.u = Math.min(1, fly.u + dt / fly.secs); const k = fly.u * fly.u * (3 - 2 * fly.u); fly.at(k, camera.position); ctl.target.lerpVectors(fly.t0, fly.t1, k); if (fly.u >= 1) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } }
@@ -100,11 +102,11 @@ function frame(now) {
   ctl.autoRotateSpeed = dir * (arc ? .30 : .55); ctl.enabled = !fly && !ride; const ar = ctl.autoRotate; if (fly || ride) ctl.autoRotate = false; keys.move(dt); if (!ride) { ctl.maxPolarAngle = keys.free ? 2.4 : inside >= 0 ? 1.75 : Math.min(2.1, polarAbove(camera, ctl.target, soil(camera.position.x, -camera.position.z) + 1.4)); ctl.update(); } else camera.lookAt(ctl.target); ctl.autoRotate = ar;
   // 바라볼 곳에서 카메라까지 가다가 건물에 막히면 그 앞에 멈춘다
   keep.copy(camera.position); if (!fly && !ride && !keys.free && !q.has('cam') && VIEWS[view][5] === undefined) { let ok = 1; const D = keep.distanceTo(ctl.target); if (blocked(keep)) for (let i = 40; i > 6; i--) { v.lerpVectors(ctl.target, keep, i / 40); if (!blocked(v)) { ok = i / 40; break; } } reach += (ok - reach) * (ok < reach ? .5 : .06); if (reach < .999 && D) camera.position.lerpVectors(ctl.target, keep, reach); }
-  cull(); shade(); wood.detail = TD * (!ride && !keys.free && camera.position.distanceTo(ctl.target) > 220 ? .95 : 1); if (wood.update(dt, camera)) renderer.shadowMap.needsUpdate = S.power > .02; folk.update(dt, camera, inside, near, hour); under.update(camera, inside); comp.render(); camera.position.copy(keep); px.tick(dt); requestAnimationFrame(frame);
+  cull(); shade(); wood.detail = TD * (!ride && !keys.free && camera.position.distanceTo(ctl.target) > 220 ? .95 : 1); if (wood.update(dt, camera)) renderer.shadowMap.needsUpdate = S.power > .02; folk.update(dt, camera, inside, near, hour); under.update(camera, inside); draw(); camera.position.copy(keep); px.tick(dt); requestAnimationFrame(frame);
 }
 setSeason(SI.includes(season) ? season : '여름'); pressFest(); size(); apply(0); const first = VIEWS[q.get('v')] ? q.get('v') : '전체'; if (VIEWS[first][5] !== undefined) go('전체', true); go(first, true);
 if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(P(c[0], c[1], c[2])); ctl.target.copy(P(c[3], c[4], c[5])); ctl.autoRotate = false; ctl.minDistance = .2; ctl.maxDistance = 9999; if (c[6]) VIEWS[view][4] = c[6]; snap(); }
 if (q.has('r')) { const [n, s] = q.get('r').split(','); ride = { n: Object.keys(RIDES)[+n], s: +s || 0, y: null, hold: 0 }; markRide(); drive(0); snap(); }
-apply(0); shade(); wood.update(0, camera); folk.update(.001, camera, inside, near, hour); under.update(camera, inside); await warm(renderer, scene, camera, comp); comp.render(); renderer.getContext().finish();
+apply(0); shade(); wood.update(0, camera); folk.update(.001, camera, inside, near, hour); under.update(camera, inside); await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
 if (import.meta.env.VITE_TEST) window.__scene = { renderer, comp, scene, camera, wood, folk, pieces, chunks, U, sun, lotus, flowers, land, ctl };
 ready(); say('구인사, 계곡을 따라'); requestAnimationFrame(frame);
