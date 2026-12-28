@@ -10,7 +10,9 @@ export async function coverTex(url) { const im = new Image(); im.src = url; awai
 export function landMat(tex) {
   U.uCover = { value: tex };
   return kit('land', { roughness: .96, envMapIntensity: .75 }, {
-    pars: `uniform sampler2D uCover; vec4 cov(vec2 w, float b){ return texture2D(uCover,vec2((w.x-(${X0.toFixed(1)}))/${(X1 - X0).toFixed(1)},(-w.y-(${Y0.toFixed(1)}))/${(Y1 - Y0).toFixed(1)}),b); }`,
+    pars: `uniform sampler2D uCover; vec4 cov(vec2 w, float b){ return texture2D(uCover,vec2((w.x-(${X0.toFixed(1)}))/${(X1 - X0).toFixed(1)},(-w.y-(${Y0.toFixed(1)}))/${(Y1 - Y0).toFixed(1)}),b); }
+      // 가까운 풀밭의 짧은 풀잎. 칸마다 방향과 밝기가 다른 잎 하나씩, 세 겹. w: 한 화소의 길이[칸]
+      float blades(vec2 p,float w){ float a=0.; for(int i=0;i<3;i++){ p=mat2(.76,.65,-.65,.76)*p*1.13+7.3; vec2 c=floor(p), f=p-c-.5; float h=h21(c), k=h21(c+19.), t=(h-.5)*2.4; f-=vec2(k-.5,h-.5)*.4; f=vec2(f.x*cos(t)+f.y*sin(t),f.y*cos(t)-f.x*sin(t)); float s=smoothstep(.12+w,.12,abs(f.x)*(1.+max(f.y,0.)*1.6))*smoothstep(.56,.40,abs(f.y)); a=mix(a,.45+.75*k+f.y*.5,s); } return a; }`,
     albedo: `float cd=distance(vW,cameraPosition), up=vN0.y; vec4 c0=cov(vW.xz,-.6), c1=cov(vW.xz,4.6); vec2 rw=mat2(.82,.57,-.57,.82)*vW.xz; float fd=smoothstep(30.,170.,cd);
       float n0=texture2D(uN,vW.xz*.021).r, n1=texture2D(uN,rw*.17).g, n2=texture2D(uN,vW.xz*1.3+vW.y).b, urban=smoothstep(.02,.11,cov(vW.xz,5.4).r);
       // 들: 강서와 하남의 논밭은 네모난 조각으로 나뉜다
@@ -23,6 +25,10 @@ export function landMat(tex) {
       vec3 rock=vec3(.36,.335,.30)*(.6+.7*n2);
       vec3 g=mix(field,town,urban); g=mix(g,grass,smoothstep(.25,.6,c0.g)); float hill=smoothstep(.62,.95,vW.y+n1*.35)*(1.-smoothstep(.18,.45,c0.r)); hill=max(hill,smoothstep(.985,.955,up)*(1.-smoothstep(.2,.5,c0.r))); g=mix(g,wood,max(hill,smoothstep(.3,.6,c0.b)));
       g=mix(g,rock,smoothstep(5.6,8.6,vW.y+n1*3.)*smoothstep(.93,.70,up)*.9); g=mix(g,mix(vec3(.10,.15,.045),vec3(.22,.20,.13),n1),smoothstep(.055,.018,vW.y)*.75*(1.-max(c0.g,c0.b)));
+      if(uFly>0.&&cd<6.){ // 새의 눈높이: 땅에 그린 지붕 무늬는 옅어지고, 풀잎과 흙, 보도의 잔무늬가 나타난다
+        float k=smoothstep(6.,1.2,cd), k1=smoothstep(2.4,.3,cd), k2=smoothstep(.6,.08,cd), k3=smoothstep(.16,.03,cd), gr=max(smoothstep(.25,.6,c0.g),1.-urban)*(1.-hill), tw=urban*(1.-smoothstep(.25,.6,c0.g))*(1.-hill), a=texture2D(uN,rw*2.6).r, b=texture2D(uN,vW.zx*13.).g, c=texture2D(uN,rw*61.).b, fw=max(fwidth(rw.x),fwidth(rw.y))*1500.;
+        g=mix(g,mix(vec3(.205,.200,.188),vec3(.150,.152,.135),smoothstep(.42,.62,a))*(.85+.3*n2),tw*k*.82); float e=texture2D(uN,vW.zx*290.).g, l=fw<.5&&gr>.05?blades(rw*1500.,fw):.45;
+        g*=1.+gr*((a-.5)*.55*k+(b-.5)*.8*k1+(c-.5)*.9*k2+(l-.45)*.95*smoothstep(.5,.12,fw))+tw*((b-.5)*.28*k1+(c-.5)*.35*k2+(e-.5)*.25*k3)+hill*(b-.5)*.9*k1; g=mix(g,g*vec3(1.35,1.14,.78),gr*smoothstep(.56,.74,b)*k1*.6); }
       diffuseColor.rgb=g; float town01=urban*(1.-hill)*(1.-smoothstep(.25,.6,c0.g)), wd=max(hill,smoothstep(.3,.6,c0.b)); kB=vec4(wd,cd,rw);`,
     // 숲은 나무갓이 울퉁불퉁하게 보이도록 법선을 흔든다
     bump: `{ float k=kB.x*smoothstep(150.,25.,kB.y)*1.5; vec2 rw=kB.zw; vec2 b1=texture2D(uWN,rw*.55).xy-.5, b2=texture2D(uWN,rw.yx*1.9).xy-.5; vec3 wn=normalize(vN0+vec3(b1.x+b2.x*.8,0.,b1.y+b2.y*.8)*k*1.7); normal=normalize((viewMatrix*vec4(wn,0.)).xyz); }`,
@@ -53,7 +59,7 @@ export function buildCity(scene, buf) {
   for (let i = 0; i < n; i++) { const o = i * 12, x = X0 + v.getUint16(o, true) / 65535 * (X1 - X0), y = Y0 + v.getUint16(o + 2, true) / 65535 * (Y1 - Y0), z = v.getUint16(o + 4, true) / 2000, H = v.getUint8(o + 9) * .024, tall = H > .3 ? 1 : 0, k = Math.floor((x - X0) / 27) * 100 + Math.floor((y - Y0) / 27) + tall * 1e4; if (!cells.has(k)) cells.set(k, []); cells.get(k).push([x, y, z, v.getUint8(o + 6) / 100, v.getUint8(o + 7) / 100, v.getUint8(o + 8) / 255 * Math.PI, H, v.getUint8(o + 10)]); }
   const box = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), P = [], N = []; for (let i = 0; i < 36; i++) if (box.attributes.normal.getY(i) > -.5) { P.push(box.attributes.position.getX(i), box.attributes.position.getY(i) + .5, box.attributes.position.getZ(i)); N.push(box.attributes.normal.getX(i), box.attributes.normal.getY(i), box.attributes.normal.getZ(i)); }
   const pos = new THREE.Float32BufferAttribute(P, 3), nor = new THREE.Float32BufferAttribute(N, 3), mat = std({ roughness: .7, envMapIntensity: .85 }, {
-    vpars: 'varying vec3 vB; varying vec2 vR;', vert: 'vec4 aS=vec4(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz),instanceColor.r); vB=vec3(abs(normal.x)>.5?(position.z+.5)*aS.z:(position.x+.5)*aS.x,position.y*aS.y,normal.y); vR=vec2(aS.w,aS.y);', pars: `varying vec3 vB; varying vec2 vR;
+    vpars: 'varying vec3 vB; varying vec2 vR; varying vec4 vT;', vert: 'vec4 aS=vec4(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz),instanceColor.r); vB=vec3(abs(normal.x)>.5?(position.z+.5)*aS.z:(position.x+.5)*aS.x,position.y*aS.y,normal.y); vR=vec2(aS.w,aS.y); vT=vec4(position.xz*aS.xz,aS.xz*.5);', pars: `varying vec3 vB; varying vec2 vR; varying vec4 vT;
       // 멀리서는 창문 여러 개를 한 칸으로 묶는다. 칸은 늘 화면에서 세 화소쯤이고 두 단계를 섞어 튀지 않게 한다
       float winAt(vec2 gu,float s,float amt,float q){ vec2 g=gu/s, f=abs(fract(g)-.5); float h=h21(floor(g)+floor(q*977.)+s*3.); return step(h,amt*.95)*(.5+1.3*h21(floor(g)+7.+q*50.))*smoothstep(.46,.26,f.x)*smoothstep(.44,.22,f.y); }
       float farWin(vec2 gu,float fw,float amt,float q){ float l=log2(max(fw*3.2,1.)), a=floor(l); return .035+mix(.95*mix(winAt(gu,exp2(a),amt,q),winAt(gu,exp2(a+1.),amt,q),smoothstep(.55,1.,l-a)),amt*.5,smoothstep(4.,12.,fw)); }`,
@@ -63,7 +69,10 @@ export function buildCity(scene, buf) {
       vec3 cw=apt>.5?mix(vec3(.60,.54,.45),vec3(.74,.70,.64),q2):mix(vec3(.40,.35,.29),vec3(.60,.55,.47),q2); if(apt<.5&&office<.5&&q3<.34) cw=mix(vec3(.31,.15,.10),vec3(.40,.24,.17),q2); if(glass>.5) cw=mix(vec3(.20,.26,.32),vec3(.36,.43,.48),q3);
       if(apt>.5){ float b=floor(vB.x/.11); cw*=.90+.14*h21(vec2(b,floor(q*999.))); cw=mix(cw,mix(vec3(.42,.52,.60),vec3(.66,.50,.38),q3),step(.80,h21(vec2(b,q*77.)))*.45*step(.35,q3)); }
       vec3 gl=glass>.5?vec3(.05,.09,.13):vec3(.17,.18,.19); vec3 c=mix(cw,gl,mix(win*(glass>.5?.85:.58),wall*(glass>.5?.55:.27),fd));
-      vec3 rf=mix(vec3(.30,.295,.28),vec3(.44,.43,.41),q3); if(H<.3&&apt<.5) rf=q2<.20?vec3(.13,.26,.17):q2<.36?vec3(.33,.15,.10):rf; c=mix(rf,c,wall); c*=mix(1.,.58+.42*smoothstep(0.,.16,vB.y),wall); diffuseColor.rgb=c; roughnessFactor=glass>.5?.28:.75;`.replace('roughnessFactor=glass>.5?.28:.75;', ''),
+      vec3 rf=mix(vec3(.30,.295,.28),vec3(.44,.43,.41),q3); if(H<.3&&apt<.5) rf=q2<.20?vec3(.13,.26,.17):q2<.36?vec3(.33,.15,.10):rf; if(uFly>0.&&cd<5.&&wall<.5){ // 새가 내려앉을 지붕: 둘레의 턱, 방수 바닥의 이음매와 얼룩, 물탱크 자리의 그늘
+        float k=smoothstep(5.,1.,cd), k1=smoothstep(.9,.1,cd); vec2 e2=vT.zw-abs(vT.xy); float e=min(e2.x,e2.y), w=fwidth(e); vec2 j=abs(fract(vT.xy/.036)-.5)*.036; float jl=smoothstep(.0005+w,.0002,min(j.x,j.y)), st=texture2D(uN,vT.xy*3.1+q*9.).r, s2=texture2D(uN,vT.yx*27.+q).g, s3=texture2D(uN,vT.xy*170.).b;
+        rf*=1.+k*(st-.5)*.7+k1*((s2-.5)*.35+(s3-.5)*.22); rf*=1.-.35*jl*k1; float lip=smoothstep(.0042+w,.0042,e); rf=mix(rf*mix(1.,.62,k*smoothstep(.0130,.0042,e)),vec3(.50,.49,.465)*(.9+.2*s2),lip*k); }
+      c=mix(rf,c,wall); c*=mix(1.,.58+.42*smoothstep(0.,.16,vB.y),wall); diffuseColor.rgb=c; roughnessFactor=glass>.5?.28:.75;`.replace('roughnessFactor=glass>.5?.28:.75;', ''),
     emit: `float amt=uCity*(glass>.5?.26:apt>.5?.27:.10+.16*q3); float on=step(h21(floor(gu)+floor(q*977.)),amt); vec3 wc=mix(vec3(1.,.62,.31),vec3(.84,.92,1.),step(apt>.5?.80:.55,h21(vec2(floor(gu.y/3.),q*313.)))); totalEmissiveRadiance+=wc*mix(win*on*(.35+1.5*pow(h21(floor(gu)+5.),2.)),wall*farWin(gu,fw,amt,q),fd);
       totalEmissiveRadiance+=vec3(1.,.56,.24)*uCity*.20*exp(-max(vB.y,0.)*14.)*wall; if(H>1.35) totalEmissiveRadiance+=mix(vec3(1.,.8,.5),vec3(.6,.8,1.2),q2)*wall*uCity*smoothstep(.06,.02,H-vB.y)*.9; totalEmissiveRadiance+=diffuseColor.rgb*(vec3(.45,.55,.9)*.07+vec3(1.,.6,.3)*.05)*uNight;` });
   const o = new THREE.Object3D(), g = new THREE.BufferGeometry(); g.setAttribute('position', pos); g.setAttribute('normal', nor);

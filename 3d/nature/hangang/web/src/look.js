@@ -5,8 +5,8 @@ import { $, q } from '../../../../shared/ui.js';
 import { baseUniforms, H21, thicken, makePatch } from '../../../../shared/shader.js';
 // 모든 재질이 함께 쓰는 값. 시각이 바뀌면 이것만 고친다. 길이 단위는 100m
 const v3 = () => new THREE.Vector3();
-export const U = { ...baseUniforms(S), uWN: { value: waterNormals }, uSunC: { value: v3() }, uBeacon: { value: 0 }, uPx: { value: .001 }, uHz: { value: 300 }, uBr: { value: 1 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) } };
-export const HEAD = `uniform sampler2D uN,uWN; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uSunC; uniform float uNight,uLamp,uCity,uBeacon,uT,uPx,uHz,uBr; uniform vec4 uTint;
+export const U = { ...baseUniforms(S), uWN: { value: waterNormals }, uSunC: { value: v3() }, uBeacon: { value: 0 }, uPx: { value: .001 }, uHz: { value: 300 }, uBr: { value: 1 }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, uFly: { value: 0 } };      // uFly: 갈매기가 되어 날면 1. 가까운 물결, 풀, 지붕의 무늬를 더 잘게 그린다
+export const HEAD = `uniform sampler2D uN,uWN; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uSunC; uniform float uNight,uLamp,uCity,uBeacon,uT,uPx,uHz,uBr,uFly; uniform vec4 uTint;
 ${H21}// 모형의 끝은 안개에 묻힌다
 float rim(vec2 p){ vec2 a=abs(p-vec2(2.5,-15.))-vec2(202.5,130.); float n=texture2D(uN,p*.006).r*9.; return smoothstep(-1.,-24.+n,max(a.x,a.y)); }
 vec3 hazed(vec3 c, vec3 w){ vec3 v=w-cameraPosition; float d=length(v), f=1.-exp(-pow(d/uHz,1.45)); f=1.-(1.-f)*rim(w.xz); float a=max(dot(v/d,uSun),0.); return mix(c,mix(uHor,uGlow,pow(a,5.)*.5)*.80,f); }
@@ -20,7 +20,7 @@ float dashI(float x,float d){ return floor(x)*d+min(fract(x),d); }
 float dashA(float s,float p,float d,float f){ f/=p; s/=p; return clamp((dashI(s+f*.5,d)-dashI(s-f*.5,d))/f,0.,1.); }
 `;
 // thin: 부재 반지름. 멀리서 한 화소보다 가늘어지면 법선 쪽으로 부풀려 깜박임을 막는다. fade: 부풀린 만큼 옅게 한다
-export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx;', wrap: ({ thin = 0, px = .5, fade = 0, albedo = '', ...o }) => ({ ...o, albedo: albedo + (fade ? 'diffuseColor.a*=clamp(vThin*1.15,0.,1.);' : ''), pre: thin === 'kit' ? KITTHIN : thicken(thin, px, thin * 9) }) });
+export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx;', wrap: ({ thin = 0, px = .5, fade = 0, albedo = '', pre = '', ...o }) => ({ ...o, albedo: albedo + (fade ? 'diffuseColor.a*=clamp(vThin*1.15,0.,1.);' : ''), pre: pre + (thin === 'kit' ? KITTHIN : thicken(thin, px, thin * 9)) }) });
 const KITTHIN = thicken(1, 1, 9).replace('vThin=1.;', 'vThin=1.; if(uThin.x>0.)').replaceAll('9.0000', 'uThin.x*9.').replaceAll('1.0000', 'uThin.x').replace('1.00*uPx', 'uThin.y*uPx');
 export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
 // 무늬만 다른 재질들이 셰이더 하나를 함께 쓴다. 이름이 같은 묶음의 무늬 코드를 모두 한 셰이더에 담고, 어느 것인지는 재질마다의 값(uPart)으로 고른다. 셰이더가 많으면 페이지가 열리기까지 몇 초씩 더 걸린다

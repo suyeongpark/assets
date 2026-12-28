@@ -27,7 +27,7 @@ THE SOFTWARE.
 
 ## three-mesh-bvh
 
-The built HTML pages in 3d/nature/ulsanbawi/, 3d/nature/dokdo/, 3d/nature/seongsan-ilchulbong/, 3d/landmarks/bulguksa/, 3d/landmarks/gyeongbokgung/ and 3d/landmarks/suwon-hwaseong/ also include three-mesh-bvh 0.10.1
+The built HTML pages in 3d/nature/ulsanbawi/, 3d/nature/hangang/, 3d/nature/dokdo/, 3d/nature/seongsan-ilchulbong/, 3d/landmarks/bulguksa/, 3d/landmarks/gyeongbokgung/ and 3d/landmarks/suwon-hwaseong/ also include three-mesh-bvh 0.10.1
 (https://github.com/gkjohnson/three-mesh-bvh), used under the following license:
 
 MIT License

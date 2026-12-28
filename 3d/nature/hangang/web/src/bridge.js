@@ -7,6 +7,7 @@ import G from './geo.json';
 export const SP = .35, PATH = {}; for (const b of G.bridges) PATH[b.n] = new Path(b.p, 0, true);
 // 가로등 자리: 좁은 다리는 어긋나게, 넓은 다리는 양쪽에 마주 세운다. sg: 어느 쪽인가
 export function lampSpots() { const o = [], q = {}; G.bridges.forEach((b, bi) => { if (!b.lamp || b.rail) return; const p = PATH[b.n], d = b.dk.filter(d => !d.rail), c0 = d[0].c[0], c1 = d.at(-1).c[1], both = b.lay.n[0] > 2; for (let s = .2, i = 0; s < p.L - .05; s += SP, i++) for (const sg of [-1, 1]) { if (!both && i % 2 === (sg > 0 ? 1 : 0)) continue; p.at(s, q); const y = sg > 0 ? c1 + .0022 : c0 - .0022; o.push({ bi, x: q.x + q.dy * y, y: q.y - q.dx * y, z: q.z, ix: -q.dy * sg, iy: q.dx * sg, c: b.lamp }); } }); return o; }
+export const SHAPES = [];      // 상판의 도형 모두(난간까지). 새가 되어 날 때 부딪힐 모양으로 쓴다(solid.js)
 const near = [];      // 돌려주는 값: batch로 묶을 불투명한 부재. 노면은 물에 비치지 않게 1번 층에 둔다
 export function buildDecks(scene, hidden) {
   const solid = [], road = kit('deck', { roughness: .93, envMapIntensity: .75 }, {
@@ -48,7 +49,7 @@ export function buildDecks(scene, hidden) {
       if (!d.rail && L.c === 'b' && c0 < 0 && c1 > 0) { if (L.yi > .012) { const e = L.yi - .0062; bar(-e, .003, .0082); bar(e, .003, .0082); seg([e - .003, .0022], [-e + .003, .0022], 1); } else bar(0, Math.min(.003, L.yi - .0022), .0082); }
       if (!d.rail) d.y.forEach((y, e) => { const hi = d.hi[e], t = .0125; if (hi > .006) return; const c = y + (e ? -1 : 1) * .0013; sweep(F, d, [c, hi], [c, t], (s, r) => ({ aR: [s, (r[1] - hi) * 100, (t - hi) * 100], aB: lamp })); seg([c + .0006, t], [c - .0006, t], 3); });
     }
-    const add = (o, m, ord, cast) => { if (!o.v.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.v, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3)); for (const k in o.a) g.setAttribute(k, new THREE.Float32BufferAttribute(o.a[k], o.a[k].length / (o.v.length / 3))); g.setIndex(o.i); const q = new THREE.Mesh(g, m); q.receiveShadow = true; q.castShadow = cast; q.renderOrder = ord; g.computeBoundingSphere(); scene.add(q); near.push({ q, c: g.boundingSphere.center, r: g.boundingSphere.radius, far: ord ? 26 : 130 }); ord ? hidden.push(q) : solid.push(q); return q; };
+    const add = (o, m, ord, cast) => { if (!o.v.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.v, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3)); for (const k in o.a) g.setAttribute(k, new THREE.Float32BufferAttribute(o.a[k], o.a[k].length / (o.v.length / 3))); g.setIndex(o.i); SHAPES.push(g); const q = new THREE.Mesh(g, m); q.receiveShadow = true; q.castShadow = cast; q.renderOrder = ord; g.computeBoundingSphere(); scene.add(q); near.push({ q, c: g.boundingSphere.center, r: g.boundingSphere.radius, far: ord ? 26 : 130 }); ord ? hidden.push(q) : solid.push(q); return q; };
     add(R, road, 0, false)?.layers.set(1); add(K, body, 0, true); add(K2, body, 0, false);   // 난간벽은 그림자 지도에 넣으면 톱니가 져서 거더만 넣는다
     add(F, rail, 5, false);
   }
