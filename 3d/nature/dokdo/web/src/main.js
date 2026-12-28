@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { S, DAY, setHour, phase, elevation } from './day.js';
-import { U } from './look.js';
+import { U, std, waveAt } from './look.js';
 import { sky, envMat, dome, starPx, turn } from './sky.js';
 import { Sea } from './sea.js';
 import { D } from './data.js';
@@ -11,6 +11,9 @@ import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, 
 import { q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
+import { Style } from '../../../../shared/style.js';
+import { Character } from '../../../../shared/character.js';
+import { Gull } from '../../../../shared/hero.js';
 
 const still = q.get('play') === '0', clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 60000); scene.add(sky, dome);
@@ -24,9 +27,10 @@ const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .92);
 comp.insertPass(cleanPass(), 1);
 { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => f(w / 2, h / 2); }       // 번짐은 흐린 빛이라 절반 크기로 셈한다
 comp.renderTarget1.samples = 0;       // 장면은 renderTarget2에 그린다. 뒤의 효과만 쓰는 쪽은 여러 점을 재지 않아도 된다
+const style = new Style({ comp, camera }); let hero;
 const ctl = orbit(camera, renderer, { minDistance: 14, maxDistance: 2600, rotateSpeed: .5 }); let tall = false, H = 800, ratio = 1;
 // 해상도가 바뀌면 물에 비친 모습도 비워지므로 함께 다시 그린다(안 그리면 한 장면 동안 바다가 까맣다)
-const { px, size } = fitWindow({ renderer, comp: { setPixelRatio: r => comp.setPixelRatio(r), setSize: (w, h) => comp.setSize(w, h), render: () => draw() }, camera, fov: t => (tall = t) ? 56 : 36, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); starPx.value = r; H = h; ratio = r; } });
+const { px, size } = fitWindow({ renderer, comp: { setPixelRatio: r => comp.setPixelRatio(r), setSize: (w, h) => comp.setSize(w, h), render: () => draw() }, camera, fov: t => { tall = t; return hero?.on ? hero.fov : t ? 56 : 36; }, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); starPx.value = r; H = h; ratio = r; } });
 // 시점: 카메라 [x 동, y 북, 높이], 바라볼 곳, 자동 회전, 그림자 반경, 화각
 const VIEWS = {
   '섬 전체': { p: [560, -760, 230], t: [0, -30, 40], sway: .5, r: 640 }, '유람선에서': { ride: true, r: 420, fov: 50 }, '해돋이': { p: [-817, -484, 9], t: [130, -20, 62], sway: .05, r: 560, sunrise: true },
@@ -36,7 +40,7 @@ const VIEWS = {
 const v3 = a => new THREE.Vector3(a[0], a[2], -a[1]); let fly = null, view = FIRST, auto = true, T = 0, shH = -99, drag = false, yaw = 0, pitch = 0, deep = false, hour = 9.6; const shC = new THREE.Vector3(1e9, 0, 0), box = [-1500, 1500, -1500, 1500, 900];
 const riseHour = (() => { let h = 4; while (elevation(h, DAY) < 1.15) h += .01; return h; })();
 function go(n, instant) {
-  const V = VIEWS[n]; view = n; keys.stop(); markView(n); yaw = pitch = 0; const wet = !!V.under, cut = wet !== deep; if (V.sunrise && !q.has('t')) { hour = riseHour; } if (wet && S.elev < 12 && !q.has('t')) hour = 11;
+  hero?.leave(); const V = VIEWS[n]; view = n; keys.stop(); markView(n); yaw = pitch = 0; const wet = !!V.under, cut = wet !== deep; if (V.sunrise && !q.has('t')) { hour = riseHour; } if (wet && S.elev < 12 && !q.has('t')) hour = 11;
   if (V.ride) return instant ? (deep = false, box[4] = 900, fly = null) : cutTo(() => { deep = false; box[4] = 900; fly = null; });
   const p1 = v3(V.p), t1 = v3(V.t); if (tall && n === FIRST) p1.sub(t1).multiplyScalar(1.45).add(t1); const f = () => { deep = wet; box[4] = wet ? -1.2 : 900; camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; if (instant || cut || camera.position.distanceTo(p1) > 1300 || Math.min(p1.y, camera.position.y) < 60 && camera.position.distanceTo(p1) > 260) return instant ? f() : cutTo(f);
   fly = flight(camera, ctl.target, p1, t1);
@@ -56,16 +60,21 @@ function apply(dt) {
   U.uSunC.value.copy(S.col).multiplyScalar(S.power); sun.intensity = S.power * (deep ? .75 : 1); moon.intensity = .95 * n; life.on.value += (+beam - life.on.value) * Math.min(1, dt * 4);
   renderer.toneMappingExposure = (deep ? 1.35 : 1.02) + .80 * n - .10 * S.low + .12 * storm; bloom.strength = deep ? .12 : .05 + .24 * S.lamp + .10 * S.low * (S.sun.y > -.02 ? 1 : .3);
   if (envKey !== mood + deep + (storm > .5)) { envKey = mood + deep + (storm > .5); envLight.reset(); } envLight(hour, .80 + .85 * n, S.low > .02 ? .09 : .3);
-  under.g.visible = isl.bed.visible = deep; const c = view === '해돋이' ? shC.set(0, 0, 60) : VIEWS[view].ride && !keys.free ? shC.set(60, 0, 40) : ctl.target, R = VIEWS[view].ride ? 640 : keys.free && !deep ? Math.max(VIEWS[view].r, 330) : VIEWS[view].r, far = c.distanceTo(sun.target.position);
+  under.g.visible = isl.bed.visible = deep; const air = hero.on && hero.aim(top, SPAN), c = air ? air.at : view === '해돋이' ? shC.set(0, 0, 60) : VIEWS[view].ride && !keys.free ? shC.set(60, 0, 40) : ctl.target, R = air ? air.r : VIEWS[view].ride ? 640 : keys.free && !deep ? Math.max(VIEWS[view].r, 330) : VIEWS[view].r, far = c.distanceTo(sun.target.position);
   if (Math.abs(hour - shH) > .035 || far > R * .3 || sun.shadow.camera.right !== R) { Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 50, far: 3800 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = R * .0016; sun.target.position.copy(c); sun.position.copy(S.sun); sun.position.y = Math.max(.012, sun.position.y); sun.position.multiplyScalar(1900).add(c); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   showTime(hour, deep ? '물속' : `${mood === '거친 날' ? '거친 바다, ' : ''}${phase(hour)}`, 1);
 }
-let envKey = '';
+let envKey = ''; const SPAN = [330, 520, 760], top = (x, z) => Math.max(0, D.top(x, z));
 const swell = () => 1.7 + wave * 1.7, floor = (x, z) => deep ? Math.min(-1.3, -D.depth(x, z) + 1.1) : Math.max(swell(), D.top(x, z) + 2.2);
 const keys = moveKeys({ camera, ctl, ground: floor, box, walk: 9, max: 130, reach: 300, solid: p => deep && (D.depth(p.x, p.z) < 2.6 || D.sd(p.x, p.z) < 3 || Math.hypot(p.x - REEF[0], p.z - REEF[1]) > 62), can: () => !fly && !VIEWS[view].ride, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
+// 괭이갈매기가 되어 날기. 바위와 건물은 그리는 도형으로, 앉은 갈매기와 사람, 배는 둥근 모양으로 부딪힘을 본다
+let kept; const levelOut = () => { const p = camera.position; kept = { p: p.clone(), t: ctl.target.clone() }; cutTo(() => { deep = false; box[4] = 900; }); const d = ctl.target.clone().sub(p).setY(0).normalize(); p.y = waveAt(p.x, p.z) + 3.5; camera.lookAt(p.x + d.x, p.y - .12, p.z + d.z); camera.updateMatrixWorld(); return true; };      // 물속에서 켜면 바로 위의 물 밖에서 시작한다
+hero = new Character({ Hero: Gull, label: '갈매기가 되어 날기', box: '#lights', scene, camera, renderer, ctl, sun, std, comp, solid: { meshes: () => [...isl.solid, ...isl.built], water: waveAt, round: (x, z, r) => life.near(x, z, r) }, shun: (x, z) => isl.grass.lush(x, z) * 5,
+  start: () => ({ at: [330, 70, 400], yaw: 2.26 }), limit: [-1000, 1000, -1050, 900, 520], before: () => { kept = null; return deep && levelOut(); }, onStart: () => { fly = null; keys.stop(); shH = -99; }, onStop: () => { shH = -99; if (kept) cutTo(() => { deep = true; box[4] = -1.2; camera.position.copy(kept.p); ctl.target.copy(kept.t); }); } });
 const A = new THREE.Vector3(), B = new THREE.Vector3(), Q = new THREE.Vector3();
 function move(dt) {
-  const V = VIEWS[view], p = camera.position; let fov = tall ? Math.min(78, (V.fov || 36) * 1.45) : V.fov || 36;
+  if (hero.on) { hero.update(dt); U.uHero.value.copy(hero.pos); sea.level += ((hero.S.swim ? waveAt(hero.pos.x, hero.pos.z) : 0) - sea.level) * Math.min(1, dt * 5); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (H * ratio); return; }
+  if (U.uHero.value.y > -99) { U.uHero.value.set(0, -9999, 0); sea.level = 0; } const V = VIEWS[view], p = camera.position; let fov = tall ? Math.min(78, (V.fov || 36) * 1.45) : V.fov || 36;
   if (V.ride) { // 여객선 뒤쪽 갑판에서 섬을 바라본다. 끌면 둘러본다
     ctl.enabled = false; const m = life.boats[0].m; p.set(-13.6, 8.45, -1.3).applyMatrix4(m.matrixWorld); A.set(20, 58, 40).sub(p); const d = Math.hypot(A.x, A.z), a = Math.atan2(A.x, -A.z) + yaw, e = clamp(Math.atan2(A.y - 0, d) * .55 + .02 + pitch, -.6, 1.1); B.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); ctl.target.copy(p).addScaledVector(B, 200); Q.set(0, 1, 0).applyQuaternion(m.quaternion).lerp(A.set(0, 1, 0), .55).normalize(); camera.up.copy(Q); camera.lookAt(ctl.target); camera.up.set(0, 1, 0); camera.near = .25;
   } else {
@@ -82,5 +91,5 @@ function frame(now) {
   life.update(dt, T, hour, sea.boats, camera.position); move(dt); if (!deep) { isl.grass.update(camera.position); life.sit(camera.position); } else under.update(camera.position); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
 }
 go(VIEWS[q.get('v')] ? q.get('v') : FIRST, true); T = U.uT.value = 3; setHour(hour, DAY); if (import.meta.env.VITE_TEST && q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(v3(c)); ctl.target.copy(v3(c.slice(3))); }
-life.update(.01, 3, hour, sea.boats, camera.position); move(.016); isl.grass.update(camera.position); life.sit(camera.position); under.update(camera.position); apply(.016); await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
-if (import.meta.env.VITE_TEST) window.__dbg = { scene, sea, draw, comp, renderer, life, under, isl, camera, U };
+life.update(.01, 3, hour, sea.boats, camera.position); move(.016); isl.grass.update(camera.position); life.sit(camera.position); under.update(camera.position); apply(.016); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish(); ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
+if (import.meta.env.VITE_TEST) window.__scene = window.__dbg = { hero, keys, style, ctl, D, waveAt, move, scene, sea, draw, comp, renderer, life, under, isl, camera, U };

@@ -5,7 +5,8 @@ import { Mirror } from '../../../../shared/mirror.js';
 // 얕은 물은 깊이와 해조류에 따라 색이 다르고, 물가의 거품, 부서지는 물마루, 배가 지나간 자국을 얹는다. 물속에서는 아래에서 올려다본 수면이 된다.
 export class Sea extends Mirror {
   constructor(scene, hidden, isl) {
-    super(scene, [...hidden, ...isl.solid]); this.mirror = isl.mirror;
+    super(scene, [...hidden, ...isl.solid]); this.mirror = isl.mirror; this.level = 0;      // level: 비친 모습을 뒤집을 높이. 새가 물에 떠 있으면 그 자리의 물결에 맞춘다
+   
     this.boats = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)); const uniforms = { ...U, ...this.uniforms, uB: { value: this.boats }, uAt: { value: new THREE.Vector2() } };
     // 카메라 둘레에서 촘촘하고 멀수록 성긴 동심원 그물
     const A = 288, R = 250, p = new Float32Array((A * R + 1) * 3), ix = []; for (let r = 0; r < R; r++) for (let a = 0; a < A; a++) { const q = 1.2 * (Math.pow(1.0447, r) - 1) * 1.02 + .6 + r * .35, t = (a + (r % 2) * .5) / A * Math.PI * 2, i = (r * A + a) * 3; p[i] = Math.cos(t) * q; p[i + 2] = Math.sin(t) * q; }
@@ -13,7 +14,7 @@ export class Sea extends Mirror {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(ix);
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, side: THREE.DoubleSide, vertexShader: `uniform mat4 uTM; uniform vec2 uAt; varying vec4 vS; varying vec3 vW; varying float vH;\n${HEAD}
       void main(){ vec3 w=vec3(position.x+uAt.x,0.,position.z+uAt.y); vS=uTM*vec4(w,1.); float d=length(position.xz), sd=shoreD(w.xz); vH=waveH(w.xz); w.y=vH*uWave*calmIn(sd)*exp(-d*d/3.2e6)-d*d*1.0e-8; vW=w; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
-      fragmentShader: `varying vec4 vS; varying vec3 vW; varying float vH; uniform sampler2D uM; uniform vec4 uB[4];\n${HEAD}
+      fragmentShader: `varying vec4 vS; varying vec3 vW; varying float vH; uniform sampler2D uM; uniform vec4 uB[4]; uniform vec3 uHero;\n${HEAD}
       vec2 slope(vec2 p, float d){ vec2 a=texture2D(uWN,p*.0047+vec2(uT*.0018,uT*.0011)).xy-.5, b=texture2D(uWN,p.yx*.0173+vec2(-uT*.0046,uT*.0033)).yx-.5, c=texture2D(uWN,p*.071+vec2(uT*.013,-uT*.010)).xy-.5, e=texture2D(uWN,p.yx*.29+vec2(uT*.031,uT*.027)).yx-.5, f=texture2D(uWN,p*1.07+vec2(-uT*.06,uT*.05)).xy-.5;
         return a*.55+b*.80+c*.62*exp(-d*.0011)+e*.42*exp(-d*.008)+f*.24*exp(-d*.04); }
       void main(){ vec3 V=cameraPosition-vW; float d=length(V); V/=d; vec4 sx=seaAt(vW.xz); float sd=(128.-sx.r*255.)/1.5, dep=sx.g*42.5; vec2 s=slope(vW.xz,d); float cl=calmIn(sd), h0; vec3 wg=waveG(vW.xz); h0=wg.x; vec2 gw=wg.yz*uWave*cl*exp(-d*.0008);
@@ -22,6 +23,8 @@ export class Sea extends Mirror {
           vec3 n=normalize(vec3(-(s.x*.42+gw.x*1.1),1.,-(s.y*.42+gw.y*1.1))); float c=dot(-V,n); float win=smoothstep(.60,.72,c); vec3 sk=mix(uHor,uZen,.45)*1.5+uSunC*pow(max(dot(normalize(-V+n*.35),normalize(uSun+vec3(0.,.35,0.))),0.),90.)*2.2; vec3 col=mix(waterCol(reflect(-V,vec3(0.,-1.,0.)))*1.25,sk,win*.85); col*=.8+.5*texture2D(uN,vW.xz*.09+uT*.02).r; gl_FragColor=vec4(hazed(col,vW),1.); return; }
         // 밀려드는 물마루: 물가와 나란한 줄이 다가와 부서진다
         float wn=texture2D(uN,vW.xz*.0043).r, wm=texture2D(uN,vW.xz*.021+uT*.004).g, wf=texture2D(uN,vW.xz*.11+vec2(uT*.012,-uT*.009),.8).b, wx=texture2D(uN,vW.xz*.47-uT*.011,1.4).r; float ph=sd/19.+uT*.135+wn*3.2, cr=fract(ph), id=floor(ph); float expo=smoothstep(-.4,.6,texture2D(uN,vW.xz*.0021+.3).g-.35+.5*uStorm); float amp=mix(.12,1.1,uStorm)*smoothstep(.30,.62,wm)*smoothstep(.42,.66,texture2D(uN,vW.xz*.0061+id*.37).g*.6+wm*.4+.10)*expo;
+        // 갈매기가 낮게 날 때만: 거품 무늬의 격자가 가까이에서 드러나지 않게, 돌려 놓은 다른 크기의 무늬를 섞는다
+        if(uHero.y>-99.){ float nr=exp(-d*.010); wf=mix(wf,.5+1.4*(wf*.45+texture2D(uN,mat2(.74,.67,-.67,.74)*vW.xz*.061-uT*.006).g*.55-.5),nr); wx=mix(wx,.5+1.5*(wx*.40+texture2D(uN,mat2(.42,.91,-.91,.42)*vW.xz*.193+uT*.008).b*.60-.5),nr); }
         // 방향과 크기가 다른 세 무늬를 겹쳐 되풀이되는 격자가 보이지 않게 한다
         float cn=texture2D(uN,mat2(.80,.60,-.60,.80)*vW.xz*.0137+uT*.0045).r*.36+texture2D(uN,mat2(.31,-.95,.95,.31)*vW.xz*.0331-uT*.006).g*.34+texture2D(uN,mat2(.97,.24,-.24,.97)*vW.xz*.0873+uT*vec2(.011,-.007)).b*.30;
         float crest=smoothstep(.0,.05,cr)*smoothstep(.34,.05,cr)*amp*smoothstep(66.,30.,sd)*smoothstep(-6.,3.,sd); s*=1.+1.1*crest;
@@ -44,6 +47,6 @@ export class Sea extends Mirror {
   }
   render(renderer, cam) {
     this.at.set(cam.position.x, cam.position.z); if (U.uUnder.value > .5) return;
-    this.aim(cam); this.mirror.forEach(o => o.visible = true); U.uMir.value = 1; this.draw(renderer, { shadow: 'keep' }); U.uMir.value = 0; this.mirror.forEach(o => o.visible = false);
+    this.aim(cam, this.level); this.mirror.forEach(o => o.visible = true); U.uMir.value = 1; this.draw(renderer, { shadow: 'keep' }); U.uMir.value = 0; this.mirror.forEach(o => o.visible = false);
   }
 }

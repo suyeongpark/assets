@@ -5,7 +5,7 @@ import { baseUniforms, H21, air, relief, makePatch } from '../../../../shared/sh
 import { seaTex, D } from './data.js';
 // 모든 재질이 함께 쓰는 값. 시각, 파도, 물속인지가 바뀌면 이것만 고친다.
 const v3 = (...a) => new THREE.Vector3(...a);
-export const U = { ...baseUniforms(S), uWN: { value: waterNormals }, uEq: { value: S.eq }, uSunC: { value: v3() }, uLow: { value: 0 }, uPx: { value: .001 }, uSea: { value: seaTex }, uWave: { value: .5 }, uStorm: { value: 0 }, uUnder: { value: 0 }, uMir: { value: 0 }, uBeam: { value: new THREE.Vector4(1, 0, 0, 0) },
+export const U = { ...baseUniforms(S), uWN: { value: waterNormals }, uEq: { value: S.eq }, uSunC: { value: v3() }, uLow: { value: 0 }, uPx: { value: .001 }, uSea: { value: seaTex }, uWave: { value: .5 }, uStorm: { value: 0 }, uUnder: { value: 0 }, uMir: { value: 0 }, uBeam: { value: new THREE.Vector4(1, 0, 0, 0) }, uHero: { value: v3(0, -9999, 0) },      // uHero: 새가 되었을 때의 자리
   // 건물 둘레의 땅에 번지는 불빛: x, y, z, 닿는 거리
   uPool: { value: [[c('light'), 17], [c('barracks'), 15], [c('house'), 16], [c('deck'), 9]].map(([p, r]) => new THREE.Vector4(...p, r)) } };
 function c(k) { const [x, y, z] = { light: [248, -254, 95], barracks: [209, -245, 85], house: [-113, -92, 7], deck: [247, -347, 53] }[k]; return [x, z, -y]; }
