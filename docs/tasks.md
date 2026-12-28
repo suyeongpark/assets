@@ -1,6 +1,6 @@
 # 작업 현황
 
-고친 날: 2026-12-28 · [안내서로 돌아가기](../README.md)
+고친 날: 2026-12-28 · [안내서로 돌아가기](README.md)
 
 ✅ 끝 · 🔄 하는 중 · ⬜ 남음 · ❓ 시작하기 전에 정할 것
 
@@ -17,7 +17,7 @@
 
 ## 화풍
 
-쓰는 법과 원칙은 [화풍](../shared/style.md)에 있습니다.
+쓰는 법과 원칙은 [화풍](shared/style.md)에 있습니다.
 
 | 순서 | 할 일 | 상태 | 메모 |
 |---|---|---|---|
@@ -36,37 +36,37 @@
 
 ## 동물이 되어 보기
 
-고양이와 새를 나누는 기준은 [동물이 되어 보기](../shared/character.md#어떤-동물을-고를까)에 있습니다.
+고양이와 새를 나누는 기준은 [동물이 되어 보기](shared/character.md#어떤-동물을-고를까)에 있습니다.
 
 | 순서 | 모델 | 동물 | 상태 |
 |---|---|---|---|
-| 1 | [불국사](../../3d/landmarks/bulguksa/) | 고양이(치즈 무늬) | ✅ |
-| 2 | [경복궁](../../3d/landmarks/gyeongbokgung/) | 고양이(고등어 무늬) | ✅ |
-| 3 | [설악산 울산바위](../../3d/nature/ulsanbawi/) | 새(황조롱이) | ✅ |
-| 4 | [독도](../../3d/nature/dokdo/) | 새(괭이갈매기) | 🔄 |
-| 5 | [성산일출봉](../../3d/nature/seongsan-ilchulbong/) | 새 | ⬜ |
-| 6 | [수원화성](../../3d/landmarks/suwon-hwaseong/) | 고양이 | ⬜ |
-| 7 | [한강](../../3d/nature/hangang/) | 새 | ⬜ |
-| 8 | [인천대교](../../3d/landmarks/incheon-bridge/) | 새 | ⬜ |
-| 9 | [광안대교](../../3d/landmarks/gwangan-bridge/) | 새 | ⬜ |
-| 10 | [한라산 백록담](../../3d/nature/baengnokdam/) | 새 | ⬜ |
-| 11 | [제주 주상절리대](../../3d/nature/jusangjeolli/) | 새 | ⬜ |
-| 12 | [순천만 습지](../../3d/nature/suncheonman/) | 새 | ⬜ |
-| 13 | [보성 녹차밭](../../3d/nature/boseong-tea/) | 새 | ⬜ |
-| 14 | [N서울타워](../../3d/landmarks/namsan-tower/) | 새 | ⬜ |
-| 15 | [롯데월드타워](../../3d/landmarks/lotte-tower/) | 새 | ⬜ |
-| 16 | [인천국제공항](../../3d/landmarks/incheon-airport/) | 새 | ⬜ |
-| 17 | [숭례문](../../3d/landmarks/sungnyemun/) | 고양이 | ⬜ |
-| 18 | [구인사](../../3d/landmarks/guinsa/) | 고양이 | ⬜ |
-| 19 | [해인사 장경판전](../../3d/landmarks/janggyeong-panjeon/) | 고양이 | ⬜ |
-| 20 | [청와대](../../3d/landmarks/cheongwadae/) | 고양이 | ⬜ |
-| 21 | [명동성당](../../3d/landmarks/myeongdong-cathedral/) | 고양이 | ⬜ |
-| 22 | [청계천](../../3d/landmarks/cheonggyecheon/) | 고양이 | ⬜ |
-| 23 | [광화문 광장](../../3d/landmarks/gwanghwamun-square/) | 고양이 | ⬜ |
-| 24 | [동대문디자인플라자](../../3d/landmarks/ddp/) | 고양이 | ⬜ |
-| 25 | [첨성대](../../3d/landmarks/cheomseongdae/) | 고양이 | ⬜ |
-| 26 | [국회의사당](../../3d/landmarks/national-assembly/) | 고양이 | ⬜ |
-| 27 | [서울역](../../3d/landmarks/seoul-station/) | 고양이 | ⬜ |
+| 1 | [불국사](../3d/landmarks/bulguksa/) | 고양이(치즈 무늬) | ✅ |
+| 2 | [경복궁](../3d/landmarks/gyeongbokgung/) | 고양이(고등어 무늬) | ✅ |
+| 3 | [설악산 울산바위](../3d/nature/ulsanbawi/) | 새(황조롱이) | ✅ |
+| 4 | [독도](../3d/nature/dokdo/) | 새(괭이갈매기) | 🔄 |
+| 5 | [성산일출봉](../3d/nature/seongsan-ilchulbong/) | 새 | ⬜ |
+| 6 | [수원화성](../3d/landmarks/suwon-hwaseong/) | 고양이 | ⬜ |
+| 7 | [한강](../3d/nature/hangang/) | 새 | ⬜ |
+| 8 | [인천대교](../3d/landmarks/incheon-bridge/) | 새 | ⬜ |
+| 9 | [광안대교](../3d/landmarks/gwangan-bridge/) | 새 | ⬜ |
+| 10 | [한라산 백록담](../3d/nature/baengnokdam/) | 새 | ⬜ |
+| 11 | [제주 주상절리대](../3d/nature/jusangjeolli/) | 새 | ⬜ |
+| 12 | [순천만 습지](../3d/nature/suncheonman/) | 새 | ⬜ |
+| 13 | [보성 녹차밭](../3d/nature/boseong-tea/) | 새 | ⬜ |
+| 14 | [N서울타워](../3d/landmarks/namsan-tower/) | 새 | ⬜ |
+| 15 | [롯데월드타워](../3d/landmarks/lotte-tower/) | 새 | ⬜ |
+| 16 | [인천국제공항](../3d/landmarks/incheon-airport/) | 새 | ⬜ |
+| 17 | [숭례문](../3d/landmarks/sungnyemun/) | 고양이 | ⬜ |
+| 18 | [구인사](../3d/landmarks/guinsa/) | 고양이 | ⬜ |
+| 19 | [해인사 장경판전](../3d/landmarks/janggyeong-panjeon/) | 고양이 | ⬜ |
+| 20 | [청와대](../3d/landmarks/cheongwadae/) | 고양이 | ⬜ |
+| 21 | [명동성당](../3d/landmarks/myeongdong-cathedral/) | 고양이 | ⬜ |
+| 22 | [청계천](../3d/landmarks/cheonggyecheon/) | 고양이 | ⬜ |
+| 23 | [광화문 광장](../3d/landmarks/gwanghwamun-square/) | 고양이 | ⬜ |
+| 24 | [동대문디자인플라자](../3d/landmarks/ddp/) | 고양이 | ⬜ |
+| 25 | [첨성대](../3d/landmarks/cheomseongdae/) | 고양이 | ⬜ |
+| 26 | [국회의사당](../3d/landmarks/national-assembly/) | 고양이 | ⬜ |
+| 27 | [서울역](../3d/landmarks/seoul-station/) | 고양이 | ⬜ |
 
 ## 초현실 작품
 
@@ -75,7 +75,7 @@
 | 순서 | 작품 | 내용 | 모델 | 장면 한 장 | 완성 |
 |---|---|---|---|---|---|
 | 1 | 하늘 고래 | 하늘을 헤엄치는 고래가 된다. 물속에 들어가면 갈매기가 된다 | ⬜ | ⬜ | ⬜ |
-| 2 | 그림 같은 청룡 | 분홍 구름바다를 나는 새 청룡. [지금의 청룡](../../3d/blue-dragon/)은 그대로 둔다 | ⬜ | ⬜ | ⬜ |
+| 2 | 그림 같은 청룡 | 분홍 구름바다를 나는 새 청룡. [지금의 청룡](../3d/blue-dragon/)은 그대로 둔다 | ⬜ | ⬜ | ⬜ |
 | 3 | 공중 정원 | 벽으로 휘어 오르는 길과 세상을 뒤집는 문이 있는 떠 있는 섬 | ⬜ | ⬜ | ⬜ |
 | 4 | 바퀴 우주 정거장 | 천천히 도는 바퀴의 안쪽을 바닥 삼아 걷는다 | ⬜ | ⬜ | ⬜ |
 
