@@ -9,4 +9,4 @@ function slim(d) {
   const mi = []; let c = 0; j.meshes.forEach((m, i) => mi[i] = m.primitives ? c++ : -1); j.nodes.forEach(o => { if (o.mesh === undefined) return; if (mi[o.mesh] < 0) delete o.mesh; else o.mesh = mi[o.mesh]; }); j.meshes = j.meshes.filter(m => m.primitives);
   Object.assign(j, { accessors: acc, bufferViews: views, buffers: [{ byteLength: at }] }); const js = pad(Buffer.from(JSON.stringify(j)), 32), h = Buffer.alloc(20), b = Buffer.alloc(8); h.write('glTF'); h.writeUInt32LE(2, 4); h.writeUInt32LE(28 + js.length + at, 8); h.writeUInt32LE(js.length, 12); h.write('JSON', 16); b.writeUInt32LE(at, 0); b.write('BIN\0', 4); return Buffer.concat([h, js, b, ...out]);
 }
-export default page(viteSingleFile, { slim });
+const conf = page(viteSingleFile, { slim }); conf.resolve.dedupe.push('three-mesh-bvh'); export default conf;

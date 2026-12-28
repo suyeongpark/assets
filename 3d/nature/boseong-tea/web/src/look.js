@@ -3,7 +3,8 @@ import { S } from './day.js';
 import { baseUniforms, H21, haze, makePatch } from '../../../../shared/shader.js';
 // 모든 재질이 함께 쓰는 값과 셰이더. 시각, 계절, 눈이 바뀌면 이것만 고친다
 //   uSea: 계절(봄, 여름, 가을, 겨울)  uSnow: 쌓인 눈  uFresh: 새순  uFest: 빛축제  uPx: 거리 1에서 한 화소의 크기  uBare: 잎이 진 나무
-export const U = { ...baseUniforms(S), uEq: { value: S.eq }, uSea: { value: new THREE.Vector4(1, 0, 0, 0) }, uSnow: { value: 0 }, uFresh: { value: 1 }, uFest: { value: 0 }, uPx: { value: .001 }, uSunC: { value: new THREE.Vector3() }, uMist: { value: 0 }, uMistTop: { value: 0 } };
+//   uVeil: 새가 되었을 때 카메라에서 이만큼[m] 안의 나뭇잎을 그리지 않는다. 꺼져 있을 때는 0   uFly: 새로 나는 동안 1. 가까운 땅을 더 잘게 그린다
+export const U = { ...baseUniforms(S), uEq: { value: S.eq }, uSea: { value: new THREE.Vector4(1, 0, 0, 0) }, uSnow: { value: 0 }, uFresh: { value: 1 }, uFest: { value: 0 }, uPx: { value: .001 }, uSunC: { value: new THREE.Vector3() }, uMist: { value: 0 }, uMistTop: { value: 0 }, uVeil: { value: 0 }, uFly: { value: 0 } };
 export const HEAD = `uniform sampler2D uN; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uSunC; uniform float uNight,uLamp,uT,uSnow,uFresh,uFest,uPx,uMist,uMistTop; uniform vec4 uSea; uniform mat3 uEq;
 ${H21}${haze('30000.', '1.15', '.92')}
 vec2 warp(vec2 p){ return p+(texture2D(uN,p*.013).rg-.5)*9.+(texture2D(uN,p*.11).ba-.5)*1.6; }       // 되풀이되는 무늬가 줄지어 보이지 않게 자리를 흩는다
@@ -19,6 +20,13 @@ float furrow(vec3 w, float k){ vec3 v=w-cameraPosition; float d=length(v), px=1.
 // 빛축제: 이랑 위의 전구. 빛깔이 물결치며 비탈을 오르내린다
 vec3 fest(vec2 p){ float a=p.x*.045+p.y*.030, t=uT*.35, k=.5+.5*sin(a*2.2-t*2.6+sin(p.y*.05+t)*1.6), q=.5+.5*sin(p.x*.021-p.y*.052+t); vec3 c=mix(vec3(1.,.50,.10),vec3(.07,.38,1.),smoothstep(.35,.75,q)); c=mix(c,vec3(.08,1.,.30),smoothstep(.62,.95,.5+.5*sin(a*1.3+t*.7))); return c*(.25+.95*k*k); }
 float festAt(vec2 p){ return uFest*smoothstep(-300.,-285.,p.x)*smoothstep(75.,55.,p.x)*smoothstep(-150.,-130.,p.y)*smoothstep(135.,120.,p.y); }
+`;
+// 땅에 내려앉은 새의 눈높이에서 보는 풀밭의 밝기(평균 1쯤). 칸마다 끝이 가늘어지는 잎 하나를 두고, 방향과 크기가 다른 다섯 겹을 겹친다. 새로 나는 동안(uFly) 16m 안에만 그린다. (백록담의 look.js에서 가져옴)
+export const TURF = `uniform float uFly; float turf(vec2 p, float cd){
+  float v=.46; vec3 z=texture2D(uN,p*.47).rgb; float clump=z.b; vec2 w=(z.rg-.5)*.18;
+  for(int i=0;i<5;i++){ float n=float(i); if(n>2.&&cd>4.) break; float a=n*2.4+.5, c=cos(a), s=sin(a); vec2 q=(mat2(c,-s,s,c)*(p+w)+n*vec2(3.7,1.9))*vec2(34.-n*2.2,8.5-n*.7); q.y+=h21(vec2(floor(q.x),n))*7.; vec2 k=floor(q), f=fract(q)-.5; float h=h21(k+n*17.), j=h21(k+n*31.+5.), t=f.y+.5;
+    f.x-=(h-.5)*.45+(j-.5)*.8*t*t; float wd=.17*(1.-t*t*.9), e=.05+.035*cd; v=mix(v,(.50+.85*t)*(.72+.56*j),smoothstep(wd+e,wd-e,abs(f.x))*step(.30-.25*clump,h)*smoothstep(0.,.05,t)); }
+  return v*1.12; }
 `;
 export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vI;', vhead: 'uniform float uT;', wrap: o => ({ ...o, pre: 'vI=0.;' + (o.pre ?? ''), inst: 'vI=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);' + (o.inst ?? '') }) });
 export const std = (o, p = {}) => patch(new THREE.MeshStandardMaterial(o), p);

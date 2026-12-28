@@ -11,4 +11,5 @@ function slim(d) {
   j.meshes = j.meshes.filter(m => m.primitives); j.nodes = nodes; j.scenes[0].nodes = nodes.map((_, i) => i); delete j.textures; delete j.images; delete j.samplers; j.materials.forEach(m => { delete m.pbrMetallicRoughness.baseColorTexture; delete m.normalTexture; });
   Object.assign(j, { accessors: acc, bufferViews: views, buffers: [{ byteLength: at }] }); const js = pad(Buffer.from(JSON.stringify(j)), 32), h = Buffer.alloc(20), b = Buffer.alloc(8); h.write('glTF'); h.writeUInt32LE(2, 4); h.writeUInt32LE(28 + js.length + at, 8); h.writeUInt32LE(js.length, 12); h.write('JSON', 16); b.writeUInt32LE(at, 0); b.write('BIN\0', 4); return Buffer.concat([h, js, b, ...out]);
 }
-export default page(viteSingleFile, { slim });
+const conf = page(viteSingleFile, { slim }); conf.resolve.dedupe.push('three-mesh-bvh');      // 공용 모듈(character.js)이 이 페이지에 설치한 것을 쓰게 한다
+export default conf;

@@ -13,7 +13,7 @@ const SHADE = {
 }; for (const n of ['Wood', 'Paint', 'Roof', 'Cloth']) SHADE[n].occ = 'reflectedLight.directSpecular*=.3; reflectedLight.indirectSpecular*=.3;';
 const OPT = { Glass: { roughness: .12, metalness: .1 }, Gloss: { roughness: .16 }, Metal: { roughness: .42, metalness: .8 }, TeaLeaf: { roughness: .42, side: THREE.DoubleSide }, Roof: { roughness: .7 } }, mats = {};
 export const material = (n, extra = '') => mats[n + extra] ??= kit('site', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, ...OPT[n] }), SHADE[n] ?? {});
-export const model = {}, kits = {}, single = {}, BOX = []; const site = new THREE.Group();
+export const model = {}, kits = {}, single = {}, BOX = [], site = new THREE.Group();
 export function build(scene) {
   const bins = new Map();
   g.scene.traverse(o => {

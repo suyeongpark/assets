@@ -5,6 +5,7 @@ import { U, HEAD, std } from './look.js';
 import { floor } from './site.js';
 import { rowsIn } from './tea.js';
 import { People, crowd } from '../../../../shared/people.js';
+import { giveWay } from '../../../../shared/character.js';
 // 탐방객, 찻잎 따는 사람, 새, 꽃잎과 눈, 길의 등불, 빛축제
 const CP = [[.55, .30, .36], [.70, .66, .58], [.28, .34, .50], [.60, .45, .20]];
 // 둘레의 이랑: .5m마다 [x, y, 다리가 닿지 않을 거리, 줄의 방향]. inBush: 그 자리에 서면 이랑에 얼마나 들어가는지
@@ -12,6 +13,8 @@ const bush = (() => { let G; const key = (x, y) => Math.floor(x / 4) * 4096 + Ma
   if (!G) { G = new Map(); for (const f of rowsIn()) for (let t = 0, o; (o = f(t)); t += .5) { const q = key(o.x, o.y); (G.get(q) ?? G.set(q, []).get(q)).push([o.x, o.y, .76 * o.w + .22, o.dx, o.dy]); } }
   const S = []; for (let m = -1; m < 2; m++) for (let k = -1; k < 2; k++) S.push(...G.get(key(x + m * 4, y + k * 4)) ?? []); return S;
 }; })(), inBush = (S, x, y) => { let d = 0; for (const [u, v, w] of S) d = Math.max(d, w - Math.hypot(x - u, y - v)); return d; };
+// 새가 내려앉기에 좁은 고랑이면 true: 이랑의 옆면까지 50cm가 안 되는 땅. 이랑 위나 넓은 길은 괜찮다
+export const tight = (x, z, y) => y < height(x, -z) + .2 && bush(x, -z).some(([u, v, w]) => w - Math.hypot(x - u, -z - v) > -.28);
 // 찻잎 따는 사람의 자리: 이랑 사이가 좁아 묻히는 사람은 가까운 고랑의 넓은 데로 옮기고, 그곳 이랑과 나란히 선다. 좌우로 .5m씩 오간다
 function furrow(list) {
   const c = Math.cos, s = Math.sin, deep = (x, y, a) => { const S = bush(x, y); return Math.max(inBush(S, x, y), inBush(S, x + c(a) * .5, y + s(a) * .5), inBush(S, x - c(a) * .5, y - s(a) * .5)); }, out = list.map(p => [...p]);
@@ -42,12 +45,13 @@ export function folk(scene, kits) {
   const o = new THREE.Object3D(), col = new THREE.Color(), MOVE = { vpars: 'attribute float aM;', pre: '{ float y=position.y, sd=sign(position.x), b=sin(uT*2.6+aM); if(y>.95) transformed.x+=b*.012*(y-.95); if(position.z<-.18&&y>.7) transformed.y+=sin(uT*5.2+aM+sd*1.4)*.045; }' }, mp = std({ vertexColors: true, roughness: .8 }, MOVE), mc = std({ vertexColors: true, roughness: .92 }, MOVE);
   const spots = furrow(D.pick), picks = ['PickA', 'PickB'].map((n, k) => { const list = spots.filter((_, i) => i % 2 === k).map(([x, y, a]) => ({ x, y, a, ph: r() * 6, k: .94 + .1 * r() })), at = new THREE.InstancedBufferAttribute(new Float32Array(list.map(p => p.ph)), 1), ms = kits[n].map(([g, m]) => { const q = g.clone(); q.setAttribute('aM', at); const I = new THREE.InstancedMesh(q, m === 'Cloth' ? mc : mp, list.length); I.frustumCulled = false; I.castShadow = I.receiveShadow = true; I.renderOrder = 45; if (m === 'Cloth') list.forEach((_, i) => I.setColorAt(i, col.setRGB(...CP[r() * 4 | 0]))); scene.add(I); return I; }); for (const I of ms.slice(1)) I.instanceMatrix = ms[0].instanceMatrix; return [list, ms]; });
   // 밤에는 돌아가고, 따는 사람은 해가 있는 동안만 일한다. far: 카메라에 이만큼 가까운 사람은 숨긴다. walk: 카메라가 길을 걷는 동안에는 숨기지 않고 길가로 비켜선다
-  return Object.assign((dt, T, share, picking, cold, cam, far, walk) => {
-    G.share = share; G.keep = walk ? 1.2 : far; const soft = k => 1 - Math.exp(-dt * k);
+  // bird: 새가 되어 날 때 새의 자리. 길을 막으면 걷던 사람이 멈춰 선다
+  const act = Object.assign((dt, T, share, picking, cold, cam, far, walk, bird) => {
+    giveWay(L, bird); act.busy = picking; G.share = share; G.keep = walk ? 1.2 : far; const soft = k => 1 - Math.exp(-dt * k);
     for (const q of L) { if (!q.path) continue; q.hide = cold && q.kind === 'dress'; const near = walk && Math.hypot(q.at[0] - cam.x, q.at[2] - cam.z) < 16; q.near += (near - q.near) * soft(1.5); const g = q.dir > 0 ? 1 : 0, out = (l, m = 0) => { const n = l.length - 1, u = Math.min(n, Math.max(0, q.s / q.long * n + m)), i = Math.min(n - 1, u | 0); return (l[i] + (l[i + 1] - l[i]) * (u - i)) * q.dir; }; q.off = out(q.lane[g]) * (1 - q.near) + out(q.edge[g]) * q.near;
       if (q.mate) { const thin = near || Math.min(Math.abs(out(q.lane[g]) - out(q.mate.lane[g])), Math.abs(out(q.lane[g], q.dir * 4) - out(q.mate.lane[g], q.dir * 4))) < .5; q.lag += ((thin ? .95 : 0) - q.lag) * soft(1.2); q.dir = q.mate.dir; q.s = Math.min(q.long, Math.max(0, q.mate.s - q.dir * q.lag)); } } G.update(dt, cam);
     for (const [list, ms] of picks) { list.forEach((p, i) => { const e = Math.sin(T * .05 + p.ph) * .5, x = p.x + Math.cos(p.a) * e, y = p.y + Math.sin(p.a) * e; o.position.set(x, height(x, y), -y); o.rotation.y = p.a; o.scale.setScalar(picking && o.position.distanceTo(cam) >= far ? p.k : 0); o.updateMatrix(); ms[0].setMatrixAt(i, o.matrix); }); ms[0].instanceMatrix.needsUpdate = true; }
-  }, { G, spots });
+  }, { G, spots, busy: false, pickers: () => { const T = U.uT.value; return picks.flatMap(([l]) => l).map(p => { const e = Math.sin(T * .05 + p.ph) * .5, x = p.x + Math.cos(p.a) * e, y = p.y + Math.sin(p.a) * e; return [x, height(x, y), -y]; }); } }); return act;
 }
 // 카메라 둘레의 상자 안을 끝없이 떨어진다: 벚꽃잎, 낙엽, 눈 (장경판전의 life.js에서 가져와 고침)
 export function flakes(scene, N = 2200) {

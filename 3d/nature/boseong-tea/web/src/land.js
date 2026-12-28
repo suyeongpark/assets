@@ -3,7 +3,7 @@ import nearUrl from './data/near.png';
 import lawnUrl from './data/lawn.png';
 import midUrl from './data/mid.png';
 import { NEAR, MID, FAR, Z0 } from './data.js';
-import { U, HEAD, std } from './look.js';
+import { U, HEAD, std, TURF } from './look.js';
 // 땅 세 겹(가까이 2.5m, 둘레 20m, 먼 산 200m)과 득량만 바다
 const load = async (u, m) => { const t = await new THREE.TextureLoader().loadAsync(u); t.flipY = false; t.anisotropy = 8; if (m) t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
 [U.uNear, U.uLawn, U.uMid] = (await Promise.all([load(nearUrl, 1), load(lawnUrl, 1), load(midUrl, 1)])).map(value => ({ value }));
@@ -21,11 +21,13 @@ const GROUND = `{ vec2 p=vec2(vW.x,-vW.z), wp=warp(p); float r=length(vW.xz+vec2
   vec3 bed=mix(vec3(.175,.098,.052),vec3(.115,.074,.040),c)*(.62+.7*b)*(1.+(d-.5)*1.1*fine); bed=mix(bed,vec3(.26,.20,.11)*(.6+.8*d),smoothstep(.55,.75,c)*.55); bed=mix(bed,vec3(.07,.10,.03),smoothstep(.62,.8,b)*.6*(uSea.x+uSea.y)); gBed=m.b*(1.-lawn); float seen=rowsSeen(vW,1.); bed=mix(teaMean()*.92,bed*.62,seen); floor_=mix(floor_,bed,gBed);
   vec3 grass=mix(mix(vec3(.085,.135,.030),vec3(.12,.17,.040),b),vec3(.24,.19,.085),uSea.z*.5+uSea.w)*(.6+.8*c)*(1.+(d-.5)*.7*fine); floor_=mix(floor_,grass,smoothstep(.3,.7,lawn));
   vec3 dirt=mix(vec3(.30,.175,.092),vec3(.38,.245,.138),a)*(.78+.42*b)*(.90+.2*c)*(1.+(d-.5)*.55*fine); dirt=mix(dirt,vec3(.30,.20,.12),smoothstep(.62,.8,c)*.35); vec3 pave=mix(vec3(.160,.145,.122),vec3(.215,.196,.168),a)*(.84+.3*c)*(1.+(d-.5)*.35*fine); pave=mix(pave,vec3(.085,.087,.092)*(.8+.4*c),smoothstep(228.,250.,p.x)); float e=(c-.5)*.35; gPath=max(smoothstep(.36,.62,m.r+e),smoothstep(.40,.60,m.g+e*.5));
-  dirt=mix(dirt,grass*vec3(.62,.68,.7),smoothstep(.56,.66,b*.55+a*.30+d*.15)*.7*(1.-uSnow)); floor_=mix(floor_,dirt,smoothstep(.36,.62,m.r+e)); floor_=mix(floor_,pave,smoothstep(.40,.60,m.g+e*.5)); diffuseColor.rgb=floor_;
+  dirt=mix(dirt,grass*vec3(.62,.68,.7),smoothstep(.56,.66,b*.55+a*.30+d*.15)*.7*(1.-uSnow)); floor_=mix(floor_,dirt,smoothstep(.36,.62,m.r+e)); floor_=mix(floor_,pave,smoothstep(.40,.60,m.g+e*.5));
+  if(uFly>0.&&dist<16.){ float k=uFly*smoothstep(16.,3.,dist)*(1.-wood), g=k*smoothstep(.3,.7,lawn)*(1.-gPath)*(1.-uSnow), s=grain(p*61.)*.5+grain(mat2(.8,.6,-.6,.8)*p*149.)*.5*smoothstep(7.,2.,dist)+.25*smoothstep(2.,7.,dist); floor_*=1.+(s-.5)*1.1*k*(1.-g); if(g>.01) floor_*=mix(1.,turf(p,dist),g); }      // 내려앉은 새의 눈높이에서 보이는 흙알과 풀잎
+  diffuseColor.rgb=floor_;
   float s=uSnow*smoothstep(.45,.8,normalize(vN0).y+(b-.5)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.83,.92)*(.88+.2*c),s*mix(mix(.95,.42,gPath),.40,wood)*(1.-gFarm.y)); }`;
 export const land = new THREE.Group();
 export function terrain(scene) {
-  const mat = std({ roughness: 1 }, { pars: 'uniform sampler2D uNear,uLawn,uMid; vec3 gTree; vec2 gFarm=vec2(0.); float gBed=0., gPath=0.;\n' + FOREST + CROWN, albedo: GROUND, occ: '{ float s=rowsSeen(vW,1.); reflectedLight.indirectDiffuse*=mix(1.,.45,gBed*s*(1.-gPath)); }', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*fest(vW.xz*vec2(1.,-1.))*festAt(vec2(vW.x,-vW.z))*.10*gBed;',
+  const mat = std({ roughness: 1 }, { pars: 'uniform sampler2D uNear,uLawn,uMid; vec3 gTree; vec2 gFarm=vec2(0.); float gBed=0., gPath=0.;\n' + TURF + FOREST + CROWN, albedo: GROUND, occ: '{ float s=rowsSeen(vW,1.); reflectedLight.indirectDiffuse*=mix(1.,.45,gBed*s*(1.-gPath)); }', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*fest(vW.xz*vec2(1.,-1.))*festAt(vec2(vW.x,-vW.z))*.10*gBed;',
     bump: '{ vec2 e=vec2(.07,0.), d=gTree.xy*mat2(.8,.6,-.6,.8); float k=smoothstep(70.,10.,distance(vW,cameraPosition)), w=smoothstep(1020.,1230.,length(vW.xz+vec2(100.,-60.))); float h0=texture2D(uN,vW.xz*.41).r, hx=texture2D(uN,(vW.xz+e.xy)*.41).r, hz=texture2D(uN,(vW.xz+e.yx)*.41).r; normal=normalize(normal+mat3(viewMatrix)*(vec3(h0-hx,0.,h0-hz)*1.1*k-vec3(d.x,0.,-d.y)*.55*w*smoothstep(4600.,1500.,length(vW.xz)))); }' });
   const make = (G, hole, drop, sea) => {
     const { w, m, s, x0, y0, h } = G, p = new Float32Array(w * m * 3), idx = []; for (let j = 0; j < m; j++) for (let i = 0; i < w; i++) { const k = j * w + i; p.set([x0 + i * s, (sea && h[k] < .6 - Z0 ? -Z0 - 12 : h[k]) - drop, -(y0 + j * s)], k * 3); }

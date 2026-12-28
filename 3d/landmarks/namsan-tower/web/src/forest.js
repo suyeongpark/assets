@@ -9,7 +9,7 @@ const PLANTER = [[-12, 64, 'maple'], [4, 66, 'pine'], [18, 78, 'maple'], [28, 73
 // 나무를 비워 두는 곳 [x, y, 반지름]: 팔각정과 그 앞, 봉수대 앞마당
 const OPEN = [[-49.9, 51.8, 9.5], [-41, 47, 6.5], [-33, 43, 7], [-64, 103, 9], [-76, 93, 9]], open = (x, y, m = 0) => OPEN.some(([X, Y, d]) => Math.hypot(X - x, Y - y) < d + m);
 // 밤에는 가로등과 탑 조명이 가까운 나무를 물들인다
-const lit = (o, p) => std(o, { ...p, emit: 'float rr=length(vW.xz); totalEmissiveRadiance+=diffuseColor.rgb*(uLamp*(vec3(1.,.74,.46)*lamps(vW)*1.7+uTw*.9*exp(-rr/75.)*(.4+.6*max(0.,dot(normalize(vN0).xz,-vW.xz/max(rr,1.)))))+vec3(.13,.17,.30)*uNight*.75);' });
+const lit = (o, p) => std(o, { ...p, pars: 'uniform float uVeil;', albedo: 'if(uVeil>0.&&vLf.x>.5&&distance(vW,cameraPosition)<uVeil*(.7+.6*fract(vLf.z*7.13))) discard;', emit: 'float rr=length(vW.xz); totalEmissiveRadiance+=diffuseColor.rgb*(uLamp*(vec3(1.,.74,.46)*lamps(vW)*1.7+uTw*.9*exp(-rr/75.)*(.4+.6*max(0.,dot(normalize(vN0).xz,-vW.xz/max(rr,1.)))))+vec3(.13,.17,.30)*uNight*.75);' });
 function places(keepOut) {
   const T = A('tree'), K = A('treek'), R = rng(8), L = [], n = K.length / 2, put = (kind, x, y, h, z = height(x, y)) => { const v = .80 + .34 * R(), w = R(); L.push({ kind, at: [x, z, -y], h, tint: [v * (1.02 + .34 * w), v * (.95 + .03 * w), v * (1.06 - .22 * w)] }); };
   // 데크와 건물 자리, 케이블카 줄 바로 밑에는 심지 않는다

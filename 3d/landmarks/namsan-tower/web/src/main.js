@@ -17,6 +17,9 @@ import { Style } from '../../../../shared/style.js';
 import { glow, setGlow } from '../../../../shared/glow.js';
 import { Mirror } from '../../../../shared/mirror.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
+import { Character, giveWay } from '../../../../shared/character.js';
+import { Kestrel } from '../../../../shared/hero.js';
+import { LIMIT, ground as soil, chunks, rounds, wires, perches } from './solid.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 42000); document.body.classList.add('compact');
 const skyMat = skyMaterial(U, HEAD, { moon: '-.52,.50,.42', below: 'c=mix(c,uHor*.80,smoothstep(0.,-.03,d.y));' }), sky = skyMesh(skyMat); scene.add(sky);
@@ -28,10 +31,10 @@ const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.
 // ── 장면
 const SEA = { 봄: [1, 0, 0], 여름: [0, 0, 0], 가을: [0, 1, 0] }; let season = SEA[q.get('s')] ? q.get('s') : '여름'; const sea = new THREE.Vector3(...SEA[season]); U.uSea.value.copy(sea);
 const city = new THREE.Group(), summit = new THREE.Group(); scene.add(city, summit); buildLand(scene); buildRoads(city); buildNear(city); buildFar(city);
-const { g: model, deck, hide, cabins, lamps, locks } = await loadTower(summit), life = new Life(summit, cabins), forest = buildForest(scene, sun, lamps.filter(p => Math.hypot(p[0], p[2]) < 170).map(p => [p[0], -p[2], 2.6]), import.meta.env.VITE_TEST && q.has('detail') ? { detail: +q.get('detail') } : {}), room = buildRoom(scene, deck, hide), folk = new Folk(scene), drive = new Drive(city, summit, sun);
+const { g: model, deck, hide, cabins, lamps, locks } = await loadTower(summit), life = new Life(summit, cabins), forest = buildForest(scene, sun, lamps.filter(p => Math.hypot(p[0], p[2]) < 170).map(p => [p[0], -p[2], 2.6]), import.meta.env.VITE_TEST && q.has('detail') ? { detail: +q.get('detail') } : {}), room = buildRoom(scene, deck, hide), folk = new Folk(scene), drive = new Drive(city, summit, sun), posts = []; let pole;
 { // 가로등: 광장과 데크의 등은 모델에서, 순환로는 28m마다 하나씩
   const L = lamps.map(([x, y, z]) => [x, y, z, .34, 1]), P = []; for (let s = 14; s < LOOP.L - 8; s += 28) { const [x, y, , a] = LOOP.at(s), X = x - Math.sin(a) * 4.2, Y = y + Math.cos(a) * 4.2, z = height(X, Y); P.push([X, Y, z, a]); L.push([X + Math.sin(a) * 1.1, z + 5.35, -(Y - Math.cos(a) * 1.1), .42, 1.5]); }
-  const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(.05, .09, 5.6, 6).translate(0, 2.7, 0), std({ color: 0x2c3230, roughness: .6 }, { thin: .06 }), P.length * 2), o = new THREE.Object3D(); P.forEach(([x, y, z, a], i) => { o.position.set(x, z, -y); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix(); pole.setMatrixAt(i * 2, o.matrix); o.position.set(x, z + 5.45, -y); o.rotation.set(0, a - Math.PI / 2, 0); o.rotateZ(-Math.PI / 2); o.scale.set(.8, .24, .8); o.updateMatrix(); pole.setMatrixAt(i * 2 + 1, o.matrix); }); summit.add(pole);
+  const o = new THREE.Object3D(); pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(.05, .09, 5.6, 6).translate(0, 2.7, 0), std({ color: 0x2c3230, roughness: .6 }, { thin: .06 }), P.length * 2); P.forEach(([x, y, z, a], i) => { o.position.set(x, z, -y); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix(); pole.setMatrixAt(i * 2, o.matrix); o.position.set(x, z + 5.45, -y); o.rotation.set(0, a - Math.PI / 2, 0); o.rotateZ(-Math.PI / 2); o.scale.set(.8, .24, .8); o.updateMatrix(); pole.setMatrixAt(i * 2 + 1, o.matrix); posts.push([x, z + 5.53, -y]); }); summit.add(pole);
   const g = glow(L.length, { uniforms: U, head: 'uniform float uPx,uLamp;' }); L.forEach(([x, y, z, r, k], i) => setGlow(g, i, x, y, z, 1.15 * k, .82 * k, .50 * k, 0, r)); scene.add(g); lightPools(L.map(([x, y, z, , k]) => [x, -z, k > 1 ? 15 : 11, k > 1 ? .55 : .42]));
 }
 
@@ -40,7 +43,7 @@ const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9), ctl 
 const style = new Style({ comp, camera });
 const mirror = new Mirror(scene, [city]); U.uM.value = mirror.uniforms.uM.value; U.uTM.value = mirror.uniforms.uTM.value;
 const floorM = deck.children.find(m => m.material?.name === 'Floor'), outer = [...cabins, ...model.getObjectByName('Summit').children, ...model.getObjectByName('Tower').children, drive.park.root];
-let baseFov = 36, init = true; const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 50 : 36, after: (w, h, r) => { baseFov = camera.fov; mirror.size(w * r * .8, h * r * .8); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); }, draw: () => draw() });
+let baseFov = 36, init = true, hero; const wide = tall => tall ? 50 : 36, { px, size } = fitWindow({ renderer, comp, camera, fov: tall => hero?.on ? hero.fov : wide(tall), after: (w, h, r) => { baseFov = wide(w < h); mirror.size(w * r * .8, h * r * .8); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); }, draw: () => draw() });
 // 시점: 카메라 [x, 높이, z(남쪽 +)], 바라볼 곳, 화각 f, 그림자 반경 r. deck은 전망층 안, ride는 케이블카 안
 const VIEWS = {
   '전체': { p: [-235, 52, 385], t: [0, 108, 0], r: 330 }, '전망대 앞': { p: [-62, 128, 74], t: [0, 114, 0], r: 200 }, '올려다보기': { p: [-27.4, 6.3, 25.6], t: [-1, 62, 0], r: 120, f: 62, near: 5 }, '하늘에서': { p: [-190, 330, 250], t: [0, 84, 0], r: 330 },
@@ -48,7 +51,7 @@ const VIEWS = {
 };
 let fly = null, view = '전체', auto = true, yaw = 0, pitch = 0, mode = '', T = 0, shadowR = 330, shH = -9, around = -2.2; const shC = new THREE.Vector3(1e9, 0, 0), v3 = a => new THREE.Vector3(...a);
 function go(n, instant) {
-  const V = VIEWS[n]; view = n; keys.stop(); shadowR = V.r; markView(n); const next = V.deck ? 'deck' : V.ride ? 'ride' : '', cut = next || mode;
+  if (hero?.on) { hero.leave(); low(); } const V = VIEWS[n]; view = n; keys.stop(); shadowR = V.r; markView(n); const next = V.deck ? 'deck' : V.ride ? 'ride' : '', cut = next || mode;
   const f = () => { mode = next; fly = null; ctl.enabled = !mode; if (mode === 'deck') { yaw = 0; pitch = -.06; around = q.has('a') && instant ? +q.get('a') : -2.2; } else if (mode === 'ride') { yaw = 0; pitch = 0; } else { camera.position.copy(p1); ctl.target.copy(t1); } room.show(mode === 'deck'); shH = -9; };
   const p1 = V.p && v3(V.p), t1 = V.t && v3(V.t); if (p1 && camera.aspect < 1 && !V.near) p1.sub(t1).multiplyScalar(1.12).add(t1);
   if (instant) return f(); if (cut) return cutTo(f); fly = flight(camera, ctl.target, p1, t1);
@@ -66,10 +69,10 @@ function apply(dt) {
   setHour(hour); follow(U, S, sun); const n = S.night; U.uBeacon.value = S.lamp * (1.5 + 14 * Math.pow(Math.max(0, Math.sin(T * 4.2)), 6));
   sun.intensity = S.power * .95; moon.intensity = .16 * n; renderer.toneMappingExposure = (1 + .10 * n) * (mode === 'deck' ? 1.12 : 1); bloom.strength = (.05 + .23 * S.lamp) * (mode === 'deck' ? .6 : 1); envLight(hour, 1);
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
-  const c = mode === 'deck' ? shT.set(0, DECK, 0) : mode === 'ride' ? camera.position : ctl.target, step = playing ? .05 : .02; if (S.power > .02 && (Math.abs(hour - shH) > step || c.distanceTo(shC) > shadowR * .3 || sun.shadow.camera.right !== shadowR)) { shC.copy(c); const r = shadowR; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 2600 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = Math.min(.5, r * .0011); sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(1300).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
+  const air = hero?.on && hero.aim(soil, SPAN), r = air ? air.r : shadowR, c = air ? air.at : mode === 'deck' ? shT.set(0, DECK, 0) : mode === 'ride' ? camera.position : ctl.target, step = playing ? .05 : .02; if (S.power > .02 && (Math.abs(hour - shH) > step || c.distanceTo(shC) > r * .3 || sun.shadow.camera.right !== r)) { shC.copy(c); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 2600 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = Math.min(.5, r * .0011); sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(1300).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   want.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2.4) % 5]]); tw.lerp(want, init ? 1 : 1 - Math.exp(-dt * 3)); U.uSea.value.lerp(sea, init ? 1 : 1 - Math.exp(-dt * 1.6)); showTime(hour, phase(hour));
 }
-const shT = new THREE.Vector3();
+const shT = new THREE.Vector3(), SPAN = [60, 140, 330];
 // ── 걸을 수 있는 곳과 막힌 곳
 const pv = [-49.9, 51.8];
 const towerR = y => y < 9.8 ? 18.6 : y < 27 ? 7.6 : y < 43 ? 11.4 : y < 96 ? 7.2 : y < 116 ? 17 : y < 128 ? 14.4 : y < 137 ? 11 : y < 165 ? 5.6 : y < 214 ? 4 : y < 238 ? 2.4 : 0, H1 = SITE[1214950318], UP = SITE[304260844], RT = SITE[468254355];
@@ -82,8 +85,18 @@ const set = o => moveKeys({ camera, ctl, ground, solid, box: [-1500, 1500, -1500
 const keys = { stop() { outKeys.stop(); inKeys.stop(); }, move(dt) { outKeys.move(dt); inKeys.move(dt); }, get free() { return outKeys.free || inKeys.free; } }; if (import.meta.env.VITE_TEST) window.__surface = surface, window.__perf = { scene, city, summit, forest, drive, draw, renderer, px }, window.__drive = drive, window.__keys = { camera, ctl, ground, solid, get free() { return keys.free; }, get mode() { return mode; } };
 const lens = dt => { const w = Math.max(baseFov, VIEWS[view].f || 0); if (Math.abs(camera.fov - w) > .01) { camera.fov += (w - camera.fov) * (dt > 1 || mode ? 1 : 1 - Math.exp(-dt * 2.2)); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (innerHeight * px.ratio); } };
 let CAM = import.meta.env.VITE_TEST && q.has('cam') ? q.get('cam').split(',').map(Number) : null; const dir = new THREE.Vector3(), off = new THREE.Vector3();
+// ── 황조롱이가 되어 날기. 부딪힐 모양과 앉을 자리는 solid.js에 있다
+const twig = (() => { const g = new THREE.CylinderGeometry(.012, .030, 1, 7, 6), p = g.attributes.position; g.translate(0, -.5, 0); for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) + .02 * Math.sin(y * 9)); p.setZ(i, p.getZ(i) + .016 * Math.sin(y * 7)); } g.computeVertexNormals(); const m = new THREE.InstancedMesh(g, std({ color: 0x6b5a48, roughness: .95 }, { emit: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(.13,.17,.30)*uNight*.75+uTw*.9*exp(-length(vW.xz)/75.)*uLamp*.5);' }), 1); m.frustumCulled = m.visible = false; m.receiveShadow = true; scene.add(m); return m; })();
+// 밤에는 탑의 조명과 가로등, 도시의 불빛이 몸에 비친다. 탑 쪽을 보는 면이 더 밝다
+const GLOW = 'float hr=length(vW.xz); totalEmissiveRadiance+=diffuseColor.rgb*(uLamp*(vec3(1.,.74,.46)*lamps(vW)*exp(-max(vW.y-6.,0.)*.12)*1.2+uTw*1.1*exp(-hr/42.)*step(-20.,vW.y)*(.55+.45*max(0.,dot(normalize(vN0),normalize(vec3(-vW.x,0.,-vW.z)+1e-4)))))+vec3(.24,.225,.25)*uNight);';
+// 전망층 안이나 케이블카 안에서 켜면 밖으로 옮겨, 보던 쪽을 보며 시작한다
+const outside = () => { if (!mode) return; const p = camera.position, d = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), a = Math.atan2(-d.z, d.x); if (mode === 'deck') p.set(Math.cos(a) * 22, DECK + 1, -Math.sin(a) * 22); else p.addScaledVector(d, 6).setY(p.y + 7); ctl.target.copy(p).addScaledVector(d, 60).setY(p.y - 12); mode = ''; room.show(false); view = '전망대 앞'; markView(view); camera.lookAt(ctl.target); camera.updateMatrixWorld(); return true; };
+const seats = perches({ model, forest, posts, twig }), low = () => { shH = -9; U.uVeil.value = U.uFly.value = 0; };
+hero = new Character({ Hero: Kestrel, label: '새가 되어 날기', box: '#views', float: true, scene, camera, renderer, ctl, sun, std, comp, emit: GLOW, clip: 1, top: 420, solid: { chunks: chunks({ model, city, pole, seats }), ground: soil, gap: .06, round: rounds({ forest, folk, cabins }), wires }, perch: seats, limit: LIMIT,
+  start: () => ({ at: [-60, 96, 120], yaw: 1.05 }), before: outside, onStart: () => { fly = null; keys.stop(); shH = -9; U.uFly.value = 1; }, onStop: low });
 let T0 = 0, pitch0 = 0; const facing = a => { const pt = pitch + pitch0, c = Math.cos(pt); ctl.target.set(camera.position.x + Math.cos(a) * c * 6, camera.position.y + Math.sin(pt) * 6, camera.position.z - Math.sin(a) * c * 6); camera.lookAt(ctl.target); };
 function move(dt) {
+  if (hero.on) { hero.update(dt); U.uVeil.value = hero.veil; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (innerHeight * px.ratio); return; }
   const V = VIEWS[view];
   if (mode === 'deck' && !keys.free) { if (auto && !drag && !still) around -= dt * .035; const r = 11.7; camera.position.set(r * Math.cos(around), DECK + 1.62, -r * Math.sin(around)); facing(around + yaw); camera.near = .12; }
   else if (mode === 'deck') { keys.move(dt); ctl.update(dt); camera.near = .12; }
@@ -105,6 +118,7 @@ function draw() {
   if (mode === 'deck') reflect(); comp.render();
 }
 size(); let last = 0;
-function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; DT = dt; T += dt; U.uT.value += dt * (playing ? 1.6 : 1); if (playing) hour = (hour + dt * .55) % 24; life.update(dt, T, hour, S); move(dt); folk.update(dt, camera.position, mode, S.night, life); apply(dt); drive.update(dt * (playing ? 1.6 : 1), camera, hour, S.lamp); draw(); px.tick(dt); requestAnimationFrame(frame); }
-go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); T = U.uT.value = 3; if (q.has('ride')) life.t = +q.get('ride'); setHour(hour); life.update(.016, T, hour, S); move(.016); folk.update(.016, camera.position, mode, S.night, life); apply(.016); drive.update(.016, camera, hour, S.lamp); await warm(renderer, scene, camera, comp, { draw, more: [() => { const p = folk.inn.root, was = p.visible; room.show(true); p.visible = true; reflect(); p.visible = was; room.show(mode === 'deck'); }] }); draw(); init = false; renderer.getContext().finish();
-ready(); requestAnimationFrame(frame);
+function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; DT = dt; T += dt; U.uT.value += dt * (playing ? 1.6 : 1); if (playing) hour = (hour + dt * .55) % 24; life.update(dt, T, hour, S); move(dt); giveWay(folk.out.list, hero.on ? hero.pos : null); folk.update(dt, camera.position, mode, S.night, life); apply(dt); drive.update(dt * (playing ? 1.6 : 1), camera, hour, S.lamp); draw(); px.tick(dt); requestAnimationFrame(frame); }
+go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); T = U.uT.value = 3; if (q.has('ride')) life.t = +q.get('ride'); setHour(hour); life.update(.016, T, hour, S); move(.016); folk.update(.016, camera.position, mode, S.night, life); apply(.016); drive.update(.016, camera, hour, S.lamp); const { rest } = await warm(renderer, scene, camera, comp, { draw, more: [() => { const p = folk.inn.root, was = p.visible; room.show(true); p.visible = true; reflect(); p.visible = was; room.show(mode === 'deck'); }] }); draw(); init = false; renderer.getContext().finish();
+ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
+if (import.meta.env.VITE_TEST) window.__scene = { hero, style, THREE, U, S, renderer, scene, camera, ctl, comp, sun, px, model, city, summit, forest, folk, life, drive, cabins, soil, height, VIEWS, go, set hour(h) { hour = h; } };

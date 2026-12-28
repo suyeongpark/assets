@@ -46,7 +46,9 @@ export function hedges(scene) {
     // 촘촘한 이랑으로 바뀐 칸도 그림자는 성긴 이랑이 드리운다
     o.onBeforeShadow = () => { g.setDrawRange(0, c.full); }; o.onAfterShadow = () => { g.setDrawRange(0, c.near ? 0 : c.full); }; scene.add(o); }
   const show = (c, v) => { if (v && !c.hi) { c.hi = new THREE.Mesh(build(c.L, HI, .42, true), mat); c.hi.receiveShadow = true; c.hi.renderOrder = 5; scene.add(c.hi); } if (c.hi) c.hi.visible = v; c.near = v; c.lo.geometry.setDrawRange(0, v ? 0 : c.full); };
-  return { list, update(p, now) { let made = 0; for (const c of list) { const d = Math.hypot(Math.max(0, Math.abs(p.x - c.x) - CELL / 2), Math.max(0, Math.abs(-p.z - c.y) - CELL / 2), Math.max(0, p.y - c.c.y - 8)), v = d < HR * (c.near ? 1.12 : 1) && !c.far; const m = d > 130 ? matFar : mat; if (c.lo.material !== m) c.lo.material = m; if (v === !!c.near) continue; if (v && !c.hi && !now && made++ > 1) continue; show(c, v); } } };
+  // 새가 부딪힐 이랑. 칸마다 가까이 갔을 때, 촘촘한 단면보다 조금 성기게 만든다. 밑동을 옆으로 가장 나온 데까지 곧게 내려, 새가 옆면 밑으로 파고들지 않게 한다
+  function* solids() { const S = [[-.76, -.4], ...[2, 4, 5, 6, 7, 8, 10].map(i => HI[i]), [.76, -.4]]; for (const c of list) { const g = c.lo.geometry; if (!g.boundingBox) g.computeBoundingBox(); const box = g.boundingBox.clone().expandByScalar(.15); yield { box, make: () => build(c.L, S, .84, true) }; } }
+  return { list, solids, update(p, now) { let made = 0; for (const c of list) { const d = Math.hypot(Math.max(0, Math.abs(p.x - c.x) - CELL / 2), Math.max(0, Math.abs(-p.z - c.y) - CELL / 2), Math.max(0, p.y - c.c.y - 8)), v = d < HR * (c.near ? 1.12 : 1) && !c.far; const m = d > 130 ? matFar : mat; if (c.lo.material !== m) c.lo.material = m; if (v === !!c.near) continue; if (v && !c.hi && !now && made++ > 1) continue; show(c, v); } } };
 }
 
 // ── 잎과 새순. 걸어가는 둘레만 심고, 가장자리에서는 작아지며 사라진다

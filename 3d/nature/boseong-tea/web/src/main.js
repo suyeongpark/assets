@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { S, DATES, setHour, phase } from './day.js';
-import { U, HEAD } from './look.js';
+import { U, HEAD, std } from './look.js';
 import { D, ROWS, height, P, way } from './data.js';
 import { terrain } from './land.js';
 import { hedges, leaves, rowNear } from './tea.js';
 import { forest } from './wood.js';
 import { build, kits, model, inside, floor } from './site.js';
-import { folk, flakes, birds, lamps, festival, shafts } from './life.js';
+import { folk, tight, flakes, birds, lamps, festival, shafts } from './life.js';
 import { Mist } from './mist.js';
 import { Brew, STEPS, TOTAL } from './brew.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, warm, skipDark } from '../../../../shared/stage.js';
@@ -14,6 +14,9 @@ import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } fr
 import { Style } from '../../../../shared/style.js';
 import { follow, milkyWay, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
+import { Character } from '../../../../shared/character.js';
+import { Kestrel } from '../../../../shared/hero.js';
+import { LIMIT, chunks, water, rounds, perches } from './solid.js';
 
 skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, .3, 70000);
@@ -26,8 +29,9 @@ const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .55, .92), mis
 // 낮에는 번짐이 거의 없으므로 끈다. 이때 물안개는 다중 표본이 아닌 그림에 그려 바로 화면으로 보낸다
 const last_ = comp.passes[comp.passes.length - 1], draw_ = last_.render; last_.render = (r, w, read, ...a) => draw_.call(last_, r, w, mist.enabled && mist.direct ? mist.plain : read, ...a);
 const style = new Style({ comp, camera });
-const ctl = orbit(camera, renderer, { autoRotate: true, rotateSpeed: .5 }), note = $('#note'), tall = () => innerWidth < innerHeight; let ratio = 1;
-const { px, size } = fitWindow({ renderer, comp, camera, fov: t => t ? 58 : 40, after: (w, h, r) => { ratio = r; bloom.setSize(w * r / 2, h * r / 2); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
+const ctl = orbit(camera, renderer, { autoRotate: true, rotateSpeed: .5 }), note = $('#note'), tall = () => innerWidth < innerHeight; let ratio = 1, high = 800, hero;
+const { px, size } = fitWindow({ renderer, comp, camera, fov: t => hero?.on ? hero.fov : t ? 58 : 40, after: (w, h, r) => { ratio = r; high = h; bloom.setSize(w * r / 2, h * r / 2); grain(); } });
+function grain() { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (high * ratio); }      // 한 화소가 차지하는 각. 화각이 바뀌면 다시 구한다
 
 // ── 시점: [카메라, 바라볼 곳, 거리 범위, 좌우로 도는 폭(도), 설명]. 높이는 땅에서 잰다
 const on = (x, y, h) => [x, y, floor(x, y) + h], deck = (n, u, v, h) => { const [x, y, z, a] = D.spot[n]; return [x + u * Math.cos(a) - v * Math.sin(a), y + u * Math.sin(a) + v * Math.cos(a), z + h]; }, near = brew.shoot, ns = brew.side;
@@ -46,7 +50,7 @@ const VIEWS = {
 let fly = null, view = '차밭 전경', base = 0, dir = 1, walk = null, tea = null, snapH = -9, reach = 1; const v = new THREE.Vector3(), keep = v.clone();
 const blocked = p => inside(p) || wood.hit(p);
 function go(n, instant) {
-  const [p, t, [a, b], , txt] = VIEWS[n], t1 = P(...t), p1 = P(...p); stopShow(); keys.stop(); view = n; note.textContent = txt; if (tall()) p1.sub(t1).multiplyScalar({ '차밭 전경': 1.25, '새순 가까이': 1.3, '찻집 뜰': 1.15 }[n] ?? 1).add(t1);
+  land(); const [p, t, [a, b], , txt] = VIEWS[n], t1 = P(...t), p1 = P(...p); stopShow(); keys.stop(); view = n; note.textContent = txt; if (tall()) p1.sub(t1).multiplyScalar({ '차밭 전경': 1.25, '새순 가까이': 1.3, '찻집 뜰': 1.15 }[n] ?? 1).add(t1);
   const d = camera.position.distanceTo(p1), jump = instant || d > 130 || d > 4 && camera.position.y - floor(camera.position.x, -camera.position.z) < 3 && d > 25, set = () => { ctl.minDistance = .05; ctl.maxDistance = 9e3; if (jump) { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.minDistance = a; ctl.maxDistance = b; reach = 1; } else fly = { ...flight(camera, ctl.target, p1, t1), a, b }; }; jump && !instant ? cutTo(set) : set(); base = Math.atan2(p1.x - t1.x, p1.z - t1.z); markView(n);
 }
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
@@ -67,19 +71,24 @@ const curve = new THREE.CatmullRomCurve3(ROUTE, false, 'centripetal'); curve.arc
 const tread = d => { let h = 0; for (let i = -3; i < 4; i++) { curve.getPointAt(Math.min(1, Math.max(0, (d + i * 1.17) / LEN)), keep); const f = floor(keep.x, -keep.z); h += f / 7; if (!i) tread.f = f; } return Math.max(h, tread.f - .25); };
 const shows = {}; const stopShow = () => { walk = tea = null; brew.rest(); mark('#shows button', b => b.dataset.w === '빛축제' && festOn); };
 const show = (n, f, off) => { shows[n] = btn('#shows', n, () => { const was = n === '걷기' ? walk : n === '한 잔' ? tea : null; if (was) return go(off, false); cutTo(f); }); shows[n].dataset.w = n; shows[n].setAttribute('aria-pressed', false); };
-const begin = n => { stopShow(); keys.stop(); fly = null; mark('#views button[data-v]', () => false); shows[n].setAttribute('aria-pressed', true); };
+const begin = n => { land(); stopShow(); keys.stop(); fly = null; mark('#views button[data-v]', () => false); shows[n].setAttribute('aria-pressed', true); };
 show('걷기', () => { begin('걷기'); walk = { d: 0 }; eye = -999; aim.set(0, 0, 0); note.textContent = '삼나무 길에서 광장, 중앙계단, 중앙전망대를 지나 이랑 사이로 걷는다.'; }, '굽이치는 이랑');
-show('물안개', () => { festOn = false; go('차밭 전경', true); hour = q.has('mt') ? +q.get('mt') : 5.2; setPlay(true); slow = 1; note.textContent = '새벽에 골짜기를 채운 물안개가 해가 오르면 비탈을 타고 걷힌다.'; });
-show('빛축제', () => { if (festOn) { festOn = false; mark('#shows button', () => false); return; } setSeason('겨울'); go('차밭 전경', true); festOn = true; hour = 20; setPlay(false); shows['빛축제'].setAttribute('aria-pressed', true); note.textContent = '보성의 겨울 빛축제를 본뜬 밤 풍경. 이 밭의 이랑에 전구를 단 것은 꾸민 것이다.'; });
+show('물안개', () => { festOn = false; hero.on || go('차밭 전경', true); hour = q.has('mt') ? +q.get('mt') : 5.2; setPlay(true); slow = 1; note.textContent = '새벽에 골짜기를 채운 물안개가 해가 오르면 비탈을 타고 걷힌다.'; });
+show('빛축제', () => { if (festOn) { festOn = false; mark('#shows button', () => false); return; } setSeason('겨울'); hero.on || go('차밭 전경', true); festOn = true; hour = 20; setPlay(false); shows['빛축제'].setAttribute('aria-pressed', true); note.textContent = '보성의 겨울 빛축제를 본뜬 밤 풍경. 이 밭의 이랑에 전구를 단 것은 꾸민 것이다.'; });
 show('한 잔', () => { festOn = false; begin('한 잔'); setSeason('봄'); if (hour < 8 || hour > 16.5) hour = 10.5; setPlay(false); tea = { t: 0 }; }, '새순 가까이');
 
 const keys = moveKeys({ camera, ctl, ground: (x, z) => floor(x, -z) + 1.35, box: [-1500, 1500, -1100, 1700, 520], look: [-9e9, 9e9, -9e9, 9e9], walk: 1.8, max: 60, reach: 60, can: () => !fly, onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); if (walk || tea) stopShow(); }, solid: blocked });
+// 황조롱이가 되어 날기. 땅은 셈한 높이로, 이랑과 건물과 전망대는 그리는 도형으로, 나무와 사람은 둥근 모양으로 부딪힘을 본다
+const GLOW = '{ vec2 w=vec2(vW.x,-vW.z); float e=festAt(w); vec3 c=vec3(.05,.065,.10)*uNight; if(e>.001) c+=fest(w)*e*.40; totalEmissiveRadiance+=diffuseColor.rgb*c; }';      // 밤하늘과 빛축제의 전구가 몸에 비친다
+const SPAN = [58, 120, 265], top = (x, z) => height(x, -z), land = () => { if (hero?.on) { hero.leave(); snapH = -9; grain(); } }, seats = perches(wood);
+hero = new Character({ Hero: Kestrel, label: '새가 되어 날기', box: '#shows', scene, camera, renderer, ctl, sun, std, comp, emit: GLOW, clip: 1, top: 420, solid: { chunks: () => chunks(rows, seats), ground: top, water, gap: .3, round: rounds(wood, people) }, perch: seats, ban: tight,
+  start: () => ({ at: [30, 52, 120], yaw: 2.5 }), limit: LIMIT, onStart: () => { fly = null; keys.stop(); if (walk || tea) stopShow(); snapH = -9; U.uFly.value = 1; }, onStop: () => { snapH = -9; U.uVeil.value = U.uFly.value = 0; grain(); } });
 
 // ── 시각에 따른 빛, 그림자, 안개
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, SH = { r: 0, c: new THREE.Vector3(1e9, 0, 0) };
 function shadows() {                                             // 가까이 볼수록 좁고 촘촘하게
-  const p = camera.position, h = p.y - floor(p.x, -p.z), close = tea || view === '새순 가까이' && !keys.free && !walk && !fly, r = close ? 7 : h < 3.2 ? 58 : h < 14 ? 120 : 265; if (close) v.copy(ctl.target); else if (r === 265) v.set(-105, 15, 20); else { v.subVectors(ctl.target, p).setY(0).normalize().multiplyScalar(r * .72).add(p); v.y = floor(v.x, -v.z); }
-  if (r === 265 && (Math.abs(p.x + 105) > 420 || Math.abs(p.z - 20) > 420)) { v.copy(p); v.y = floor(p.x, -p.z); }
+  const p = camera.position, h = p.y - floor(p.x, -p.z), air = hero?.on && hero.aim(top, SPAN), close = tea || view === '새순 가까이' && !keys.free && !walk && !fly && !air, r = air ? air.r : close ? 7 : h < 3.2 ? 58 : h < 14 ? 120 : 265; if (air) v.copy(air.at); else if (close) v.copy(ctl.target); else if (r === 265) v.set(-105, 15, 20); else { v.subVectors(ctl.target, p).setY(0).normalize().multiplyScalar(r * .72).add(p); v.y = floor(v.x, -v.z); }
+  if (!air && r === 265 && (Math.abs(p.x + 105) > 420 || Math.abs(p.z - 20) > 420)) { v.copy(p); v.y = floor(p.x, -p.z); }
   if (r !== SH.r || v.distanceTo(SH.c) > r * .16) { SH.r = r; SH.c.copy(v); Object.assign(sc, { left: -r, right: r, top: r, bottom: -r, near: 20, far: 900 }); sc.updateProjectionMatrix(); sun.shadow.bias = r < 10 ? -.00001 : -.00025; sun.shadow.normalBias = r < 10 ? .003 : r < 70 ? .03 : r < 130 ? .06 : .12; snapH = -9; }
   if (Math.abs(hour - snapH) > (SH.r > 100 ? .085 : .035)) { sun.target.position.copy(SH.c); sun.position.copy(S.sun); sun.position.y = Math.max(.03, sun.position.y); sun.position.normalize().multiplyScalar(450).add(SH.c); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; snapH = hour; }
 }
@@ -89,7 +98,7 @@ function apply() {
   U.uFest.value = (festOn ? 1 : 0) * S.lamp; lamp(); glow(ratio);
   // 물안개: 새벽 3시부터 차오르고, 해가 오르면 떠오르며 옅어진다
   const m = ss(2.6, 5.0, hour) * ss(8.9, 6.9, hour) * (festOn || tea ? 0 : 1) * (season === '겨울' ? .8 : 1); U.uMist.value = m; U.uMistTop.value = -26 + 49 * ss(2.6, 5.2, hour) + 20 * ss(6.6, 8.8, hour); mist.enabled = m > .01;
-  const k = season === '겨울' ? 3 : season === '가을' ? 2 : 1, low = camera.position.y - floor(camera.position.x, -camera.position.z) < 12; fall.m.uniforms.uKind.value = k; fall.o.visible = season !== '여름' && !tea && view !== '새순 가까이' && (low || k === 3); fall.o.geometry.instanceCount = k === 3 ? 1100 : 70; K.copy(S.hor).multiplyScalar(.8).addScaledVector(L, .22).addScalar(.12 * n); fall.m.uniforms.uLit.value.copy(K); fall.m.uniforms.uC.value.copy(camera.position);
+  const k = season === '겨울' ? 3 : season === '가을' ? 2 : 1, low = camera.position.y - floor(camera.position.x, -camera.position.z) < 12; fall.m.uniforms.uKind.value = k; fall.o.visible = season !== '여름' && !tea && (view !== '새순 가까이' || hero?.on) && (low || k === 3); fall.o.geometry.instanceCount = k === 3 ? 1100 : 70; K.copy(S.hor).multiplyScalar(.8).addScaledVector(L, .22).addScalar(.12 * n); fall.m.uniforms.uLit.value.copy(K); fall.m.uniforms.uC.value.copy(camera.position);
   const cp = camera.position, under = low && !tea && CP.some(p => Math.hypot(p.x - cp.x, p.z - cp.z) < 9) ? 1 : 0; shade = shade < 0 ? under : shade + (under - shade) * .03;      // 숲 그늘에서는 눈이 익는다
   beam(.015 * Math.max(0, shade) * ss(.10, .30, S.sun.y)); shadows(); renderer.toneMappingExposure = (1 + .45 * shade * (1 - n)) * (1.02 + .55 * n + .85 * S.low * (1 - n) + .35 * S.dusk) * (1 - .14 * sn * (1 - n)) * (1 - .12 * U.uFest.value); bloom.strength = .18 * S.lamp + .22 * U.uFest.value; bloom.enabled = bloom.strength > .003; mist.direct = !bloom.enabled; mist.needsSwap = bloom.enabled; envLight(hour, .46 + .85 * n + .7 * S.low * (1 - n), S.low > .02 ? .1 : .25); fill.intensity = .20 * S.power + .55 * S.dusk + .42 * n * (1 - .8 * U.uFest.value); fill.color.setRGB(1 - .4 * S.dusk, 1 - .35 * S.dusk, 1 - .08 * S.dusk); if (n > .3) fill.color.lerp(NIGHT, n); showTime(hour, phase(hour) + ' · ' + season);
 }
@@ -100,22 +109,23 @@ function frame(now) {
 // 해가 진 뒤에는 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
 function paint() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; snapH = -9; } comp.render(); }
 function step(dt, draw = true) {
+  const bird = hero?.on; if (bird) { hero.update(dt); U.uVeil.value = hero.veil; grain(); }
   if (fly) { glide(fly, dt, 2.6, camera, ctl.target, d => Math.min(30, d * .25)); const g = floor(camera.position.x, -camera.position.z) + 1.3; if (fly.u < .9 && camera.position.y < g) camera.position.y = g; if (fly.u >= 1) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } }
   if (walk) {
     walk.d += dt * 1.5; if (walk.d >= LEN - .1) { walk.d = 0; eye = -999; aim.set(0, 0, 0); cutTo(() => {}); }
     const u = walk.d / LEN; curve.getPointAt(u, v); const f = tread(walk.d); eye = eye < -900 ? f : eye + (f - eye) * (1 - Math.exp(-dt * 6)); camera.position.set(v.x, eye + 1.62 + Math.sin(walk.d * 4.2) * .016, v.z); curve.getPointAt(Math.min(1, u + 7 / LEN), want); want.y = tread(Math.min(LEN, walk.d + 7)) + 1.5; want.sub(camera.position); const l = Math.hypot(want.x, want.z); want.y = Math.max(-.12 * l, Math.min(.30 * l, want.y)); want.normalize(); if (u > .985) want.copy(aim); aim.lengthSq() ? aim.lerp(want, 1 - Math.exp(-dt * 1.5)).normalize() : aim.copy(want); ctl.target.copy(camera.position).addScaledVector(aim, 8); camera.lookAt(ctl.target);
   } else if (tea) {
     tea.t = (tea.t + dt) % TOTAL; const r = brew.step(tea.t, tall()), [n, , txt] = STEPS[r.s]; const h = `${r.s + 1}. ${n}. ${txt}`; if (note.textContent !== h) { note.textContent = h; } camera.position.copy(r.cam); ctl.target.copy(r.aim); camera.lookAt(r.aim);
-  } else {
+  } else if (!bird) {
     const arc = VIEWS[view][3]; let d = ctl.getAzimuthalAngle() - base; d = Math.atan2(Math.sin(d), Math.cos(d)); if (d > arc * Math.PI / 180) dir = 1; if (d < -arc * Math.PI / 180) dir = -1; ctl.autoRotateSpeed = dir * .22; ctl.maxPolarAngle = 1.95; const ar = ctl.autoRotate; if (fly) ctl.autoRotate = false; ctl.enabled = !fly; keys.move(dt); ctl.update(); ctl.autoRotate = ar;
   }
-  const cp = camera.position; keep.copy(cp); if (!fly && !walk && !tea && !keys.free && !q.has('cam')) {      // 건물이나 나무, 땅에 걸리면 바라볼 곳 쪽으로 다가선다
+  const cp = camera.position; keep.copy(cp); if (!bird && !fly && !walk && !tea && !keys.free && !q.has('cam')) {      // 건물이나 나무, 땅에 걸리면 바라볼 곳 쪽으로 다가선다
     const lift = view === '새순 가까이' ? .02 : 1.2, g = floor(cp.x, -cp.z) + lift; if (view !== '새순 가까이' && cp.y < g) cp.y = g; const far = ctl.target.distanceTo(cp); let ok = 1; for (let s = 0; s <= 5; s += .25) { ok = Math.max(.4, 1 - s / far); v.lerpVectors(ctl.target, cp, ok); if (!blocked(v)) break; if (s === 5) ok = 1; } reach += (ok - reach) * (ok < reach ? .5 : .06); if (Math.abs(reach - 1) > 1e-3) cp.lerpVectors(ctl.target, cp.clone(), reach);
   }
-  const g = cp.y - floor(cp.x, -cp.z), nr = tea || view === '새순 가까이' && !keys.free && !walk ? .03 : Math.min(3, Math.max(.22, g * .06)); if (Math.abs(nr / camera.near - 1) > .08) { camera.near = nr; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
-  people(dt, U.uT.value, (1 - S.night) * ss(5.5, 8, hour) * (season === '겨울' ? .5 : 1) + (festOn ? .8 * S.night : 0), S.night < .3 && hour > 7 && hour < 17.6 && season !== '겨울' && season !== '가을', season === '겨울', cp, walk ? 5 : view === '삼나무 길' ? 10 : view === '차밭전망대' ? 13 : 7, !!walk); fly2(U.uT.value, S.night < .4); rows.update(cp, false); leaf.update(camera, U.uFresh.value, U.uSea.value.z, false); wood.update(camera, false); if (draw) paint(); cp.copy(keep);
+  if (!bird) { const g = cp.y - floor(cp.x, -cp.z), nr = tea || view === '새순 가까이' && !keys.free && !walk ? .03 : Math.min(3, Math.max(.22, g * .06)); if (Math.abs(nr / camera.near - 1) > .08) { camera.near = nr; camera.updateProjectionMatrix(); } } camera.updateMatrixWorld();
+  people(dt, U.uT.value, (1 - S.night) * ss(5.5, 8, hour) * (season === '겨울' ? .5 : 1) + (festOn ? .8 * S.night : 0), S.night < .3 && hour > 7 && hour < 17.6 && season !== '겨울' && season !== '가을', season === '겨울', cp, bird ? .8 : walk ? 5 : view === '삼나무 길' ? 10 : view === '차밭전망대' ? 13 : 7, !!walk, bird ? hero.pos : null); fly2(U.uT.value, S.night < .4); rows.update(cp, false); leaf.update(camera, U.uFresh.value, U.uSea.value.z, false); wood.update(camera, false); if (draw) paint(); cp.copy(keep);
 }
 setSeason(season); go(VIEWS[q.get('v')] ? q.get('v') : '차밭 전경', true); if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(P(c[0], c[1], c[2])); ctl.target.copy(P(c[3], c[4], c[5])); ctl.autoRotate = false; ctl.minDistance = .1; ctl.maxDistance = 9e4; note.textContent = ''; } if (q.get('spin') === '0') { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }
 if (q.get('w')) { const n = q.get('w'); if (shows[n]) { shows[n].onclick(); $('#cut').style.opacity = 0; if (q.has('d')) { walk && (walk.d = +q.get('d')); tea && (tea.t = +q.get('d')); } if (q.has('t')) hour = +q.get('t'); } }
-U.uT.value = 3; apply(); rows.update(camera.position, true); leaf.update(camera, U.uFresh.value, U.uSea.value.z, true); wood.update(camera, true); step(.001, false); await warm(renderer, scene, camera, comp, { draw: paint, more: [() => { const o = [mist.enabled, mist.direct, mist.needsSwap, bloom.enabled]; mist.enabled = mist.direct = true; mist.needsSwap = bloom.enabled = false; comp.render(); [mist.enabled, mist.direct, mist.needsSwap, bloom.enabled] = o; }] }); step(.001); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
-if (import.meta.env.VITE_TEST) window.__page = { THREE, D, ROWS, height, floor, way, curve, people, U, S, renderer, scene, camera, ctl, get px() { return px.ratio; }, step, apply, VIEWS, LEN, ROUTE, wood, rows, leaf, mist, comp, set hour(h) { hour = h; } };
+U.uT.value = 3; apply(); rows.update(camera.position, true); leaf.update(camera, U.uFresh.value, U.uSea.value.z, true); wood.update(camera, true); step(.001, false); const { rest } = await warm(renderer, scene, camera, comp, { draw: paint, more: [() => { const o = [mist.enabled, mist.direct, mist.needsSwap, bloom.enabled]; mist.enabled = mist.direct = true; mist.needsSwap = bloom.enabled = false; comp.render(); [mist.enabled, mist.direct, mist.needsSwap, bloom.enabled] = o; }] }); step(.001); renderer.getContext().finish(); ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
+if (import.meta.env.VITE_TEST) window.__scene = window.__page = { hero, style, THREE, D, ROWS, height, floor, way, curve, people, U, S, renderer, scene, camera, ctl, get px() { return px.ratio; }, step, apply, VIEWS, LEN, ROUTE, wood, rows, leaf, mist, comp, set hour(h) { hour = h; } };
