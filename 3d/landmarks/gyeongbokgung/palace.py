@@ -36,7 +36,10 @@ def gwanghwamun():
     a = 6.5*w; g.quad('Deco', [(a, GY-.12, ZS+.16), (GX-.12, GY-.12, ZS+.16), (GX-.12, GY-.12, ZP), (a, GY-.12, ZP)], uvr('parapet', 0, 0, .22, 1))
     for i in range(3): a, b = i*w, (i+1)*w+(.09 if i == 2 else 0); g.quad('Deco', [(GX-.12, a, ZS+.16), (GX-.12, b, ZS+.16), (GX-.12, b, ZP), (GX-.12, a, ZP)], uvr('parapet'))
     for (x0, y0), (x1, y1) in (((0, GY-.42), (GX-.02, GY-.02)), ((GX-.42, 0), (GX-.02, GY-.42))): g.box('Deco', (x0, y0, ZP), (x1, y1, ZP+.12), 'tile'); g.box('Deco', (x0, y0+.1 if x0 == 0 else y0, ZP+.12), (x1-.1, y1-.1 if x0 == 0 else y1, ZP+.2), 'tile')
-    g.box('Deco', (0, 0, ZS+.1), (GX-.4, GY-.4, ZS+.2), 'tile', skip='-x -y -z')      # 문루 바닥
+    # 문루 바닥: 짙은 줄눈 위에 네모난 전돌을 한 장씩 놓는다(추정)
+    g.box('Deco', (0, 0, ZS+.1), (GX-.4, GY-.4, ZS+.192), 'tile', skip='-x -y -z'); nx, ny = round((GX-.4)/.45), round((GY-.4)/.45); a, b = (GX-.4)/nx, (GY-.4)/ny
+    for i in range(nx):
+        for j in range(ny): m, uv = ('Deco2', uvr('c_graybrick', .1, .1, .9, .9)) if (i*7+j*11+i*j) % 5 else ('Deco', uvc('gray')); g.quad(m, [(i*a+(.006 if i else .003), j*b+(.006 if j else .003), ZS+.2), ((i+1)*a-.006, j*b+(.006 if j else .003), ZS+.2), ((i+1)*a-.006, (j+1)*b-.006, ZS+.2), (i*a+(.006 if i else .003), (j+1)*b-.006, ZS+.2)], uv)
     for x in (2.95, 6.3, 12.6): g.box('Granite', (x-.13, GY-.1, 7.05), (x+.13, GY+.62, 7.28)); ball(g, 'Granite', (x, GY+.62, 7.2), (.19, .22, .18))      # 석루조
     # 문루
     k = 24.6/77; xs, ys = [13.5*k, 38.5*k], [0, 10*k]; core(g, xs[-1]-.25, ys[-1]-.25, 8, 13.2); columns(g, xs, ys, 8.05, 9.72, .27, inner=[(xs[0], 0)]); band(g, xs, ys, 9.15, .55, .22, 1.75); frame_fill(g, xs, ys, 8.1, 9.15)

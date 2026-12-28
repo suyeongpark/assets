@@ -189,7 +189,7 @@ const COAT = T => `vec3 p=vR; float az=abs(p.z), h=vH.x, fw=length(fwidth(p))*1.
   c=mix(c,vec3(.520,.235,.195),smoothstep(.45,.8,vM.y)); float mo=max(exp(-pow(p.z/.0007,2.))*step(p.y,.2935)*step(.2862,p.y),exp(-pow((p.y-.2862+az*.10-smoothstep(.004,.013,az)*.0016)/.0007,2.))*step(az,.013))*step(.2620,p.x); c=mix(c,vec3(.10,.045,.035),mo*.85);
   float ey=length(vec3(p.x-.2510,p.y-.3075,az-.0190)); c=mix(c,vec3(.055,.030,.022),smoothstep(.0136,.0118,ey)); c*=mix(mix(.58,.76,vM.x),1.05,pow(h,.8))*vM.w; diffuseColor.rgb=c;`;
 export class Cat {
-  static KIND = { mode: 'walk', name: '고양이', high: .20, look: .20, tilt: .24, dist: 1.25, fov: 46, hide: .30, cast: .42, grid: 20, blob: [.30, .5], shade: .60, layers: 18 };
+  static KIND = { mode: 'walk', name: '고양이', high: .20, look: .20, tilt: .24, dist: 1.25, fov: 46, hide: .15, cast: .42, grid: 20, blob: [.30, .5], shade: .60, layers: 18 };
   static COAT = CHEESE;
   constructor(std, { emit = '' } = {}) { this.std = std; this.emit = emit; this.root = new THREE.Group(); this.root.visible = false; this.U = { uPupil: { value: .3 } }; this.reset(); }
   reset() { this.s = { t: 0, ph: 0, sit: 0, tail: 0, crouch: 0, look: [0, 0], ear: [0, 0], blink: 0, nb: 2, squash: 0, hf: 0, hb: 0, air: 0 }; this.legs = null; }

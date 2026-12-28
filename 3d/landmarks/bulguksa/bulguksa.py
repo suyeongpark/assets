@@ -283,6 +283,17 @@ def stylobate(g, x0, x1, y0, y1, h, c=OLD, flights=()):
     for th, u, d, w in flights:
         with g.at(0, 0, h, th):
             with g.at(u, -d-.06, 0): steps(g, w, 5, h/5.5, .30, c, .28)
+def pave(g, x0, x1, y0, y1, z, s=.45):
+    """네모난 판돌 바닥: 짙은 줄눈 위에 돌을 한 장씩 놓는다. 색은 따로 둔 난수로 달리해 다른 부분의 난수가 밀리지 않게 한다"""
+    g.box('Stone', x0, x1, y0, y1, z-.26, z-.008, (.23, .215, .195), 'b'); R = np.random.default_rng(31); nx, ny = round((x1-x0)/s), round((y1-y0)/s); a, b = (x1-x0)/nx, (y1-y0)/ny
+    for i in range(nx):
+        for j in range(ny): x, y, k = x0+i*a, y0+j*b, .88+.24*R.random(); g.add('Stone', [(x+.007, y+.007, z), (x+a-.007, y+.007, z), (x+a-.007, y+b-.007, z), (x+.007, y+b-.007, z)], [[0, 1, 2, 3]], None, A((.50, .475, .44))*k)
+def boards(g, x0, x1, y0, y1, z, s=.26):
+    """누각의 마루: 앞뒤로 길게 깐 널. 널마다 빛깔이 조금 다르고 사이가 짙다"""
+    g.box('Paint', x0, x1, y0, y1, z-.26, z-.006, (.06, .035, .022), 'b'); R = np.random.default_rng(32); n = round((x1-x0)/s); w = (x1-x0)/n
+    for i in range(n):
+        y = y0
+        while y < y1-.01: e = min(y+1.6+1.4*R.random(), y1); e = y1 if y1-e < .6 else e; k = .82+.36*R.random(); x = x0+i*w; g.add('Paint', [(x+.004, y+.003, z), (x+w-.004, y+.003, z), (x+w-.004, e-.003, z), (x+.004, e-.003, z)], [[0, 1, 2, 3]], None, A((.29, .175, .105))*k); y = e
 def hall(name, xs, ys, hc, hb, over, H, G, fac, inter, lift=.7, out=.28, base=None, sign_=None, dr='door', hip=True, small=False, r=.22, floor=True, ceil=True, bw=.62, deep=None):
     """기둥 자리 xs, ys. fac: 면별 칸 종류, inter: 면별 칸마다 사이 공포 수"""
     g = Geo(name); ax, ay = (xs[-1]-xs[0])/2, (ys[-1]-ys[0])/2; ox, oy = over; X, Y = ax+ox, ay+oy; kids = [(name, np.eye(4))]; zt = hc+.20+hb; S = Roof(X, Y, H, G if hip else None, lift, out, rise=.38 if hip else .22)
@@ -310,7 +321,9 @@ def hall(name, xs, ys, hc, hb, over, H, G, fac, inter, lift=.7, out=.28, base=No
             th = pi/4+i*pi/2; kids.append((B, T(sx*ax, sy*ay, hc+.20, th, bw*1.05, 1.36, hb/hB))); [kids.append((B, T(sx*ax, sy*ay, hc+.20, th+d, bw*.9, 1, hb/hB))) for d in (-pi/4, pi/4)]
             c = S.at('f', X-.10, .10)*A([sx, -sy, 1])+A([0, 0, ze-.24]); g.bar('Paint', c, (sx*(ax-.4), sy*(ay-.4), zt+.10), .22, .30, GREEN); d = c-A([sx*(ax-.4), sy*(ay-.4), zt+.10]); g.bar('Dan', c, c+d/np.linalg.norm(d)*.02, .2, .28)          # 추녀
     if ceil: g.box('Paint', xs[0], xs[-1], ys[0], ys[-1], zt-.35, zt-.30, (.06, .10, .07))
-    if floor: g.box('Paint', xs[0], xs[-1], ys[0], ys[-1], -.1, .16, (.09, .055, .035), 'b')
+    if floor == 'stone': pave(g, xs[0], xs[-1], ys[0], ys[-1], .16)
+    elif floor == 'wood': boards(g, xs[0], xs[-1], ys[0], ys[-1], .16)
+    elif floor: g.box('Paint', xs[0], xs[-1], ys[0], ys[-1], -.1, .16, (.09, .055, .035), 'b')
     if base: x0, x1, y0, y1, h, fl = base; [None for _ in (0,)]; g.M = T(0, 0, -h); stylobate(g, xs[0]-x0, xs[-1]+x1, ys[0]-y0, ys[-1]+y1, h, OLD, fl); g.M = np.eye(4)
     if sign_: n, w, z = sign_; h = w*124/300; y = ys[0]-(1.22 if not small else .45); P = lambda dy: [(-w/2, y-.10+dy, z), (w/2, y-.10+dy, z), (w/2, y-.30+dy, z+h), (-w/2, y-.30+dy, z+h)]; g.pic(n, P(0)); g.loft('Paint', [P(.012), P(.08)], cap=(False, True), c=REDD)
     g.zt, g.ze, g.S = zt, ze, S; return kids
@@ -561,12 +574,12 @@ inside.setup(globals()); inside.images()                          # 안쪽을 �
 ZL, ZB, ZC, ZG = 3.05, 18*.2083, 7.0, 4.2                        # 아래 석단, 계단참, 대웅전 마당, 극락전 마당
 XW, XE, YS, YN, YM = -23.7, 24.9, .45, 63.5, 32.1               # 회랑 중심선
 Q3 = lambda *b: list(np.cumsum([0, *b])-sum(b)/2)
-JA = hall('Jahamun', Q3(3.15, 3.15, 3.15), Q3(2.9, 2.9), 3.05, 1.30, (2.55, 2.75), 3.75, 4.35, dict(S=['none'], N=['none'], E=['wall'], W=['wall']), dict(S=[2], N=[2], E=[1], W=[1]), .85, .30, sign_=('s_ja', 1.35, 3.30))
+JA = hall('Jahamun', Q3(3.15, 3.15, 3.15), Q3(2.9, 2.9), 3.05, 1.30, (2.55, 2.75), 3.75, 4.35, dict(S=['none'], N=['none'], E=['wall'], W=['wall']), dict(S=[2], N=[2], E=[1], W=[1]), .85, .30, sign_=('s_ja', 1.35, 3.30), floor='stone')
 DA = hall('Daeungjeon', Q3(2.48, 2.64, 5.36, 2.64, 2.48), Q3(2.55, 2.65, 2.70, 2.65, 2.55), 3.65, 1.50, (3.0, 3.0), 5.75, 7.45, dict(S=['door', 'open', 'open', 'open', 'door'], N=['wall', 'wall', 'door', 'wall', 'wall'], E=['wall', 'wall', 'door', 'wall', 'wall'], W=['wall', 'wall', 'door', 'wall', 'wall']), dict(S=[1, 1, 3, 1, 1], N=[1, 1, 3, 1, 1], E=[1], W=[1]), .80, .32, base=(1.8, 1.8, 1.9, 1.8, 1.15, [(0, 0, 8.45, 1.7), (0, -4.0, 8.45, 2.2), (0, 4.0, 8.45, 2.2), (pi/2, 0, 9.6, 1.7), (-pi/2, 0, 9.6, 1.7), (pi, 0, 8.35, 1.7)]), sign_=('s_dae', 2.6, 3.78), dr='doorD', ceil=False, deep='dia')
 GE = hall('Geungnakjeon', Q3(2.75, 5.3, 2.75), Q3(3.1, 3.7, 3.1), 3.2, 1.10, (2.4, 2.65), 4.75, 5.35, dict(S=['door', 'open', 'door'], N=['wall', 'door', 'wall'], E=['wall'], W=['wall']), dict(S=[1, 3, 1], N=[1, 3, 1], E=[1, 1, 1], W=[1, 1, 1]), .80, .30, base=(1.7, 1.7, 1.8, 1.6, 1.05, [(0, 0, 6.75, 1.7), (pi/2, 0, 7.1, 1.6), (-pi/2, 0, 7.1, 1.6), (pi, 0, 6.55, 1.5)]), sign_=('s_geuk', 1.7, 3.36), ceil=False, deep='dia')
 DAZ, GEZ = GEO['Daeungjeon'].zt, GEO['Geungnakjeon'].zt
-AN = hall('Anyangmun', Q3(2.75, 3.0, 2.75), Q3(2.6, 2.6), 3.05, .75, (1.35, 2.35), 3.1, None, dict(S=['none'], N=['none'], E=['wall'], W=['wall']), dict(S=[0], N=[0], E=[0], W=[0]), .22, .05, sign_=('s_an', 1.4, 3.02), hip=False, small=True)
-def pavilion(n, s): return hall(n, Q3(4.5), Q3(2.6, 2.5, 2.5, 1.9), 2.85, 1.30, (2.25, 2.25), 3.05, 2.75, dict(S=['none'], N=['none'], E=['none', 'none', 'none', 'none'], W=['none', 'none', 'none', 'none']), dict(S=[3], N=[3], E=[1], W=[1]), .85, .30, sign_=(s, 1.15, 3.08))
+AN = hall('Anyangmun', Q3(2.75, 3.0, 2.75), Q3(2.6, 2.6), 3.05, .75, (1.35, 2.35), 3.1, None, dict(S=['none'], N=['none'], E=['wall'], W=['wall']), dict(S=[0], N=[0], E=[0], W=[0]), .22, .05, sign_=('s_an', 1.4, 3.02), hip=False, small=True, floor='stone')
+def pavilion(n, s): return hall(n, Q3(4.5), Q3(2.6, 2.5, 2.5, 1.9), 2.85, 1.30, (2.25, 2.25), 3.05, 2.75, dict(S=['none'], N=['none'], E=['none', 'none', 'none', 'none'], W=['none', 'none', 'none', 'none']), dict(S=[3], N=[3], E=[1], W=[1]), .85, .30, sign_=(s, 1.15, 3.08), floor='wood')
 BE = pavilion('Beomyeongnu', 's_beom'); JW = pavilion('Jwagyeongnu', 's_jwa')
 MU = hall('Museoljeon', Q3(*[3.55]*8), Q3(3.1, 3.2, 3.2, 3.1), 3.6, .80, (1.9, 2.35), 5.0, None, dict(S=['door'], N=['wall', 'door', 'wall', 'wall', 'wall', 'wall', 'door', 'wall'], E=['wall'], W=['wall']), dict(S=[0], N=[0], E=[0], W=[0]), .25, .05, base=(1.5, 1.5, 1.5, 1.2, .75, [(0, 0, 7.8, 2.2), (0, -7.1, 7.8, 1.8), (0, 7.1, 7.8, 1.8)]), sign_=('s_mu', 1.9, 3.85), hip=False, small=True)
 YP = .45                                                         # 누각 중심
