@@ -7,6 +7,7 @@ import { btn, mark, q } from './ui.js';
 import { B8, COMMON, F32, STEPS as SHARED, VERT } from './style/steps.js';
 import OIL from './style/oil.js';
 import INK from './style/ink.js';
+import REAL from './style/real.js';
 import PHOTO from './style/photo.js';
 import ANIME from './style/anime.js';
 import WATER from './style/water.js';
@@ -29,7 +30,7 @@ import PLAN from './style/blueprint.js';
 // 셰이더는 화풍을 고르거나 목록을 펼칠 때 만든다. 만드는 동안에는 앞의 화풍을 계속 그려 화면이 멈추지 않는다
 // 붓털과 먹의 얼룩은 세계의 자리에서 읽어 물체에 붙어 있다. 화면에 붙은 것은 캔버스와 한지의 옅은 결, 사진의 입자와 흠뿐이다
 // 화풍을 더하려면: style/에 파일 하나를 만들어 { name, plan: 그리는 차례, steps: 새 단계, sets: 색 묶음(없어도 된다) }를 내보내고 아래 GROUPS의 한 묶음에 넣는다. 목록의 묶음과 차례도 이것을 따른다. 함께 쓰는 단계는 style/steps.js에 있다. 단계 이름은 화풍끼리 겹치지 않게 짓는다(같은 이름은 나중 것이 앞의 것을 덮는다)
-const GROUPS = { 그림: [OIL, DAB, WATER, PENCIL], 동양화: [INK, JADE, PRINT], 만화: [ANIME, TOON, TALE, PIXEL], '사진과 도면': [PHOTO, MODEL, PLAN] };
+const GROUPS = { 그림: [OIL, DAB, WATER, PENCIL], 동양화: [INK, JADE, PRINT], 만화: [ANIME, TOON, TALE, PIXEL], '사진과 도면': [REAL, PHOTO, MODEL, PLAN] };
 const ALL = Object.values(GROUPS).flat(), STEPS = Object.assign({}, SHARED, ...ALL.map(s => s.steps)), PLANS = Object.fromEntries(ALL.map(s => [s.name, s.plan])), SETS = Object.fromEntries(ALL.map(s => [s.name, s.sets]));
 // 화면이 밝아 글자를 먹빛으로 바꿀 화풍
 const LIGHT = ['수묵화', '수채화', '청록산수', '연필 스케치', '목판화'];
