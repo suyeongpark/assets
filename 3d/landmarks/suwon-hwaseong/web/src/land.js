@@ -4,7 +4,7 @@ import { rng, noise } from '../../../../shared/noise.js';
 import { bytes } from '../../../../shared/stage.js';
 import { D, SEC, FACS, RIV, POND, X0, Y0, ML, height, onWall, inGap, VIEWS } from './data.js';
 import { offWalk } from './tour.js';
-import { U, std, glow, setGlow } from './look.js';
+import { TURF, U, std, glow, setGlow } from './look.js';
 import maskPng from './data/mask.png?b64';
 U.uMap.value.set(X0, Y0, ML, 0);
 export const parts = [], o = new THREE.Object3D(); const R = rng(8), PI2 = Math.PI * 2;
@@ -17,7 +17,7 @@ export const PATHS = []; for (let i = 0, k = 0; i < D.footn.length; i++) { const
 export function along({ p }, s) { let a = 0, b = p.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (p[m][3] <= s) a = m; else b = m; } const A = p[a], B = p[b], t = Math.min(1, Math.max(0, (s - A[3]) / (B[3] - A[3] || 1))); return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t, Math.atan2(B[1] - A[1], B[0] - A[0])]; }
 // 시점 바로 앞을 가리는 나무와 가로등은 뺀다
 const sight = Object.values(VIEWS).filter(v => v.lim && v.p[1] < 200), hid = (x, y) => sight.some(({ p, t }) => { const dx = t[0] - p[0], dy = t[2] - p[2], l = Math.hypot(dx, dy), a = ((x - p[0]) * dx + (y - p[2]) * dy) / l, b = Math.abs((x - p[0]) * dy - (y - p[2]) * dx) / l; return a > -9 && a < 34 && b < 9 + Math.max(0, a) * .12; });
-const LAMPS = []; ROADS.forEach(r => { for (let s = 8, i = 0; s < r.L - 4; s += 30, i++) { const [x, y, z, a] = along(r, s), e = (i % 2 ? 1 : -1) * (r.w / 2 + .9); if (hid(x - Math.sin(a) * e, y + Math.cos(a) * e)) continue; LAMPS.push([x - Math.sin(a) * e, y + Math.cos(a) * e, height(x - Math.sin(a) * e, y + Math.cos(a) * e), a + (e > 0 ? -1 : 1) * Math.PI / 2]); } });
+export const LAMPS = []; ROADS.forEach(r => { for (let s = 8, i = 0; s < r.L - 4; s += 30, i++) { const [x, y, z, a] = along(r, s), e = (i % 2 ? 1 : -1) * (r.w / 2 + .9); if (hid(x - Math.sin(a) * e, y + Math.cos(a) * e)) continue; LAMPS.push([x - Math.sin(a) * e, y + Math.cos(a) * e, height(x - Math.sin(a) * e, y + Math.cos(a) * e), a + (e > 0 ? -1 : 1) * Math.PI / 2]); } });
 // 성곽등: 성 밖 벽 밑에 9m마다
 export const WLAMPS = []; SEC.forEach((P, k) => { for (let s = 4.5; s < P.at(-1).s; s += 9) { if (inGap(k, s)) continue; const p = onWall(k, s); WLAMPS.push([p.x + p.mx * 1.7, p.y + p.my * 1.7, p.g, s, k]); } });
 { // 땅에 떨어지는 등빛 그림
@@ -36,12 +36,15 @@ export function buildLamps(scene) {
 // ── 땅. 가운데는 glb의 땅에 지도 그림(R 아스팔트, G 풀, B 흙길, 셋 다 흰 차선, 검정 시가지 바닥)을 입힌다
 export async function groundMaterial() {
   const im = await createImageBitmap(new Blob([bytes(maskPng)]), { imageOrientation: 'flipY', colorSpaceConversion: 'none' }), t = new THREE.Texture(im); t.flipY = false; t.anisotropy = 16; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; U.uMask = { value: t };
-  return std({ roughness: .95 }, { pars: 'uniform sampler2D uMask;', albedo: `vec2 mu=(vec2(vW.x,-vW.z)-uMap.xy)/uMap.z; vec3 M=texture2D(uMask,mu).rgb; float wt=min(M.r,min(M.g,M.b)); M=clamp(M-wt,0.,1.); float cd=distance(vW,cameraPosition), nr=smoothstep(170.,40.,cd);
+  return std({ roughness: .95 }, { pars: 'uniform sampler2D uMask;' + TURF, albedo: `vec2 mu=(vec2(vW.x,-vW.z)-uMap.xy)/uMap.z; vec3 M=texture2D(uMask,mu).rgb; float wt=min(M.r,min(M.g,M.b)); M=clamp(M-wt,0.,1.); float cd=distance(vW,cameraPosition), nr=smoothstep(170.,40.,cd);
       float n0=texture2D(uN,vW.xz*.004).r, n1=texture2D(uN,vW.xz*.031).g, n2=texture2D(uN,vec2(vW.x*.8+vW.z*.6,vW.z*.8-vW.x*.6)*.077).b*.62+texture2D(uN,vec2(vW.x*.5-vW.z*.87,vW.z*.5+vW.x*.87)*.29).r*.38, n3=texture2D(uN,vW.xz*1.7).r, sl=normalize(vN0).y;
       vec2 tl=vW.xz/vec2(.9,.45); tl.x+=.5*mod(floor(tl.y),2.); vec2 tf=fract(tl); vec3 pv=vec3(.185,.176,.160)*(.70+.42*n1+.22*n0)*(1.+.22*(h21(floor(tl))-.5)*nr)*mix(1.,step(.03,tf.x)*step(.05,tf.y)*.3+.7,nr);
       vec3 gr=mix(vec3(.046,.066,.018),vec3(.125,.122,.044),smoothstep(.25,.8,n0*.45+n1*.35+n2*.25))*(.72+.30*n2+.34*n3*smoothstep(75.,15.,cd)); gr=mix(gr,vec3(.17,.125,.075),smoothstep(.60,.78,n2*.55+n1*.5)*.55); gr=mix(gr,vec3(.16,.125,.085),smoothstep(.86,.70,sl)*.6);
       vec3 so=vec3(.36,.29,.205)*(.76+.28*n1+.22*n3*nr), as=vec3(.052,.054,.058)*(.80+.30*n1+.30*n3*nr); M*=mix(vec3(1.),.75+.5*vec3(n3),nr*.35); pv=mix(pv*vec3(.92,.90,.86),gr*.95,smoothstep(.54,.66,n1*.6+n2*.4)*.75*smoothstep(25.,90.,cd));
-      diffuseColor.rgb=mix(pv,gr,clamp(M.g*1.1,0.,1.)); diffuseColor.rgb=mix(diffuseColor.rgb,so,clamp(M.b*1.15,0.,1.)); diffuseColor.rgb=mix(diffuseColor.rgb,as,clamp(M.r*1.15,0.,1.)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50),wt*.8);`,
+      diffuseColor.rgb=mix(pv,gr,clamp(M.g*1.1,0.,1.)); diffuseColor.rgb=mix(diffuseColor.rgb,so,clamp(M.b*1.15,0.,1.)); diffuseColor.rgb=mix(diffuseColor.rgb,as,clamp(M.r*1.15,0.,1.)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50),wt*.8);
+      // 고양이의 눈높이에서: 풀은 짧은 잎이 엇갈려 눕고, 흙에는 잔돌과 모래알이 보인다
+      if(uCat>0.&&cd<14.){ float k=uCat*smoothstep(14.,2.5,cd), ga=clamp(M.g*1.1-M.b*1.4,0.,1.)*(1.-M.r), sa=clamp(M.b*1.15,0.,1.)*(1.-M.r); float a=texture2D(uN,vW.xz*1.7).r-.5, b=texture2D(uN,vW.zx*7.1).g-.5, e=texture2D(uN,(mat2(.8,.6,-.6,.8)*vW.xz)*23.).b-.5; vec3 c=diffuseColor.rgb, gg=ga>.01?c*mix(turf(vW.xz,cd)*mix(vec3(1.),vec3(1.12,1.02,.74),smoothstep(-.1,.3,a)),vec3(1.),smoothstep(3.,12.,cd)):c, ss=c*(1.+a*.18+b*.26+e*.42);
+        vec2 q=vW.xz*15.+vec2(b,e)*.35, qi=floor(q), qd=fract(q)-.5-(vec2(h21(qi+3.),h21(qi+7.))-.5)*.6; float ph=h21(qi+11.), pr=.05+.13*ph*ph, on=step(.72,h21(qi+19.))*sa; qd.x*=.7+.6*h21(qi+29.); vec2 sd=normalize(uSun.xz+1e-3); float pl=length(qd)/pr; ss*=1.-.5*on*smoothstep(1.25,.7,length(qd+sd*pr*.55)/pr); ss=mix(ss,c*(.70+.45*h21(qi+23.))*(1.+.35*dot(qd/pr,sd)),on*smoothstep(1.05,.85,pl)); diffuseColor.rgb=mix(c,mix(ss,gg,ga),k); }`,
     emit: 'vec2 lm=lamps(vW); totalEmissiveRadiance+=diffuseColor.rgb*uLamp*(wl((vW.x-vW.z)*.7)*lm.r*3.4+vec3(1.,.74,.46)*lm.g*2.8+vec3(.05,.07,.12)*.8);' });
 }
 const surf = (n, x0, st, f, hole) => { const p = new Float32Array(n * n * 3), idx = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = x0 + i * st, y = x0 + j * st; p.set([x, f(x, y, j * n + i), -y], (j * n + i) * 3); } for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { if (hole(x0 + i * st, x0 + j * st, st)) continue; const a = j * n + i; idx.push(a, a + 1, a + n + 1, a, a + n + 1, a + n); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
@@ -76,6 +79,7 @@ export function buildCity(scene) {
 }
 
 // ── 나무: 소나무, 활엽수, 버들. 가까우면 자세하게, 멀면 가볍게 그린다. 가지와 잎 덩이는 gyeongbokgung/web/src/main.js에서 가져와 고쳤다
+export const trunks = [];      // 심은 나무의 밑동 [x, y, z, 크기]
 export function buildTrees(scene) {
   const V3 = (...a) => new THREE.Vector3(...a), DAPPLE = 'vec3 tw=abs(normalize(vN0)); tw*=tw; tw/=tw.x+tw.y+tw.z; vec3 q1=vW*.031, q2=vW*.14; float l1=dot(tw,vec3(texture2D(uN,q1.zy).g,texture2D(uN,q1.xz).g,texture2D(uN,q1.xy).g)), l2=dot(tw,vec3(texture2D(uN,q2.zy).b,texture2D(uN,q2.xz).b,texture2D(uN,q2.xy).b)), l0=texture2D(uN,vW.xz*.009).r;';
   // 잎 조각(vF: 조각 안의 자리, 덩이는 -9). 가까우면 작은 잎 여럿, 멀면 들쭉날쭉한 한 덩이로 잘라 낸다
@@ -101,6 +105,6 @@ export function buildTrees(scene) {
   const make = d => [pine(3, d), pine(4, d), pine(5, d), broad(1, d), broad(2, d), willow(6, d)], G3 = [make(2), make(1), make(0)], mats = [mat(0), mat(1), mat(2)], depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), cells = new Map();
   // 그림자도 잎 모양으로 성기게
   depth.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vF;').replace('void main() {', 'void main() { if(vF.x>-2.&&length(vF)>.62+.3*sin(atan(vF.y,vF.x)*5.)) discard;'); };
-  for (let i = 0; i < D.tree.length; i += 5) { const [x, y, z, t, s] = D.tree.subarray(i, i + 5), k = t === 0 ? R() * 3 | 0 : t === 1 ? 3 + (R() * 2 | 0) : 5, X = x / 10, Y = y / 10; if (hid(X, Y) || !offWalk(X, Y, 4.5)) continue; const near = Math.hypot(X - POND[0], Y - POND[1]) < 75, c = (near ? 'p' + Math.round(X / 40) + ',' + Math.round(Y / 40) : Math.round(X / 120) + ',' + Math.round(Y / 120)) + '|' + k; cells.has(c) || cells.set(c, []); cells.get(c).push([X, z / 10, -Y, s / 100]); }
+  for (let i = 0; i < D.tree.length; i += 5) { const [x, y, z, t, s] = D.tree.subarray(i, i + 5), k = t === 0 ? R() * 3 | 0 : t === 1 ? 3 + (R() * 2 | 0) : 5, X = x / 10, Y = y / 10; if (hid(X, Y) || !offWalk(X, Y, 4.5)) continue; trunks.push([X, z / 10, -Y, s / 100]); const near = Math.hypot(X - POND[0], Y - POND[1]) < 75, c = (near ? 'p' + Math.round(X / 40) + ',' + Math.round(Y / 40) : Math.round(X / 120) + ',' + Math.round(Y / 120)) + '|' + k; cells.has(c) || cells.set(c, []); cells.get(c).push([X, z / 10, -Y, s / 100]); }
   for (const [id, b] of cells) { const k = +id.split('|')[1], L = G3.map(g => new THREE.InstancedMesh(g[k], mats[k < 3 ? 0 : k < 5 ? 1 : 2], b.length)); b.forEach(([x, y, z, s], i) => { o.position.set(x, y, z); o.rotation.set(0, R() * PI2, 0); o.scale.set(s, s * (.9 + R() * .25), s); o.updateMatrix(); for (const m of L) m.setMatrixAt(i, o.matrix); }); for (const m of L) { m.customDepthMaterial = depth; m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); if (id[0] !== 'p') m.layers.set(1); scene.add(m); } const s = L[0].boundingSphere; parts.push({ im: L[0], c: s.center, R: s.radius, r: 6, lod: L }); }
 }

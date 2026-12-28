@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { S, setHour, phase } from './day.js';
 import { FACS, X0, Y0, ML, height, wallAt, inGap, VIEWS } from './data.js';
-import { U, sky, envMat } from './look.js';
+import { U, sky, std, envMat } from './look.js';
 import { parts, roofs, buildLamps, buildFar, buildCity, buildTrees } from './land.js';
-import { buildModel, showPond, drawPond } from './model.js';
+import { buildModel, solids, showPond, drawPond } from './model.js';
 import { Life } from './life.js';
+import { shapes, rounds, floorAt, ban, house, LIMIT } from './solid.js';
 import { walkAt, flyAt, ahead, nearest, buildMap } from './tour.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
@@ -12,6 +13,9 @@ import { follow } from '../../../../shared/shader.js';
 import { smooth } from '../../../../shared/noise.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Batch, weld } from '../../../../shared/batch.js';
+import { Style } from '../../../../shared/style.js';
+import { Character } from '../../../../shared/character.js';
+import { Calico } from '../../../../shared/hero.js';
 
 // x 동쪽, -z 북쪽, 높이는 해발[m]
 skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다
@@ -20,10 +24,10 @@ const envLight = skyLight(renderer, scene, sky, envMat), sun = new THREE.Directi
 buildFar(scene); buildCity(scene); buildTrees(scene); buildLamps(scene); const life = new Life(scene, sun);
 
 // ── 화면 합성과 조작
-const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .9), ctl = orbit(camera, renderer, { minDistance: 14, maxDistance: 3600, rotateSpeed: .5 });
-const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 60 : 38, after: (w, h, r) => { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); }, draw: () => draw() });
+const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .9), ctl = orbit(camera, renderer, { minDistance: 14, maxDistance: 3600, rotateSpeed: .5 }), style = new Style({ comp, camera }); let hero;
+const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => hero?.on ? hero.fov : tall ? 60 : 38, after: (w, h, r) => { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); }, draw: () => draw() });
 const v3 = a => new THREE.Vector3(a[0], a[1], -a[2]), w1 = new THREE.Vector3(), w2 = new THREE.Vector3(); let fly = null, view = '전체', V = VIEWS[view], tour = null, auto = true, base = 0, dir = -1, u = 0, yaw = 0, pitch = 0, drag = null, T = 0;
-const start = () => { keys.stop(); yaw = pitch = 0; tour = null; };
+const start = () => { hero?.leave(); keys.stop(); yaw = pitch = 0; tour = null; };
 function to(X, instant) { V = X; const p = v3(X.p), t = v3(X.t); if (camera.aspect < 1) p.sub(t).multiplyScalar(X.p[1] > 400 ? 1.05 : 1.2).add(t); const f = () => { camera.position.copy(p); ctl.target.copy(t); fly = null; ctl.enabled = true; ctl.update(); }; base = Math.atan2(p.x - t.x, p.z - t.z); if (instant) f(); else fly = flight(camera, ctl.target, p, t); }
 function go(n, instant) {
   const X = VIEWS[n]; start(); view = n; markView(n); if (!X.tour) return to(X, instant);
@@ -50,7 +54,14 @@ const floor = (x, z) => { const w = wallAt(x, -z), h = height(x, -z) + 1.7; retu
 let wasY = 0; const ground = (x, z) => { const r = roofAt(x, -z) + .5; return Math.max(floor(x, z), wasY > r - .05 ? r : 0); };      // 지붕 위에서 내려오면 지붕을 딛는다
 const solid = p => { const x = p.x, y = -p.z; if (roofAt(x, y) > p.y - .3) return true; for (const f of HARD) { const dx = x - f.p[0], dy = y - f.p[1]; if (Math.abs(dx) + Math.abs(dy) < 40 && Math.abs(dx * f.c + dy * f.s) < f.h[0] && Math.abs(dy * f.c - dx * f.s) < f.h[1] && p.y < f.p[2] + f.z[1]) return true; } return false; };
 const keys = moveKeys({ camera, ctl, ground, solid, box: [X0 + 60, X0 + ML - 60, -(Y0 + ML - 60), -(Y0 + 60), 1200], walk: 5, max: 170, reach: 260, can: () => !fly, onStart: () => { tour = null; ctl.enabled = true; noAuto(); } });
+// 고양이가 되어 걷기. 시점마다 가까운 곳에서 나선다 [x, 높이, z, 방향]. 밤에는 성곽등과 가로등, 올려비추는 등의 빛을 함께 받는다
+const START = { '전체': [351, 61, -289, 2.4], '팔달문': [226, 53, 838, .4] }, furry = (o, p) => std(o, { ...p, emit: (p.emit ?? '') + 'vec2 lm=lamps(vW); totalEmissiveRadiance+=diffuseColor.rgb*uLamp*(wl(0.)*lm.r*1.2+vec3(1.,.74,.46)*lm.g*1.2+vec3(.10,.10,.13));' });
+const work = shapes(); let shape = null; const some = () => { const r = work.next(); if (r.done) shape = r.value; }, hard = () => { while (!shape) some(); return shape; };
+hero = new Character({ Hero: Calico, label: '고양이가 되어 걷기', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: furry, comp,
+  solid: { meshes: () => hard().walls, roofs: () => hard().tiles, cell: 10, ground: floorAt, round: rounds(life.people) }, limit: LIMIT, ban, climb: (x, y, z, n) => !house(x + n.x * -.3, z + n.z * -.3),
+  start: () => { const [x, y, z, yaw] = START[view] ?? START['전체']; return { at: [x, y, z], yaw }; }, onStart: () => { fly = null; tour = null; keys.stop(); markView(''); } }); life.people.floor = floorAt;
 function move(dt) {
+  if (hero.on) return hero.update(dt);
   if (tour) {
     let p, t; if (tour === 'balloon') { const b = life.balloon.o.position, a = T * .03 + 2.6; p = [b.x + Math.cos(a) * 2.6, -b.z + Math.sin(a) * 2.6, b.y + 3.3]; t = [p[0] + Math.cos(a) * 60, p[1] + Math.sin(a) * 60, p[2] - 17]; }
     else { const at = tour === 'walk' ? walkAt : flyAt; u = ahead(at, u, dt * (tour === 'walk' ? 7 : 32)); p = at(u); const a = at(ahead(at, u, tour === 'walk' ? 6 : 40) + (tour === 'walk' ? 6 : 24)); if (tour === 'fly') { const k = walkAt(ahead(at, u, 40) + 28); t = a.map((v, i) => v * .35 + k[i] * .65); } else { t = [0, 0, 0]; for (let j = 4; j <= 20; j += 4) at(u + j).forEach((v, i) => t[i] += v / 5); t[2] = p[2] + (t[2] - p[2]) * .6 - .4; } }
@@ -69,16 +80,16 @@ const shC = new THREE.Vector3(1e9, 0, 0); let shR = 0, shH = -9;
 function apply(dt) {
   setHour(hour); follow(U, S, sun); U.uDay.value = S.day; sortParts(); showPond(camera); batch.update(camera); const n = S.night;
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
-  const D = tour ? (tour === 'walk' ? 110 : tour === 'fly' ? 260 : 700) : Math.min(1500, Math.max(60, camera.position.distanceTo(ctl.target) * .95)); w1.copy(ctl.target); if (tour === 'fly') w1.lerp(camera.position, -1); if (keys.free) w1.y = height(w1.x, -w1.z);
+  const D = hero.on ? 46 : tour ? (tour === 'walk' ? 110 : tour === 'fly' ? 260 : 700) : Math.min(1500, Math.max(60, camera.position.distanceTo(ctl.target) * .95)); w1.copy(ctl.target); if (tour === 'fly') w1.lerp(camera.position, -1); if (keys.free && !hero.on) w1.y = height(w1.x, -w1.z);
   if (Math.abs(D - shR) > shR * .2 || shC.distanceTo(w1) > shR * .22 || Math.abs(hour - shH) > (shR > 400 ? .14 : .06)) { if (Math.abs(D - shR) > shR * .2) shR = D; shC.copy(w1); shH = hour; const c = sun.shadow.camera; c.left = c.bottom = -shR; c.right = c.top = shR; c.near = 100; c.far = 4600; c.updateProjectionMatrix(); sun.shadow.bias = -.0002 - shR * 4e-7; sun.shadow.normalBias = shR * .0009; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(2200).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; }
   sun.intensity = S.power * (.98 + .12 * S.day); moon.intensity = .30 * n; renderer.toneMappingExposure = .95 + n * (.16 + .35 * smooth(120, 500, camera.position.y)); bloom.strength = .04 + .22 * S.lamp; envLight(hour, .92 + .10 * S.day);
   U.uShow.value.lerp(want, 1 - Math.exp(-dt * 2.5)); camera.getWorldDirection(w2); map(camera.position.x, -camera.position.z, Math.atan2(w2.x, -w2.z), camera.position.y > 330); showTime(hour, phase(hour));
 }
-if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, parts, life, get batch() { return batch; } }; if (import.meta.env.VITE_TEST) window.__hs = { THREE, parts, scene, camera, ctl, life, walkAt, flyAt, renderer, px, at: v => { u = v; ctl.target.copy(camera.position); }, get u() { return u; }, get tour() { return tour; } };
+if (import.meta.env.VITE_TEST) window.__scene = { hero, ban, floorAt, house, shapes, style, keys, walkAt, wallAt, FACS, THREE, renderer, scene, camera, comp, ctl, sun, U, px, parts, life, solids, height, tick, get batch() { return batch; } }; if (import.meta.env.VITE_TEST) window.__hs = { THREE, parts, scene, camera, ctl, life, walkAt, flyAt, renderer, px, at: v => { u = v; ctl.target.copy(camera.position); }, get u() { return u; }, get tour() { return tour; } };
 size(); let last = 0;
-function tick(dt) { T += dt; U.uT.value += dt; life.fly(dt, T, 1 - S.night, hold); move(dt); apply(dt); life.update(dt, hour, camera, S.lamp, tour === 'walk'); }
+function tick(dt) { T += dt; U.uT.value += dt; life.fly(dt, T, 1 - S.night, hold); move(dt); apply(dt); U.uCat.value = hero.on ? 1 : 0; life.update(dt, hour, camera, S.lamp, tour === 'walk', hero.on ? hero.pos : null); }
 function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shH = -9; } comp.render(); }      // 해가 진 뒤에는 나무가 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
 function step(dt) { tick(dt); draw(); }
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; if (playing) hour = (hour + dt * .4) % 24; step(dt); px.tick(dt); requestAnimationFrame(frame); }
 await buildModel(scene); const batch = new Batch(scene, parts.flatMap(p => p.lod ?? p.im), { cell: 60 }); scene.traverse(o => o.isInstancedMesh && weld(o.geometry)); setHour(hour); life.fly(.01, 0, 1, true); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true);
-tick(.016); await warm(renderer, scene, camera, comp, { draw, more: [() => drawPond(renderer, scene, camera)] }); draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+tick(.016); const { rest } = await warm(renderer, scene, camera, comp, { draw, more: [() => drawPond(renderer, scene, camera)] }); draw(); renderer.getContext().finish(); ready(); rest.then(async () => { while (!shape) { some(); await new Promise(r => setTimeout(r, 12)); } hero.prepare(); }); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);

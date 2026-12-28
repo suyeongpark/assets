@@ -241,6 +241,11 @@ const FURV = 'attribute vec4 aD; attribute vec4 aM; attribute float aS; varying 
 float hair(vec3 r, float s, float h){ vec3 q=r/s, c=floor(q), f=fract(q)-.5; float a=h1(c), b=h1(c+17.), e=h1(c+41.); f-=(vec3(a,b,e)-.5)*.44; float l=.45+.55*h1(c+7.); return h>l?-1.:.60*(1.-.86*h/l)-length(f); }`;
 // 털빛: base 바탕(어두운 쪽, 밝은 쪽), dark 줄무늬, k 줄무늬의 세기, white 흰 털, w 흰 곳의 넓이(1이면 가슴과 발까지, 줄이면 입가와 턱만)
 const CHEESE = { base: ['.560,.290,.115', '.660,.400,.195'], dark: '.330,.112,.030', k: '.70', white: '.750,.680,.590', w: '' }, MACKEREL = { base: ['.225,.185,.140', '.350,.300,.235'], dark: '.040,.031,.025', k: '.82', white: '.620,.570,.500', w: '*.72' };
+// 삼색: 흰 바탕에 검은 점과 주황 점. 점은 타원 덩어리의 가장자리를 잡음으로 흩뜨린 것이고, 왼쪽과 오른쪽이 다르다. 주황 점에는 옅은 줄무늬가 비친다
+const CALICO = { base: ['.560,.290,.115', '.660,.400,.195'], dark: '.330,.112,.030', k: '.42', white: '.790,.735,.655', w: '*.55', more: `
+  #define BL(a,b) (1.-length((p-a)/(b)))
+  float nn=n1*.95+n2*.30, bl=max(max(BL(vec3(-.115,.225,.030),vec3(.085,.075,.062)),BL(vec3(.120,.235,-.035),vec3(.062,.062,.050))),max(BL(vec3(.232,.338,.034),vec3(.036,.040,.026)),BL(vec3(-.330,p.y,p.z),vec3(.075,1.,1.)))), og=max(max(BL(vec3(.020,.240,.012),vec3(.080,.060,.060)),BL(vec3(-.090,.215,-.050),vec3(.070,.062,.040))),max(BL(vec3(.232,.340,-.034),vec3(.040,.046,.030)),BL(vec3(-.225,p.y,p.z),vec3(.055,1.,1.))));
+  float wh=smoothstep(.46,.62,vM.x*.9+n2*.2); c=mix(white,c,smoothstep(.10,.18,og+nn)*(1.-wh)); c=mix(c,vec3(.030,.024,.021)*(1.+n1*.6),smoothstep(.10,.18,bl+nn*.9)*(1.-wh));` };
 const COAT = T => `vec3 p=vR; float az=abs(p.z), h=vH.x, fw=length(fwidth(p))*1.1, n1=texture2D(uN,p.xy*3.1+p.z*2.).r-.5, n2=texture2D(uN,p.xz*9.+p.y*7.).g-.5, n3=texture2D(uN,p.xy*31.+p.z*23.).b-.5;
   float s0=vH.y, lv=max(0.,log2(max(fw/(s0*.85),1e-4))), l0=floor(lv), mxl=smoothstep(.25,.75,lv-l0); if(h>0.){ float a=hair(p,s0*exp2(l0),h), b=hair(p,s0*exp2(l0+1.),h); if(mix(a,b,mxl)<-.02-.10*vM.z) discard; }
   float head=smoothstep(.186,.202,p.x)*smoothstep(.262,.275,p.y), tail=smoothstep(-.180,-.200,p.x), leg=smoothstep(.150,.130,p.y)*(1.-tail);
@@ -249,7 +254,7 @@ const COAT = T => `vec3 p=vR; float az=abs(p.z), h=vH.x, fw=length(fwidth(p))*1.
   st=max(st*(1.-.5*back),back*.95*smoothstep(.205,.235,p.y+tail)); float bars=smoothstep(.15,.7,sin(p.y*250.+n1*9.+az*30.)); st=mix(st,bars*.85,leg); st=mix(st,smoothstep(-.1,.6,sin(p.x*170.+n2*2.)),tail); st=max(st,smoothstep(-.375,-.395,p.x)*.9);
   float top=smoothstep(.318,.330,p.y)*smoothstep(.262,.246,p.x), m=max(exp(-pow((az-.0045)/.0020,2.)),exp(-pow((az-.0135-.10*(.262-p.x))/.0024,2.))), ck=exp(-pow((p.y-.3045-.30*(.250-p.x)+n2*.004)/.0024,2.))+exp(-pow((p.y-.2900-.45*(.245-p.x)+n2*.004)/.0026,2.)); st=mix(st,max(m*top,ck*smoothstep(.246,.238,p.x)*smoothstep(.022,.028,az)*.9),head);
   vec3 base=mix(vec3(${T.base[0]}),vec3(${T.base[1]}),clamp(.45+n1*1.2-(p.y-.20)*2.5,0.,1.)), dark=vec3(${T.dark}), white=vec3(${T.white}), c=mix(base,dark,clamp(st,0.,1.)*${T.k});
-  c=mix(c,white,smoothstep(.40,.60,vM.x${T.w}+n2*.22+n1*.10)); c*=1.+n3*.34*smoothstep(.0,.6,h)+(h1(floor(p/(s0*2.)))-.5)*.13;
+  c=mix(c,white,smoothstep(.40,.60,vM.x${T.w}+n2*.22+n1*.10));${T.more ?? ''} c*=1.+n3*.34*smoothstep(.0,.6,h)+(h1(floor(p/(s0*2.)))-.5)*.13;
   // 살갗이 드러난 곳: 코, 귀 안쪽, 입의 선, 눈가
   c=mix(c,vec3(.520,.235,.195),smoothstep(.45,.8,vM.y)); float mo=max(exp(-pow(p.z/.0007,2.))*step(p.y,.2935)*step(.2862,p.y),exp(-pow((p.y-.2862+az*.10-smoothstep(.004,.013,az)*.0016)/.0007,2.))*step(az,.013))*step(.2620,p.x); c=mix(c,vec3(.10,.045,.035),mo*.85);
   float ey=length(vec3(p.x-.2510,p.y-.3075,az-.0190)); c=mix(c,vec3(.055,.030,.022),smoothstep(.0136,.0118,ey)); c*=mix(mix(.58,.76,vM.x),1.05,pow(h,.8))*vM.w; diffuseColor.rgb=c;`;
@@ -358,3 +363,5 @@ const O3 = V(), F0 = V(), F1 = V(), I4 = new THREE.Matrix4(), L0 = V(), L1 = V()
 function aim(a, b, to, root) { a.parent.getWorldQuaternion(Q1).premultiply(Q3.copy(root.quaternion).invert()); D2.subVectors(b.rest, a.rest).normalize().applyQuaternion(Q1); Q2.setFromUnitVectors(D2, to.normalize()); a.quaternion.copy(Q1).invert().multiply(Q2.multiply(Q4.copy(Q1))); a.updateMatrixWorld(true); }
 // 고등어 무늬 고양이: 잿빛이 도는 갈색 바탕에 검은 줄무늬
 export class Mackerel extends Cat { static COAT = MACKEREL; }
+// 삼색 고양이: 흰 바탕에 검은 점과 주황 점
+export class Calico extends Cat { static COAT = CALICO; }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { loadGlb } from '../../../../shared/stage.js';
 import { FACS, POND, wallAt } from './data.js';
-import { U, HEAD, patch } from './look.js';
+import { TURF, U, HEAD, patch } from './look.js';
 import { parts, groundMaterial } from './land.js';
 import glb from '../../suwon_hwaseong.glb?gz';
 // 성곽과 시설: Blender에서 만든 모델. 밤에는 시설마다 자리와 크기를 알려 주어 셰이더가 올려비춘다
@@ -25,13 +25,14 @@ const FAN = 'float fan(float s, float up){ float d=abs(fract(s/9.)-.5)*9., w=1.0
 const WALL = LIT + `float s=vMapUv.x*4.8, wu=(1.-vMapUv.y)*4.8+5.1; float f=step(s,2400.)*fan(s,max(wu,0.)); totalEmissiveRadiance+=uLamp*diffuseColor.rgb*(wl(s)*f*2.5+${AMB}+vec3(1.,.74,.46)*lm.g*.6);`;
 const YEO = LIT + `float s=vO.x, f=fan(s,5.4+vF.y); totalEmissiveRadiance+=uLamp*diffuseColor.rgb*(wl(s)*(f*3.6*smoothstep(-.2,.5,vO.y)+.20)+${AMB});`;
 const TINT = { Granite: 'diffuseColor.rgb*=vec3(1.05,1.02,1.)*(.84+.3*texture2D(uN,vW.xz*.07+vW.y*.05).g);', Slab: 'diffuseColor.rgb*=.8+.4*texture2D(uN,vW.xz*.05).g;', Tile: 'diffuseColor.rgb*=.80+.42*texture2D(uN,vW.xz*.23).r;', TileF: 'diffuseColor.rgb*=.80+.42*texture2D(uN,vW.xz*.23).r;', Plaster: 'diffuseColor.rgb*=.78+.4*texture2D(uN,vec2(vW.x+vW.z,vW.y*.4)*.31).r;', Paving: 'diffuseColor.rgb*=vec3(.96,.92,.86)*(.70+.40*texture2D(uN,vW.xz*.09).g);',
-  Reed: 'float rn=texture2D(uN,vec2(vW.x*.8+vW.z*.5,vW.z*.7-vW.x*.6)*.31).r*.6+texture2D(uN,vW.xz*.83).b*.4, rm=texture2D(uN,vW.xz*.047).g; diffuseColor.rgb=mix(vec3(.050,.075,.020),vec3(.19,.17,.075),smoothstep(.35,.7,rm*.6+rn*.4))*(.6+.7*rn);', Grass: 'float gn=texture2D(uN,vW.xz*.4).r; diffuseColor.rgb=mix(vec3(.040,.062,.018),vec3(.11,.115,.04),gn);', Asphalt: 'diffuseColor.rgb=vec3(.055)*(.7+.6*texture2D(uN,vW.xz*.3).r);' };
+  Reed: 'float rn=texture2D(uN,vec2(vW.x*.8+vW.z*.5,vW.z*.7-vW.x*.6)*.31).r*.6+texture2D(uN,vW.xz*.83).b*.4, rm=texture2D(uN,vW.xz*.047).g; diffuseColor.rgb=mix(vec3(.050,.075,.020),vec3(.19,.17,.075),smoothstep(.35,.7,rm*.6+rn*.4))*(.6+.7*rn);', Grass: 'float gn=texture2D(uN,vW.xz*.4).r; diffuseColor.rgb=mix(vec3(.040,.062,.018),vec3(.11,.115,.04),gn); float gd=distance(vW,cameraPosition); if(uCat>0.&&gd<12.) diffuseColor.rgb*=mix(turf(vW.xz,gd),1.,max(1.-uCat,smoothstep(3.,12.,gd)));', Asphalt: 'diffuseColor.rgb=vec3(.055)*(.7+.6*texture2D(uN,vW.xz*.3).r);' };
 // 돌과 벽돌: 물때와 얼룩으로 무늬가 되풀이되는 느낌을 지운다
 for (const k of ['Stone', 'Seong', 'Brick', 'Yeo', 'Sago']) TINT[k] = `{ float a0=texture2D(uN,vec2((vW.x+vW.z)*.021,vW.y*.05)).r, a1=texture2D(uN,vec2((vW.x-vW.z)*.13,vW.y*.028)).g, a2=texture2D(uN,vec2(vW.x+vW.z*.7,vW.y)*.011).b; diffuseColor.rgb*=(.62+.48*a0+.28*a1)*mix(vec3(.93,.95,.98),vec3(1.10,1.02,.90),a2); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.072,.058),smoothstep(.62,.85,a1*.6+a0*.4)*.42); diffuseColor.rgb*=1.+.45*smoothstep(200.,900.,distance(vW,cameraPosition)); }`;
 TINT.Brick = '{ float a0=texture2D(uN,vW.xz*.017+vW.y*.02).r, a1=texture2D(uN,vec2((vW.x-vW.z)*.05,vW.y*.03)).g; diffuseColor.rgb*=(.80+.22*a0+.16*a1)*vec3(1.05,1.,.93); diffuseColor.rgb*=1.+.30*smoothstep(200.,900.,distance(vW,cameraPosition)); }';      // 벽돌은 켜가 잘 보이게 얼룩을 옅게
 // 비슷한 재질은 셰이더 하나를 나눠 쓰고, 어느 것인지는 재질마다의 값(uPart)으로 고른다. 처음 열 때 만들 셰이더가 줄어든다. 같은 묶음은 그림(map)이 있는지가 같아야 한다
 const KITS = [['Deco', 'Door', 'Wall', 'Tile', 'TileF'], ['Stone', 'Brick', 'Seong', 'Granite', 'Paving', 'Sago'], ['Plaster', 'Slab', 'Asphalt', 'Reed', 'Grass', 'Dark']];
 const which = L => '(' + L.map(i => 'uPart==' + i).join('||') + ')', pick = (kit, code) => { const by = new Map(); kit.forEach((n, i) => { const c = code(n); if (c) by.set(c, [...by.get(c) ?? [], i]); }); return kit.length < 2 ? [...by.keys()][0] ?? '' : [...by].map(([c, L]) => `if${which(L)}{ ${c} }`).join(' else '); };
+export const solids = [];      // 고양이가 부딪힐 모양을 고르는 데 쓰는 [이름, 재질, 도형, 행렬들]. 고르는 일은 solid.js가 한다
 let pond = null, pondFlat = null; export let drawPond = null;
 export async function buildModel(scene) {
   const [g, ground] = await Promise.all([loadGlb(glb, true), groundMaterial()]), groups = new Map(), mats = new Map(), flip = new THREE.Matrix4().makeScale(-1, 1, 1), p = new THREE.Vector3(); g.scene.updateMatrixWorld(true);
@@ -41,7 +42,7 @@ export async function buildModel(scene) {
     const n = t.name.split('.')[0], id = n + kind; if (mats.has(id)) return mats.get(id); if (n === 'Ground') return ground; const c = t.clone(); mats.set(id, c); c.emissive.set(0); c.side = THREE.DoubleSide; c.envMapIntensity = .9; if (c.map) c.map.anisotropy = 8; if (n.startsWith('Tile')) { c.roughness = .6; c.color.setScalar(.80); }
     if (n === 'Water') { c.roughness = .07; c.color.set(0x16231c); c.metalness = 0; c.envMapIntensity = .55; }
     const w = n === 'Water', kit = !kind && KITS.find(L => L.includes(n)) || [n], part = { value: kit.indexOf(n) }, ao = pick(kit, k => /Tile|Plaster|Granite|Stone|Seong|Brick|Yeo|Paving/.test(k) ? '' : '{ vec3 an=normalize(vN0)*(gl_FrontFacing?1.:-1.); float a=mix(.46,1.,smoothstep(-1.,.4,an.y)); reflectedLight.indirectDiffuse*=a; reflectedLight.indirectSpecular*=a; }');
-    patch(c, { pars: 'uniform int uPart; ' + PARS + (kind ? FAN : ''), vpars: 'uniform sampler2D uFac; ' + PARS,
+    patch(c, { pars: 'uniform int uPart; ' + TURF + PARS + (kind ? FAN : ''), vpars: 'uniform sampler2D uFac; ' + PARS,
       vert: 'vColor=vec4(1.); ' + (kind === 'y' ? 'vF=vec4(0.,position.y,0.,0.); vO=vec2(instanceColor.x-position.x*instanceColor.y,normal.z);' : '{ int k=int(instanceColor.x+.5); vec4 aF0=texelFetch(uFac,ivec2(0,k),0), aF1=texelFetch(uFac,ivec2(1,k),0); float c=cos(aF1.x), s=sin(aF1.x); vec2 d=vec2(vW.x-aF0.x,aF0.y-vW.z); vec2 l=vec2(d.x*c+d.y*s,d.y*c-d.x*s), m=vec2(vN0.x*c-vN0.z*s,-vN0.z*c-vN0.x*s); vF=vec4(l.x,vW.y-aF1.y,l.y,aF1.w); vO=vec2(abs(m.x)>abs(m.y)?l.y:l.x,0.); }'),
       albedo: w ? 'float fall=1.-smoothstep(.80,.97,abs(normalize(vN0).y)); float wn=texture2D(uN,vec2(vW.x*.23,vW.z*.045+vW.y*.05+uT*.09)).r*.6+texture2D(uN,vec2(vW.x*.61+.3,vW.z*.12+uT*.21)).g*.4; float foam=exp(-pow((vW.z+268.)/7.,2.))*step(abs(vW.x-318.),18.); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.60,.60),clamp(fall*smoothstep(.34,.60,wn)*.8+foam*smoothstep(.50,.72,wn)*.7,0.,1.));' : pick(kit, k => TINT[k]),
       bump: w ? 'vec2 r0=texture2D(uN,vW.xz*.11+vec2(uT*.012,uT*.02)).rg-.5, r1=texture2D(uN,vW.xz*.42-vec2(uT*.02,uT*.011)).gb-.5; normal=normalize(normal+(viewMatrix*vec4((r0.x*.5+r1.x)*.12,0.,(r0.y*.5+r1.y)*.12,0.)).xyz);' : '', occ: w ? 'reflectedLight.indirectSpecular*=.55; reflectedLight.directSpecular*=.5;' : ao,
@@ -50,8 +51,8 @@ export async function buildModel(scene) {
   const rows = [], row = a => { const k = a.map(Math.fround).join(); let i = rows.findIndex(r => r.k === k); if (i < 0) i = rows.push({ k, a }) - 1; return i; };
   for (const { m, neg, nm, list } of groups.values()) {
     const n = m.material.name.split('.')[0]; let geo = m.geometry;
-    if (neg && flipped.has(m.geometry)) geo = flipped.get(m.geometry); else if (neg) { geo = geo.clone(); flipped.set(m.geometry, geo); for (const a of ['position', 'normal']) { const q = geo.attributes[a]; for (let i = 0; i < q.count; i++) q.setX(i, -q.getX(i)); } const x = geo.index.array; for (let i = 0; i < x.length; i += 3) { const s = x[i]; x[i] = x[i + 1]; x[i + 1] = s; } }
-    const kind = /Wall\d/.test(nm) ? 'w' : /Yeojang/.test(nm) ? 'y' : '', im = new THREE.InstancedMesh(geo, material(m.material, kind), list.length); geo.boundingSphere || geo.computeBoundingSphere(); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3);
+    if (neg && flipped.has(m.geometry)) geo = flipped.get(m.geometry); else if (neg) { geo = geo.clone(); flipped.set(m.geometry, geo); for (const a of ['position', 'normal']) { const q = geo.attributes[a]; for (let i = 0; i < q.count; i++) q.setX(i, -q.getX(i)); } const x = geo.index.array; for (let i = 0; i < x.length; i += 3) { const s = x[i]; x[i] = x[i + 1]; x[i + 1] = s; } geo.computeBoundingBox(); geo.computeBoundingSphere(); }
+    solids.push([nm, n, geo, list]); const kind = /Wall\d/.test(nm) ? 'w' : /Yeojang/.test(nm) ? 'y' : '', im = new THREE.InstancedMesh(geo, material(m.material, kind), list.length); geo.boundingSphere || geo.computeBoundingSphere(); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3);
     list.forEach((x, i) => {
       im.setMatrixAt(i, x); p.setFromMatrixPosition(x); if (kind === 'y') { const w = wallAt(p.x, -p.z), e = x.elements; im.instanceColor.setXY(i, w?.s ?? 0, Math.hypot(e[0], e[2])); return; }
       const f = p.lengthSq() < 1 ? null : fac(p.x, -p.z), r = f ? [f.p[0], -f.p[1], ...f.h, f.r, f.p[2] + Math.max(f.z[0], -7), f.z[1], f.c] : [0, 0, 0, 0, 0, 0, 0, -1]; if (i === 0 && /Haenggung/.test(nm)) r[7] = 0, r[5] = 62; im.instanceColor.setX(i, row(r)); });

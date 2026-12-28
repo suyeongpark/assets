@@ -38,3 +38,39 @@ export function canola(scene, list) {
   G.userData.lod = cam => { if (!sight.moved(cam)) return; const { p } = sight, n = Array(NV * 2).fill(0), c = new THREE.Color(); M.forEach((x, i) => { const e = x.elements, d = Math.hypot(e[12] - p.x, e[13] - p.y, e[14] - p.z), k = i % NV; if (!sight.has(e[12], e[13], e[14], d, S)) return; let j = d < 13 && n[k] < 1400 ? k : NV + k; im[j].setMatrixAt(n[j], x); im[j].setColorAt(n[j]++, c.setRGB(...C[i])); }); im.forEach((I, j) => { I.count = n[j]; I.instanceMatrix.needsUpdate = I.instanceColor.needsUpdate = true; }); };
   return G;
 }
+// 억새: 아래에서 가는 잎이 휘어 퍼지고, 줄기 끝에 은빛 술이 한쪽으로 쏠린다. n: 줄기, 잎, 술의 가닥 수, 잎의 마디 수
+// aG: 높이(흔들림, 0~1), 종류(0 잎, 1 줄기, 2 술), 띠의 가로 -1~1, 띠를 따라간 자리 0~1.  aS: 띠의 반 너비만큼 옆으로
+function clump(seed, [stems, leaves, silk, seg], wide) {
+  const R = rng(seed), p = [], n = [], a = [], s = [], I = [];
+  const strip = (P, W, side, N, k) => { const m = P.length, b = p.length / 3; P.forEach((v, i) => { for (const e of [-1, 1]) { p.push(...v); n.push(...N); a.push(Math.min(1, Math.max(0, v[1] / 1.4)), k, e, i / (m - 1)); s.push(side[0] * W[i] * e, side[1] * W[i] * e, side[2] * W[i] * e); } if (i) { const o = b + i * 2; I.push(o - 2, o - 1, o + 1, o - 2, o + 1, o); } }); };
+  for (let i = 0; i < leaves; i++) { const an = i * 2.4 + R(), r = .05 + .16 * R(), c = Math.cos(an), z = Math.sin(an), L = .42 + .34 * R(), H = .62 + .42 * R(), dr = .12 + .38 * R(), P = [], W = []; for (let j = 0; j <= seg; j++) { const t = j / seg, u = r * .6 + L * t * t; P.push([c * u, H * (1.55 * t - t * t * (.55 + dr)), z * u]); W.push(.0052 * wide * (j === seg ? .15 : 1 - .35 * t)); } strip(P, W, [-z, 0, c], [c * .3, .9, z * .3], 0); }
+  for (let i = 0; i < stems; i++) {
+    const an = i * 2.4 + R() * .9, r = .04 + .15 * Math.sqrt(R()), c = Math.cos(an), z = Math.sin(an), h = 1.02 + .30 * R(), lean = .10 + .20 * R(), at = t => [c * (r + lean * t * t), h * t, z * (r + lean * t * t)], T = at(1); strip(seg > 2 ? [at(0), at(.5), T] : [at(0), T], [.0030 * wide, .0026 * wide, .0020 * wide], [-z, 0, c], [c * .4, .8, z * .4], 1);
+    // 술: 줄기 끝 12cm에서 갈라져 위로 오르다 바람 쪽으로 처진다
+    const wa = .5 + (R() - .5) * 1.1; for (let j = 0; j < silk; j++) { const f = j / silk, y0 = T[1] - .11 + .11 * f, an2 = j * 2.4 + R(), out = .035 + .03 * R(), l = (.21 + .08 * R()) * (1.1 - .35 * f), dx = Math.cos(an2) * out + Math.cos(wa) * .075, dz = Math.sin(an2) * out + Math.sin(wa) * .075, dy = l * (.80 - .25 * R()), q = [[0, 0, 0], [dx * .35, dy * .55, dz * .35], [dx * .85, dy * .93, dz * .85], [dx * 1.35, dy * (1.22 - .20 * R()), dz * 1.35]], P = (seg > 2 ? q : [q[0], q[1], q[3]]).map(v => [T[0] + v[0], y0 + v[1], T[2] + v[2]]), l2 = Math.hypot(dx, dz) || 1, tw = R() * 3.1, sd = [-dz / l2 * Math.cos(tw), Math.sin(tw) * .4, dx / l2 * Math.cos(tw)], w = .0074 * wide; strip(P, seg > 2 ? [w * .5, w, w * .95, w * .25] : [w * .6, w, w * .3], sd, [dx * 3, .8, dz * 3], 2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('aG', new THREE.Float32BufferAttribute(a, 4)); g.setAttribute('aS', new THREE.Float32BufferAttribute(s, 3)); g.setIndex(I); return g;
+}
+const silk = () => std({ roughness: .8, side: THREE.DoubleSide }, {
+  vpars: 'attribute vec4 aG; attribute vec3 aS; varying vec4 vG;', pars: VEIL0 + 'varying vec4 vG;',
+  // 먼 띠는 화소보다 가늘어지지 않게 조금 넓힌다
+  pre: 'vG=aG; { vec4 q=instanceMatrix*vec4(0.,0.,0.,1.); float d=distance(q.xyz,cameraPosition); transformed+=aS*clamp(d*mix(.0004,.0008,step(1.5,aG.y))/max(length(aS),1e-5),1.,5.); float w=sin(uT*1.7+q.x*.21+q.z*.17)*.6+sin(uT*3.1+q.x*.5)*.25, f=sin(uT*5.3+q.x*3.+position.x*21.+position.z*17.)*.012*step(1.5,aG.y); vec2 W=normalize((vec4(1.,0.,.35,0.)*instanceMatrix).xz+1e-5); transformed.xz+=W*(w*.13*aG.x*aG.x+f); transformed*=uSilver; transformed.y-=(1.-uSilver)*3.; }',
+  albedo: VEIL + `float cd=distance(vW,cameraPosition), nr=smoothstep(16.,7.,cd), sh=smoothstep(.0,.62,vG.x); vec3 c;
+    if(vG.y>1.5){ float e=abs(vG.z), h=fract(vG.w*19.+e*1.7+h21(floor(vW.xz*7.))*3.), hair=mix(.80,.22+.78*abs(h*2.-1.),nr); if(e>hair) discard; c=mix(vec3(.50,.39,.29),mix(vec3(.66,.58,.48),vec3(.80,.74,.65),nr),smoothstep(.0,.40,vG.w))*(.86+.14*e); }
+    else if(vG.y>.5) c=mix(uGrA*.8,vec3(.46,.34,.17),smoothstep(.15,.8,vG.x)); else { c=mix(uGrA*1.1,mix(uGrB,vec3(.42,.33,.13),.45),smoothstep(.0,.8,vG.w))*(1.+.5*nr*smoothstep(.22,.08,abs(vG.z))); }
+    diffuseColor.rgb=c*mix(vec3(1.),vec3(dot(vColor.rgb,vec3(.34))),.35)*mix(.72,1.,sh);`,
+  occ: 'reflectedLight.indirectDiffuse*=.50+.50*smoothstep(.05,.6,vG.x);',
+  // 해를 마주 보면 술이 빛을 머금는다
+  emit: 'normal*=faceDirection; totalEmissiveRadiance+=diffuseColor.rgb*vec3(.10,.13,.22)*uNight*.45; if(vG.y>1.5) totalEmissiveRadiance+=diffuseColor.rgb*uSunC*pow(max(dot(normalize(vW-cameraPosition),uSun),0.),6.)*.22;'
+});
+// far: 먼 포기의 무리. 카메라에서 70m쯤 안의 포기를 가는 것으로 바꿔 세운다. 바뀌는 거리는 포기마다 달라 띠가 보이지 않는다
+export function silver(scene, far) {
+  const G = new THREE.Group(), M = far.instanceMatrix.array.slice(), C = far.instanceColor.array.slice(), N = far.count, m = silk(), NV = 3, cap = [160, 900]; scene.add(G); G.add(far);
+  const im = [[9, 30, 17, 4], [7, 12, 6, 2]].flatMap((q, l) => [...Array(NV).keys()].map(k => { const I = new THREE.InstancedMesh(clump(5 + k * 9 + l, q, l ? 2 : 1), m, cap[l]); I.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap[l] * 3).fill(1), 3); I.count = 0; I.frustumCulled = false; I.receiveShadow = true; G.add(I); return I; })), sight = new Sight(1.5); let was = 0;
+  G.userData.lod = cam => {
+    if (!sight.moved(cam)) return; const { p } = sight, n = Array(NV * 2).fill(0), gone = new Set();
+    for (let i = 0; i < N; i++) { const e = i * 16, d = Math.hypot(M[e + 12] - p.x, M[e + 13] - p.y, M[e + 14] - p.z), l = d < 13 ? 0 : 1, j = l * NV + i % NV; if (d > 64 + i * 37 % 23 || n[j] >= cap[l]) continue; gone.add(i); if (!sight.has(M[e + 12], M[e + 13], M[e + 14], d, 1.6)) continue; im[j].instanceMatrix.array.set(M.subarray(e, e + 16), n[j] * 16); im[j].instanceColor.array.set(C.subarray(i * 3, i * 3 + 3), n[j] * 3); n[j]++; }
+    im.forEach((I, j) => { I.count = n[j]; I.visible = n[j] > 0; I.instanceMatrix.needsUpdate = I.instanceColor.needsUpdate = true; });
+    if (gone.size || was) { let k = 0; for (let i = 0; i < N; i++) if (!gone.has(i)) { far.instanceMatrix.array.set(M.subarray(i * 16, i * 16 + 16), k * 16); far.instanceColor.array.set(C.subarray(i * 3, i * 3 + 3), k * 3); k++; } far.count = k; far.instanceMatrix.needsUpdate = far.instanceColor.needsUpdate = true; } was = gone.size;
+  }; return G;
+}
