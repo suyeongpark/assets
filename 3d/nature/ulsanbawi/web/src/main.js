@@ -76,7 +76,7 @@ function stepClimb(dt) {
   const w = still ? 0 : 1, y = climb.yaw - look.yaw, pi = Math.atan2(a[2] - m[2], 7) * .45 + look.pitch; camera.position.set(m[0], m[2] + 1.72 + w * .035 * Math.sin(T * 5.4), -m[1]); dir.set(Math.cos(y) * Math.cos(pi), Math.sin(pi), -Math.sin(y) * Math.cos(pi)); ctl.target.copy(camera.position).addScaledVector(dir, 12); camera.lookAt(ctl.target); if (climb.s >= n) go(CL === WD ? '흔들바위' : '정상에서');
 }
 function move(dt) {
-  U.uN.value = hero.on && fine || coarse; if (hero.on) { hero.update(dt); return grain(); }
+  U.uN.value = hero.on && fine || coarse; U.uVeil.value = hero.on ? hero.veil : 0; if (hero.on) { hero.update(dt); return grain(); }
   const V = VIEWS[view]; if (climb) { stepClimb(dt); if (climb) { camera.near = .15; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); return; } } if (fly) { glide(fly, dt, 2.3, camera, ctl.target, d => Math.min(120, d * .16)); const g = height(camera.position.x, -camera.position.z) + 1.4; if (camera.position.y < g) camera.position.y = g; if (fly.u >= 1) fly = null; }
   const p = camera.position, g = height(p.x, -p.z) + 1.3; ctl.maxPolarAngle = fly ? Math.PI : polarAbove(camera, ctl.target, g); ctl.minDistance = shadowR < 100 ? 3.4 : 6; ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = (V?.sway ?? .06) * Math.cos(T * .16); ctl.enabled = !fly; keys.move(dt); ctl.update(dt); if (!keys.free && !fly) { const h = height(p.x, -p.z) + 1.2; if (p.y < h) p.y = h; }
   camera.near = Math.min(60, Math.max(.3, (p.y - g) * .10)); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
