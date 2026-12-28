@@ -60,6 +60,18 @@ export const PLACE = `vec4 place(){ float d=texture2D(tDepth,vU).r; bool sky=d>.
 export const FOCUS = `uniform vec4 uF; float focus(float z, float back){ vec4 v=uPI*vec4(vU*2.-1.,1.,1.); vec2 d=(v.xy/-v.z-uF.xy)/vec2(.56,.36); float e=log2(z/uF.z)*uF.w/.95; if(e>0.) e*=back; return z>1e6?0.:1.-smoothstep(.35,1.20,sqrt(dot(d,d)+e*e)); }\n`;
 // 동물이 되었을 때 그 동물이 있는 자리(0~1). z: 화소까지의 거리
 export const HERO = 'uniform float uHero; float hero(float z){ vec4 v=uPI*vec4(vU*2.-1.,1.,1.); return uHero*smoothstep(.30,.16,length(vec3(v.xy/-v.z*z-uF.xy*uF.z,z-uF.z))/uF.z); }\n';
+// 물인지(0~1). 하늘을 보고 누웠고 푸른 곳이다. 먼바다는 누운 정도를, 케이블 사이로 보이는 바다처럼 면을 알 수 없는 곳은 빛깔을 더 본다. w: 거리의 역수. tMean과 tHalf를 읽는다
+export const POOL = `float pool(float w){ float zl=-log2(w)-texture2D(tMean,vec2(.25,.5)).a; vec2 k=vec2(uPI[0][0],uPI[1][1]), d=mix(1.5,5.,smoothstep(.0,2.5,zl))*uR, q=(vU*2.-1.)*k; float l=inv(vU-vec2(d.x,0.)), r=inv(vU+vec2(d.x,0.)), u=inv(vU+vec2(0.,d.y)), v=inv(vU-vec2(0.,d.y)); vec2 S=vec2(abs(r-w)<abs(w-l)?r-w:w-l,abs(u-w)<abs(w-v)?u-w:w-v)/(2.*d*k);
+  float lie=abs((mat3(uCW)*normalize(vec3(S,dot(q,S)-w))).y); vec3 c=textureLod(tHalf,vU,2.5).rgb+.02, e=texture2D(tSrc,vU).rgb+.02, L=texture2D(tMean,vec2(.75,.5)).rgb+.02; float cool=max(c.b/c.r,e.b/e.r);
+  return max(max(smoothstep(.90,.97,lie)*max(smoothstep(1.03,1.16,cool*L.r/L.b)*mix(1.,smoothstep(.90,1.,cool),uMood.x),smoothstep(1.15,1.4,cool)),max(smoothstep(.45,.80,lie),smoothstep(.12,.30,uAng/w))*smoothstep(1.3,1.7,cool)),smoothstep(.97,.995,lie)*smoothstep(1.,1.08,cool)*smoothstep(.4,1.6,zl))*smoothstep(.80,.95,c.b/c.g); }\n`;
+// 안개에 잠긴 땅끝. 조각 지도(한강)처럼 땅이 지평선보다 훨씬 아래에서 끝나 안개로 풀리는 곳이다. 하늘처럼 칠하고 윤곽을 긋지 않는다. x: 하늘과 같은 곳, y: 하늘로 옮겨 가는 곳까지, z: 더 넓게
+//   지평선 가까이(up이 0 언저리)의 바다와 먼 산은 하늘과 색이 같아도 넣지 않는다. skyish(색): 하늘의 평균색과 얼마나 같은지
+export const HAZE = `vec3 skyish(vec3 c){ vec4 l=texture2D(tMean,vec2(.75,.5)); if(l.a>.97) return vec3(0.); vec3 k=(texture2D(tMean,vec2(.25,.5)).rgb-l.rgb*l.a)/(1.-l.a), d=abs(c-k)/(c+k+.06); return smoothstep(vec3(.10,.24,.45),vec3(.05,.10,.25),vec3(max(d.r,max(d.g,d.b)))); }
+float below(){ return smoothstep(-.16,-.26,normalize(mat3(uCW)*spot(vU,.5)).y); }
+vec3 haze(){ float b=below(), c=b>0.?soft(tHalf,vU,6.).a:1.; return c>.999?vec3(0.):skyish(textureLod(tHalf,vU,2.5).rgb)*smoothstep(1.,.96,c)*b; }\n`;
+// 먼 숲을 덩어리의 색으로 바꾼다. 한 화소가 1미터쯤 되고(wild) 점이 사방으로 빽빽한 곳은 나무 하나하나가 아니라 큰 붓(tBroad)의 색을 따른다. 붓이 밝은 쪽으로 뭉갠 어두운 곳은 제 밝기로 되돌린다. u: 읽을 자리, w: 거리의 역수
+export const CLUMP = `vec3 clump(vec3 c, vec2 u, float w, float dark, out float wild){ vec3 B=texture2D(tBroad,u).rgb, E=textureLod(tA,vU,4.).xyz; float bl=lum(B), e=E.x+E.y, iso=length(vec2(E.x-E.y,2.*E.z))/(e+1e-7), t=(max(B.r,B.g)-B.b)/max(max(B.r,B.g),.02), g=.13*smoothstep(.76,1.03,bl/max(texture2D(tTone,vec2(.5)).y,.03)); wild=smoothstep(.22,.60,uAng/w)*smoothstep(.10+g,.24+g,t)*(1.-dark);
+  float wood=wild*smoothstep(.02,.05,sqrt(e)/max(bl,.05)*.3)*(1.-smoothstep(.55,.85,iso)); c=mix(c,B*(1.+clamp((lum(textureLod(tHalf,u,3.).rgb)-bl)/max(bl,.02),-.35,.35)),wood*.92); float dim=lum(textureLod(tHalf,vU,1.).rgb)/max(lum(c),.02); return c*mix(1.,clamp(dim,.25,1.),smoothstep(.90,.65,dim)*(1.-wild)); }\n`;
 // 빗금 세 벌(rgb). 비스듬한 평면들로 물체를 얇게 썬 자리라, 벽에서는 곧고 바위에서는 굽은 면을 따라 휜다. 0: 선의 한가운데, 1: 선과 선의 사이
 //   한 줄은 여러 번 그은 선으로 나뉘고 끝으로 갈수록 1에 가까워진다. 그래서 문턱을 두면 선이 뾰족하게 끝난다. 화면에서 선의 사이가 늘 비슷하도록 두 곱절마다 다른 벌로 옮겨 간다
 const HATCH = `${PLACE}float rnd(float x){ return fract(sin(mod(x,1013.)*12.9898)*43758.5453); }

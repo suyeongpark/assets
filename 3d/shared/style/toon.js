@@ -1,15 +1,19 @@
-import { B8, FOCUS } from './steps.js';
+import { B8, FOCUS, HAZE } from './steps.js';
 // 카툰. 검은 먹선, 몇 단계로 딱 끊은 밝기, 맑고 짙은 색. 빛과 그림자는 원래 화면에 있는 것을 쓴다
 // 먹선. 깊이에서 얻은 선(tRim)을 흐름을 따라 모아 끊긴 곳을 잇는다. r: 앞뒤로 떨어진 윤곽, g: 면이 꺾이는 모서리
 //   잎, 갈대, 창문처럼 선이 빽빽한 곳은 넓게 보아도 앞뒤가 뚜렷이 떨어진 곳(나무 덩어리와 능선의 바깥)만 남긴다. 멀리 있는 것은 안개에 묻혀 색이 비슷하면 긋지 않는다
 // 선의 길이도 잰다(run). 흐름을 따라 앞뒤로 네 걸음(20화소)씩 걸으며 선이 이어지는지 본다. 멀리 있는 나무와 바위처럼 몇 화소짜리 점이 되는 것은 짧아서 저절로 옅어지고, 가까워질수록 천천히 나타난다
-const LINE = `${FOCUS}uniform float uHero; float run(vec2 t){ vec2 u=vU; float on=1., n=0.; for(int i=0;i<4;i++){ u+=t*uR*5.; vec2 f=texture2D(tFlow,u).xy, e=textureLod(tRim,u,1.7).rg; t=dot(f,t)<0.?-f:f; on*=smoothstep(.04,.15,max(e.r,e.g)); n+=on; } return n; }
+const LINE = `${FOCUS}${HAZE}uniform float uHero; float run(vec2 t){ vec2 u=vU; float on=1., n=0.; for(int i=0;i<4;i++){ u+=t*uR*5.; vec2 f=texture2D(tFlow,u).xy, e=textureLod(tRim,u,1.7).rg; t=dot(f,t)<0.?-f:f; on*=smoothstep(.04,.15,max(e.r,e.g)); n+=on; } return n; }
 void main(){ vec4 F=texture2D(tFlow,vU); vec2 T=F.xy*uR, N=vec2(-F.y,F.x)*uR; float r=0., g=0., n=0.; for(int i=-4;i<=4;i++){ float k=1.-abs(float(i))/5.; vec2 e=texture2D(tRim,vU+T*float(i)*1.3).rg; r+=e.r*k; g+=e.g*k; n+=k; } vec4 e=texture2D(tRim,vU); r=max(r/n,e.r*.75); g=g/n;
   vec2 D=soft(tRim,vU,4.).rg*.5+soft(tRim,vU,5.).rg*.5; float many=smoothstep(.10,.22,max(D.r,D.g)), row=smoothstep(.40,.75,F.z)*.8*(1.-smoothstep(.22,.40,max(D.r,D.g)));      // row: 난간, 계단, 기둥처럼 한 방향으로 가지런한 선. 빽빽해도 가늘게 남긴다
   vec2 a=vU+N*7., b=vU-N*7.; vec4 A=textureLod(tHalf,a,2.), B=textureLod(tHalf,b,2.); float la=lum(A.rgb), lb=lum(B.rgb), w=max(inv(vU),max(inv(vU+N*2.),inv(vU-N*2.))), far=w>0.?-log2(w)-texture2D(tMean,vec2(.25,.5)).a:0., jump=max(abs(textureLod(tA,a,2.).a-textureLod(tA,b,2.).a)*step(.9,min(A.a,B.a)),abs(A.a-B.a)*1.2), see=mix(1.,smoothstep(.02,.09,abs(la-lb)/(la+lb+.05)),smoothstep(.8,2.,far));
-  vec2 q=min(vU,1.-vU)/uR; see*=step(2.5,min(q.x,q.y)); float thin=smoothstep(.006,.02,1.-max(inv(vU+N*6.),inv(vU-N*6.))/max(w,1e-7)); r*=mix(1.,.36,thin); vec2 p=soft(tRim,vU,2.5).rg; float J=jump/mix(.32,.07,focus(1./max(w,1e-7),1.)); see*=mix(.55,1.,max(focus(1./max(w,1e-7),.6),smoothstep(.08,.5,jump)))*(1.-smoothstep(1.3,2.8,far)*(1.-.8*smoothstep(.2,.5,abs(A.a-B.a))))*(1.-.75*smoothstep(.27,.42,max(p.r,p.g))*smoothstep(1.4,.5,J));      // thin: 다리와 줄기처럼 양쪽이 다 빈 가는 것. 두 줄이 붙어 새까매지므로 옅게 긋는다
+  vec2 q=min(vU,1.-vU)/uR; see*=step(2.5,min(q.x,q.y));
+  if(max(r,g)>.16){ float bl=below(); if(bl>0.){ vec3 hd=abs(A.rgb-B.rgb)/(A.rgb+B.rgb+.04); see*=mix(1.,smoothstep(.03,.09,max(hd.r,max(hd.g,hd.b))),smoothstep(.2,.6,abs(A.a-B.a))*bl)*(1.-max(haze().y,bl*min(skyish(A.rgb).x,skyish(B.rgb).x))); } }      // 안개에 잠겨 하늘과 색이 같아진 땅끝에는 긋지 않는다
+  float thin=smoothstep(.006,.02,1.-max(min(inv(vU+N*3.5),min(inv(vU+N*6.),inv(vU+N*9.))),min(inv(vU-N*3.5),min(inv(vU-N*6.),inv(vU-N*9.))))/max(w,1e-7)); if(w>0.) thin=max(thin,smoothstep(.15,.5,min(textureLod(tA,a,2.).a+(1.-A.a)*12.,textureLod(tA,b,2.).a+(1.-B.a)*12.)+log2(w))); r*=mix(1.,.36,thin); vec2 p=soft(tRim,vU,2.5).rg; float J=jump/mix(.32,.07,focus(1./max(w,1e-7),1.)); see*=mix(.55,1.,max(focus(1./max(w,1e-7),.6),smoothstep(.08,.5,jump)))*(1.-smoothstep(1.3,2.8,far)*(1.-.8*smoothstep(.2,.5,abs(A.a-B.a))))*(1.-.75*smoothstep(.27,.42,max(p.r,p.g))*smoothstep(1.4,.5,J));      // thin: 다리와 줄기처럼 양쪽이 다 빈 가는 것. 두 줄이 붙어 새까매지므로 옅게 긋는다
+  // 다리의 줄처럼 가는 것이 촘촘히 늘어선 그물에서는 선이 서로 엉겨 얼룩이 되므로, 빽빽할수록 고르게 옅어진다
+  float net=soft(tRim,vU,3.5).r; see*=1.-.9*max(thin*smoothstep(.16,.34,net),smoothstep(.27,.36,net));
   if(max(r,g)*see>.06) see*=mix(smoothstep(2.8,5.4,run(F.xy)+run(-F.xy)),1.,uHero*focus(1./max(w,1e-7),1.));
-  gl_FragColor=vec4(smoothstep(.16,.42,r)*mix(1.,max(smoothstep(.3,1.,J),row),many)*see,smoothstep(.22,.55,g)*(1.-many*(1.-row))*see,many,1.); }`;
+  gl_FragColor=vec4(smoothstep(.16,.42,r)*mix(1.,max(max(smoothstep(.3,1.,J),row),thin),many)*see,smoothstep(.22,.55,g)*(1.-many*(1.-row))*see,many,1.); }`;
 const TOON = `${FOCUS}uniform vec4 uMood; uniform float uDark;
 // 단계로 끊는다. 경계는 한두 화소만 부드럽고, 잔무늬가 많은 곳은 저절로 흐려져 부스러기가 생기지 않는다
 float cut(float x, float soft){ float f=fract(x), e=clamp(fwidth(x)*1.5,soft,.5); return floor(x)+smoothstep(.5-e,.5+e,f); }

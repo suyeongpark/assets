@@ -25,15 +25,16 @@ void main(){ vec4 G=texture2D(tGrain,vU); float w=inv(vU), z=1./max(w,1e-7), lan
   if(blur>.4){ vec4 s=vec4(c,1.); for(int i=0;i<18;i++){ float r=sqrt((float(i)+.5)/18.)*blur, t=float(i)*2.39996; vec2 u=vU+vec2(cos(t),sin(t))*r*uR; float q=inv(u); s+=vec4(texture2D(tSrc,u).rgb,1.)*step(abs(q/w-1.),.10+.02*blur); } c=mix(c,s.rgb/s.a,smoothstep(.4,1.,blur)); }
   // 그늘은 햇빛이 덜 닿는 곳에서 짙고, 본디 빛깔을 조금 남긴다. 얼룩(stone)은 빛깔이 옅고 푸르지 않은 돌, 벽, 땅에만. 가까운 것(사람과 동물이 크게 보이는 거리)과 시각이 없는 유물 페이지에는 넣지 않는다
   float l=lum(c), low=0.;
-  if(land>.5){ float ao=texture2D(tNookY,vU).r, lit=smoothstep(.9,1.7,l/max(g,.05)); lit+=smoothstep(.72,.9,l)*.8*day; float k=clamp((1.-ao)*1.8,0.,.78)*mix(1.,.4,smoothstep(500.,4000.,z))*smoothstep(12000.,5000.,z)*mix(.7,1.,smoothstep(2.,10.,z)); k*=max(1.-.45*lit,.1)*mix(.62,.85,day); vec3 body=c/max(max(c.r,max(c.g,c.b)),.02); c*=mix(vec3(1.),vec3(.14)+body*.14,k);
+  if(land>.5){ float ao=texture2D(tNookY,vU).r, lit=smoothstep(.9,1.7,l/max(g,.05)); lit+=smoothstep(.72,.9,l)*.8*day; float k=clamp((1.-ao)*1.8,0.,.78)*mix(1.,.4,smoothstep(500.,4000.,z))*smoothstep(12000.,5000.,z)*mix(mix(1.15,.7,max(clock,day)),1.,smoothstep(2.,10.,z)); k*=max(1.-.45*lit,.1)*mix(mix(1.05,.86,clock),.85,day); vec3 body=c/max(max(c.r,max(c.g,c.b)),.02); c*=mix(vec3(1.),vec3(.14)+body*.14,k);
     float mx=max(src.r,max(src.g,src.b)), sat=(mx-min(src.r,min(src.g,src.b)))/max(mx,.02), stone=(1.-smoothstep(.28,.45,sat))*smoothstep(-.03,.03,src.r-src.b)*clock*smoothstep(4.,12.,z)*(1.-smoothstep(.05,.4,uAng*z))*smoothstep(.10,.2,l); c*=1.+((G.a-.5)*.9+(G.b-.5)*.7+(G.g-.5)*.4)*.18*stone; }
   // 하늘: 푸른 곳은 더 푸르게, 흰 구름은 그대로. 수평선 가까이는 바다와 같은 색이라 건드리지 않는다
   else { low=smoothstep(.0,.16,normalize(mat3(uCW)*spot(vU,.5)).y); float mx=max(c.r,max(c.g,c.b)), blue=smoothstep(.06,.34,(mx-min(c.r,min(c.g,c.b)))/max(mx,.02))*step(c.r,c.b)*day*clock*low; c=mix(vec3(lum(c)),c,1.+.45*blue)*mix(1.+.05*day*clock*low,.90,blue); }
   // 사진기의 밝기 반응: 땅의 밝기(p)를 지키며 명암을 벌리고, 어두운 곳은 0.86배 아래로 잠기지 않게 한다. 밤에는 덜 벌린다
-  l=lum(c); float p=mix(.30,mix(g,.45,.5),day), k=mix(1.10,1.24,day), y=l<p?max(p*pow(l/p,k),l*.86):1.-(1.-p)*pow(max(1.-l,0.)/(1.-p),k); c*=y/max(l,.004);
+  l=lum(c); float p=mix(.30,mix(g,.45,.5),day), k=mix(mix(1.20,1.12,clock),1.24,day), y=l<p?max(p*pow(l/p,k),l*.86):1.-(1.-p)*pow(max(1.-l,0.)/(1.-p),k); c*=y/max(l,.004);
   c=mix(vec3(lum(c)),c,1.04); c*=mix(vec3(1.),mix(vec3(.97,.99,1.04),vec3(1.018,1.003,.975),smoothstep(.15,.65,y)),day*clock*land*smoothstep(4000.,300.,z));
   // 밝은 불빛의 번짐, 옅은 비네트, 필름 알갱이
-  vec3 B=max(soft(tHalf,vU,3.).rgb-.42,0.)*.5+max(soft(tHalf,vU,5.).rgb-.34,0.)*.5; c+=B*mix(.26,.05,day)*(1.-c);
+  //   밤에는 문턱을 낮춰 등불과 창문, 물에 비친 불빛의 둘레가 은은하게 물든다. 문턱은 땅의 평균 밝기(g)를 따라 올라가므로 등불에 고르게 밝은 마당은 뿌옇게 되지 않는다
+  vec3 b3=soft(tHalf,vU,3.).rgb, b5=soft(tHalf,vU,5.).rgb, b6=soft(tHalf,vU,6.).rgb, B=max(b3-.42,0.)*.5+max(b5-.34,0.)*.5, N=max(b3-max(.26,1.9*g),0.)*.45+max(b5-max(.16,1.5*g),0.)*.75+max(b6-max(.13,1.3*g),0.)*.8; c+=mix(N*mix(.45,.62,clock),B*.05,day)*(1.-c)*(1.-c);
   vec2 q=vU-.5; c*=1.-.11*smoothstep(.12,.5,dot(q,q));
   vec2 s=mod(gl_FragCoord.xy,512.)+fract(uT*7.)*97.; c+=(fract(sin(dot(s,vec2(12.9898,78.233)))*43758.5)-.5)*mix(.020,.012,smoothstep(.1,.7,y)); gl_FragColor=vec4(clamp(c,0.,1.),1.); }`;
 export default { name: '실사', plan: [...FLOW.slice(0, 4), 'grain', 'mean', 'nook', 'nookX', 'nookY', 'steady', 'past', 'real'], steps: { nook: [NOOK, 'tNook', 1, B8], nookX: [SMOOTH(0), 'tNookX', 1, B8], nookY: [SMOOTH(1), 'tNookY', 1, B8], steady: [STEADY, 'tSteady', 1, HF], past: [PAST, 'tPast', 1, HF], real: [REAL] } };
