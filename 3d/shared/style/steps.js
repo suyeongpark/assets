@@ -21,7 +21,7 @@ export const VERT = 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(posit
 // 장면을 그린 판을 뒤의 단계가 다시 쓰는 페이지에서는 깊이가 지워지므로 미리 옮겨 둔다
 const KEEP = 'void main(){ gl_FragColor=vec4(texture2D(tDepth,vU).r); }';
 // 색을 넷씩 모아 절반 크기로. 작은 그림들(밉맵)은 넓은 둘레의 평균으로 쓴다
-const HALF = 'void main(){ gl_FragColor=vec4(texture2D(tSrc,vU).rgb,inv(vU)>0.?1.:0.); }';
+export const HALF = 'void main(){ gl_FragColor=vec4(texture2D(tSrc,vU).rgb,inv(vU)>0.?1.:0.); }';
 // 구조 텐서: 색과 깊이가 가장 크게 변하는 방향
 const TENSOR = `float far(vec2 u){ float w=inv(u); return w>0.?-log2(w):0.; } vec4 at(vec2 o){ vec2 u=vU+o*uR*2.; float w=inv(u); return vec4(texture2D(tHalf,u).rgb,w<=0.?4.5:clamp(-log2(w)*.32,-3.,4.2)); }
 void main(){ vec4 a=at(vec2(-1,-1)),b=at(vec2(0,-1)),c=at(vec2(1,-1)),d=at(vec2(-1,0)),e=at(vec2(1,0)),f=at(vec2(-1,1)),g=at(vec2(0,1)),h=at(vec2(1,1));
@@ -55,6 +55,8 @@ const EDGE = `void main(){ vec2 T=vec2(textureSize(tDepth,0)), c=(floor(vU*T)+.5
 
 // 물체에 붙은 자리. xyz: 세계의 자리(하늘은 보는 방향), w: 그 자리에서 화면의 한 화소(배율 1)가 덮는 길이
 export const PLACE = `vec4 place(){ float d=texture2D(tDepth,vU).r; bool sky=d>.9999999; vec4 v=vec4(spot(vU,d),1.); return sky?vec4(normalize(mat3(uCW)*v.xyz)*1000.,1000.*uAng):vec4((uCW*v).xyz,-v.z*uAng); }\n`;
+// 바라보는 곳에 얼마나 가까운지(0~1). uF: 바라보는 곳의 화면에서의 방향(xy)과 거리(z), 거리도 볼지(w). z: 화소까지의 거리, back: 바라보는 곳의 뒤에 있는 것도 멀어진 만큼 덜 볼지(0~1). 하늘은 0
+export const FOCUS = `uniform vec4 uF; float focus(float z, float back){ vec4 v=uPI*vec4(vU*2.-1.,1.,1.); vec2 d=(v.xy/-v.z-uF.xy)/vec2(.56,.36); float e=log2(z/uF.z)*uF.w/.95; if(e>0.) e*=back; return z>1e6?0.:1.-smoothstep(.35,1.20,sqrt(dot(d,d)+e*e)); }\n`;
 // 빗금 세 벌(rgb). 비스듬한 평면들로 물체를 얇게 썬 자리라, 벽에서는 곧고 바위에서는 굽은 면을 따라 휜다. 0: 선의 한가운데, 1: 선과 선의 사이
 //   한 줄은 여러 번 그은 선으로 나뉘고 끝으로 갈수록 1에 가까워진다. 그래서 문턱을 두면 선이 뾰족하게 끝난다. 화면에서 선의 사이가 늘 비슷하도록 두 곱절마다 다른 벌로 옮겨 간다
 const HATCH = `${PLACE}float rnd(float x){ return fract(sin(mod(x,1013.)*12.9898)*43758.5453); }

@@ -7,7 +7,7 @@
 | 함수 | 하는 일 |
 |---|---|
 | `makeRenderer()` | 렌더러를 만들어 문서에 붙인다. 그림자는 `needsUpdate`를 켤 때만 굽는다 |
-| `orbit(camera, renderer, 옵션)` | 드래그와 휠. `OrbitControls`를 돌려준다 |
+| `orbit(camera, renderer, 옵션)` | 드래그와 휠. `OrbitControls`를 돌려주고 `camera.orbit`에도 남긴다. [화풍](style.md#바라보는-곳)이 바라보는 곳을 여기에서 읽는다 |
 | `makeComposer(renderer, scene, camera, 세기, 반지름, 문턱)` | `{ comp, bloom }`. 장면, 빛 번짐, 색 보정 순서 |
 | `fitWindow({ renderer, comp, camera, fov, lift, after, draw, top })` | `{ px, size }`. 창 크기와 해상도를 맞춘다 |
 | `skyLight(renderer, scene, sky, 재질)` | 하늘에서 오는 간접광. `light(시각, 세기)`를 화면마다 부르면 필요할 때만 다시 굽는다 |

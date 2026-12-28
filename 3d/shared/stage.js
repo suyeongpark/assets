@@ -13,7 +13,8 @@ export function makeRenderer() {
   const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); document.body.prepend(r.domElement);
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.ACESFilmicToneMapping; return r;
 }
-export const orbit = (camera, renderer, opt) => Object.assign(new OrbitControls(camera, renderer.domElement), { enableDamping: true, dampingFactor: .06, enablePan: false, zoomSpeed: .7 }, opt);
+// 조작기를 camera.orbit에 남긴다. 화풍(style.js)이 바라보는 곳(target)을 읽는다. userData에 두면 카메라를 복사할 때 오류가 난다
+export const orbit = (camera, renderer, opt) => camera.orbit = Object.assign(new OrbitControls(camera, renderer.domElement), { enableDamping: true, dampingFactor: .06, enablePan: false, zoomSpeed: .7 }, opt);
 export function makeComposer(renderer, scene, camera, strength, radius, threshold) {
   const comp = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), strength, radius, threshold);
   comp.addPass(new RenderPass(scene, camera)); comp.addPass(bloom); comp.addPass(new OutputPass()); return { comp, bloom };

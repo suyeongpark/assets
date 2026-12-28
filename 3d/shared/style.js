@@ -31,7 +31,7 @@ const ALL = [OIL, INK, PHOTO, ANIME, WATER, JADE, MODEL, PENCIL, PRINT, DAB, PIX
 const LIGHT = ['수묵화', '수채화', '청록산수', '연필 스케치', '목판화'];
 export const STYLES = ['원래대로', ...Object.keys(PLANS)];
 
-const RAW = STYLES[0], tick = ms => new Promise(r => setTimeout(r, ms)), nextFrame = () => new Promise(requestAnimationFrame), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), targets = [...new Set(Object.values(STEPS).map(s => s[1]).filter(Boolean))];
+const RAW = STYLES[0], G = new THREE.Vector3(), tick = ms => new Promise(r => setTimeout(r, ms)), nextFrame = () => new Promise(requestAnimationFrame), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), targets = [...new Set(Object.values(STEPS).map(s => s[1]).filter(Boolean))];
 // 화면을 덮는 세모 하나
 const tri = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3)).setAttribute('uv', new THREE.Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2))); tri.frustumCulled = false;
 const target = ([, , d, type, mip]) => Object.assign(new THREE.WebGLRenderTarget(4, 4, { type, depthBuffer: false, generateMipmaps: !!mip, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, ...type === F32 && { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } }), { div: d });
@@ -42,7 +42,7 @@ export class Style extends Pass {
   constructor({ comp, camera, unit = 1, buttons = true, start = q.get('st') }) {
     super(); this.needsSwap = false; this.comp = comp;      // 화면에 바로 그리므로 두 판을 바꾸지 않는다. 바꾸면 켠 동안과 끈 뒤에 장면이 다른 판에 그려져, 한 판만 여러 점을 재는 페이지에서 가장자리가 거칠어진다
     this.camera = camera; this.unit = unit; this.log = comp.renderer.capabilities.logarithmicDepthBuffer; this.name = this.want = RAW; this.on = false; this.w = this.h = 4; this.k = 1; this.own = []; this.rt = {}; this.quads = {}; this.jobs = {}; this.tiny = {}; this.turn = Promise.resolve();
-    const v = k => ({ value: k }); this.u = { tSrc: v(null), tDepth: v(null), uPI: v(new THREE.Matrix4()), uCW: v(new THREE.Matrix4()), uR: v(new THREE.Vector2()), uS: v(1), uAng: v(1), uT: v(0), uN: v(null), uV: v(null), uWas: v(new THREE.Matrix4()), uLog: v(new THREE.Vector2()) }; for (const t of targets) this.u[t] = v(null);
+    const v = k => ({ value: k }); this.u = { tSrc: v(null), tDepth: v(null), uPI: v(new THREE.Matrix4()), uCW: v(new THREE.Matrix4()), uR: v(new THREE.Vector2()), uS: v(1), uAng: v(1), uT: v(0), uN: v(null), uV: v(null), uWas: v(new THREE.Matrix4()), uLog: v(new THREE.Vector2()), uF: v(new THREE.Vector4(0, 0, 1, 0)) }; for (const t of targets) this.u[t] = v(null);
     this.src = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); if (buttons) this.buttons(); if (STYLES.includes(start)) this.apply(this.want = start);      // 화풍을 정해 연 페이지는 warm이 첫 화면의 셰이더와 함께 준비한다
   }
   // 단계 하나의 재질과 그릴 판. 처음 쓸 때 만든다
@@ -102,7 +102,13 @@ export class Style extends Pass {
   // 목록을 펼치면 나머지 화풍도 하나씩 미리 준비한다. 고른 것이 있으면 set이 먼저 맡긴다
   async ahead() { if (this.going) return; this.going = true; for (const n in PLANS) { await this.prepare(n); await tick(30); } }
   // uWas: 앞 장의 카메라. 세계의 자리가 앞 장에서 화면의 어디였는지 구한다
-  render(renderer) { this.draw(renderer, PLANS[this.name]); const m = this.u.uWas.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).elements; for (let i = 0; i < 12; i++) m[i] /= this.unit; }
+  render(renderer) { this.gaze(); this.draw(renderer, PLANS[this.name]); const m = this.u.uWas.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).elements; for (let i = 0; i < 12; i++) m[i] /= this.unit; }
+  // uF: 바라보는 곳. 화면에서의 방향(xy, 거리 1에서의 길이)과 거리(z), 거리도 볼지(w: 0~1). 조작기의 target이고, 동물이 되면 그 동물이다. 조작기가 없거나 동물의 눈으로 보아 바라보는 곳이 화면에 없으면 화면의 한가운데로 두고 거리는 보지 않는다
+  //   카메라에서 본 자리로 재므로 따라가며 볼 때 뒤처지지 않고, 바라보는 곳이 바뀌면 0.3초쯤에 걸쳐 옮겨 간다
+  gaze() {
+    const c = this.camera, t = c.orbit?.target, F = this.u.uF.value, now = performance.now(), dt = now - (this.seen ?? -1e9), k = dt > 500 ? 1 : 1 - Math.exp(-dt / 300); this.seen = now; if (t) G.copy(t).applyMatrix4(c.matrixWorldInverse); const see = !!t && Math.max(Math.abs(G.x), Math.abs(G.y)) < -G.z;
+    F.x += ((see ? -G.x / G.z : 0) - F.x) * k; F.y += ((see ? -G.y / G.z : 0) - F.y) * k; F.w += (see - F.w) * k; if (see) F.z += (-G.z * this.unit - F.z) * k;
+  }
   // 길이에 unit을 곱한다. 깊이를 로그로 적는 페이지는 near와 far가 아주 멀어 그 역행렬로는 셰이더에서 방향을 구할 자릿수가 모자라므로, 방향이 같은 near 1, far 1000의 것으로 바꾼다
   scale(p, m, log, far) { const k = this.unit; for (let i = 12; i < 15; i++) m[i] *= k; if (this.log) { p[11] = -.4995; p[15] = .5005; log.set(Math.log2(far + 1), k); } else { p[11] /= k; p[15] /= k; } }
   draw(renderer, list) {
