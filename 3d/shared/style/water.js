@@ -1,25 +1,34 @@
-import { B8, CROWD, LOOSE } from './steps.js';
-// 수채화: 거친 종이에 맑은 물감을 겹친다
-// 물감 한 겹. 형태에서 조금 어긋나게 칠하고 짙기를 몇 겹으로 나눈다. rgb: 물감의 색, a: 겹의 짙기(가장자리에 고인 물감을 찾는 데 쓴다)
-const WET = `${CROWD}void main(){ vec4 F=texture2D(tFlow,vU), G=texture2D(tGrain,vU); vec3 A=texture2D(tMean,vec2(.25,.5)).rgb, L=texture2D(tMean,vec2(.75,.5)).rgb; float w=inv(vU), cv=textureLod(tHalf,vU,.7).a, sky=1.-smoothstep(.2,.6,cv), g=clamp(lum(A),.02,.8), day=smoothstep(.10,.30,g), warm=smoothstep(.30,.65,(A.r-A.b)/g)*day;
-  vec2 o=((G.ba-.5)*vec2(8.,6.)+(G.g-.5)*4.)*uR; if(w>0.&&inv(vU+o)<=0.) o=vec2(0.); vec3 c=mix(texture2D(tKuw,vU+o).rgb,texture2D(tFine,vU+o*.35).rgb,smoothstep(.008,.05,F.w)*.92); float herd=crowd(A); vec3 B=texture2D(tBroad,vU+o*2.).rgb; float bl=lum(B); c=mix(c,max(mix(vec3(bl),B,1.8-.5*warm),0.)*(1.12+.5*clamp((lum(soft(tHalf,vU+o,2.2).rgb)-bl)/max(bl,.02),-.4,.5)),herd*.92);
-  c/=mix(vec3(1.),A/max(A.r,max(A.g,A.b)),.20*warm*(1.-sky));
-  // 종이가 비치도록 밝힌다. 밤도 검게 덮지 않고 짙은 쪽빛까지만 간다
-  float p=clamp(log(mix(.47,.82,day))/log(clamp(mix(g,lum(L),.85*(1.-sky)),.03,.92)),.24,1.); p=mix(p,mix(.85,.58,warm),sky*day); c=pow(max(c,0.),vec3(p)); float l=lum(c), hi=max(c.r,max(c.g,c.b)), sa=1.-min(c.r,min(c.g,c.b))/max(hi,.01); c=max(mix(vec3(l),c,1.45-.25*warm+(.75+.9*sky)*(1.-.7*warm)*(1.-sa)*smoothstep(.03,.12,sa)),0.); c+=mix(vec3(.01,.05,.17),mix(vec3(-.04,.02,.20),vec3(-.01,.02,.10),smoothstep(.05,.18,sa)),day)*(1.-l);      // 옅은 색은 맑게, 그늘은 푸르게
-  // 겹: 짙기를 넷으로 나누고, 얼룩으로 겹의 가장자리를 흔든다
-  float t=max((1.-l)*4.2-.30,0.)+((G.b-.5)*1.1+(G.a-.5)*.9)*smoothstep(.02,.35,1.-l), D=clamp((floor(t)+smoothstep(.30,.60,fract(t)))/4.2,0.,1.); c*=mix(1.,(1.-D*.92)/max(l,.08),.38);
-  gl_FragColor=vec4(clamp(c,0.,1.),D); }`;
-const WATER = `float paper(vec2 c){ return texture2D(uN,c*.0119).r*.45+texture2D(uN,c*.0277+.4).g*.35+texture2D(uN,c*.0051+.7).b*.20; }
-void main(){ vec4 G=texture2D(tGrain,vU), W=texture2D(tWet,vU), M=soft(tWet,vU,1.6), Z=soft(tWet,vU,3.4), E=texture2D(tE,vU); vec2 c=mat2(.91,.41,-.41,.91)*gl_FragCoord.xy/uS; float h=paper(c), hx=paper(c+vec2(1.3,1.)), w=inv(vU), wet=smoothstep(.50,.66,G.a+(w>0.?0.:.10));
-  // 물기가 많은 곳은 번져 경계를 잃고, 마른 곳은 또렷하다
-  vec3 k=mix(W.rgb,mix(M.rgb,Z.rgb,.5),wet*.72); float rim=max(max(W.a-M.a,0.)*2.2,max(M.a-Z.a,0.)*1.5)*(1.-wet*.8);
-  vec3 d=-log(clamp(k,.035,.995)); d*=.88+.55*(G.a-.5)+.35*(G.b-.5); d*=1.+rim*2.6;
-  float bloom=smoothstep(.030,.0,abs(G.a-.56))*.20*(.5+G.g); d*=1.+bloom;                                      // 번진 물이 멈춘 자리의 옅은 테
-  d*=1.+(h-.5)*1.1*smoothstep(.05,.6,d.r+d.g+d.b);                                                        // 종이의 골에 물감이 가라앉는다
-  // 칠과 칠 사이에 남은 종이. 밝은 곳은 칠하지 않는다
-  vec2 q=vU+vec2(1.5,1.5)*uR; float busy=smoothstep(.10,.30,textureLod(tE,vU,4.5).g), gap=smoothstep(.25,.7,max(texture2D(tE,q).r,texture2D(tE,q).g*.6)*(1.-.75*busy))*smoothstep(.40,.60,G.g*.6+G.b*.4+.08); d*=1.-.80*gap; d*=smoothstep(.02,.30,d.r+d.g+d.b+(h-.5)*.25);
-  float line=max(E.r,max(E.g*.8,E.b*.8))*smoothstep(.42,.60,G.r*.35+G.b*.65+.06); d+=line*(.35+.9*d)*.55*vec3(.92,1.,1.05);         // 마른 뒤에 가는 붓으로 넣은 선
-  float n=texture2D(uN,vU*vec2(1.3,.8)).r*.7+texture2D(uN,vU*5.1).g*.3, bd=min(min(vU.x,1.-vU.x),min(vU.y,1.-vU.y)*.8)+(n-.5)*.05, in1=smoothstep(.018,.030,bd); d*=in1*(1.+.9*(smoothstep(.018,.03,bd)-smoothstep(.030,.052,bd)));      // 붓이 멈춘 둘레는 종이로 남는다
-  vec3 o=vec3(.985,.972,.940)*(1.+(h-hx)*.16)*exp(-d); gl_FragColor=vec4(o,1.); }`;
+import { B8, FOCUS, HERO } from './steps.js';
+// 수채화: 흰 종이에 맑은 물감을 옅은 것부터 두세 번 겹친다. 흰빛은 물감이 아니라 비워 둔 종이다
+// 물감 고르기. rgb: 종이에 얹을 물감의 빛깔, a: 겹의 짙기(겹의 가장자리에 고인 테를 찾는 데 쓴다)
+//   바라보는 곳은 가는 붓(tFine), 먼 곳은 큰 붓(tKuw), 하늘은 물을 듬뿍 먹인 바림
+const WET = `uniform float uDark; uniform vec4 uMood; ${FOCUS}
+void main(){ vec4 F=texture2D(tFlow,vU), G=texture2D(tGrain,vU), H=texture2D(tTone,vec2(.5)); float w=inv(vU), sky=step(w,0.), dark=uDark>1.5?1.-H.x:uDark; vec3 c; float f=0., wild=0., grey=1.;
+  if(w>0.){ vec2 o=(G.gb-.5)*vec2(5.,4.)*uR; if(abs(inv(vU+o)/w-1.)>.04) o=vec2(0.); f=focus(1./w,1.); c=mix(textureLod(tKuw,vU+o,0.).rgb,textureLod(tFine,vU+o*.4,0.).rgb,max(smoothstep(.02,.07,F.w)*.75,f*smoothstep(.004,.02,F.w))*(1.-.6*smoothstep(.2,.7,uAng/w)));
+    // wild: 한 화소가 1미터쯤 되는 먼 들과 숲. 빛깔을 맑게 지킨다. 바위와 벼랑, 건물은 빼려고 큰 붓의 빛깔이 얼마나 짙은지 본다. 밝은 벼랑은 그늘진 숲만큼 빛깔이 있으므로 밝을수록 더 짙어야 한다. wood: 그 가운데 점이 사방으로 빽빽한 숲. 나무 하나하나가 아니라 덩어리의 색을 따른다
+    vec3 B=texture2D(tBroad,vU+o).rgb, E=soft(tA,vU,3.6).xyz; float bl=lum(B), e=E.x+E.y, q=length(vec2(E.x-E.y,2.*E.z))/(e+1e-7), t=(max(B.r,B.g)-B.b)/max(max(B.r,B.g),.02), g=.13*smoothstep(.76,1.03,bl/max(H.y,.03)); grey=1.-smoothstep(.0,.12,t); wild=smoothstep(.22,.60,uAng/w)*smoothstep(.10+g,.24+g,t)*(1.-dark);
+    float wood=wild*smoothstep(.02,.05,sqrt(e)/max(bl,.05)*.3)*(1.-smoothstep(.55,.85,q)); c=mix(c,B*(1.+clamp((lum(soft(tHalf,vU+o,1.3).rgb)-bl)/max(bl,.02),-.55,.7)),wood*.75); float dim=lum(soft(tHalf,vU,.8).rgb)/max(lum(c),.02); c*=mix(1.,clamp(dim,.25,1.),smoothstep(.90,.65,dim)*(1.-wild));      // 흰 물살에 덮인 돌의 옆면처럼, 붓이 밝은 쪽으로 뭉갠 어두운 곳은 제 밝기로 되돌린다
+    } else { vec4 b=soft(tHalf,vU,2.4); vec3 s=texture2D(tSrc,vU).rgb; c=mix(b.rgb,s,max(smoothstep(.0,.15,b.a),dark*smoothstep(.03,.10,lum(s)-lum(b.rgb)))); }
+  // 종이가 비치게 밝힌다. 화면의 땅이 늘 비슷한 짙기가 되게 맞춘다
+  float m=mix(.74,.38,dark), P=clamp(log(m)/log(clamp(H.y,.03,.85)),.30,1.05); P=mix(P,mix(.80,.60,dark),sky*.8); c=pow(max(c,0.)+.006,vec3(P)); float l=lum(c), hi=max(c.r,max(c.g,c.b)), sat=1.-min(c.r,min(c.g,c.b))/max(hi,.02), shade=1.-smoothstep(m*.35,m*1.1,l), dusk=max(uMood.y,smoothstep(-.03,.03,c.r-c.b)), cloud=sky*(1.-dark)*(1.-dusk)*(1.-smoothstep(.05,.24,sat))*smoothstep(.45,.75,l);
+  // 빛깔을 맑게 한다. 그늘에는 맑은 푸른빛을 넣되 먼 숲(wild)에는 덜 넣고, 단풍의 누런 풀색은 노랑 쪽으로 옮긴다. 잿빛 먼 바위(grey)는 푸른 회색으로, 저녁의 잿빛은 연보라로 민다
+  float leaf=smoothstep(.0,.15,(c.g-max(c.r,c.b))/max(l,.05)); c=max(mix(vec3(l),c,1.25+(1.6-.45*leaf-(.75+.4*dark)*(1.-leaf)*smoothstep(.0,.12,(c.r-c.b)/max(l,.05))*(1.-smoothstep(.12,.22,sat)*(1.-dark)))*smoothstep(.03,.16,sat)*(1.-sat)+.55*(1.-leaf)*(1.-dark)*smoothstep(.12,.25,sat)*(1.-smoothstep(.55,.8,sat))+.5*sky*(1.-dark)+wild*(1.-sat)*(1.1-.7*leaf)*(1.-.8*uMood.y)),0.); c=mix(c,c*vec3(.80,.92,1.14)+mix(vec3(.015,.045,.130),vec3(.0,.012,.055),dark),shade*max(1.-1.3*sat,.15)*(1.-.75*wild)); c+=vec3(.025,.012,-.020)*(1.-shade)*(1.-smoothstep(.03,.2,sat))*(1.-sky)*(1.-dark); c=mix(c,vec3(.96,.97,.98),cloud*.85); c*=mix(vec3(1.),vec3(1.04,.965,.97),leaf); if(sky>.5) c*=mix(vec3(1.),vec3(1.05,.96,.87),dusk*(1.-smoothstep(.05,.25,sat))); c=max(c,0.); hi=max(c.r,max(c.g,c.b)); c=hi*pow(max(c,0.)/max(hi,.02),vec3(1.+.45*wild*(1.-sat)*(1.-.75*leaf)*(1.-.8*uMood.y))); c.g+=wild*smoothstep(.35,.9,uAng/max(w,1e-7))*(1.-uMood.y)*(1.-leaf)*max(c.r-c.g,0.)*.42*(1.-smoothstep(.18,.52,(c.r-c.g)/max(c.r,.02))); c*=mix(1.,mix(1.,.88/max(hi,.05),.28*(1.-leaf)*(1.-uMood.y)),wild*smoothstep(.15,.45,hi)); c/=max(1.,max(c.r,max(c.g,c.b))); if(w>0.) c*=mix(vec3(1.),vec3(.91,.98,1.11),smoothstep(.12,.45,uAng/w)*(1.-dark)*grey*(1.-smoothstep(.12,.28,sat))*smoothstep(.92,.70,l)); if(w>0.) c*=mix(vec3(1.),vec3(1.,.95,1.14),min(uMood.y*1.6,1.)*(1.-smoothstep(.18,.42,sat))*(1.-wild)); if(sky>.5) c*=mix(vec3(1.),vec3(.86,.95,1.03),(1.-dark)*smoothstep(-.02,.04,c.b-c.r));
+  // 겹: 짙기를 네 번의 붓질로 나눈다. 겹의 가장자리는 손으로 그은 듯 조금만 흔들린다. 아주 먼 곳은 나누지 않는다. 안개에 잠긴 고른 색이 문턱에 걸리면 수평선에 점선이 생긴다
+  float d=-log(clamp(lum(c),.05,.98)), e=sky>.5?1.:clamp(pow(d/-log(m),mix(.45,.15,dark)),.4,1.6); d*=e; float t=d*mix(3.0,1.7,dark)+((G.b-.5)*.40+(G.a-.5)*.35)*smoothstep(.05,.5,d)*(1.-sky)*(1.-.7*dark), s=floor(t)+smoothstep(.30,.70,fract(t)); float a=max(1.6*uF.z*uF.w,500.), k=mix(1.,s/max(t,.15),.55*(1.-.6*wild)*(1.-sky)*(1.-smoothstep(a,a*4.,1./max(w,1e-7)))); k=clamp(k*e,.35,2.); c=exp(log(clamp(c,.03,.995))*(k+max(1.-k,0.)*.5*sat));
+  gl_FragColor=vec4(c,sky>.5?0.:clamp(s*.2,0.,1.)); }`;
+const WATER = `uniform float uDark; uniform vec4 uMood; ${FOCUS}${HERO}float paper(vec2 c){ vec2 a=c*.0119, b=mat2(.8,.6,-.6,.8)*c*.0277+.4; return .5+(texture2D(uN,a).r-textureLod(uN,a,5.).r)*.7+(texture2D(uN,b).g-textureLod(uN,b,5.).g)*.7; }
+void main(){ vec4 G=texture2D(tGrain,vU), W=texture2D(tWet,vU), M=soft(tWet,vU,1.2), Z=soft(tWet,vU,3.2); vec2 c=mat2(.91,.41,-.41,.91)*gl_FragCoord.xy/uS; float h=paper(c), hx=paper(c+vec2(1.3,1.)), w=inv(vU), sky=step(w,0.), dark=uDark>1.5?1.-texture2D(tTone,vec2(.5)).x:uDark, me=w>0.?hero(1./w):0.;
+  // 물기: 넓은 면 안에서는 이웃한 물감이 서로 번진다. 짙기가 크게 다른 물체 사이는 번지지 않아 흰 안개가 끼지 않는다
+  float wet=smoothstep(.42,.62,G.a)*(1.-me)*(1.-smoothstep(.05,.14,abs(W.a-Z.a)))*(1.-sky); if(wet>0.) for(int i=0;i<4;i++) if(abs(inv(vU+(vec2(i&1,i>>1)*2.-1.)*9.*uR)/w-1.)>.08) wet=0.; vec3 k=mix(W.rgb,Z.rgb,wet*.65), d=-log(clamp(k,.03,.995)); float rim=max(W.a-M.a,0.)*(1.-wet)*(1.-sky);
+  d*=1.+.25*me*(1.-dark); d*=1.+((G.a-.5)*.34+(G.b-.5)*.20)*mix(1.-.8*dark,.4,sky);                                             // 물감이 고르지 않게 앉은 자리
+  vec3 ray=mat3(uCW)*(uPI*vec4(vU*2.-1.,1.,1.)).xyz; float up=normalize(ray).y, open=sky>.5?smoothstep(.0,.10,up):(1.-smoothstep(.2,1.5,-log2(max(w,1e-7))-texture2D(tMean,vec2(.25,.5)).a))*(1.-smoothstep(1.,3.,1./max(w*max(1.6*uF.z*uF.w,500.),1e-6))), level=smoothstep(.002,.02,abs(up)); if(sky>.5) d*=mix(mix(.55,1.18,smoothstep(.0,.55,up)),mix(.80,1.12,smoothstep(.0,.5,up)),dark);      // 하늘은 위에서 아래로 옅어진다
+  // 비워 둔 종이: 빛을 받은 흰 곳, 구름, 물결, 밤의 불빛
+  float l=lum(k), sat=1.-min(k.r,min(k.g,k.b))/max(max(k.r,max(k.g,k.b)),.02); d*=1.+rim*mix(3.2,1.2,dark)*mix(smoothstep(.85,1.,textureLod(tHalf,vU,2.).a),1.,open*level);      // 겹의 가장자리에 고인 가는 테. 수평선에는 두지 않는다
+  d*=1.-smoothstep(mix(.86,.90,dark),mix(.99,1.,dark),l+(h-.5)*.05)*(1.-smoothstep(.10,.30,sat))*open; if(w>0.) d=max(d,vec3(.015,.045,.10)*(.4+1.2*G.a)*(1.-dark)*open*smoothstep(.0,.05,k.r-k.b)); float blue=(1.-dark)*(1.-uMood.y)*(1.-smoothstep(-.03,.04,k.r-k.b)); d=max(d,vec3(.17,.09,.045)*(1.-open)*blue); if(w>0.) d=max(d,vec3(.03,.10,.12)*(1.-open)*max(uMood.y,(1.-dark)*smoothstep(-.02,.03,k.r-k.b))); if(w>0.) d=max(d,vec3(.0,.05,.20)*dark); if(sky>.5) d=max(d,vec3(.26,.12,.04)*smoothstep(.10,.75,up)*blue); vec3 lamp=max(soft(tHalf,vU,5.).rgb-.12,0.)*dark*step(uDark,1.5); float gl=min(lum(lamp)*1.6,.38)*(1.-smoothstep(.25,.6,l)); d=d*(1.-gl)+vec3(-.02,.08,.36)*gl;
+  d*=1.+(h-.5)*.7*smoothstep(.05,.6,d.r+d.g+d.b);                                                         // 종이의 골에 물감이 가라앉는다
+  // 아주 옅은 연필 밑선
+  if(w>0.){ vec2 x=vec2(1.2,0.)*uR, y=vec2(0.,1.2)*uR; float e=max(2.*w-inv(vU+x)-inv(vU-x),2.*w-inv(vU+y)-inv(vU-y))/w; d+=smoothstep(.02,.10,e)*open*(1.-dark)*level*smoothstep(.03,.09,abs(l-lum(Z.rgb)))*(.10+.16*focus(1./w,1.)+.6*me)*smoothstep(.30,.55,h+G.g*.3)*vec3(.95,1.,1.05); }
+  float n=texture2D(uN,vU*vec2(1.3,.8)).r*.7+texture2D(uN,vU*5.1).g*.3, bd=min(min(vU.x,1.-vU.x),min(vU.y,1.-vU.y)*.62)+(n-.5)*.016, in1=smoothstep(.007,.012,bd); d*=in1*(1.+.35*(1.-smoothstep(.012,.022,bd)));      // 붓이 멈춘 둘레는 종이로 남는다
+  gl_FragColor=vec4(vec3(.988,.978,.952)*(1.+(h-hx)*.14)*exp(-d),1.); }`;
 
-export default { name: '수채화', plan: [...LOOSE, 'grain', 'edge', 'mean', 'wet', 'water'], steps: { wet: [WET, 'tWet', 1, B8, true], water: [WATER] } };
+export default { name: '수채화', plan: ['half', 'tensor', 'blurX', 'blurY', 'rough', 'broad', 'loose', 'grain', 'mean', 'tone', 'toneWas', 'wet', 'water'], steps: { wet: [WET, 'tWet', 1, B8, true], water: [WATER] } };

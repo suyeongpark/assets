@@ -58,6 +58,8 @@ const EDGE = bare => `void main(){ vec2 T=vec2(textureSize(tDepth,0)), c=(floor(
 export const PLACE = `vec4 place(){ float d=texture2D(tDepth,vU).r; bool sky=d>.9999999; vec4 v=vec4(spot(vU,d),1.); return sky?vec4(normalize(mat3(uCW)*v.xyz)*1000.,1000.*uAng):vec4((uCW*v).xyz,-v.z*uAng); }\n`;
 // 바라보는 곳에 얼마나 가까운지(0~1). uF: 바라보는 곳의 화면에서의 방향(xy)과 거리(z), 거리도 볼지(w). z: 화소까지의 거리, back: 바라보는 곳의 뒤에 있는 것도 멀어진 만큼 덜 볼지(0~1). 하늘은 0
 export const FOCUS = `uniform vec4 uF; float focus(float z, float back){ vec4 v=uPI*vec4(vU*2.-1.,1.,1.); vec2 d=(v.xy/-v.z-uF.xy)/vec2(.56,.36); float e=log2(z/uF.z)*uF.w/.95; if(e>0.) e*=back; return z>1e6?0.:1.-smoothstep(.35,1.20,sqrt(dot(d,d)+e*e)); }\n`;
+// 동물이 되었을 때 그 동물이 있는 자리(0~1). z: 화소까지의 거리
+export const HERO = 'uniform float uHero; float hero(float z){ vec4 v=uPI*vec4(vU*2.-1.,1.,1.); return uHero*smoothstep(.30,.16,length(vec3(v.xy/-v.z*z-uF.xy*uF.z,z-uF.z))/uF.z); }\n';
 // 빗금 세 벌(rgb). 비스듬한 평면들로 물체를 얇게 썬 자리라, 벽에서는 곧고 바위에서는 굽은 면을 따라 휜다. 0: 선의 한가운데, 1: 선과 선의 사이
 //   한 줄은 여러 번 그은 선으로 나뉘고 끝으로 갈수록 1에 가까워진다. 그래서 문턱을 두면 선이 뾰족하게 끝난다. 화면에서 선의 사이가 늘 비슷하도록 두 곱절마다 다른 벌로 옮겨 간다
 const HATCH = `${PLACE}float rnd(float x){ return fract(sin(mod(x,1013.)*12.9898)*43758.5453); }
