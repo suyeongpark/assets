@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { noiseTex, rng } from './noise.js';
+import { newLoad } from './stage.js';
 import { btn, mark, q } from './ui.js';
 import { B8, COMMON, F32, STEPS as SHARED, VERT } from './style/steps.js';
 import OIL from './style/oil.js';
@@ -13,6 +14,8 @@ import MODEL from './style/model.js';
 import PENCIL from './style/pencil.js';
 import PRINT from './style/print.js';
 import DAB from './style/dab.js';
+import PIXEL from './style/pixel.js';
+import PLAN from './style/blueprint.js';
 // 화풍: 다 그린 화면을 마지막에 유화, 수묵화 같은 그림으로 다시 칠한다. 모델과 재질은 건드리지 않는다
 //   new Style({ comp, camera })      comp에 단계를 모두 넣은 뒤, fitWindow의 size()와 warm보다 먼저 만든다. 이것으로 끝이고 화면마다 부를 것은 없다
 //   comp: makeComposer가 돌려준 것(EffectComposer면 된다)   camera: 장면을 그리는 원근 카메라
@@ -22,7 +25,7 @@ import DAB from './style/dab.js';
 // 셰이더는 화풍을 고르거나 목록을 펼칠 때 만든다. 만드는 동안에는 앞의 화풍을 계속 그려 화면이 멈추지 않는다
 // 붓털과 먹의 얼룩은 세계의 자리에서 읽어 물체에 붙어 있다. 화면에 붙은 것은 캔버스와 한지의 옅은 결, 사진의 입자와 흠뿐이다
 // 화풍을 더하려면: style/에 파일 하나를 만들어 { name, plan: 그리는 차례, steps: 새 단계 }를 내보내고 아래 ALL에 넣는다. 함께 쓰는 단계는 style/steps.js에 있다
-const ALL = [OIL, INK, PHOTO, ANIME, WATER, JADE, MODEL, PENCIL, PRINT, DAB], STEPS = Object.assign({}, SHARED, ...ALL.map(s => s.steps)), PLANS = Object.fromEntries(ALL.map(s => [s.name, s.plan]));
+const ALL = [OIL, INK, PHOTO, ANIME, WATER, JADE, MODEL, PENCIL, PRINT, DAB, PIXEL, PLAN], STEPS = Object.assign({}, SHARED, ...ALL.map(s => s.steps)), PLANS = Object.fromEntries(ALL.map(s => [s.name, s.plan]));
 // 화면이 밝아 글자를 먹빛으로 바꿀 화풍
 const LIGHT = ['수묵화', '수채화', '청록산수', '연필 스케치', '목판화'];
 export const STYLES = ['원래대로', ...Object.keys(PLANS)];
@@ -61,7 +64,7 @@ export class Style extends Pass {
     if (!STYLES.includes(name)) name = RAW; this.want = name; this.show(); if (name !== RAW && name !== this.name) { this.opener?.classList.add('busy'); await this.prepare(name); if (this.want !== name) return; } this.opener?.classList.remove('busy'); this.apply(name);
   }
   apply(name) {
-    const on = name !== RAW, was = this.on; this.name = name; this.on = on; this.show(); document.body.dataset.look = name; if (on === was) return;
+    const on = name !== RAW, was = this.on; this.name = name; this.on = on; this.show(); document.body.dataset.look = name; newLoad(); if (on === was) return;
     if (on) { this.comp.addPass(this); this.hook(); } else { this.comp.removePass(this); for (const f of this.own) f(); this.own = []; }
   }
   hook() {

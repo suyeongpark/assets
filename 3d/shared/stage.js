@@ -99,12 +99,15 @@ export function skipDark() {
 // 숫자가 아닌 값(NaN, 무한대)이 빛 번짐을 타고 화면 전체를 검게 만들지 않게 거르는 단계. comp.insertPass(cleanPass(), 1)로 장면 바로 뒤에 넣는다
 export const cleanPass = () => new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vU; void main(){ vec4 c=texture2D(tDiffuse,vU); uvec3 b=floatBitsToUint(c.rgb)&0x7f800000u; if(b.x==0x7f800000u||b.y==0x7f800000u||b.z==0x7f800000u) c=vec4(0.,0.,0.,1.); gl_FragColor=vec4(clamp(c.rgb,0.,60.),1.); }' });
 
-// 해상도 배율. 느리면 낮추고, 여유가 이어지면 되돌린다. 바뀌면 onChange를 부른다
+// 해상도 배율. 느리면 낮추고, 여유가 wait초 이어지면 되돌린다. 바뀌면 onChange를 부른다
+//   되돌리고 1분 안에 다시 느려지면 이 배율은 버거운 것이므로, 다음에 되돌려 볼 때까지 기다리는 시간을 두 배로 늘린다(낮출 때마다 화면이 0.2초쯤 멈춘다). 화풍이나 시점이 바뀌면(newLoad) 처음부터 다시 본다
+let load = 0; export const newLoad = () => { load++; };
 export function autoRatio(onChange) {
-  const max = () => Math.min(devicePixelRatio, 1.5); let slow = 0, fast = 0, frames = 0;
+  const max = () => Math.min(devicePixelRatio, 1.5); let slow = 0, fast = 0, frames = 0, wait = 8, since = 99, seen = load;
   const px = { ratio: max(), tick(dt) {
-    if (++frames <= 40 || document.hidden) return; slow = slow * .95 + (dt > .024 ? 1 : 0) * .05; if (slow > .7 && px.ratio > .75) { px.ratio = Math.max(.75, px.ratio - .25); slow = fast = 0; onChange(); }
-    fast = dt < .0185 ? fast + dt : Math.max(0, fast - dt * 4); if (fast > 8 && px.ratio < max()) { px.ratio += .25; fast = -30; onChange(); }
+    if (++frames <= 40 || document.hidden) return; since += dt; if (seen !== load) { seen = load; wait = 8; since = 99; }
+    slow = slow * .95 + (dt > .024 ? 1 : 0) * .05; if (slow > .7 && px.ratio > .75) { px.ratio = Math.max(.75, px.ratio - .25); slow = fast = 0; wait = since < 60 ? wait * 2 : 8; onChange(); }
+    fast = dt < .0185 ? fast + dt : Math.max(0, fast - dt * 4); if (fast > wait && px.ratio < max()) { px.ratio += .25; fast = -30; since = 0; onChange(); }
   } }; return px;
 }
 // 창 크기에 맞춘다. fov(세로 화면인지): 화각   lift: 아래 조작판에 가리지 않게 화면을 올리는 정도   after(w, h, 배율): 덧붙일 일
@@ -125,7 +128,7 @@ export function skyLight(renderer, scene, sky, mat = sky.material, opt) {
 }
 
 // ── 시점 이동
-export const flight = (camera, target, p1, t1, instant) => ({ p0: camera.position.clone(), t0: target.clone(), p1, t1, u: instant ? 1 : 0 });
+export const flight = (camera, target, p1, t1, instant) => { newLoad(); return { p0: camera.position.clone(), t0: target.clone(), p1, t1, u: instant ? 1 : 0 }; };
 // secs초 동안 부드럽게 옮긴다. hop(거리): 가운데에서 떠오르는 높이. 지금까지 간 정도(0~1)를 돌려준다
 export function glide(f, dt, secs, camera, target, hop) {
   f.u = Math.min(1, f.u + dt / secs); const k = f.u * f.u * (3 - 2 * f.u); camera.position.lerpVectors(f.p0, f.p1, k); if (hop) camera.position.y += Math.sin(k * Math.PI) * hop(f.p0.distanceTo(f.p1)); target.lerpVectors(f.t0, f.t1, k); return k;

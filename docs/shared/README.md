@@ -25,7 +25,7 @@
 | 작은 모양을 코드로 만들기 | `mold.js` | [모양과 도구](shapes-and-tools.md) |
 | 난수, 노이즈 | `noise.js` | [모양과 도구](shapes-and-tools.md) |
 | 물체 수백 개를 빨리 그리기 | `batch.js` | [모양과 도구](shapes-and-tools.md) |
-| 화면을 유화, 수채화, 연필 스케치 같은 열 가지 그림으로 바꾸기 | `style.js` | [화풍](style.md) |
+| 화면을 유화, 수채화, 연필 스케치 같은 열두 가지 그림으로 바꾸기 | `style.js` | [화풍](style.md) |
 | 새나 고양이가 되어 돌아다니기 | `character.js`, `hero.js` | [동물이 되어 보기](character.md) |
 
 주인공인 건물이나 유물은 모듈로 만들지 않습니다. 모듈은 둘레와 배경을 맡습니다.
