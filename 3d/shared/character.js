@@ -8,10 +8,11 @@ import { MeshBVH } from 'three-mesh-bvh';
 //   fitWindow의 fov는 hero.on일 때 hero.fov를 돌려주게 한다. 그러지 않으면 창 크기가 바뀔 때 화각이 한 번 튄다
 //     Hero: 동물의 모양(hero.js의 클래스)   label, box: 단추의 글과 붙일 곳   float: 단추를 늘 조작판 위에 띄운다(줄이 늘어나 조작판이 높아질 때)   comp: 합성(다시 그릴 판의 종류를 미리 데운다)   emit: 밤에도 어렴풋이 보이게 더할 빛의 코드
 //     solid.meshes: 부딪힐 Mesh, 또는 [도형, 행렬, 높이] 목록(돌려주는 함수도 된다). 높이를 주면 그보다 위에 있는 삼각형은 버린다(cell이 있을 때)   solid.cell: 주면 작은 도형들을 이 크기[m]의 칸으로 합친다   solid.area: [x0, x1, z0, z1] 밖의 도형은 버린다(cell이 있을 때)
-//     solid.ground(x, z): 땅의 높이. 도형만으로 충분하면 뺀다   solid.round(x, z, r): 둘레의 둥근 것(나무, 바위덩이) [x, y, z, 옆 반지름, 위아래 반지름] 목록
+//     solid.ground(x, z): 땅의 높이. 도형만으로 충분하면 뺀다   solid.gap: 그린 땅이 이만큼[m]까지 낮으면 셈한 높이 대신 그린 땅에 앉힌다   solid.round(x, z, r): 둘레의 둥근 것(나무, 바위덩이) [x, y, z, 옆 반지름, 위아래 반지름] 목록
 //     start(): 처음 자리 { at: [x, y, z], yaw }. yaw는 0이 +x, 양수가 -z 쪽   limit: [x0, x1, z0, z1, 천장]. 가까워지면 부드럽게 돌려세운다
 //     ban(x, z, y): 걷는 동물이 가지 않을 곳이면 true(물, 바깥)
 //     climb(x, y, z, n): 벽을 타게 하려면 준다. 그 자리의 벽(n은 벽에서 바깥쪽)을 타도 되면 true(집 안, 석탑은 false)   solid.roofs: 올라설 지붕의 기와 [도형, 행렬] 목록(cell이 있을 때). 기와 대신 매끈한 판으로 부딪힌다
+//     perch: 나는 동물이 앉을 나무. { near(x, z, r): 우듬지 { x, y, z } 목록, at(s, out): 흔들리는 지금 자리, push(s, x, z): 민다, hold(s, dt): 화면마다. 앉은 가지를 그린다 }   solid.round의 여섯째 값이 1이면 잎이라, 나무 밑의 땅에 내려앉을 때는 지나간다
 //     onStart(), onStop(): 켜고 끌 때 페이지가 할 일   fall: 이 높이 밑으로 떨어지면 안전한 자리로 되돌린다   dim(): 어두운 방 안이면 true(고양이의 눈동자가 커진다)
 // 주소에 ch를 붙이면 켠 채로 연다(?ch=1, 동물의 눈으로 보려면 ?ch=2)
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, dt, s) => a + (b - a) * (1 - Math.exp(-dt / s)), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), step01 = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -19,7 +20,7 @@ const pause = ms => new Promise(r => setTimeout(r, ms)), DOWN = V(0, -1, 0), LAY
 
 // ── 부딪히는 것. 도형마다 찾아보기 나무(BVH)를 만드는데, 가까이 갔을 때 하나씩 만든다
 export class Solid {
-  constructor({ meshes = [], ground, round, cell, area, roofs }) { this.src = meshes; this.tiles = roofs; this.ground = ground; this.round = round; this.cell = cell; this.area = area; this.items = null; this.balls = []; this.c = V(); this.q = V(); this.box = new THREE.Box3(); this.sph = new THREE.Sphere(); this.ray_ = new THREE.Ray(); this.hit = { d: Infinity, n: V(), p: V() }; }
+  constructor({ meshes = [], ground, gap = 0, round, cell, area, roofs }) { this.src = meshes; this.tiles = roofs; this.ground = ground; this.gap = gap; this.round = round; this.cell = cell; this.area = area; this.items = null; this.balls = []; this.c = V(); this.q = V(); this.box = new THREE.Box3(); this.sph = new THREE.Sphere(); this.ray_ = new THREE.Ray(); this.hit = { d: Infinity, n: V(), p: V() }; }
   // 목록을 읽어 칸으로 나눈다. 조금씩 하는 생성기
   *load() {
     if (this.items) return; const items = [], L = (typeof this.src === 'function' ? this.src() : this.src).map(m => Array.isArray(m) ? m : [m.geometry, (m.updateWorldMatrix(true, false), m.matrixWorld)]), cells = new Map(), v = V(), I4 = new THREE.Matrix4();
@@ -68,7 +69,7 @@ export class Solid {
     const { q, sph, c: o } = this; o.copy(c); n?.set(0, 0, 0);
     for (let k = 0; k < 4; k++) {
       let moved = 0; for (const it of this.by(c, r)) { if (it.box.distanceToPoint(c) >= r) continue; sph.center.copy(c); sph.radius = r; this.bvh(it).shapecast({ intersectsBounds: b => b.intersectsSphere(sph), intersectsTriangle: t => { t.closestPointToPoint(c, q); const d = q.distanceTo(c); if (d >= r || d < 1e-7) return false; q.subVectors(c, q).multiplyScalar(1 / d); const e = r - d; c.addScaledVector(q, e); n?.addScaledVector(q, e); sph.center.copy(c); moved += e; return false; } }); }
-      for (const b of this.balls) { const x = (c.x - b[0]) / (b[3] + r), y = (c.y - b[1]) / (b[4] + r), z = (c.z - b[2]) / (b[3] + r), l = Math.hypot(x, y, z); if (l >= 1 || l < 1e-5) continue; const u = x / (b[3] + r), v = y / (b[4] + r), w = z / (b[3] + r), g = Math.hypot(u, v, w), e = Math.min((1 - l) * l / g, .5); c.x += u / g * e; c.y += v / g * e; c.z += w / g * e; if (n) { n.x += u / g * e; n.y += v / g * e; n.z += w / g * e; } moved += e; }
+      for (const b of this.balls) { const x = (c.x - b[0]) / (b[3] + r), y = (c.y - b[1]) / (b[4] + r), z = (c.z - b[2]) / (b[3] + r), l = Math.hypot(x, y, z); if (l >= 1 || l < 1e-5 || this.under && b[5]) continue; const u = x / (b[3] + r), v = y / (b[4] + r), w = z / (b[3] + r), g = Math.hypot(u, v, w), e = Math.min((1 - l) * l / g, .5); c.x += u / g * e; c.y += v / g * e; c.z += w / g * e; if (n) { n.x += u / g * e; n.y += v / g * e; n.z += w / g * e; } moved += e; }
       if (moved < 1e-4) break;
     }
     if (n && n.lengthSq() > 0) n.normalize(); return o.distanceTo(c);
@@ -77,11 +78,11 @@ export class Solid {
   ray(o, d, far, balls = true) {
     const hy = this.cell ? Math.hypot(d.x, d.z) : 0; if (far * hy > 18) { const h = this.ray(o, d, 16 / hy, balls); if (h) return h; }      // 가까운 칸부터 본다
     const R = this.ray_, H = this.hit; R.origin.copy(o); R.direction.copy(d); H.d = far; H.ball = false; let ok = false; for (const it of this.by(o, far * Math.hypot(d.x, d.z))) { if (!it.box.containsPoint(o)) { if (!R.intersectBox(it.box, this.q) || this.q.distanceTo(o) > H.d) continue; } const h = this.bvh(it).raycastFirst(R, THREE.DoubleSide, 0, H.d); if (h && h.distance < H.d) { H.d = h.distance; H.n.copy(h.face.normal); if (H.n.dot(d) > 0) H.n.negate(); ok = true; } }
-    if (balls) for (const b of this.balls) { const x = (o.x - b[0]) / b[3], y = (o.y - b[1]) / b[4], z = (o.z - b[2]) / b[3], u = d.x / b[3], v = d.y / b[4], w = d.z / b[3], A = u * u + v * v + w * w, B = x * u + y * v + z * w, C = x * x + y * y + z * z - 1; if (C < 0) continue; const D = B * B - A * C; if (D < 0) continue; const t = (-B - Math.sqrt(D)) / A; if (t > 0 && t < H.d) { H.d = t; H.n.set((x + u * t) / b[3], (y + v * t) / b[4], (z + w * t) / b[3]).normalize(); H.ball = ok = true; } }
+    if (balls) for (const b of this.balls) { if (this.under && b[5]) continue; const x = (o.x - b[0]) / b[3], y = (o.y - b[1]) / b[4], z = (o.z - b[2]) / b[3], u = d.x / b[3], v = d.y / b[4], w = d.z / b[3], A = u * u + v * v + w * w, B = x * u + y * v + z * w, C = x * x + y * y + z * z - 1; if (C < 0) continue; const D = B * B - A * C; if (D < 0) continue; const t = (-B - Math.sqrt(D)) / A; if (t > 0 && t < H.d) { H.d = t; H.n.set((x + u * t) / b[3], (y + v * t) / b[4], (z + w * t) / b[3]).normalize(); H.ball = ok = true; } }
     if (!ok) return null; H.p.copy(o).addScaledVector(d, H.d); return H;
   }
   // (x, y, z)에서 아래로 가장 가까운 바닥의 높이. 없으면 -Infinity. 법선은 this.hit.n
-  floor(x, y, z, far = 60, balls = false) { this.c.set(x, y, z); const h = this.ray(this.c, DOWN, far, balls); let g = h ? h.p.y : -Infinity; if (this.ground) { const e = this.ground(x, z); if (e > g && e <= y + .5) { g = e; this.hit.ball = false; this.hit.n.set(this.ground(x - .5, z) - this.ground(x + .5, z), 1, this.ground(x, z - .5) - this.ground(x, z + .5)).normalize(); } } return g; }
+  floor(x, y, z, far = 60, balls = false) { this.c.set(x, y, z); const h = this.ray(this.c, DOWN, far, balls); let g = h ? h.p.y : -Infinity; if (this.ground) { const e = this.ground(x, z); if (e > g + (this.gap ?? 0) && e <= y + .5) { g = e; this.hit.ball = false; this.hit.n.set(this.ground(x - .5, z) - this.ground(x + .5, z), 1, this.ground(x, z - .5) - this.ground(x, z + .5)).normalize(); } } return g; }
 }
 
 // ── 바닥에 드리우는 그림자. 해 쪽에서 본 동물의 윤곽을 작은 그림에 그리고, 햇빛이 가는 대로 바닥에 닿는 판에 입힌다. 페이지의 그림자 지도를 읽어 그늘에서는 사라진다
@@ -95,19 +96,21 @@ class Shade {
   }
   lay(o, solid, c, dir, size, far, back) {      // 판의 점마다 햇빛 쪽에서 내려가며 바닥을 찾는다
     const p = o.geometry.attributes.position, n = Math.sqrt(p.count) - 1, { u, w, o: q, s } = this; u.set(0, 1, 0); if (Math.abs(dir.y) > .95) u.set(1, 0, 0); u.crossVectors(u, dir).normalize(); w.crossVectors(dir, u); let mid = 0;
-    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { q.copy(c).addScaledVector(u, (i / n - .5) * 2 * size).addScaledVector(w, (j / n - .5) * 2 * size).addScaledVector(dir, -back); let d = far + back; const h = solid.ray(q, dir, d, false); if (h) d = h.d; if (solid.ground) { const g = solid.ground(q.x, q.z), t = (q.y - g) / Math.max(.02, -dir.y); if (t > 0 && t < d) { const y2 = solid.ground(q.x + dir.x * t, q.z + dir.z * t), t2 = (q.y - y2) / Math.max(.02, -dir.y); d = Math.min(d, t2); } } s.copy(q).addScaledVector(dir, d - .012); p.setXYZ(j * (n + 1) + i, s.x, s.y, s.z); if (i === n >> 1 && j === n >> 1) mid = d - back; }
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { q.copy(c).addScaledVector(u, (i / n - .5) * 2 * size).addScaledVector(w, (j / n - .5) * 2 * size).addScaledVector(dir, -back); let d = far + back; const h = solid.ray(q, dir, d, false); if (h) d = h.d; if (solid.ground && !(h && solid.ground(h.p.x, h.p.z) - h.p.y < (solid.gap ?? 0))) { const g = solid.ground(q.x, q.z), t = (q.y - g) / Math.max(.02, -dir.y); if (t > 0 && t < d) { const y2 = solid.ground(q.x + dir.x * t, q.z + dir.z * t), t2 = (q.y - y2) / Math.max(.02, -dir.y); d = Math.min(d, t2); } } s.copy(q).addScaledVector(dir, d - .012); p.setXYZ(j * (n + 1) + i, s.x, s.y, s.z); if (i === n >> 1 && j === n >> 1) mid = d - back; }
     p.needsUpdate = true; return mid;
   }
   update(C, solid) {
     const { renderer, scene, sun } = C, body = C.body.root, K = C.K, dir = this.s; this.cast.visible = false; const c = this.cc ??= V(); c.copy(C.pos); const wall = C.S.climb; if (wall) c.addScaledVector(wall.n, K.high); else c.y += K.high; const bright = sun.intensity > .02 ? step01(.02, 1, sun.intensity) : 0; dir.copy(sun.target.position).sub(sun.position).normalize(); const D = this.dd ??= V(); D.copy(dir); const high = C.high;
     this.U.uB.value = C.mode === 'fly' ? .55 * step01(1.0, .05, high) : .62 * step01(.8, .05, high) * (wall ? wall.ph === 'up' ? Math.min(1, wall.t * 4) : 0 : 1); this.blob.visible = this.U.uB.value > .01; if (this.blob.visible) { this.lay(this.blob, solid, c, wall ? this.nn.copy(wall.n).negate() : DOWN, K.blob?.[0] ?? .30, wall ? .4 : 2, 0); this.U.uY.value.set(wall ? 0 : Math.cos(C.yaw), wall ? 1 : Math.sin(C.yaw), 1, K.blob?.[1] ?? .55); }
-    if (bright <= 0 || D.y > -.04 || high > 45) return; const mid = this.lay(this.cast, solid, c, D, this.size, 60, 0); if (mid > 58) return;
+    if (bright <= 0 || D.y > -.04 || high > 45) return; const mid = this.lay(this.cast, solid, c, D, this.size, 60, C.mode === 'fly' && high < .8 ? this.size * 1.4 : 0);      // 낮게 있으면 판의 아래쪽이 땅속에서 시작하지 않게 해 쪽으로 물러나 내려간다
+    if (mid > 58) return;
     this.U.uD.value = this.dark * bright * step01(45, 18, mid); this.U.uW.value = clamp(mid * .0095 / (2 * this.size), .004, .12); this.cast.visible = true; if (mid > 3 && (this.skip = !this.skip)) return;      // 멀리 드리운 그림자의 윤곽은 두 번에 한 번만 다시 그린다
     // 윤곽: 판과 같은 방향에서 본다
     const cam = this.cam; cam.position.copy(c).addScaledVector(D, -5); cam.up.copy(this.w); cam.lookAt(c); cam.updateMatrixWorld(); C.lights(true); const to = renderer.getRenderTarget(), need = renderer.shadowMap.needsUpdate, was = [renderer.getClearAlpha(), renderer.getClearColor(COL)], hide = this.root.visible; renderer.shadowMap.needsUpdate = false; this.root.visible = false; C.body.thin?.(true); renderer.setRenderTarget(this.rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(to); renderer.setClearColor(was[1], was[0]); C.body.thin?.(false); this.root.visible = hide; renderer.shadowMap.needsUpdate = need;
   }
 }
 const COL = new THREE.Color();
+const ring = () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { uA: { value: 0 } }, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, vertexShader: 'varying vec2 vS; void main(){ vS=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float uA; varying vec2 vS; void main(){ float r=length(vS), w=fwidth(r)*1.2, a=smoothstep(.07+w,.03,abs(r-.80)), b=smoothstep(.17,.05,abs(r-.80)); gl_FragColor=vec4(vec3(a)*1.1,max(a*.75,b*.28)*uA); }' })); m.renderOrder = 9; m.frustumCulled = m.visible = false; return m; };
 
 const CSS = `@layer page{#hero-pad{position:fixed;inset:0;pointer-events:none;display:none;z-index:2;user-select:none;-webkit-user-select:none}body.hero #hero-pad{display:block}body.hero #keys{display:none}
 #hero-tip{margin-top:8px;font-size:12px;line-height:1.6;color:var(--ink);text-shadow:0 0 4px #000b,0 1px 10px #000a;max-width:250px;display:none}body.hero #hero-tip{display:block}#hero-pad button{position:absolute;pointer-events:auto;touch-action:none;background:#12151c99;border:1px solid #ffffff55;border-radius:50%;width:60px;height:60px;padding:0;font-size:13px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}#hero-pad button.dn{background:var(--ink);color:#12151c}
@@ -126,11 +129,11 @@ export class Character {
   prepare(rush) {
     if (rush) this.rush = true; return this.ready ??= (async () => {
       const go = async g => { let t = performance.now(); for (const _ of g) if (performance.now() - t > (this.rush ? 24 : 5)) { await pause(this.rush ? 1 : 12); t = performance.now(); } };
-      await go(this.body.build()); await go(this.solid.load()); this.body.root.traverse(o => { o.layers.enable(LAYER); }); this.shade = new Shade(this.K.cast ?? .5, this.K.shade, this.K.grid); this.body.root.visible = this.shade.root.visible = false; this.scene.add(this.body.root, this.shade.root);
-      const r = this.renderer, T = [this.comp.renderTarget1, this.comp.renderTarget2]; for (const o of [this.body.root, this.shade.root]) { const to = r.getRenderTarget(); r.setRenderTarget(T[0]); const p = r.compileAsync(o, this.camera, this.scene); r.setRenderTarget(to); await p; await pause(20); }
-      this.shade.root.traverse(o => { if (o.isMesh) o.layers.enable(LAYER); });      // 작은 그림에 한 번 그려 두면 처음 보일 때 멈추지 않는다
-      for (const rt of new Set(T)) { const t = rt.clone(); t.setSize(4, 4); const cam = this.camera.clone(false); cam.layers.set(LAYER); cam.position.set(0, 0, 3); cam.rotation.set(0, 0, 0); cam.updateMatrixWorld(); const to = r.getRenderTarget(), need = r.shadowMap.needsUpdate; this.lights(true); r.shadowMap.needsUpdate = false; for (const g of [this.body.root, this.shade.root]) { g.visible = true; r.setRenderTarget(t); r.render(this.scene, cam); g.visible = false; await pause(16); } r.setRenderTarget(to); r.shadowMap.needsUpdate = need; t.dispose(); }
-      this.shade.root.traverse(o => { if (o.isMesh) o.layers.disable(LAYER); }); this.pos.set(...this.from().at); for (let i = 0; i < 60 && this.solid.near(this.pos, 150); i++) await pause(this.rush ? 1 : 16); this.done = true;
+      await go(this.body.build()); await go(this.solid.load()); this.body.root.traverse(o => { o.layers.enable(LAYER); }); this.shade = new Shade(this.K.cast ?? .5, this.K.shade, this.K.grid); this.body.root.visible = this.shade.root.visible = false; const more = this.mode === 'fly' ? [this.mark = ring()] : []; this.scene.add(this.body.root, this.shade.root, ...more);
+      const r = this.renderer, T = [this.comp.renderTarget1, this.comp.renderTarget2]; for (const o of [this.body.root, this.shade.root, ...more]) { const to = r.getRenderTarget(); r.setRenderTarget(T[0]); const p = r.compileAsync(o, this.camera, this.scene); r.setRenderTarget(to); await p; await pause(20); }
+      for (const g of [this.shade.root, ...more]) g.traverse(o => { if (o.isMesh) o.layers.enable(LAYER); });      // 작은 그림에 한 번 그려 두면 처음 보일 때 멈추지 않는다
+      for (const rt of new Set(T)) { const t = rt.clone(); t.setSize(4, 4); const cam = this.camera.clone(false); cam.layers.set(LAYER); cam.position.set(0, 0, 3); cam.rotation.set(0, 0, 0); cam.updateMatrixWorld(); const to = r.getRenderTarget(), need = r.shadowMap.needsUpdate; this.lights(true); r.shadowMap.needsUpdate = false; for (const g of [this.body.root, this.shade.root, ...more]) { g.visible = true; r.setRenderTarget(t); r.render(this.scene, cam); g.visible = false; await pause(16); } r.setRenderTarget(to); r.shadowMap.needsUpdate = need; t.dispose(); }
+      for (const g of [this.shade.root, ...more]) g.traverse(o => { if (o.isMesh) o.layers.disable(LAYER); }); this.pos.set(...this.from().at); for (let i = 0; i < 60 && this.solid.near(this.pos, 150); i++) await pause(this.rush ? 1 : 16); this.done = true;
     })();
   }
   lights(on) { this.scene.traverseVisible(o => { if (o.isLight) o.layers.enable(LAYER); }); }
@@ -143,7 +146,7 @@ export class Character {
   first() { const s = this.from(), p = this.pos.set(...s.at), S = this.solid; S.near(p, 40); if (this.mode !== 'walk' && !s.perch) return s; const u = p.y + .3, e = S.ground?.(p.x, p.z) ?? -Infinity; let g = -Infinity; for (const y of [u, u + .8, u + 1.6, u + 3]) { g = S.floor(p.x, y, p.z, 80); if (g > e - .3 && g > -1e9 && !S.ray(P1.set(p.x, g + .02, p.z), Y, .34, false)) break; } if (g > -1e9) p.y = g; return s; }
   // 원래 시점으로 돌아간다. leave()는 돌아가지 않고 끄기만 한다(시점 단추를 눌렀을 때)
   stop() { if (!this.on) return; const { camera: c, ctl, back: b } = this; this.leave(); c.position.copy(b.p); ctl.target.copy(b.t); c.lookAt(b.t); this.onStop?.(); }
-  leave() { if (!this.on) return; this.on = false; const { camera: c, ctl, back: b } = this; this.body.root.visible = this.shade.root.visible = false; c.near = b.near; c.fov = b.fov; c.up.set(0, 1, 0); c.updateProjectionMatrix(); ctl.enabled = true; ctl.autoRotate = b.auto; ctl.minDistance = b.min; ctl.maxDistance = b.max; this.button.setAttribute('aria-pressed', false); document.body.classList.remove('hero'); this.held.clear(); }
+  leave() { if (!this.on) return; this.on = false; const { camera: c, ctl, back: b } = this; this.body.root.visible = this.shade.root.visible = false; if (this.mark) this.mark.visible = false; this.perch?.hold(null, 0); c.near = b.near; c.fov = b.fov; c.up.set(0, 1, 0); c.updateProjectionMatrix(); ctl.enabled = true; ctl.autoRotate = b.auto; ctl.minDistance = b.min; ctl.maxDistance = b.max; this.button.setAttribute('aria-pressed', false); document.body.classList.remove('hero'); this.held.clear(); }
 
   // ── 조작. 켰을 때만 페이지의 키보다 먼저 받는다
   keys() {
@@ -159,14 +162,16 @@ export class Character {
     if (this.box_) { this.place(); return; } const box = this.box_ = el('div', 'hero-pad', document.body), st = el('div', 'hero-stick', box), k = el('i', '', st), fly = this.mode === 'fly'; let id = null;
     const move = e => { const r = st.getBoundingClientRect(), x = (e.clientX - r.left - 59) / 48, y = (e.clientY - r.top - 59) / 48, l = Math.max(1, Math.hypot(x, y)); this.st.x = x / l; this.st.y = -y / l; k.style.transform = `translate(${x / l * 38}px,${y / l * 38}px)`; }; st.addEventListener('pointerdown', e => { id = e.pointerId; st.setPointerCapture(id); move(e); e.preventDefault(); }); st.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); }); for (const n of ['pointerup', 'pointercancel']) st.addEventListener(n, e => { if (e.pointerId !== id) return; id = null; this.st.x = this.st.y = 0; k.style.transform = ''; });
     const hold = (t, key) => { const b = el('button', '', box); b.textContent = t; b.type = 'button'; b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('dn'); this.pad[key] = true; if (key === 'up') this.tap = true; b.setPointerCapture(e.pointerId); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { b.classList.remove('dn'); this.pad[key] = false; }); return b; }; this.pads = [hold(fly ? '오르기' : '뛰기', 'up'), hold(fly ? '내려가기' : '앉기', 'down')]; const e = this.eyeBtn = el('button', '', box); e.type = 'button'; e.textContent = '눈'; e.title = '동물의 눈으로 보기'; e.onclick = () => this.look(); this.pads.push(e);
-    const tip = el('div', 'hero-tip', document.getElementById('clock')); tip.innerHTML = fly ? 'W 날갯짓 · A D 방향 · S 제자리 날기<br>Space 오르기 · Q 내려가기 · Shift 빠르게<br>V 새의 눈 · 끌면 둘러보기 · Esc 나가기' : 'W A S D 걷기 · Shift 달리기 · Space 뛰어오르기<br>C 앉기 · V 고양이의 눈 · 끌면 둘러보기<br>' + (this.climb ? '벽 앞에서 계속 밀면 지붕까지 오르기 · ' : '') + 'Esc 나가기'; addEventListener('resize', () => this.place()); this.place();
+    const tip = el('div', 'hero-tip', document.getElementById('clock')); tip.innerHTML = fly ? 'W 날갯짓 · A D 방향 · S 제자리 날기<br>Space 오르기 · Shift 빠르게 · V 새의 눈<br>Q를 누르고 있으면 내려앉기<br>앉아서 W 깡충 뛰기 · Space 날아오르기<br>끌면 둘러보기 · Esc 나가기' : 'W A S D 걷기 · Shift 달리기 · Space 뛰어오르기<br>C 앉기 · V 고양이의 눈 · 끌면 둘러보기<br>' + (this.climb ? '벽 앞에서 계속 밀면 지붕까지 오르기 · ' : '') + 'Esc 나가기'; addEventListener('resize', () => this.place()); this.place();
   }
   place() { const y = document.getElementById('panel').offsetHeight + (innerWidth > 1000 && !this.float ? 22 : 62), s = document.getElementById('hero-stick').style; s.left = '14px'; s.bottom = y + 'px'; const P = [[14, 0], [82, 0], [14, 68]]; this.pads.forEach((b, i) => { b.style.right = P[i][0] + 'px'; b.style.bottom = y + P[i][1] + 'px'; }); }
   input() { const I = this.I, h = this.held, k = (a, b) => (h.has(a) ? 1 : 0) - (h.has(b) ? 1 : 0), s = this.st, l = Math.hypot(s.x, s.y); I.x = clamp(k('d', 'a') + (Math.abs(s.x) > .12 ? s.x : 0), -1, 1); I.y = clamp(k('w', 's') + (Math.abs(s.y) > .12 ? s.y : 0), -1, 1); I.up = h.has('up') || !!this.pad.up; I.down = h.has('down') || !!this.pad.down; I.run = !!this.run || l > .93 && s.y > .5; I.tap = !!this.tap; this.tap = false; return I; }
 
   update(dt) { this.step(dt, this.input()); const w = !!this.S.climb; if (this.pads && w !== !!this.wallOn) { this.wallOn = w; this.pads[1].textContent = w ? '놓기' : this.mode === 'fly' ? '내려가기' : '앉기'; } this.film(dt); this.shade.update(this, this.solid); }
+  // 내려앉을 자리의 옅은 고리. g: 자리 { x, y, z, n }. 없으면 사라진다
+  sign(g, dt) { const m = this.mark; if (!m) return; const u = m.material.uniforms.uA; if (g) { m.userData.g = g; const d = this.pos.distanceTo(L0.set(g.x, g.y, g.z)); u.value = damp(u.value, step01(.15, 1.6, d), dt, .12); m.position.set(g.x, g.y + (g.tree ? .01 : .03), g.z); m.quaternion.setFromUnitVectors(Y, g.n ?? Y); m.scale.setScalar(.22 + .03 * Math.min(20, d)); } else u.value = damp(u.value, 0, dt, .10); m.visible = u.value > .01; }
   // 한 걸음. 그리지 않고 이것만 되풀이해 시험할 수 있다
-  step(dt, I) { this.t += dt; this.tick = (this.tick ?? 0) + 1; this.solid.near(this.pos, this.tick % 6 ? 0 : this.mode === 'fly' ? 400 : 60); (this.mode === 'fly' ? fly : walk)(this, I, dt); const b = this.body.root; b.position.copy(this.pos); if (this.mode === 'fly') b.position.y += this.K.high; this.ctl.target.copy(this.pos); }
+  step(dt, I) { this.t += dt; this.tick = (this.tick ?? 0) + 1; this.solid.near(this.pos, this.tick % 6 ? 0 : this.mode === 'fly' ? 400 : 60); (this.mode === 'fly' ? fly : walk)(this, I, dt); const b = this.body.root; b.position.copy(this.pos); if (this.mode === 'fly') b.position.y += this.K.high + (this.S.perch ? this.S.dip ?? 0 : 0); this.ctl.target.copy(this.pos); }
 
   // ── 카메라: 뒤에서 따라가거나 동물의 눈으로 본다
   film(dt) {
@@ -180,8 +185,8 @@ export class Character {
     } else {
       // 몸을 조금 늦게 따라간다. 높이는 더 천천히 따라가 계단에서 덜컥거리지 않는다
       const hgt = K.look ?? .1, k = 1 - Math.exp(-dt / (fly ? .05 : .07)); if (S.climb && !C.first) { C.at.x += this.pos.x - C.pp.x; C.at.z += this.pos.z - C.pp.z; } else C.at.addScaledVector(this.vel, dt); (C.pp ??= V()).copy(this.pos); C.at.x += (this.pos.x - C.at.x) * k; C.at.z += (this.pos.z - C.at.z) * k; if (!fly) { C.vy = C.first ? 0 : damp(C.vy, clamp((this.pos.y - C.py) / Math.max(dt, .001), -6, 6), dt, .14); C.py = this.pos.y; C.at.y += (C.vy - this.vel.y) * dt; } C.at.y += (this.pos.y - C.at.y) * (1 - Math.exp(-dt / (fly ? .06 : .16))); if (!fly) C.at.y = Math.max(C.at.y, this.pos.y - .12); if (C.at.distanceTo(this.pos) > .6) C.at.lerp(this.pos, 1 - .6 / C.at.distanceTo(this.pos));
-      const dip = fly && !S.perch ? Math.max(0, -(S.pitch ?? 0)) * 1.1 : 0; C.dip = C.first ? dip : damp(C.dip, dip, dt, .3);      // 내려갈 때는 위로 올라가, 배가 아니라 등과 내려앉을 곳이 보이게 한다
-      const a = clamp((K.tilt ?? .20) + C.op - Math.max(0, C.pitch) * .55 + C.dip, -1.0, 1.35), dist = K.dist * C.zoom * (fly ? 1 + .35 * step01(10, 34, S.speed ?? 0) : 1 + .25 * (C.wall ?? 0)); LK.copy(C.at); LK.y += hgt; if (S.climb) { C.wn ??= V(); (C.wall ?? 0) < .02 ? C.wn.copy(S.climb.n) : C.wn.lerp(S.climb.n, 1 - Math.exp(-dt / .15)); } C.wall = C.first ? 0 : damp(C.wall ?? 0, S.climb ? 1 : 0, dt, .18); if (C.wall > .001) LK.addScaledVector(C.wn, C.wall * .17).y -= C.wall * .10; B.set(-Math.cos(yaw) * Math.cos(a), Math.sin(a), Math.sin(yaw) * Math.cos(a)); C.roll = damp(C.roll, fly && !calm ? (S.bank ?? 0) * .10 : 0, dt, .3);
+      const to = S.land?.to, dip = fly && !S.perch ? Math.max(to ? .62 * Math.atan2(this.pos.y - to.y, Math.hypot(to.x - this.pos.x, to.z - this.pos.z) + .8) : 0, -(S.pitch ?? 0) * 1.1, 0) : 0; C.dip = C.first ? dip : damp(C.dip, dip, dt, .3);      // 내려갈 때는 위로 올라가, 배가 아니라 등과 내려앉을 곳이 보이게 한다
+      const a = clamp((K.tilt ?? .20) + C.op - Math.max(0, C.pitch) * .55 + C.dip, -1.0, 1.35), dist = K.dist * C.zoom * (fly ? (1 + .35 * step01(10, 34, S.speed ?? 0)) * (1 - .5 * (C.leaf = C.first ? 0 : damp(C.leaf ?? 0, S.land?.under && S.land.high > 2.5 ? 1 : 0, dt, .22))) : 1 + .25 * (C.wall ?? 0)); LK.copy(C.at); LK.y += hgt; if (S.climb) { C.wn ??= V(); (C.wall ?? 0) < .02 ? C.wn.copy(S.climb.n) : C.wn.lerp(S.climb.n, 1 - Math.exp(-dt / .15)); } C.wall = C.first ? 0 : damp(C.wall ?? 0, S.climb ? 1 : 0, dt, .18); if (C.wall > .001) LK.addScaledVector(C.wn, C.wall * .17).y -= C.wall * .10; B.set(-Math.cos(yaw) * Math.cos(a), Math.sin(a), Math.sin(yaw) * Math.cos(a)); C.roll = damp(C.roll, fly && !calm ? (S.bank ?? 0) * .10 : 0, dt, .3);
       // 사이에 벽이 있으면 당긴다(지나가는 사람과 나무줄기에는 당기지 않는다). 네 귀퉁이까지 보아 모서리가 화면을 가리지 않게 한다
       const see = p => { B.set(-Math.cos(yaw) * Math.cos(p), Math.sin(p), Math.sin(yaw) * Math.cos(p)); const h = this.solid.ray(LK, B, dist + .25, fly); return h ? Math.max(.12, h.d - (fly ? .22 : .10)) : dist; };
       if (!fly) { C.see = (C.see ?? 0) - dt; if (C.see < 0 || C.first) { C.see = .06; const wide = p => Math.min(see(p), see(p - .16)); let best = 0, top = wide(a); for (const p of S.climb ? [-.35, -.7, .3] : [.3, .6, .9]) { if (top > dist * .8) break; const f = a + p > 1.35 || a + p < -.9 ? 0 : wide(a + p); if (f > top * 1.12) { top = f; best = p; } } C.want = best; } C.lift = C.first ? C.want : damp(C.lift, C.want, dt, C.want > C.lift ? .16 : .5); }      // 뒤가 막히면 카메라를 위로 들어 넘겨다본다
@@ -201,32 +206,87 @@ const E = V(), LK = V(), B = V(), R1 = V(), T1 = V(), T2 = V(), T3 = V(), N1 = V
 // ── 날기. 가만히 두면 활공하며 천천히 가라앉고, 바닥에 가까워지면 날개를 세워 내려앉는다
 function fly(C, I, dt) {
   const s = C.S, K = C.K, p = C.pos, v = C.vel, solid = C.solid, L = C.limit; s.speed ??= 0; s.bank ??= 0; s.turn ??= 0; s.vy ??= 0; s.wait = Math.max(0, (s.wait ?? 0) - dt); s.air ??= s.perch ? 0 : 1; const pose = C.P ??= {};
-  if (s.perch) {
-    // 앉아 있을 때
-    const g = solid.floor(p.x, p.y + .25, p.z, 3); if (g > -1e9 && Math.abs(g - p.y) < .4) p.y = damp(p.y, g, dt, .05); C.high = 0; v.set(0, 0, 0); s.speed = 0; s.vy = 0; s.bank = damp(s.bank, 0, dt, .1); s.turn = damp(s.turn, -I.x * 2.2, dt, .12); C.yaw += s.turn * dt; const n = solid.hit.n, tilt = g > -1e9 ? Math.atan2(-(n.x * Math.cos(C.yaw) - n.z * Math.sin(C.yaw)), n.y) : 0; s.pitch = damp(s.pitch ?? .3, .34 + clamp(tilt, -.6, .6) * .75, dt, .12); s.seen = (s.seen ?? 0) - dt; if (s.seen < 0) { const r = Math.sin(C.t * 12.9898) * 43758.5453, q = r - Math.floor(r); s.lk = [(q - .5) * 2.4, (((q * 7) % 1) - .4) * .5]; s.seen = .7 + ((q * 13) % 1) * 2.2; }
-    if (I.tap || I.up || I.y > .4) { s.perch = false; s.wait = 1.1; s.vy = 3.4; s.speed = 3.2; s.flap = 1.25; s.nrm = null; }
-  } else {
+  s.wide = (s.wide ?? 0) - dt; if (s.under && !s.land && s.wide < 0) { s.wide = .15; if (!s.perch && open(C, p)) s.under = false; } solid.under = !!s.under;      // 잎 밑에 있는 동안에는 잎에 부딪히지 않는다
+  if (s.land && !alight(C, I, dt)) s.land = null;
+  if (s.land) C.high = s.land.high; else if (s.perch) sit(C, I, dt); else {
     // 앞으로 내다보고 벽을 피한다
     const hover = I.y < -.3 && !I.down, fast = I.run; T1.set(Math.cos(C.yaw), 0, -Math.sin(C.yaw)); const low = solid.floor(p.x, p.y + .1, p.z, 40, true); C.high = low > -1e9 ? p.y - low : 99; const n = N1.copy(solid.hit.n), leafy = solid.hit.ball;
-    const settle = s.wait <= 0 && !I.up && I.y < .4 && C.high < 3.2 && n.y > .74 && !leafy; let go = hover ? 1.2 : fast ? (I.down ? 38 : 27) : I.y > .2 ? 15 : 10; if (settle && !hover) go = mix(1.6, go * .6, step01(.5, 3.2, C.high)); s.speed = damp(s.speed, go, dt, go > s.speed ? .9 : settle || hover ? .42 : 1.6);
-    let up = I.up ? (fast ? 9 : 6) : I.down ? (fast ? -24 : -8) : hover ? 0 : I.y > .2 ? 0 : -.75; if (settle && !hover) up = -clamp(C.high * .9, .55, 1.6); else if (!I.up && (I.y > .2 || leafy) && C.high < 1.6) up = (1.6 - C.high) * 3;
+    // 내려가기를 누르고 있거나, 아무것도 누르지 않고 숲 위에 낮게 떠 있으면 내려앉을 자리를 찾는다
+    s.q = I.down && I.y < .4 && !fast ? (s.q ?? 0) + dt : 0; s.idle = I.x || I.y || I.up || I.down || fast ? 0 : (s.idle ?? 0) + dt; if (s.wait <= 0 && (s.q > .25 && C.high < 22 || s.idle > 1.5 && leafy && C.high < 4)) { s.scan = (s.scan ?? 0) - dt; if (s.scan < 0) { s.scan = .22; const L = scout(C, false, s.speed < 13 && C.high < 12); s.goal = L; if (L?.T) { s.land = L; s.speed = Math.max(s.speed, .5); } } } else s.goal = null;
+    const settle = s.wait <= 0 && !I.up && I.y < .4 && C.high < 3.2 && n.y > .74 && !leafy; let go = hover ? 1.2 : fast ? (I.down ? 38 : 27) : I.y > .2 ? 15 : 10 - 4 * step01(1.5, 4, s.q); if (settle && !hover) go = mix(1.6, go * .6, step01(.5, 3.2, C.high)); s.speed = damp(s.speed, go, dt, go > s.speed ? .9 : settle || hover ? .42 : 1.6);
+    let up = I.up ? (fast ? 9 : 6) : I.down ? (fast ? -24 : -8 - 5 * step01(1.5, 4, s.q)) : hover ? 0 : I.y > .2 ? 0 : -.75; if (settle && !hover) up = -clamp(C.high * .9, .55, 1.6); else if (!I.up && (I.y > .2 || leafy) && C.high < 1.6) up = (1.6 - C.high) * 3;
     const far = 1.4 + s.speed * .95; T2.copy(T1).multiplyScalar(Math.max(s.speed, 1)).setY(s.vy).normalize(); let dodge = 0; const h = settle ? null : solid.ray(p, T2, far, true); if (h) { const k = (1 - h.d / far) ** 1.5; let a = far, b = far; for (const q of [-.55, .55]) { T3.copy(T2).applyAxisAngle(Y, q); const r = solid.ray(p, T3, far, true); if (r) q < 0 ? a = r.d : b = r.d; } s.side = Math.abs(a - b) > .4 ? (b > a ? 1 : -1) : s.side || 1; dodge = s.side * k * 2.6; up = Math.max(up, k * 7); s.speed = damp(s.speed, Math.min(s.speed, 9), dt, .5 / Math.max(.05, k)); }
     // 바깥으로 나가면 안쪽으로 부드럽게 돌려세운다
     let turn = -I.x * mix(2.1, .95, step01(8, 30, s.speed)); if (L) { const dx = Math.max(L[0] - p.x, 0, p.x - L[1]) * Math.sign(L[0] - p.x > 0 ? 1 : -1), dz = Math.max(L[2] - p.z, 0, p.z - L[3]) * Math.sign(L[2] - p.z > 0 ? 1 : -1), o = Math.hypot(dx, dz); if (o > 0) { const e = wrap(Math.atan2(-dz, dx) - C.yaw), k = Math.min(1, o / 60); turn = mix(turn, clamp(e * 1.6, -1.5, 1.5), k); if (o > 160) { p.x += dx * dt; p.z += dz * dt; } } up = Math.min(up, clamp((L[4] - p.y) / 12, -3, 9)); }
     if (Math.abs(dodge) > .05 && dodge * turn >= 0 || Math.abs(turn) < .3) turn += dodge; s.turn = damp(s.turn, turn, dt, .22); C.yaw += s.turn * dt; s.vy = damp(s.vy, up, dt, up < s.vy ? .55 : .38);
     v.set(Math.cos(C.yaw) * s.speed, s.vy, -Math.sin(C.yaw) * s.speed);
     // 빠를 때는 한 화면을 여러 번으로 나누어 움직여 얇은 것도 지나치지 않는다
-    const r = settle ? mix(.08, K.r, step01(.2, 1.2, C.high)) : K.r, m = Math.ceil(v.length() * dt / (.12)) || 1, x0 = p.x, y0 = p.y, z0 = p.z; for (let i = 0; i < m; i++) { p.addScaledVector(v, dt / m); T3.copy(p); T3.y += K.high; const e = solid.push(T3, r, N1); if (e > 1e-5) { p.copy(T3); p.y -= K.high; const d = v.dot(N1); if (d < 0) v.addScaledVector(N1, -d); s.bump = .3; } const g = solid.ground?.(p.x, p.z); if (g !== undefined && p.y < g + .02) { p.y = g + .02; if (v.y < 0) v.y = 0; } }
+    const r = settle ? mix(.08, K.r, step01(.2, 1.2, C.high)) : K.r, m = Math.ceil(v.length() * dt / (.12)) || 1, x0 = p.x, y0 = p.y, z0 = p.z; for (let i = 0; i < m; i++) { p.addScaledVector(v, dt / m); T3.copy(p); T3.y += K.high; const e = solid.push(T3, r, N1); if (e > 1e-5) { p.copy(T3); p.y -= K.high; const d = v.dot(N1); if (d < 0) v.addScaledVector(N1, -d); s.bump = .3; } const g = solid.ground?.(p.x, p.z); if (g !== undefined && p.y < g + .02) { const f = solid.floor(p.x, g + 1, p.z, 3); if (p.y < f + .02) { p.y = f + .02; if (v.y < 0) v.y = 0; } } }
     if ((s.bump = Math.max(0, (s.bump ?? 0) - dt)) > 0 && dt > 0) { const w = Math.hypot(p.x - x0, p.z - z0) / dt; if (w > .8) { const a = wrap(Math.atan2(z0 - p.z, p.x - x0) - C.yaw); C.yaw += clamp(a, -2.6 * dt, 2.6 * dt); } else s.turn += s.side * 3 * dt; s.speed = damp(s.speed, Math.max(2.5, w), dt, .25); s.vy = damp(s.vy, (p.y - y0) / dt, dt, .2); }
-    if (settle) { const g = solid.floor(p.x, p.y + .2, p.z, 2); if (g > -1e9 && p.y - g < .16 && solid.hit.n.y > .74) { s.perch = true; s.seen = 1; } }
+    if (settle) { const g = solid.floor(p.x, p.y + .2, p.z, 2); if (g > -1e9 && p.y - g < .16 && solid.hit.n.y > .74) { s.perch = true; s.seen = 1; s.spot = null; } }
     const a = Math.atan(s.speed * -s.turn / 9.8); s.bank = damp(s.bank, clamp(a, -1.05, 1.05), dt, .16); s.brake = damp(s.brake ?? 0, hover ? .75 : settle ? step01(3.2, .7, C.high) : 0, dt, .2); s.pitch = damp(s.pitch ?? 0, mix(clamp(Math.atan2(s.vy, Math.max(s.speed, 3)) * (s.vy < 0 ? .5 : .8), -.95, .7), .62, s.brake), dt, .18);
     // 날갯짓: 오를 때, 앞으로 갈 때, 멈춰 날 때. 활공하다가도 가끔 몇 번 친다
     const cruise = I.y > .2 && !I.down ? (Math.sin(C.t * 1.1) + .35 * Math.sin(C.t * 2.7) > -.25 ? .75 : 0) : 0; s.flap = damp(s.flap ?? 0, I.up ? 1.1 : hover ? .62 : settle ? .7 * step01(2.4, .6, C.high) : s.vy > 1.2 ? .8 : I.down ? 0 : fast ? .95 : Math.max(cruise, s.wait > 0 ? 1.1 : 0), dt, .14);
   }
   s.air = damp(s.air, s.perch ? 0 : 1, dt, .10); pose.air = s.perch ? 0 : 1; pose.speed = s.speed; pose.flap = s.perch ? 0 : s.flap; pose.bank = s.bank; pose.brake = s.perch ? 0 : s.brake; pose.low = C.high < 2.4 ? 1 : 0; pose.dive = s.perch ? 0 : clamp((-s.vy - 5) / 14, 0, 1); pose.level = -s.pitch * (s.perch ? .75 : .8); pose.look = s.perch ? s.lk ?? [0, 0] : [clamp(s.turn * .28, -.5, .5), -.08];
-  const q = s.pitch; pose.legA = [.30 - q * .9, -.62, .32 - q * .1]; C.body.pose(dt, pose); C.body.root.quaternion.setFromEuler(EU.set(s.bank, C.yaw, q, 'YZX'));
+  const q = s.pitch; pose.legA = [.30 - q * .9, -.62, .32 - q * .1]; pose.stand = s.perch ? { h: K.high + (s.dip ?? 0), q, tilt: s.tilt ?? 0, up: s.lift ?? 0 } : null; if (C.perch) { C.perch.hold(s.spot ?? s.land?.tree ?? s.goal?.tree, dt); } C.sign(s.land ?? s.goal, dt); C.body.pose(dt, pose); C.body.root.quaternion.setFromEuler(EU.set(s.bank, C.yaw, q, 'YZX'));
 }
 const Y = V(0, 1, 0);
+
+// ── 내려앉기. 자리를 골라(scout) 부드러운 길로 내려가고(alight), 앉아서 둘러보거나 땅에서 깡충 뛴다(sit)
+const L0 = V(), L1 = V(), L2 = V(), L3 = V();
+// 머리 위가 트였는지. 잎(balls의 여섯째 값이 1)까지 본다
+const open = (C, p) => { const S = C.solid, u = S.under; S.under = false; const c = S.push(L0.set(p.x, p.y + .3, p.z), .2) > .02 || !!S.ray(L0.set(p.x, p.y + .3, p.z), Y, 30, true); S.under = u; return !c; };
+// 처음과 끝의 자리, 빠르기를 지나는 길(5차식). u는 0~1
+const path = (L, u, o) => { const u3 = u * u * u, a = 1 - u3 * (10 - 15 * u + 6 * u * u), b = L.T * (u - u3 * (6 - 8 * u + 3 * u * u)), d = L.T * u3 * (-4 + 7 * u - 3 * u * u); return o.copy(L.p0).multiplyScalar(a).addScaledVector(L.v0, b).addScaledVector(L.to, 1 - a).addScaledVector(L.v1, d); };
+// 길이 비어 있으면 그 길을 돌려준다
+function clear(C, L) {
+  const S = C.solid, h = C.K.high + .02, u0 = S.under; S.under = !!L.under; let ok = true; const at = i => { path(L, i / 12, L1).y += h; };
+  for (let i = 1; i <= 12 && ok; i++) { at(i); if (L1.y < (S.ground?.(L1.x, L1.z) ?? -Infinity) + (i < 11 ? .15 : -1)) ok = false; } L2.copy(L.p0).setY(L.p0.y + h);
+  for (let i = 1; i <= 12 && ok; i++) { at(i); L3.subVectors(L1, L2); const l = L3.length(); if (l > 1e-4 && S.ray(L2, L3.multiplyScalar(1 / l), l, true)) ok = false; L2.copy(L1); } for (let i = 1; i <= 10 && ok; i++) { at(i); if (S.push(L1, i < 9 ? .30 : .20) > .02) ok = false; } S.under = u0; return ok;
+}
+// 가려는 쪽 둘레에서 앉을 만한 자리를 가까운 차례로 본다. low: 땅만(나무에서 내려올 때)   go: 바로 내려앉을 길까지 찾는다
+function scout(C, low, go) {
+  const s = C.S, p = C.pos, v = C.vel, S = C.solid, sp = low ? 0 : Math.hypot(v.x, v.z), c = Math.cos(C.yaw), k = -Math.sin(C.yaw), h = Math.min(C.high, 14), f = low ? 1.6 : Math.max(sp * .95, h * .5), X = p.x + c * f, Z = p.z + k * f, late = Math.min(1, Math.max(0, (s.q ?? 0) - .8)), w = 1 + late * .8, A = [];      // 오래 누르고 있으면 더 넓게, 더 가파른 곳까지 찾는다
+ 
+  if (!low && C.perch) for (const t of C.perch.near(X, Z, 9 * w)) if (t.y < p.y + .5 && t.y > p.y - 24) A.push({ tree: t, x: t.x, y: t.y, z: t.z, s: Math.hypot(t.x - X, t.z - Z) + 1.5 }); { const T = A.slice(); for (const a of T) for (const b of T) if (b.y > a.y + 1 && Math.hypot(a.x - b.x, a.z - b.z) < 7) a.s = Math.max(a.s, Math.hypot(a.x - X, a.z - Z) + 1.5 + (b.y - a.y) * .8); }      // 둘레의 나무보다 낮은 나무는 뒤로 미룬다
+  [[0, 1], [1.5, 5], [3.2, 7], [5.5, 9], [8.5, 11]].forEach(([r, n], j) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + j * 1.3 + C.yaw, x = X + Math.cos(a) * r * w, z = Z + Math.sin(a) * r * w, g = S.floor(x, p.y + .3, z, 60); if (g < -1e8 || p.y - g > 45 || S.hit.n.y < .84 - .14 * late || C.ban?.(x, z, g)) continue; A.push({ x, y: g, z, n: S.hit.n.clone(), s: Math.hypot(x - X, z - Z) + (1 - S.hit.n.y) * 12 }); } });
+  const u0 = S.under; let m = 0; A.sort((a, b) => a.s - b.s); A.length = Math.min(A.length, 20); for (const q of A) if (!q.tree) { S.under = false; q.under = !open(C, q); if (q.under) q.s += low ? 1 : 6; } A.sort((a, b) => a.s - b.s);
+  for (const q of A) {
+    S.under = !!q.under; L0.set(q.x, q.y + (q.tree ? .40 : .24), q.z); if (S.push(L0, q.tree ? .30 : .18) > .01 || S.ray(L0.set(q.x, q.y + .2, q.z), Y, q.under ? 2 : 3, true)) continue;
+    if (!q.tree && [0, 2.1, 4.2].some(a => Math.abs(S.floor(q.x + Math.cos(a) * .12, q.y + .3, q.z + Math.sin(a) * .12, .8) - q.y) > .07 + .06 * late)) continue; if (++m > (low ? 9 : 4)) break;
+    const to = V(q.x, q.y, q.z), d = Math.hypot(q.x - p.x, q.z - p.z), e = d > .4 ? [(q.x - p.x) / d, (q.z - p.z) / d] : [c, k], v0 = low ? V(c * 1.4, 2.0, k * 1.4) : v.clone(), L = { ...q, to, p0: p.clone(), v0, v1: V(e[0] * .7, -.45, e[1] * .7), t: 0, high: C.high }, l = p.distanceTo(to); if (!go) { S.under = u0; return q; }
+    for (const g of [1, 1.35, .75]) { L.T = clamp(g * 2.1 * l / (v0.length() + 1.4) + .35, .8, 4.6); if (clear(C, L)) { S.under = u0; return L; } }
+  }
+  S.under = u0; return null;
+}
+// 길을 따라 내려간다. 다른 키를 누르면 그만둔다(false)
+function alight(C, I, dt) {
+  const s = C.S, L = s.land, p = C.pos, v = C.vel, left = L.T - L.t; if (I.tap || I.up || I.y > .4 || Math.abs(I.x) > .5 && left > .6) { s.wait = .8; s.q = s.idle = 0; s.goal = null; s.speed = Math.max(1, Math.hypot(v.x, v.z)); s.vy = v.y; return false; }
+  L.t += dt; const u = Math.min(1, L.t / L.T); if (L.under) s.under = C.solid.under = true; path(L, u, L1); if (L.tree) L1.add(C.perch.at(L.tree, L2).sub(L.to).multiplyScalar(u * u * u)); if (dt > 0) v.subVectors(L1, p).divideScalar(dt); p.copy(L1); const sp = Math.hypot(v.x, v.z), d = sp > .35 && u < .97 ? wrap(Math.atan2(-v.z, v.x) - C.yaw) : 0; s.turn = damp(s.turn, clamp(d * 5, -2.8, 2.8), dt, .08); C.yaw += s.turn * dt; s.speed = sp; s.vy = v.y; L.high = p.y - L.to.y;
+  s.brake = damp(s.brake ?? 0, step01(1.25, .35, left), dt, .10); s.bank = damp(s.bank, clamp(Math.atan(sp * -s.turn / 9.8), -.9, .9) * step01(.1, .6, left), dt, .14); s.pitch = damp(s.pitch ?? 0, mix(clamp(Math.atan2(v.y, Math.max(sp, 3)) * .5, -.8, .5), .66, s.brake), dt, .14); s.flap = damp(s.flap ?? 0, left < 1.3 ? .85 : v.y > .5 ? .9 : .25, dt, .12);
+  if (u >= 1) { s.perch = true; s.land = s.goal = null; s.spot = L.tree ?? null; s.seen = 1; s.dip = -.012; s.rest = .3; s.hold = I.down; if (L.tree) C.perch.push(L.tree, L.v1.x * 1.1, L.v1.z * 1.1); else if (!C.told) { C.told = true; C.say('W로 깡충 뛰고, Space로 날아오르기'); } } return true;
+}
+// 앉아 있을 때. 나무에서는 가지와 함께 흔들리고, 땅과 바위에서는 깡충 뛰어 옮겨 다닌다
+function sit(C, I, dt) {
+  const s = C.S, K = C.K, p = C.pos, S = C.solid, tree = s.spot, fwd = I.y > .3; C.high = 0; C.vel.set(0, 0, 0); s.speed = 0; s.vy = 0; s.brake = 0; s.bank = damp(s.bank, 0, dt, .1); s.turn = damp(s.turn, -I.x * 2.2, dt, .12); C.yaw += s.turn * dt; s.rest = Math.max(0, (s.rest ?? 0) - dt); let g = p.y, up = 0;
+  const fly = v => { s.perch = false; s.wait = 1.1; s.vy = v; s.speed = 3.2; s.flap = 1.25; s.jump = null; s.q = s.idle = 0; s.dip = s.lift = 0; s.goal = null; if (tree) { C.perch.push(tree, -Math.cos(C.yaw) * .5, Math.sin(C.yaw) * .5); s.spot = null; } };
+  if (I.tap || I.up || tree && fwd) return fly(3.4);
+  if (tree) { C.perch.at(tree, p); s.tilt = damp(s.tilt ?? 0, 0, dt, .1); if (!I.down) s.hold = false; if (I.down && !s.hold) { s.q = (s.q ?? 0) + dt; s.scan = (s.scan ?? 0) - dt; if (s.q > .12 && s.rest <= 0 && s.scan < 0) { s.scan = .3; const L = scout(C, true, true); if (L) { fly(2); s.land = L; s.speed = .6; } } } else s.q = 0; }
+  else if (s.jump) {      // 뛰는 동안
+    const j = s.jump; j.t = Math.min(1, j.t + dt / j.T); p.lerpVectors(j.a, j.b, j.t); up = 4 * j.h * j.t * (1 - j.t); p.y += up; C.high = up; if (j.t >= 1) { s.jump = null; s.rest = I.run ? .05 : .09; s.dip = -.010; }
+  } else {
+    g = S.floor(p.x, p.y + .25, p.z, 3); const n = S.hit.n; if (g > -1e9 && Math.abs(g - p.y) < .4) p.y = damp(p.y, g, dt, .05); s.tilt = damp(s.tilt ?? 0, g > -1e9 ? clamp(Math.atan2(-(n.x * Math.cos(C.yaw) - n.z * Math.sin(C.yaw)), n.y), -.6, .6) : 0, dt, .10);
+    if (fwd && s.rest <= 0) {
+      const l = I.run ? .32 : .17; let to = null; for (const a of [0, .5, -.5, 1, -1]) {
+        const c = Math.cos(C.yaw + a), k = -Math.sin(C.yaw + a), x = p.x + c * l, z = p.z + k * l, y = S.floor(x, p.y + .38, z, 40); if (y > p.y + .24 || C.ban?.(x, z, y) || S.push(L0.set(x, Math.max(y, p.y) + .17, z), .10) > .004 || S.ray(L0.set(p.x, p.y + .16, p.z), L1.set(c, .25, k).normalize(), l + .12, true)) continue; if (y < p.y - .30) { if (a) continue; s.stuck = 0; fly(1.6); return; }      // 가장자리에서는 날아오른다
+        to = V(x, y, z); if (a) C.yaw += a * .5; break; }
+      if (to) { s.jump = { a: p.clone(), b: to, t: 0, T: I.run ? .20 : .17, h: .030 + Math.max(0, to.y - p.y) * .6 + (I.run ? .015 : 0) }; s.stuck = 0; } else { s.stuck = (s.stuck ?? 0) + dt; if (s.stuck > .5) { s.stuck = 0; return fly(3.4); } }      // 막힌 데서 계속 밀면 날아오른다
+    }
+  }
+  s.dip = damp(s.dip ?? 0, s.jump ? .012 : s.rest > 0 && fwd ? -.012 : 0, dt, .05); s.lift = up; s.pitch = damp(s.pitch ?? .3, .34 + (s.tilt ?? 0) * .75 + (s.jump ? -.10 : 0), dt, s.jump ? .06 : .12);
+  s.seen = (s.seen ?? 0) - dt; if (s.seen < 0) { const r = Math.sin(C.t * 12.9898) * 43758.5453, q = r - Math.floor(r); s.lk = [(q - .5) * 2.4, (((q * 7) % 1) - .4) * .5]; s.seen = .7 + ((q * 13) % 1) * 2.2; }
+}
 
 // ── 걷기. 물리 엔진 없이 중력을 직접 센다. 몸은 머리, 가슴, 배, 엉덩이의 공 넷이고, 앞뒤 발밑의 높이를 따로 재어 계단을 탄다
 const UP = .34, G = 9.8, BODY = [[.225, .270, .058], [.105, .180, .074], [-.015, .180, .074], [-.130, .185, .070]], WAS = BODY.map(() => V()), NOW = BODY.map(() => V()), P0 = V(), P1 = V(), P2 = V(), F1 = V();

@@ -5,7 +5,7 @@ import { rng } from './noise.js';
 //   화면마다 body.pose(dt, 상태)   상태는 character.js가 만든다
 //   std: 페이지의 재질 함수 (옵션, patch 옵션) => 재질   emit: 밤에도 어렴풋이 보이게 더할 빛의 코드(페이지의 것)
 // 새 동물은 { build, root, pose, eye(위치), KIND(움직임과 크기) }를 갖추면 된다
-const TAU = Math.PI * 2, mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), step01 = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const TAU = Math.PI * 2, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), step01 = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const ease = (a, b, dt, s) => a + (b - a) * (1 - Math.exp(-dt / s)), mix3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 
 // ── 살: 굵기가 변하는 둥근 막대를 매끈하게 이어 붙인 거리 함수를 그물로 뜬다. 막대마다 뼈가 있어 이은 곳의 뼈 가중치도 저절로 나온다
@@ -127,6 +127,8 @@ export class Kestrel {
     // 몸
     const t = s.t, idle = 1 - air, breath = Math.sin(t * 2.6) * .004 * idle; R.body.scale.set(1, 1 + breath, 1 + breath); R.tail.rotation.set(0, 0, mix(mix(.02, -.45, s.brake), .13, s.fold * idle)); const [ly, lp] = S.look ?? [0, 0];
     s.ly = ease(s.ly ?? 0, ly, dt, .07); s.lp = ease(s.lp ?? 0, lp, dt, .07); const np = (S.level ?? 0); R.neck.rotation.set(0, s.ly * .4, mix(-.05, .55, idle) * .5 + np * .45); R.head.rotation.set(0, s.ly * .6, -mix(-.05, .55, idle) * .5 + np * .55 + s.lp); R.neck.position.copy(R.neck.home).addScaledVector(V(-.006, .010, 0), idle);
+    // 앉아 있을 때는 발을 바닥에 붙이고 엉덩이에서 발목까지를 굽혀 맞춘다. stand: { h 몸의 높이, q 몸이 들린 각, tilt 바닥의 기울기, up 뛰어오른 높이 }
+    if (S.stand) { const { h, q, tilt, up } = S.stand, X = .002, Y = .0050 - h - Math.min(up, .012), c = Math.cos(q), k = Math.sin(q), tx = X * c + Y * k + .022, ty = Y * c - X * k + .016, D = clamp(Math.hypot(tx, ty), .02, .0868), g = Math.acos(clamp((.0444 ** 2 + D * D - .0428 ** 2) / (2 * .0444 * D), -1, 1)), a = Math.atan2(ty, tx) + g, kx = Math.cos(a) * .0444, ky = Math.sin(a) * .0444, l = Math.hypot(tx, ty) || 1, b = Math.atan2(ty / l * D - ky, tx / l * D - kx), th = a + .9453, ta = b + 1.7590 - th; S.legA = [th, wrap(ta), tilt - q - th - wrap(ta)]; }
     for (const q of ['L', 'R']) { const k = s.leg; R['thigh' + q].rotation.set(0, 0, mix(-1.62, S.legA?.[0] ?? .30, k)); R['tarsus' + q].rotation.set(0, 0, mix(.02, S.legA?.[1] ?? -.62, k)); R['foot' + q].rotation.set(0, 0, mix(-1.35, S.legA?.[2] ?? .10, k)); R['tarsus' + q].scale.setScalar(mix(.36, 1, k)); }
     this.plume(s, S); this.R.bones[0].updateMatrixWorld(true);
   }

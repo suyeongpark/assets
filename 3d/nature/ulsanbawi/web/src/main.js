@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { S, DATES, setHour, phase, sunrise } from './day.js';
-import { U, std, NIGHTL } from './look.js';
+import { U, std, NIGHTL, smooth } from './look.js';
 import { sky, envMat, dome, starPx, turn } from './sky.js';
 import { D, height, ground, rows } from './data.js';
 import { build } from './land.js';
@@ -68,15 +68,15 @@ function shake(dt) {      // 흔들바위: 사람이 밀면 제자리에서 끄�
 const solid = p => Math.hypot(p.x - st[0], p.z + st[1]) < 2.1 && p.y < st[2] + 3.2 || Math.hypot(p.x - BU[0], p.z + BU[1]) < 9.5 && p.y < BU[2] + 20;
 const keys = moveKeys({ camera, ctl, ground: (x, z) => height(x, -z) + 1.7, solid, box: [-8000, 9000, -8000, 9000, 6000], look: [-9e9, 9e9, -9e9, 9e9], walk: 7, max: 220, reach: 500, can: () => !fly, onStart: () => { climb = null; markScene(); ctl.enabled = true; auto = false; spin.setAttribute('aria-pressed', false); shadowR = Math.max(shadowR, 420); } });
 // 새가 되어 날기. 바위와 땅과 건물은 그리는 도형으로, 나무와 바위 덩이는 둥근 모양으로 부딪힘을 본다
-hero = new Character({ Hero: Kestrel, label: '새가 되어 날기', box: '#scenes', scene, camera, renderer, ctl, sun, std, comp, emit: NIGHTL, solid: { meshes: () => { const L = []; scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.geometry.index && (o.renderOrder === 2 || o.renderOrder === 3 || parts[o.name] === o && !/Lakes/.test(o.name))) L.push(o); }); return L; }, ground: (x, z) => ground(x, -z), round: plant.near },
+hero = new Character({ Hero: Kestrel, label: '새가 되어 날기', box: '#scenes', scene, camera, renderer, ctl, sun, std, comp, emit: NIGHTL, solid: { meshes: () => { const L = []; scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.geometry.index && (o.renderOrder === 2 || o.renderOrder === 3 || parts[o.name] === o && !/Lakes/.test(o.name))) L.push(o); }); return L; }, ground: (x, z) => ground(x, -z), gap: .8, round: plant.near }, perch: plant.perch,
   start: () => ({ at: [640, 742, -330], yaw: Math.atan2(-240, -640) }), limit: [-1500, 2200, -1450, 2450, 1250], onStart: () => { if (climb) go('미시령 쪽에서', true); climb = null; fly = null; keys.stop(); markScene(); shadowR = 520; shH = -99; }, onStop: () => { grain(); shadowR = (VIEWS[view] ?? VIEWS['미시령 쪽에서']).r; shH = -99; } });
-const dir = new THREE.Vector3();
+const dir = new THREE.Vector3(), coarse = U.uN.value; let fine;
 function stepClimb(dt) {
   const CL = climb.w, n = CL.length - 6; climb.s = Math.min(n, climb.s + dt * (still ? 0 : .95)); const at = s => { s = Math.max(0, Math.min(CL.length - 1.001, s)); const k = s | 0, f = s - k; return CL[k].map((v, i) => v + (CL[k + 1][i] - v) * f); }, m = at(climb.s), a = at(climb.s + 7), yaw = Math.atan2(a[1] - m[1], a[0] - m[0]); if (climb.yaw === null) climb.yaw = yaw; let d = yaw - climb.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); climb.yaw += d * Math.min(1, dt * .9);
   const w = still ? 0 : 1, y = climb.yaw - look.yaw, pi = Math.atan2(a[2] - m[2], 7) * .45 + look.pitch; camera.position.set(m[0], m[2] + 1.72 + w * .035 * Math.sin(T * 5.4), -m[1]); dir.set(Math.cos(y) * Math.cos(pi), Math.sin(pi), -Math.sin(y) * Math.cos(pi)); ctl.target.copy(camera.position).addScaledVector(dir, 12); camera.lookAt(ctl.target); if (climb.s >= n) go(CL === WD ? '흔들바위' : '정상에서');
 }
 function move(dt) {
-  if (hero.on) { hero.update(dt); return grain(); }
+  U.uN.value = hero.on && fine || coarse; if (hero.on) { hero.update(dt); return grain(); }
   const V = VIEWS[view]; if (climb) { stepClimb(dt); if (climb) { camera.near = .15; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); return; } } if (fly) { glide(fly, dt, 2.3, camera, ctl.target, d => Math.min(120, d * .16)); const g = height(camera.position.x, -camera.position.z) + 1.4; if (camera.position.y < g) camera.position.y = g; if (fly.u >= 1) fly = null; }
   const p = camera.position, g = height(p.x, -p.z) + 1.3; ctl.maxPolarAngle = fly ? Math.PI : polarAbove(camera, ctl.target, g); ctl.minDistance = shadowR < 100 ? 3.4 : 6; ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = (V?.sway ?? .06) * Math.cos(T * .16); ctl.enabled = !fly; keys.move(dt); ctl.update(dt); if (!keys.free && !fly) { const h = height(p.x, -p.z) + 1.2; if (p.y < h) p.y = h; }
   camera.near = Math.min(60, Math.max(.3, (p.y - g) * .10)); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
@@ -87,5 +87,6 @@ function frame(now) {
   shake(dt); move(dt); life.update(dt, T, hour, rock.push, camera, climb && { n: climb.w === CL ? 'climb' : 'woods', s: climb.s }); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
 }
 setSeason(season, true); const v0 = q.get('v'); if (v0 === '붉은 바위벽') redWall(true); else if (v0 === '계단 오르기') startWalk(CL, q.has('k') ? +q.get('k') : D.krock - 14, true); else if (v0 === '숲길 걷기') startWalk(WD, q.has('k') ? +q.get('k') : WD.length - 420, true); else go(VIEWS[v0] ? v0 : '미시령 쪽에서', true); if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); go('', true, { p: c.slice(0, 3), t: c.slice(3, 6), r: c[6] || 900, sway: .05 }); }
-T = U.uT.value = 3; move(.016); life.update(.01, 3, hour, 0, camera); apply(.016); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish(); ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
+T = U.uT.value = 3; move(.016); life.update(.01, 3, hour, 0, camera); apply(.016); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish(); ready(); rest.then(() => hero.prepare()).then(() => fine = smooth(renderer));      // 가까이서 볼 결을 미리 올려 둔다
+ if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
 if (import.meta.env.VITE_TEST) window.__scene = window.__dbg = { hero, style, renderer, scene, camera, ctl, px, draw, comp, life, sun, U, D, height, rock };
