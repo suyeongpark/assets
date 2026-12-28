@@ -11,6 +11,8 @@ import { q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, rea
 import { baseUniforms, follow, H21, haze, makePatch, skyMaterial, skyMesh, FACES } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Style } from '../../../../shared/style.js';
+import { Scenes } from '../../../../shared/style/scene.js';
+import { SCENES } from './scenes.js';
 import { Character } from '../../../../shared/character.js';
 import { Mackerel } from '../../../../shared/hero.js';
 import { Trees } from '../../../../shared/trees.js';
@@ -191,22 +193,25 @@ Object.assign(m.material.uniforms, U); m.rotation.x = -Math.PI / 2; m.visible = 
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9);
-const ctl = orbit(camera, renderer, { rotateSpeed: .5 }), style = new Style({ comp, camera }); let hero;
+const ctl = orbit(camera, renderer, { rotateSpeed: .5 }), style = new Style({ comp, camera }); let hero, still;
 let wide = 36;      // 가로 화면의 시야각. 경회루 2층에서는 마루와 천장이 함께 들어오게 넓힌다
-const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => hero?.on ? hero.fov : tall ? 68 : wide, draw: () => draw() });
+const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => hero?.on ? hero.fov : still?.on ? still.fov : tall ? 68 : wide, draw: () => draw() });
 // 시점: [카메라, 바라볼 곳, 가장 가까이, 가장 멀리, 좌우로 돌 수 있는 각(라디안, 0이면 제한 없음), 그 가운데 방향]
 const VIEWS = { '전체': [[-92, 50, 172], [2, 17, -70], 70, 900, 0, .13], '광화문': [[-24.5, 3.4, 66], [0, 9.6, 0], 24, 130, .5, -.05], '처마 아래': [[-13, 2.2, 25], [-1.5, 12.6, 2], 15, 40, .7], '근정전': [[-21, 3.6, -224], [1.5, 10.2, -291.5], 30, 74, .54, 0], '경회루': [[-181, 3.4, -357.8], [-101, 7.2, -416], 40, 100, .12, -1.0], '하늘에서': [[-430, 440, 300], [-20, 0, -365], 120, 1300, 0],
   '근정전 안': [[-2.3, 5.2, -283.6], [-1.55, 5.21, -286.9], 3.4, 3.4, .5, undefined, 1], '경회루 2층': [[-108.45, 7.4, -410.4], [-108.8, 7.34, -413.78], 3.4, 3.4, .5, undefined, 1], '민속박물관': [[136, 2.8, -545], [159.5, 17, -612], 50, 110, .24, -.20], '향원정': [[EYEPOINT[0], 2.1, -EYEPOINT[1]], [-11.4, 4.2, -717.9], 34, 58, .27, .10] };      // 마지막 1: 제자리에서 둘러보는 방 안 시점
 let fly = null, view = '전체', mid0 = 0, dir = -1;
-function go(n, instant) { hero?.leave(); const [p, t, a, b, lim, mid, inner] = VIEWS[n]; if (!instant && (inner || room)) return cutTo(() => { go(n, true); glide(fly, 1, 1, camera, ctl.target); fly.end(); fly = null; ctl.update(); });      // 방 안으로는 벽을 뚫고 날지 않고 장면을 바꾼다
-  view = n; keys.stop(); fly = flight(camera, ctl.target, V3(...p), V3(...t), instant); ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; ctl.minDistance = 1; ctl.maxDistance = 4000; ctl.maxPolarAngle = Math.PI; fly.end = () => { mid0 = mid ?? Math.atan2(p[0] - t[0], p[2] - t[2]); ctl.minDistance = a; ctl.maxDistance = b; if (lim) { ctl.minAzimuthAngle = mid0 - lim; ctl.maxAzimuthAngle = mid0 + lim; } };
+function go(n, instant) { hero?.leave(); const pose = still.view(n); if (pose) still.enter(n, instant); else still.leave('view'); const [p, t, a, b, lim, mid, inner] = pose ? [...pose, 30, 100, .12] : VIEWS[n]; if (!instant && (inner || room)) return cutTo(() => { go(n, true); glide(fly, 1, 1, camera, ctl.target); fly.end(); fly = null; ctl.update(); });      // 방 안으로는 벽을 뚫고 날지 않고 장면을 바꾼다
+  view = pose ? '경회루' : n; keys.stop(); fly = flight(camera, ctl.target, V3(...p), V3(...t), instant); ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; ctl.minDistance = 1; ctl.maxDistance = 4000; ctl.maxPolarAngle = Math.PI; fly.end = () => { mid0 = mid ?? Math.atan2(p[0] - t[0], p[2] - t[2]); ctl.minDistance = a; ctl.maxDistance = b; if (lim) { ctl.minAzimuthAngle = mid0 - lim; ctl.maxAzimuthAngle = mid0 + lim; } };
   markView(n); }
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
-let auto = true; const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
+let auto = true; const spin = toggle('#views', '자동 회전', true, () => { still.leave('spin'); return auto = !auto; }), turn = on => { auto = on; spin.setAttribute('aria-pressed', on); };
+// 명장면: 화면을 움직이면 앞의 화풍, 시각, 재생, 회전으로 돌아간다. 못과 나무도 그림처럼 멈춘다
+still = new Scenes({ style, camera, ctl, scenes: SCENES, go: n => go(n), draw: () => draw(), tick: () => { dark = 0; shadowH = -9; tw.set(...COL.노을빛); U.uT.value = 3; apply(0); },
+  hold: () => { const was = [playing, auto]; setPlay(false); turn(false); return why => { if (why === 'camera') fly = null; if (why !== 'play') setPlay(was[0]); if (why !== 'spin') turn(was[1]); }; } });
 // 밤 조명. 자동은 초저녁 노을빛, 야간 개장 금빛, 자정 뒤 달빛으로 바뀐다
 const COL = { 금빛: [1, .56, .16], 노을빛: [1, .40, .14], 한지빛: [1, .78, .52], 달빛: [.46, .62, 1], 청사초롱: [1, .20, .16], 비취빛: [.24, .95, .58] }; let color = null; const tw = U.uTw.value, want = V3(...COL.금빛);
-colorChips(COL, n => { color = n; markColor(n); if (n && S.lamp < .5) hour = 20.5; }); markColor(color);
-let hour = q.has('t') ? +q.get('t') : 16.2, playing; timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
+colorChips(COL, n => { still.leave('light'); color = n; markColor(n); if (n && S.lamp < .5) clock = 20.5; }); markColor(color);
+let clock = q.has('t') ? +q.get('t') : 16.2, playing; const setPlay = timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; still.leave('play'); }, onHour: h => { clock = h; still.leave('hour'); } });
 
 // 화면에서 두 픽셀이 안 되는 조각은 그리지 않는다. 남은 것은 batch가 재질마다 모아 가까운 것부터 그린다
 let room = null, dark = 0;      // 카메라가 있는 방과 그 안에 익은 눈
@@ -214,10 +219,13 @@ function sortParts() {
   const ppu = innerHeight * px.ratio / 2 / Math.tan(camera.fov * Math.PI / 360), P = camera.position; for (const l of lods.values()) { const d = l.box.distanceToPoint(P), on = d < (l.on ? 118 : 104); if (on !== l.on) { l.on = on; renderer.shadowMap.needsUpdate = true; } }
   for (const { im, c, R, r, near, lod, isFar } of parts) { const d = Math.max(1, P.distanceTo(c) - R); if (im !== water && !water2.includes(im)) im.visible = r * ppu / d > (room === 'hall' && d > 30 ? 7 : 1.6) && !(near && d > near) && !(lod && lod.on === !!isFar); }
 }
+// 보이는 조각과 나무를 지금의 카메라에 맞춘다
+function cull(dt) { sortParts(); batch.update(camera); for (const w of woods) if (w.update(dt, camera)) renderer.shadowMap.needsUpdate = true; }
+let lens = false;      // 명장면의 화각에서 돌아오는 중인지
 function apply(dt) {
+  const hour = still.time(clock, dt);
   room = roomOf(camera.position.x, camera.position.y, camera.position.z); dark += ((room === 'hall' ? 1 : 0) - dark) * (1 - Math.exp(-dt * 3)); const near = room ? .12 : .5; if (!hero.on && camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
-  const wf = room === 'loft' ? 54 : 36; if (!hero.on && Math.abs(wf - wide) > .02) { wide += (wf - wide) * (1 - Math.exp(-dt * 6)); if (innerWidth >= innerHeight) { camera.fov = wide; camera.updateProjectionMatrix(); } }
-  sortParts();
+  const wf = room === 'loft' ? 54 : 36; if (!hero.on && (still.on || lens)) { wide = wf; const f = still.on ? still.fov : innerWidth < innerHeight ? 68 : wide; lens = still.on || Math.abs(f - camera.fov) > .02; camera.fov = lens ? camera.fov + (f - camera.fov) * (1 - Math.exp(-dt * 6)) : f; camera.updateProjectionMatrix(); } else if (!hero.on && Math.abs(wf - wide) > .02) { wide += (wf - wide) * (1 - Math.exp(-dt * 6)); if (innerWidth >= innerHeight) { camera.fov = wide; camera.updateProjectionMatrix(); } }
   setHour(hour); follow(U, S, sun); const n = S.night;
   // 그림자 범위를 보고 있는 곳에 맞춘다
   const dist = camera.position.distanceTo(ctl.target), Rr = Math.min(330, Math.max(56, dist * .95)); if (Math.abs(Rr - shadowR) > shadowR * .18 || shadowC.distanceTo(ctl.target) > Rr * .15) { shadowR = Rr; shadowC.copy(ctl.target); const c = sun.shadow.camera; c.left = c.bottom = -Rr; c.right = c.top = Rr; c.near = 50; c.far = 1700; c.updateProjectionMatrix(); sun.shadow.bias = -.00025 - Rr * 1.2e-6; renderer.shadowMap.needsUpdate = true; }
@@ -225,8 +233,7 @@ function apply(dt) {
   moon.intensity = .32 * n; renderer.toneMappingExposure = .92 + n * (.16 + .55 * smooth(70, 300, camera.position.y)); renderer.toneMappingExposure *= 1 + dark * (1.25 - .55 * S.lamp); bloom.strength = .05 + .20 * S.lamp + .05 * dark;
   envLight(hour, .92);   // 반사와 간접광
   want.set(...COL[color ?? (hour > 12 && hour < 19 ? '노을빛' : hour < 7 ? '달빛' : '금빛')]); tw.lerp(want, 1 - Math.exp(-dt * 2)); if (pond) { const P = camera.position, d1 = P.distanceTo(pond.position), d2 = Math.hypot(P.x + 11, P.y, P.z + 712); pond.visible = room !== 'hall' && d1 < d2 && d1 < (P.y < 9 ? 165 : 340); pond2.visible = !room && d2 < d1 && d2 < 170; const rc = pond.getReflectionCamera(camera); rc.layers.set(0); if (room !== 'loft') rc.layers.enable(2); pond2.getReflectionCamera(camera).layers.set(3); if (water) water.visible = !pond.visible; for (const m of water2) m.visible = !pond2.visible; garden(P); }
-  batch.update(camera);
-  for (const w of woods) if (w.update(dt, camera)) renderer.shadowMap.needsUpdate = true;
+  cull(dt);
   city.drive(dt, camera, S, hour); walk(dt, camera.position, n, hero.on); showTime(hour, phase(hour));
 }
 size(); let last = 0, drag = false; renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
@@ -239,15 +246,15 @@ const START = { '광화문': [-9, .5, 16, 1.9], '처마 아래': [-9, .5, 16, 1.
 hero = new Character({ Hero: Mackerel, label: '고양이가 되어 걷기', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: furry, comp, dim: () => room === 'hall',
   climb: (x, y, z, n) => !(Math.abs(x + n.x * .3) < 15.1 && Math.abs(z + n.z * .3 + 291.5) < 10.3 && y > 2 && y < 12) && !(Math.abs(z - 21) < 5 && Math.abs(Math.abs(x) - 24) < 5),      // 근정전 안의 어좌와 기둥, 해태는 타지 않는다
   solid: { meshes: () => walls, roofs: () => tiles, cell: 8, area: [-320, 270, -880, 70], ground: (x, z) => wet(x, -z, 0) ? -3 : base(x, z), round: (x, z, r) => [...trunks.filter(t => Math.abs(t[0] - x) < r && Math.abs(t[2] - z) < r), ...walk.near(x, z, 6).map(([a, y, b]) => [a, y + .8, b, .22, 1.1])] },
-  start: () => { const [x, y, z, yaw] = START[view] ?? [2.6, .5, -243, 1.72]; return { at: [x, y, z], yaw }; }, limit: [-318, 262, -858, 62], ban: (x, z, y) => wet(x, -z, y) || !(inPoly(LAWN, x, -z) && z < 9 || Math.abs(x) < 34 && z > 0 && z < 62), fall: -8, onStart: () => { fly = null; keys.stop(); } });
-const keys = moveKeys({ camera, ctl, ground, solid, box: [-780, 890, -1100, 600, 600], walk: 3.5, max: 120, reach: 110, can: () => !fly, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } }); let foot = false;
+  start: () => { const [x, y, z, yaw] = START[view] ?? [2.6, .5, -243, 1.72]; return { at: [x, y, z], yaw }; }, limit: [-318, 262, -858, 62], ban: (x, z, y) => wet(x, -z, y) || !(inPoly(LAWN, x, -z) && z < 9 || Math.abs(x) < 34 && z > 0 && z < 62), fall: -8, onStart: () => { lens ||= still.on; still.leave('hero'); fly = null; keys.stop(); } });
+const keys = moveKeys({ camera, ctl, ground, solid, box: [-780, 890, -1100, 600, 600], walk: 3.5, max: 120, reach: 110, can: () => !fly, onStart: () => { still.leave('camera'); turn(false); } }); let foot = false;
 function step(dt) {
   const p = camera.position, y0 = p.y, g0 = ground(p.x, p.z); keys.move(dt); if (!keys.free) { foot = false; return; } const g = ground(p.x, p.z); if (p.y - y0 > Math.max(0, g - g0) + 1e-4 || p.y - g > 1.2) foot = false; else if (p.y - g < .12) foot = true;
   if (foot && p.y > g) { const d = (g - p.y) * (1 - Math.exp(-dt * 14)); p.y += d; ctl.target.y += d; }
 }
 function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shadowH = -9; } comp.render(); }      // 해가 진 뒤에는 나무가 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt * (playing ? 3 : 1); if (playing) hour = (hour + dt * .55) % 24; apply(dt);
+  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; if (still.frame(dt, !fly)) return requestAnimationFrame(frame); U.uT.value += dt * (playing ? 3 : 1); if (playing) clock = (clock + dt * .55) % 24; apply(dt);
   if (hero.on) { hero.update(dt); draw(); px.tick(dt); return requestAnimationFrame(frame); }
   if (fly) { glide(fly, dt, 2.6, camera, ctl.target, d => Math.min(70, d * .32)); if (fly.u >= 1) { fly.end(); fly = null; } }
   // 땅속으로 들어가지 않게 내려다보는 각도를 제한한다
@@ -259,6 +266,6 @@ function frame(now) {
   px.tick(dt);
   requestAnimationFrame(frame);
 }
-const plan = await loadPalace(), batch = new Batch(scene, parts.map(p => p.im)); plant(plan); for (const w of woods) for (let i = 0; i < w.n * 4; i += 4) if (w.X[i + 3] > 2.5) trunks.push([w.X[i], w.X[i + 1] + 1, w.X[i + 2], .10 + w.X[i + 3] * .016, 2.2]); garden = buildGarden({ std, scene, plan: { keep: plan.keep.slice(0, -1) }, water: HYANG, inside: inPoly }); addSolids(plan.solid); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); fly.end(); fly = null; ctl.update(); apply(10); const { rest } = await warm(renderer, scene, camera, comp, { draw, more: [pond, pond2].map(p => () => p.onBeforeRender(renderer, scene, camera)) }); draw(); renderer.getContext().finish();
-if (import.meta.env.VITE_TEST) { window.__scene = { hero, walls, keys, wet, style, floorAt, base, THREE, renderer, scene, camera, comp, ctl, sun, U, px, frame, batch }; window.__cam = ([x, y, z, a, b, c, h]) => { if (h !== undefined) hour = h; auto = false; fly = null; ctl.minDistance = .01; ctl.maxDistance = 1e5; ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; view = '전체'; camera.position.set(x, y, z); ctl.target.set(a, b, c); window.__free = true; }; window.__top = () => { const f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), m = {}; let calls = 0; scene.traverse(q => { if (!q.isMesh || !q.visible || q.frustumCulled && !f.intersectsObject(q)) return; const g = q.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3 * (q.isInstancedMesh ? q.count : 1), k = (q.name || '?').replace(/[\d_.]+/g, '#').split('|')[0] || q.name; const e = m[k] ??= [0, 0]; e[0] += n; e[1]++; calls++; }); return [calls, Object.entries(m).sort((a, b) => b[1][0] - a[1][0]).slice(0, 22).map(([k, v]) => k + ':' + Math.round(v[0] / 1000) + 'k/' + v[1])]; }; window.__info = () => { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, px: px.ratio }; }; }
+const plan = await loadPalace(), batch = new Batch(scene, parts.map(p => p.im)); plant(plan); for (const w of woods) for (let i = 0; i < w.n * 4; i += 4) if (w.X[i + 3] > 2.5) trunks.push([w.X[i], w.X[i + 1] + 1, w.X[i + 2], .10 + w.X[i + 3] * .016, 2.2]); garden = buildGarden({ std, scene, plan: { keep: plan.keep.slice(0, -1) }, water: HYANG, inside: inPoly }); addSolids(plan.solid); go(VIEWS[q.get('v')] || still.view(q.get('v')) ? q.get('v') : '전체', true); camera.position.copy(fly.p1); ctl.target.copy(fly.t1); fly.end(); fly = null; ctl.update(); apply(10); const { rest } = await warm(renderer, scene, camera, comp, { draw, more: [pond, pond2].map(p => () => p.onBeforeRender(renderer, scene, camera)) }); if (still.on) await still.open(); else draw(); renderer.getContext().finish();
+if (import.meta.env.VITE_TEST) { window.__scene = { hero, still, go, S, walls, keys, wet, style, floorAt, base, THREE, renderer, scene, camera, comp, ctl, sun, U, px, frame, batch }; window.__cam = ([x, y, z, a, b, c, h]) => { if (h !== undefined) clock = h; auto = false; fly = null; ctl.minDistance = .01; ctl.maxDistance = 1e5; ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; view = '전체'; camera.position.set(x, y, z); ctl.target.set(a, b, c); window.__free = true; }; window.__top = () => { const f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), m = {}; let calls = 0; scene.traverse(q => { if (!q.isMesh || !q.visible || q.frustumCulled && !f.intersectsObject(q)) return; const g = q.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3 * (q.isInstancedMesh ? q.count : 1), k = (q.name || '?').replace(/[\d_.]+/g, '#').split('|')[0] || q.name; const e = m[k] ??= [0, 0]; e[0] += n; e[1]++; calls++; }); return [calls, Object.entries(m).sort((a, b) => b[1][0] - a[1][0]).slice(0, 22).map(([k, v]) => k + ':' + Math.round(v[0] / 1000) + 'k/' + v[1])]; }; window.__info = () => { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, px: px.ratio }; }; }
 ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
