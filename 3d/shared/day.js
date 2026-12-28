@@ -11,6 +11,8 @@ export const DAWN = [
   [-60, [.030, .036, .056], [.0036, .0062, .019], [0, 0, 0], [0, 0, 0], 0], [-17, [.036, .042, .068], [.0042, .0075, .024], [.02, .01, .02], [0, 0, 0], 0], [-11, [.085, .070, .105], [.008, .016, .052], [.30, .085, .035], [0, 0, 0], 0], [-6, [.20, .125, .165], [.018, .038, .115], [.82, .20, .055], [0, 0, 0], 0],
   [-2, [.36, .20, .19], [.036, .070, .185], [1.25, .36, .085], [1, .30, .10], .1], [.8, [.44, .26, .21], [.052, .098, .235], [1.45, .47, .11], [1, .36, .11], 1.2], [4, [.55, .40, .32], [.078, .150, .33], [1.45, .68, .24], [1, .50, .22], 2.5], [12, [.58, .60, .62], [.095, .22, .49], [1.2, .92, .62], [1, .77, .52], 3.7], [50, [.44, .60, .80], [.055, .175, .48], [.7, .7, .66], [1, .94, .85], 4.4]
 ];
+// 지금 해의 고도[도]. 화풍(style.js)이 색을 정할 때 본다. 시각이 없는 페이지에서는 NaN으로 남는다
+export const SKY = { elev: NaN };
 // S.low: 해가 낮은 정도. makeDay의 more에 넣는다
 export const lowSun = (S, e, ss) => { S.low = ss(16, 3, e) * ss(-13, -5, e); };
 
@@ -31,7 +33,7 @@ export function makeDay({ sun, keys = KEYS, power = [-1.5, 1.5], night = [-5, -1
   const S = { sun: new THREE.Vector3(), hor: new THREE.Vector3(), zen: new THREE.Vector3(), glow: new THREE.Vector3(), col: new THREE.Vector3(), power: 0, night: 0, lamp: 0, city: 0, elev: 0, eq: new THREE.Matrix3() };
   const elevation = (h, date) => { sun(S, h, date); return Math.asin(S.sun.y) * 180 / Math.PI; };
   function setHour(h, date) {
-    const e = S.elev = elevation(h, date); let i = 0; while (i < K.length - 2 && e > K[i + 1][0]) i++;
+    const e = SKY.elev = S.elev = elevation(h, date); let i = 0; while (i < K.length - 2 && e > K[i + 1][0]) i++;
     const a = K[i], b = K[i + 1], u = Math.min(1, Math.max(0, (e - a[0]) / (b[0] - a[0])));
     ['hor', 'zen', 'glow', 'col'].forEach((n, k) => S[n].lerpVectors(a[k + 1], b[k + 1], u)); S.power = (a[5] + (b[5] - a[5]) * u) * ss(...power, e);
     S.night = ss(...night, e); S.lamp = ss(...lamp, e); S.city = ss(...city, e); more?.(S, e, ss); return S;

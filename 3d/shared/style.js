@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
+import { SKY } from './day.js';
 import { noiseNow, noiseSoon, rng } from './noise.js';
 import { newLoad } from './stage.js';
 import { btn, mark, q } from './ui.js';
@@ -15,6 +16,7 @@ import PENCIL from './style/pencil.js';
 import PRINT from './style/print.js';
 import DAB from './style/dab.js';
 import PIXEL from './style/pixel.js';
+import TALE from './style/tale.js';
 import PLAN from './style/blueprint.js';
 // 화풍: 다 그린 화면을 마지막에 유화, 수묵화 같은 그림으로 다시 칠한다. 모델과 재질은 건드리지 않는다
 //   new Style({ comp, camera })      comp에 단계를 모두 넣은 뒤, fitWindow의 size()와 warm보다 먼저 만든다. 이것으로 끝이고 화면마다 부를 것은 없다
@@ -25,13 +27,13 @@ import PLAN from './style/blueprint.js';
 // 원래대로일 때는 comp에 들어가지 않아 화면도 속도도 이 모듈이 없을 때와 같다. 켤 때 comp의 끝에 단계를 넣고, 장면의 깊이 텍스처를 붙이고 마지막 단계의 그림을 이 모듈의 판으로 돌린다.
 // 셰이더는 화풍을 고르거나 목록을 펼칠 때 만든다. 만드는 동안에는 앞의 화풍을 계속 그려 화면이 멈추지 않는다
 // 붓털과 먹의 얼룩은 세계의 자리에서 읽어 물체에 붙어 있다. 화면에 붙은 것은 캔버스와 한지의 옅은 결, 사진의 입자와 흠뿐이다
-// 화풍을 더하려면: style/에 파일 하나를 만들어 { name, plan: 그리는 차례, steps: 새 단계 }를 내보내고 아래 ALL에 넣는다. 함께 쓰는 단계는 style/steps.js에 있다
-const ALL = [OIL, INK, PHOTO, ANIME, WATER, JADE, MODEL, PENCIL, PRINT, DAB, PIXEL, PLAN], STEPS = Object.assign({}, SHARED, ...ALL.map(s => s.steps)), PLANS = Object.fromEntries(ALL.map(s => [s.name, s.plan]));
+// 화풍을 더하려면: style/에 파일 하나를 만들어 { name, plan: 그리는 차례, steps: 새 단계, sets: 색 묶음(없어도 된다) }를 내보내고 아래 ALL에 넣는다. 함께 쓰는 단계는 style/steps.js에 있다
+const ALL = [OIL, INK, PHOTO, ANIME, WATER, JADE, MODEL, PENCIL, PRINT, DAB, PIXEL, PLAN, TALE], STEPS = Object.assign({}, SHARED, ...ALL.map(s => s.steps)), PLANS = Object.fromEntries(ALL.map(s => [s.name, s.plan])), SETS = Object.fromEntries(ALL.map(s => [s.name, s.sets]));
 // 화면이 밝아 글자를 먹빛으로 바꿀 화풍
 const LIGHT = ['수묵화', '수채화', '청록산수', '연필 스케치', '목판화'];
 export const STYLES = ['원래대로', ...Object.keys(PLANS)];
 
-const RAW = STYLES[0], G = new THREE.Vector3(), tick = ms => new Promise(r => setTimeout(r, ms)), nextFrame = () => new Promise(requestAnimationFrame), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), targets = [...new Set(Object.values(STEPS).map(s => s[1]).filter(Boolean))];
+const RAW = STYLES[0], AUTO = '자동', G = new THREE.Vector3(), MOOD = new THREE.Vector4(), ss = THREE.MathUtils.smoothstep, tick = ms => new Promise(r => setTimeout(r, ms)), nextFrame = () => new Promise(requestAnimationFrame), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), targets = [...new Set(Object.values(STEPS).map(s => s[1]).filter(Boolean))];
 // 화면을 덮는 세모 하나
 const tri = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3)).setAttribute('uv', new THREE.Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2))); tri.frustumCulled = false;
 const target = ([, , d, type, mip]) => Object.assign(new THREE.WebGLRenderTarget(4, 4, { type, depthBuffer: false, generateMipmaps: !!mip, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, ...type === F32 && { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } }), { div: d });
@@ -41,9 +43,9 @@ const grain = () => { const R = rng(5), t = new THREE.Data3DTexture(new Uint8Arr
 export class Style extends Pass {
   constructor({ comp, camera, unit = 1, buttons = true, start = q.get('st') }) {
     super(); this.needsSwap = false; this.comp = comp;      // 화면에 바로 그리므로 두 판을 바꾸지 않는다. 바꾸면 켠 동안과 끈 뒤에 장면이 다른 판에 그려져, 한 판만 여러 점을 재는 페이지에서 가장자리가 거칠어진다
-    this.camera = camera; this.unit = unit; this.log = comp.renderer.capabilities.logarithmicDepthBuffer; this.name = this.want = RAW; this.on = false; this.w = this.h = 4; this.k = 1; this.own = []; this.rt = {}; this.quads = {}; this.jobs = {}; this.tiny = {}; this.turn = Promise.resolve();
-    const v = k => ({ value: k }); this.u = { tSrc: v(null), tDepth: v(null), uPI: v(new THREE.Matrix4()), uCW: v(new THREE.Matrix4()), uR: v(new THREE.Vector2()), uS: v(1), uAng: v(1), uT: v(0), uN: v(null), uV: v(null), uWas: v(new THREE.Matrix4()), uLog: v(new THREE.Vector2()), uF: v(new THREE.Vector4(0, 0, 1, 0)) }; for (const t of targets) this.u[t] = v(null);
-    this.src = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); if (buttons) this.buttons(); if (STYLES.includes(start)) this.apply(this.want = start);      // 화풍을 정해 연 페이지는 warm이 첫 화면의 셰이더와 함께 준비한다
+    this.camera = camera; this.unit = unit; this.log = comp.renderer.capabilities.logarithmicDepthBuffer; this.name = this.want = RAW; this.tint = AUTO; this.on = false; this.w = this.h = 4; this.k = 1; this.own = []; this.rt = {}; this.quads = {}; this.jobs = {}; this.tiny = {}; this.turn = Promise.resolve();
+    const v = k => ({ value: k }); this.u = { tSrc: v(null), tDepth: v(null), uPI: v(new THREE.Matrix4()), uCW: v(new THREE.Matrix4()), uR: v(new THREE.Vector2()), uS: v(1), uAng: v(1), uT: v(0), uN: v(null), uV: v(null), uWas: v(new THREE.Matrix4()), uLog: v(new THREE.Vector2()), uF: v(new THREE.Vector4(0, 0, 1, 0)), uMood: v(new THREE.Vector4()), uDark: v(2) }; for (const t of targets) this.u[t] = v(null);
+    this.src = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); if (buttons) this.buttons(); const [n, c] = Object.keys(SETS).flatMap(n => Object.keys(SETS[n] ?? {}).map(c => [n, c])).find(p => p.join(' ') === start) ?? [start, AUTO]; this.tint = c; if (STYLES.includes(n)) this.apply(this.want = n);      // 화풍을 정해 연 페이지는 warm이 첫 화면의 셰이더와 함께 준비한다
   }
   // 단계 하나의 재질과 그릴 판. 처음 쓸 때 만든다
   quad(k) {
@@ -89,16 +91,16 @@ export class Style extends Pass {
     const row = document.querySelector('#panel .styles') ?? document.querySelector('#panel .row') ?? document.getElementById('panel'), box = document.createElement('div'), css = document.createElement('style'), light = `body:is(${LIGHT.map(n => `[data-look="${n}"]`)})`; box.id = 'styles'; box.innerHTML = '<button id="style-open" aria-haspopup="true" aria-controls="style-list"></button><div id="style-list" role="group" aria-label="화풍"></div>'; row.append(box);
     css.textContent = `@layer page{#styles{flex:none}#style-open{width:92px;padding:0}#style-open::after{content:'';display:inline-block;margin:0 0 3px 7px;border:4px solid transparent;border-bottom-color:currentColor;border-top:0}#style-open.busy{animation:style-busy .8s infinite alternate}@keyframes style-busy{to{opacity:.45}}
       #style-list{display:none;position:absolute;bottom:calc(100% + 10px);grid-template-columns:repeat(3,92px);gap:6px;padding:10px;overflow:auto;background:#12151cf0;border:1px solid var(--line);border-radius:12px;z-index:5}.open>#style-list{display:grid}#style-list button{padding:0}@media(max-width:640px){#style-open{width:78px}#panel .row:has(>#track):has(>:nth-child(4)):has(>#styles){flex-wrap:wrap}#panel .row:has(>:nth-child(4)):has(>#styles)>#track{flex-basis:calc(100% - 90px)}#track~#styles{margin-left:auto}}}
-      ${light} :is(#clock,#credit,#view-name):not(:empty){background:#f7f0e052;box-shadow:0 0 0 7px #f7f0e052;border-radius:4px} ${light} :is(#clock,#keys,#credit,#view-name),${light} :is(#clock,#credit,#view-name) *{color:#1d1a17;text-shadow:0 0 6px #f7f0e0,0 0 6px #f7f0e0} ${light} #clock em{background:none} ${light} #clock:has(em:not(:empty),#card:not(:empty)){background:#f7f0e099;box-shadow:0 0 0 7px #f7f0e099} body:is([data-look=애니],[data-look=인상파],[data-look=픽셀]) :is(#clock,#keys,#credit,#view-name){text-shadow:0 0 3px #000c,0 1px 8px #000a} body[data-look=목판화] :is(#clock,#credit,#view-name):not(:empty){background:#f1e7d0d9;box-shadow:0 0 0 7px #f1e7d0d9}`; document.head.append(css);
+      ${light} :is(#clock,#credit,#view-name):not(:empty){background:#f7f0e052;box-shadow:0 0 0 7px #f7f0e052;border-radius:4px} ${light} :is(#clock,#keys,#credit,#view-name),${light} :is(#clock,#credit,#view-name) *{color:#1d1a17;text-shadow:0 0 6px #f7f0e0,0 0 6px #f7f0e0} ${light} #clock em{background:none} ${light} #clock:has(em:not(:empty),#card:not(:empty)){background:#f7f0e099;box-shadow:0 0 0 7px #f7f0e099} body:is([data-look=애니],[data-look=인상파],[data-look=픽셀],[data-look=그림책]) :is(#clock,#keys,#credit,#view-name){text-shadow:0 0 3px #000c,0 1px 8px #000a} body[data-look=목판화] :is(#clock,#credit,#view-name):not(:empty){background:#f1e7d0d9;box-shadow:0 0 0 7px #f1e7d0d9}`; document.head.append(css);
     const [opener, list] = box.children, open = on => { if (on === box.classList.contains('open')) return; box.classList.toggle('open', on); opener.setAttribute('aria-expanded', on); if (!on) return; const p = list.offsetParent, { left, top } = p.getBoundingClientRect(); list.style.left = `${Math.max(8, Math.min(innerWidth - 8, opener.getBoundingClientRect().right + 6) - list.offsetWidth) - left - p.clientLeft}px`; list.style.maxHeight = `${Math.min(330, top - 18)}px`; this.ahead(); };
     this.opener = opener; opener.setAttribute('aria-expanded', false); opener.onclick = () => open(!box.classList.contains('open')); addEventListener('pointerdown', e => { if (!box.contains(e.target)) open(false); });
-    for (const n of STYLES) btn('#style-list', n, () => this.set(n)).dataset.st = n; this.show();
+    for (const n of STYLES) btn('#style-list', n, () => n === this.want && SETS[n] ? this.next() : this.set(n)).dataset.st = n; this.show();
     box.addEventListener('keydown', e => {
       const L = [...list.children], i = L.indexOf(document.activeElement), to = { ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: i + 3, ArrowUp: i - 3, Home: 0, End: L.length - 1 }[e.key];
       if (e.key === 'Escape') { open(false); opener.focus(); } else if (to !== undefined) { e.preventDefault(); e.stopPropagation(); open(true); (i < 0 ? L.find(b => b.dataset.st === this.want) : L[Math.min(L.length - 1, Math.max(0, to))]).focus(); }      // 페이지의 화살표 이동과 겹치지 않게 멈춘다
     });
   }
-  show() { mark('#style-list button', b => b.dataset.st === this.want); if (this.opener) { this.opener.textContent = this.want === RAW ? '화풍' : this.want; this.opener.setAttribute('aria-pressed', this.want !== RAW); } }
+  show() { mark('#style-list button', b => { const n = b.dataset.st, on = n === this.want; if (SETS[n]) b.textContent = on ? `${n} ${this.tint}` : n; return on; }); if (this.opener) { this.opener.textContent = this.want === RAW ? '화풍' : this.want; this.opener.setAttribute('aria-pressed', this.want !== RAW); } }
   // 목록을 펼치면 나머지 화풍도 하나씩 미리 준비한다. 고른 것이 있으면 set이 먼저 맡긴다
   async ahead() { if (this.going) return; this.going = true; for (const n in PLANS) { await this.prepare(n); await tick(30); } }
   // uWas: 앞 장의 카메라. 세계의 자리가 앞 장에서 화면의 어디였는지 구한다
@@ -107,8 +109,14 @@ export class Style extends Pass {
   //   카메라에서 본 자리로 재므로 따라가며 볼 때 뒤처지지 않고, 바라보는 곳이 바뀌면 0.3초쯤에 걸쳐 옮겨 간다
   gaze() {
     const c = this.camera, t = c.orbit?.target, F = this.u.uF.value, now = performance.now(), dt = now - (this.seen ?? -1e9), k = dt > 500 ? 1 : 1 - Math.exp(-dt / 300); this.seen = now; if (t) G.copy(t).applyMatrix4(c.matrixWorldInverse); const see = !!t && Math.max(Math.abs(G.x), Math.abs(G.y)) < -G.z;
-    F.x += ((see ? -G.x / G.z : 0) - F.x) * k; F.y += ((see ? -G.y / G.z : 0) - F.y) * k; F.w += (see - F.w) * k; if (see) F.z += (-G.z * this.unit - F.z) * k;
+    F.x += ((see ? -G.x / G.z : 0) - F.x) * k; F.y += ((see ? -G.y / G.z : 0) - F.y) * k; F.w += (see - F.w) * k; this.mood(k); if (see) F.z += (-G.z * this.unit - F.z) * k;
   }
+  // uMood: 색 묶음의 몫(낮, 저녁, 밤, 바다). 고른 묶음이 없으면('자동') 해의 고도를 따른다. 시각이 없는 페이지에서는 모두 0이고, 셰이더가 화면의 밝기로 정한다. uDark: 고른 묶음과 상관없는 밤의 정도(시각이 없으면 2). 별과 달, 창문의 불빛을 가려낼 때 쓴다
+  mood(k) {
+    const s = SETS[this.name]?.[this.tint], e = SKY.elev, some = !isNaN(e), n = 1 - ss(e, -11, -2), d = (1 - n) * ss(e, 3, 14); if (s) MOOD.fromArray(s); else if (some) MOOD.set(d, 1 - n - d, n, 0); else MOOD.set(0, 0, 0, 0); this.u.uDark.value = some ? n : 2; this.u.uMood.value.lerp(MOOD, k);
+  }
+  // 색 묶음이 있는 화풍을 다시 누르면 다음 묶음으로
+  next() { const T = [AUTO, ...Object.keys(SETS[this.want])]; this.tint = T[(T.indexOf(this.tint) + 1) % T.length]; this.show(); }
   // 길이에 unit을 곱한다. 깊이를 로그로 적는 페이지는 near와 far가 아주 멀어 그 역행렬로는 셰이더에서 방향을 구할 자릿수가 모자라므로, 방향이 같은 near 1, far 1000의 것으로 바꾼다
   scale(p, m, log, far) { const k = this.unit; for (let i = 12; i < 15; i++) m[i] *= k; if (this.log) { p[11] = -.4995; p[15] = .5005; log.set(Math.log2(far + 1), k); } else { p[11] /= k; p[15] /= k; } }
   draw(renderer, list) {
