@@ -46,12 +46,21 @@ const EDGE = `void main(){ vec2 T=vec2(textureSize(tDepth,0)), c=(floor(vU*T)+.5
   vec2 F=texture2D(tFlow,vU).xy, n=vec2(-F.y,F.x)*uR; float a=0., b=0., wa=0., wb=0., lo=9., hi=0.; for(int i=-5;i<=5;i++){ float x=float(i), l=lum(texture2D(tSrc,vU+n*x).rgb); lo=min(lo,l); hi=max(hi,l); float p=exp(-x*x*.55), q=exp(-x*x*.09); a+=l*p; wa+=p; b+=l*q; wb+=q; } a/=wa; b/=wb; float see=smoothstep(mix(.022,.06,smoothstep(6.,10.,-log2(max(w,1e-7)))),mix(.11,.24,smoothstep(6.,10.,-log2(max(w,1e-7)))),(hi-lo)/(b+.04)); vec2 e=min(vU,1.-vU)/uR; see*=smoothstep(1.,4.,min(e.x,e.y));      // 안개나 구름에 묻혀 그림에서 보이지 않는 윤곽은 긋지 않는다
   gl_FragColor=vec4(r*see,g*see,clamp((b-a)/(b+.035)*2.4,0.,1.)*step(4.,min(e.x,e.y)),1.); }`;
 
+// 물체에 붙은 자리. xyz: 세계의 자리(하늘은 보는 방향), w: 그 자리에서 화면의 한 화소(배율 1)가 덮는 길이
+export const PLACE = `vec4 place(){ float d=texture2D(tDepth,vU).r; bool sky=d>.9999999; vec4 v=uPI*vec4(vU*2.-1.,min(d,.9999999)*2.-1.,1.); v/=v.w; return sky?vec4(normalize(mat3(uCW)*v.xyz)*1000.,1000.*uAng):vec4((uCW*v).xyz,-v.z*uAng); }\n`;
+// 빗금 세 벌(rgb). 비스듬한 평면들로 물체를 얇게 썬 자리라, 벽에서는 곧고 바위에서는 굽은 면을 따라 휜다. 0: 선의 한가운데, 1: 선과 선의 사이
+//   한 줄은 여러 번 그은 선으로 나뉘고 끝으로 갈수록 1에 가까워진다. 그래서 문턱을 두면 선이 뾰족하게 끝난다. 화면에서 선의 사이가 늘 비슷하도록 두 곱절마다 다른 벌로 옮겨 간다
+const HATCH = `${PLACE}float rnd(float x){ return fract(sin(mod(x,1013.)*12.9898)*43758.5453); }
+float row(float u, float t){ float i=floor(u), h=rnd(i), v=t*(.7+.6*h)+h*17., e=abs(fract(v)-.5)*2., q=rnd(i*3.+floor(v)*7.+2.); return clamp(abs(fract(u)-.5+(h-.5)*.36)*2.+smoothstep(.55,1.,e)*.75+(q-.35)*.34,0.,1.); }
+float band(vec3 p, vec3 a, vec3 b, float unit, float gap, float n){ vec3 X=dFdx(p), Y=dFdy(p); float r=clamp(length(vec2(dot(X,a),dot(Y,a)))*uS,unit*.22,unit*1.6), k=log2(r*gap), f=fract(k), z=exp2(-floor(k)), u=dot(p,a)*z+n, t=dot(p,b)*z*.085; return mix(row(u,t),row(u*.5+31.,t*.5),smoothstep(.35,.65,f)); }
+void main(){ vec4 q=place(), G=texture2D(tGrain,vU); float n=(G.a-.5)*.55+(G.b-.5)*.24; gl_FragColor=vec4(band(q.xyz,vec3(.619,.699,.359),vec3(.51,-.71,.48),q.w,6.4,n),band(q.xyz,vec3(-.55,.62,.56),vec3(.60,.76,-.25),q.w,7.,n*.8),band(q.xyz,vec3(.300,.929,-.220),vec3(.81,-.12,.57),q.w,5.6,-n),1.); }`;
+
 // 화면 전체의 평균. 왼쪽 반: 색의 평균과 평균 거리(로그), 오른쪽 반: 하늘을 뺀 색의 평균과 하늘 아닌 곳의 몫. 가장 작은 밉맵은 가로세로가 홀수인 단계에서 끝줄을 버려 한쪽으로 치우치므로 쓰지 않는다
 const MEAN = `void main(){ vec4 s=vec4(0.), l=vec4(0.); float z=0.; for(int j=0;j<6;j++) for(int i=0;i<8;i++){ vec2 u=(vec2(i,j)+.5)/vec2(8.,6.); vec4 c=textureLod(tHalf,u,4.5); s+=c; l+=vec4(c.rgb,1.)*c.a*c.a; z+=textureLod(tA,u,4.5).a; } gl_FragColor=vU.x<.5?vec4(s.rgb/48.,z/max(s.a,.01)):vec4(l.rgb/max(l.a,.01),s.a/48.); }`;
 
 export const STEPS = {
   keep: [KEEP, 'tKeep', 1, F32], half: [HALF, 'tHalf', 2, B8, true], tensor: [TENSOR, 'tA', 2, HF, true], blurX: [BLUR(0), 'tB', 2, HF], blurY: [BLUR(1), 'tFlow', 2, HF],
-  kuwa: [KUWA('tHalf', 3, '4.', '.6'), 'tKuw', 3, B8, true], rough: [KUWA('tHalf', 3, '4.', '.6'), 'tKuw', 4, B8, true], fine: [KUWA('tSrc', 1, '2.8', '0.', true), 'tFine', 1, B8], loose: [KUWA('tSrc', 1, '1.8', '0.', true, '.02'), 'tFine', 1, B8], broad: [KUWA('tHalf', 9, '4.', '2.2'), 'tBroad', 8, B8, true], grain: [GRAIN, 'tGrain', 1, B8], edge: [EDGE, 'tE', 1, B8, true], mean: [MEAN, 'tMean', 64, HF],
+  kuwa: [KUWA('tHalf', 3, '4.', '.6'), 'tKuw', 3, B8, true], rough: [KUWA('tHalf', 3, '4.', '.6'), 'tKuw', 4, B8, true], fine: [KUWA('tSrc', 1, '2.8', '0.', true), 'tFine', 1, B8], loose: [KUWA('tSrc', 1, '1.8', '0.', true, '.02'), 'tFine', 1, B8], broad: [KUWA('tHalf', 9, '4.', '2.2'), 'tBroad', 8, B8, true], grain: [GRAIN, 'tGrain', 1, B8], edge: [EDGE, 'tE', 1, B8, true], mean: [MEAN, 'tMean', 64, HF], hatch: [HATCH, 'tHatch', 1, B8],
 };
 // 형태를 따르는 화풍이 먼저 거치는 차례. 색을 줄이고, 흐름의 방향을 구하고, 면을 고르게 한다
 export const FLOW = ['half', 'tensor', 'blurX', 'blurY', 'kuwa'];

@@ -10,6 +10,9 @@ import ANIME from './style/anime.js';
 import WATER from './style/water.js';
 import JADE from './style/jade.js';
 import MODEL from './style/model.js';
+import PENCIL from './style/pencil.js';
+import PRINT from './style/print.js';
+import DAB from './style/dab.js';
 // 화풍: 다 그린 화면을 마지막에 유화, 수묵화 같은 그림으로 다시 칠한다. 모델과 재질은 건드리지 않는다
 //   new Style({ comp, camera })      comp에 단계를 모두 넣은 뒤, fitWindow의 size()와 warm보다 먼저 만든다. 이것으로 끝이고 화면마다 부를 것은 없다
 //   comp: makeComposer가 돌려준 것(EffectComposer면 된다)   camera: 장면을 그리는 원근 카메라
@@ -19,7 +22,9 @@ import MODEL from './style/model.js';
 // 셰이더는 화풍을 고르거나 목록을 펼칠 때 만든다. 만드는 동안에는 앞의 화풍을 계속 그려 화면이 멈추지 않는다
 // 붓털과 먹의 얼룩은 세계의 자리에서 읽어 물체에 붙어 있다. 화면에 붙은 것은 캔버스와 한지의 옅은 결, 사진의 입자와 흠뿐이다
 // 화풍을 더하려면: style/에 파일 하나를 만들어 { name, plan: 그리는 차례, steps: 새 단계 }를 내보내고 아래 ALL에 넣는다. 함께 쓰는 단계는 style/steps.js에 있다
-const ALL = [OIL, INK, PHOTO, ANIME, WATER, JADE, MODEL], STEPS = Object.assign({}, SHARED, ...ALL.map(s => s.steps)), PLANS = Object.fromEntries(ALL.map(s => [s.name, s.plan]));
+const ALL = [OIL, INK, PHOTO, ANIME, WATER, JADE, MODEL, PENCIL, PRINT, DAB], STEPS = Object.assign({}, SHARED, ...ALL.map(s => s.steps)), PLANS = Object.fromEntries(ALL.map(s => [s.name, s.plan]));
+// 화면이 밝아 글자를 먹빛으로 바꿀 화풍
+const LIGHT = ['수묵화', '수채화', '청록산수', '연필 스케치', '목판화'];
 export const STYLES = ['원래대로', ...Object.keys(PLANS)];
 
 const RAW = STYLES[0], tick = ms => new Promise(r => setTimeout(r, ms)), nextFrame = () => new Promise(requestAnimationFrame), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), targets = [...new Set(Object.values(STEPS).map(s => s[1]).filter(Boolean))];
@@ -73,12 +78,12 @@ export class Style extends Pass {
   }
   // 조작판의 첫 줄 끝에 단추 하나를 두고, 누르면 그 위로 목록을 편다. 화풍이 늘어도 조작판의 높이가 그대로여서 화면의 구도도 그대로다
   // 고른 뒤에도 펴 두어 견주어 볼 수 있고, 다른 곳을 누르거나 Esc를 누르면 접는다. 목록 안에서는 화살표로 옮긴다
-  // 종이와 비단에 그리는 화풍(수묵화, 수채화, 청록산수)은 화면이 밝으므로 시계와 출처의 글자를 먹빛으로 바꾸고, 짙은 먹 위에서도 읽히게 뒤에 종이빛을 옅게 깐다. CSS의 filter와 번지는 box-shadow는 처음 그릴 때 화면이 0.2~0.4초 멈추어 쓰지 않는다
+  // 종이와 비단에 그리는 화풍(LIGHT)은 화면이 밝으므로 시계와 출처의 글자를 먹빛으로 바꾸고, 짙은 먹 위에서도 읽히게 뒤에 종이빛을 옅게 깐다. CSS의 filter와 번지는 box-shadow는 처음 그릴 때 화면이 0.2~0.4초 멈추어 쓰지 않는다
   buttons() {
-    const row = document.querySelector('#panel .row') ?? document.getElementById('panel'), box = document.createElement('div'), css = document.createElement('style'); box.id = 'styles'; box.innerHTML = '<button id="style-open" aria-haspopup="true" aria-controls="style-list"></button><div id="style-list" role="group" aria-label="화풍"></div>'; row.append(box);
+    const row = document.querySelector('#panel .row') ?? document.getElementById('panel'), box = document.createElement('div'), css = document.createElement('style'), light = `body:is(${LIGHT.map(n => `[data-look="${n}"]`)})`; box.id = 'styles'; box.innerHTML = '<button id="style-open" aria-haspopup="true" aria-controls="style-list"></button><div id="style-list" role="group" aria-label="화풍"></div>'; row.append(box);
     css.textContent = `@layer page{#styles{position:relative;flex:none}#style-open{width:92px;padding:0}#style-open::after{content:'';display:inline-block;margin:0 0 3px 7px;border:4px solid transparent;border-bottom-color:currentColor;border-top:0}#style-open.busy{animation:style-busy .8s infinite alternate}@keyframes style-busy{to{opacity:.45}}
       #style-list{display:none;position:absolute;right:-6px;bottom:calc(100% + 24px);grid-template-columns:repeat(3,92px);gap:6px;padding:10px;max-height:min(330px,calc(100vh - 200px));overflow:auto;background:#12151cf0;border:1px solid var(--line);border-radius:12px;z-index:5}.open>#style-list{display:grid}#style-list button{padding:0}@media(max-width:640px){#style-open{width:78px}}}
-      body:is([data-look=수묵화],[data-look=수채화],[data-look=청록산수]) :is(#clock,#credit,#view-name){background:#f7f0e052;box-shadow:0 0 0 7px #f7f0e052;border-radius:4px} body:is([data-look=수묵화],[data-look=수채화],[data-look=청록산수]) :is(#clock,#keys,#credit,#view-name),body:is([data-look=수묵화],[data-look=수채화],[data-look=청록산수]) :is(#clock,#credit,#view-name) *{color:#1d1a17;text-shadow:0 0 6px #f7f0e0,0 0 6px #f7f0e0}`; document.head.append(css);
+      ${light} :is(#clock,#credit,#view-name){background:#f7f0e052;box-shadow:0 0 0 7px #f7f0e052;border-radius:4px} ${light} :is(#clock,#keys,#credit,#view-name),${light} :is(#clock,#credit,#view-name) *{color:#1d1a17;text-shadow:0 0 6px #f7f0e0,0 0 6px #f7f0e0} body[data-look=목판화] :is(#clock,#credit,#view-name){background:#f1e7d0d9;box-shadow:0 0 0 7px #f1e7d0d9}`; document.head.append(css);
     const [opener, list] = box.children, open = on => { if (on === box.classList.contains('open')) return; box.classList.toggle('open', on); opener.setAttribute('aria-expanded', on); if (!on) return; list.style.right = ''; const { left } = list.getBoundingClientRect(); if (left < 8) list.style.right = `${left - 14}px`; this.ahead(); };
     this.opener = opener; opener.setAttribute('aria-expanded', false); opener.onclick = () => open(!box.classList.contains('open')); addEventListener('pointerdown', e => { if (!box.contains(e.target)) open(false); });
     for (const n of STYLES) btn('#style-list', n, () => this.set(n)).dataset.st = n; this.show();

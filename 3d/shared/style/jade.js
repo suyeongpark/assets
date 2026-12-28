@@ -12,7 +12,8 @@ const PIGMENT = `${CROWD}void main(){ vec4 F=texture2D(tFlow,vU), G=texture2D(tG
   float red=smoothstep(.10,.40,sa)*smoothstep(.02,.20,c.r-max(c.g,c.b)*1.12); m=mix(m,vec3(.78,.32,.20)*(.55+.6*l),red*.55);                       // 단풍은 주사로 드문드문
   // 사람이 만든 것은 제 빛깔을 짙은 안료로 살린다. 잿빛 기와와 돌은 옅은 석청과 비단빛으로
   float S=smoothstep(0.,1.,l); vec3 b=c/max(l,.02)*mix(l,S,.5); b=mix(vec3(lum(b)),b,1.35); b=mix(b,mix(vec3(.20,.32,.42),vec3(.90,.84,.70),smoothstep(.22,.80,l)),(1.-smoothstep(.06,.22,sa))*.72); b=mix(b,b*vec3(1.05,.95,.76),.6);
-  if(herd>0.){ float bl=lum(texture2D(tBroad,vU).rgb), t=(lum(soft(tHalf,vU,2.4).rgb)-bl)/max(bl,.02); m*=1.+herd*(.16*smoothstep(.04,.12,t)-.34*smoothstep(.05,.11,-t)); }      // 먼 숲은 짙은 점으로 나무를 찍는다
+  // 먼 숲: 옅은 얼룩 위에, 앞으로 나온 능선을 따라 모인 작은 점(태점)을 찍는다
+  if(herd>0.){ float bl=lum(texture2D(tBroad,vU).rgb), t=(lum(soft(tHalf,vU,2.4).rgb)-bl)/max(bl,.02), rg=0.; for(int i=3;i<6;i++) rg+=clamp((soft(tA,vU,float(i)).a-z)*float(8-i)*2.2,0.,1.)/3.; m*=1.+herd*(.08*smoothstep(.04,.14,t)-.09*smoothstep(.04,.14,-t)); m*=1.-herd*.42*smoothstep(.0,.055,G.g*.62+G.r*.38-mix(.70,.545,smoothstep(.06,.40,rg))); }
   vec3 r=mix(b,m,nat); r=mix(r,(floor(r*6.)+smoothstep(.25,.75,fract(r*6.)))/6.,.35); gl_FragColor=vec4(clamp(r*(1.+(G.r-.5)*.10+(G.g-.5)*.12),0.,1.),max(nat,.02)); }`;
 const JADE = `float weave(vec2 c){ return sin(c.x*2.2)*.5+sin(c.y*2.2)*.5; }
 void main(){ vec4 G=texture2D(tGrain,vU), P=texture2D(tPig,vU), F=texture2D(tFlow,vU), E=vec4(0.); vec2 T=F.xy*uR, c=gl_FragCoord.xy/uS; float w=inv(vU), ws=0., g=lum(texture2D(tMean,vec2(.25,.5)).rgb), day=smoothstep(.10,.30,g), warm=0.; { vec3 A=texture2D(tMean,vec2(.25,.5)).rgb; warm=smoothstep(.30,.65,(A.r-A.b)/max(g,.02))*day; } for(int i=-4;i<=4;i++){ float k=1.-abs(float(i))/5.; E+=texture2D(tE,vU+T*float(i)*1.4)*k; ws+=k; } E/=ws;
@@ -20,13 +21,13 @@ void main(){ vec4 G=texture2D(tGrain,vU), P=texture2D(tPig,vU), F=texture2D(tFlo
   float p1=texture2D(uN,c*.0011).r, p2=texture2D(uN,c*.0043+.3).g, p3=texture2D(uN,c*vec2(.0021,.021)).b; vec3 silk=mix(vec3(.36,.36,.39),vec3(.84,.72,.50),mix(.0,1.,day)); silk*=1.+(p1-.5)*.16+(p2-.5)*.10+(p3-.5)*.05; silk*=1.+weave(c)*.014;
   vec4 r=uPI*vec4(vU*2.-1.,1.,1.); vec3 dir=normalize(mat3(uCW)*(r.xyz/r.w)); float a=atan(dir.x,dir.z), y=dir.y; vec3 s=texture2D(tSrc,vU).rgb; float ls=lum(s), cv=textureLod(tHalf,vU,.5).a;
   // 하늘: 비단을 비우고, 구름은 흰 안료를 옅게. 해질 무렵과 밤은 원래의 빛을 조금 빌린다
-  vec3 sky=silk; float haze=smoothstep(.62,.95,ls/max(lum(soft(tHalf,vU,5.).rgb),.05)*.72); sky=mix(sky,vec3(.95,.90,.78)*mix(.72,1.,day),haze*.45); sky=mix(sky,silk*vec3(.62,.78,.92),smoothstep(.12,.7,y)*.42);
+  vec3 sky=silk; vec4 M=texture2D(tMean,vec2(.75,.5)); float ground=max(lum(soft(tHalf,vU,5.).rgb),(g-lum(M.rgb)*M.a)/max(1.-M.a,.02)*step(M.a,.97)*.92), haze=smoothstep(.62,.95,ls/max(ground,.05)*.72); sky=mix(sky,vec3(.95,.90,.78)*mix(.72,1.,day),haze*.45); sky=mix(sky,silk*vec3(.62,.78,.92),smoothstep(.12,.7,y)*.42);
   sky=mix(sky,vec3(.88,.50,.30),warm*.62*(1.-smoothstep(.0,.42,y+(p2-.5)*.10)));      // 노을은 지평선에 옅은 주사
   float star=smoothstep(.03,.14,ls-lum(textureLod(tHalf,vU,4.).rgb))*(1.-day); sky=mix(sky,vec3(.98,.86,.52),star);
   vec3 o=mix(sky,P.rgb*(.90+.10*silk/.72),smoothstep(.30,.62,cv)); o=mix(o,o*silk*1.35,.22); o*=mix(vec3(.80,.84,1.),vec3(1.),day); 
   // 골짜기와 먼 산허리의 구름 띠. 보는 방향에 붙어 있어 화면을 따라 미끄러지지 않는다
   float Zm=texture2D(tMean,vec2(.25,.5)).a, cz=w>0.?-log2(w):Zm+3., open=smoothstep(0.,.04,1.-texture2D(tMean,vec2(.75,.5)).a), far=w>0.?smoothstep(120.,900.,1./w):1., rg=0.; bool misty=open*far>0.; if(misty) for(int i=0;i<3;i++){ float l=3.5+float(i); rg+=clamp((soft(tA,vU,l).a+(1.-soft(tHalf,vU,l).a)*(Zm+3.)-cz)*1.1,0.,1.)/3.; }
-  float n=texture2D(uN,vec2(a*.60,y*3.2)).r*.6+texture2D(uN,vec2(a*1.7+.3,y*7.)).g*.4, behind=0.; if(misty) for(int i=0;i<6;i++){ vec2 dn=vU-vec2((n-.5)*60.,9.*exp2(float(i)*.62)*(.30+1.5*n))*uR; float q=inv(dn); behind+=q>0.&&dn.y>0.?smoothstep(.25,.9,cz+log2(q))/6.:0.; } float band=open*far*smoothstep(.50,.66,n*.50+behind*.55)*(1.-smoothstep(.25,.6,y));
+  float n=texture2D(uN,vec2(a*.60,y*3.2)).r*.6+texture2D(uN,vec2(a*1.7+.3,y*7.)).g*.4, behind=0.; if(misty) for(int i=0;i<6;i++){ vec2 dn=vU-vec2((n-.5)*60.,9.*exp2(float(i)*.62)*(.30+1.5*n))*uR; float q=inv(dn); behind+=q>0.&&dn.y>0.?smoothstep(.25,.9,cz+log2(q))*smoothstep(120.,500.,1./q)/6.:0.; } float band=open*far*smoothstep(.50,.66,n*.50+behind*.55)*(1.-smoothstep(.25,.6,y));
   float rim=open*far*(1.-smoothstep(.0,.014,abs(n*.50+behind*.55-.53)))*smoothstep(.04,.22,behind)*(1.-smoothstep(.2,.5,y)); o=mix(o,vec3(.95,.91,.80)*mix(.74,1.,day),band*.80); o=mix(o,vec3(.80,.60,.24),rim*.55);
   // 먹선은 가늘고 고르게, 자연에는 선 바로 안쪽에 금선을 하나 더
   float busy=smoothstep(.10,.30,textureLod(tE,vU,4.5).g), dist=w>0.?smoothstep(9.,13.,-log2(w)):1., ln=max(E.r,max(E.g*.85,E.b*.55)*(1.-.75*busy))*(1.-.55*dist); ln=smoothstep(.16,.44,ln)*(1.-band*.85); vec2 dn=vec2(.6,2.6)*uR; float gd=max(texture2D(tE,vU+dn).r,texture2D(tE,vU+dn).g*.7*(1.-busy))+max(texture2D(tE,vU+dn+T*2.).r,texture2D(tE,vU+dn-T*2.).r)*.5; gd=smoothstep(.16,.55,gd)*P.a*step(1e-6,w)*(1.-band)*(.55+.45*smoothstep(.35,.6,G.b));
