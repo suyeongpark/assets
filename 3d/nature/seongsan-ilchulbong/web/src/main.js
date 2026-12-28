@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { S, DATES, setHour, phase, sunriseHour, azimuth } from './day.js';
-import { U } from './look.js';
+import { U, std } from './look.js';
 import { sky, envMat, dome, starPx, turn } from './sky.js';
 import { Sea } from './sea.js';
 import { D, build, height } from './land.js';
@@ -9,19 +9,24 @@ import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, 
 import { q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
+import { Style } from '../../../../shared/style.js';
+import { Character } from '../../../../shared/character.js';
+import { Gull } from '../../../../shared/hero.js';
+import { LIMIT, meshes, water, rounds, lush } from './solid.js';
 
 const still = q.get('play') === '0';
 const renderer = makeRenderer();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 2, 70000); scene.add(sky, dome);
 const envLight = skyLight(renderer, scene, sky, envMat);
 const sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; sun.castShadow = true; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x9fb8ff, 0); moon.position.set(-.35, .62, .70); scene.add(moon);
-const { hide, can, sil, lod } = build(scene), life = new Life(scene), sea = new Sea(scene, [...hide, life.men.root, dome]);
+const { hide, can, sil, lod, solid } = build(scene), life = new Life(scene), sea = new Sea(scene, [...hide, life.men.root, dome]);
 
 // ── 화면 합성과 조작
-const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .92); comp.insertPass(cleanPass(), 1);
+const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .92); comp.insertPass(cleanPass(), 1); const style = new Style({ comp, camera }); let hero, H = 800, ratio = 1;
 const ctl = orbit(camera, renderer, { minDistance: 30, maxDistance: 3600, rotateSpeed: .5 });
 // 해상도가 바뀌면 물에 비친 모습도 비워지므로 함께 다시 그린다(안 그리면 한 장면 동안 바다가 까맣다)
-const { px, size } = fitWindow({ renderer, comp: { setPixelRatio: r => comp.setPixelRatio(r), setSize: (w, h) => comp.setSize(w, h), render: () => draw() }, camera, fov: tall => tall ? 56 : 36, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); starPx.value = r; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
+const { px, size } = fitWindow({ renderer, comp: { setPixelRatio: r => comp.setPixelRatio(r), setSize: (w, h) => comp.setSize(w, h), render: () => draw() }, camera, fov: tall => hero?.on ? hero.fov : tall ? 56 : 36, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); starPx.value = r; H = h; ratio = r; grain(); } });
+function grain() { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (H * ratio); }      // 한 화소가 차지하는 각. 화각이 바뀌면 다시 구한다
 // 시점: 카메라 [x, y(북), 높이], 바라볼 곳, 흔들림, 그림자 반경. '해돋이'는 계절마다 해가 봉우리 오른쪽 어깨 곁에서 떠오르도록 자리를 고른다
 let season = DATES[q.get('s')] ? q.get('s') : '봄';
 const up = D['way.up'], VIEWS = {
@@ -31,7 +36,7 @@ const up = D['way.up'], VIEWS = {
 function spot(n) { const V = VIEWS[n]; if (!V.sunrise) return V; const az = azimuth(sunriseHour(season, 1.5), season) * Math.PI / 180, ux = Math.sin(az), uy = Math.cos(az), cone = [70, -20]; let p; if (az < 1.2) p = [-1330, -1010, 5]; else p = [-1440, -560, 3.6]; const ca = Math.atan2(cone[0] - p[0], cone[1] - p[1]), m = Math.min(ca + .36, ca * .42 + az * .58); return { ...V, p, t: [p[0] + Math.sin(m) * 1600, p[1] + Math.cos(m) * 1600, 118] }; }
 const v3 = a => new THREE.Vector3(a[0], a[2], -a[1]); let fly = null, view = '해돋이', auto = true, T = 0, shadowR = 620, shH = -99, drag = false; const shC = new THREE.Vector3(1e9, 0, 0);
 function go(n, instant) {
-  const V = spot(n); view = n; keys.stop(); shadowR = V.r; markView(n); if (V.sunrise && !q.has('t')) hour = sunriseHour(season, -1.6);
+  if (hero?.on) { hero.leave(); shH = -99; grain(); } const V = spot(n); view = n; keys.stop(); shadowR = V.r; markView(n); if (V.sunrise && !q.has('t')) hour = sunriseHour(season, -1.6);
   const p1 = v3(V.p), t1 = v3(V.t); if (camera.aspect < 1 && n === '하늘에서') p1.sub(t1).multiplyScalar(1.25).add(t1); const f = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; if (instant) return f(); if (camera.position.distanceTo(p1) > 1500 || Math.min(p1.y, camera.position.y) < 60 && camera.position.distanceTo(p1) > 420) return cutTo(f);
   fly = flight(camera, ctl.target, p1, t1);
 }
@@ -51,11 +56,16 @@ function apply(dt) {
   renderer.toneMappingExposure = 1.02 + .80 * n - .10 * S.low; bloom.strength = .05 + .24 * S.lamp + .10 * S.low * (S.sun.y > -.02 ? 1 : .3);
   envLight(hour, .80 + .85 * n, S.low > .02 ? .09 : .3);
   can.visible = U.uFlower.value > .02 && Math.hypot(camera.position.x + 1600, camera.position.z - 500) < 700; lod(camera);
-  const c = view === '해돋이' || view === '광치기 해변' ? shC.set(-60, 0, 0) : ctl.target; const far = c.distanceTo(sun.target.position); if (Math.abs(hour - shH) > .02 || far > shadowR * .35 || sun.shadow.camera.right !== shadowR) { const r = shadowR; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 4200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0018; sun.target.position.copy(c); sun.position.copy(S.sun); sun.position.y = Math.max(.012, sun.position.y); sun.position.multiplyScalar(2100).add(c); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
+  const air = hero.on && hero.aim(top, SPAN), c = air ? air.at : view === '해돋이' || view === '광치기 해변' ? shC.set(-60, 0, 0) : ctl.target, r = air ? air.r : shadowR; const far = c.distanceTo(sun.target.position); if (Math.abs(hour - shH) > .02 || far > r * .35 || sun.shadow.camera.right !== r) { Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 4200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0018; sun.target.position.copy(c); sun.position.copy(S.sun); sun.position.y = Math.max(.012, sun.position.y); sun.position.multiplyScalar(2100).add(c); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   showTime(hour, `${season}, ${phase(hour)}`, 1);
 }
 const keys = moveKeys({ camera, ctl, ground: (x, z) => Math.max(U.uTide.value + 2, height(x, -z) + 2.2), box: [-2350, 1500, -1150, 1150, 900], walk: 11, max: 160, reach: 400, can: () => !fly, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
+// 괭이갈매기가 되어 날기. 땅과 바위, 건물은 그리는 도형으로, 나무와 덤불, 사람, 배는 둥근 모양으로 부딪힘을 본다
+const SPAN = [330, 520, 760], top = (x, z) => Math.max(0, height(x, -z)), thick = lush(solid);
+hero = new Character({ Hero: Gull, label: '갈매기가 되어 날기', box: '#lights', scene, camera, renderer, ctl, sun, std, comp, solid: { meshes: () => meshes(solid), water, round: rounds(solid, life) }, shun: (x, z) => thick(x, z) * 5,
+  start: () => ({ at: [520, 150, 420], yaw: 2.4 }), limit: LIMIT, onStart: () => { fly = null; keys.stop(); shH = -99; U.uFly.value = 1; }, onStop: () => { shH = -99; grain(); } });
 function move(dt) {
+  if (hero.on) { hero.update(dt); U.uVeil.value = hero.veil; return grain(); } U.uVeil.value = U.uFly.value = 0;
   const V = VIEWS[view]; if (fly) { glide(fly, dt, 2.8, camera, ctl.target, d => Math.min(160, d * .14)); if (fly.u >= 1) fly = null; }
   // 물과 땅속으로 들어가지 않게 한다
   const p = camera.position, g = Math.max(U.uTide.value + 2, height(p.x, -p.z) + 1.9); ctl.maxPolarAngle = fly ? Math.PI : polarAbove(camera, ctl.target, Math.min(g, 400)); ctl.minDistance = 40;
@@ -69,4 +79,5 @@ function frame(now) {
   px.tick(dt);
   requestAnimationFrame(frame);
 }
-setSeason(season, true); go(VIEWS[q.get('v')] ? q.get('v') : '해돋이', true); T = U.uT.value = 3; life.update(.01, 3, hour, camera.position); move(.016); apply(.016); await warm(renderer, scene, camera, comp, { draw }); renderer.shadowMap.needsUpdate = true; draw(); renderer.getContext().finish(); ready(); requestAnimationFrame(frame);
+setSeason(season, true); go(VIEWS[q.get('v')] ? q.get('v') : '해돋이', true); T = U.uT.value = 3; life.update(.01, 3, hour, camera.position); move(.016); apply(.016); const { rest } = await warm(renderer, scene, camera, comp, { draw }); renderer.shadowMap.needsUpdate = true; draw(); renderer.getContext().finish(); ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
+if (import.meta.env.VITE_TEST) window.__scene = { hero, keys, style, ctl, camera, scene, renderer, comp, life, sea, U, draw, D, height };

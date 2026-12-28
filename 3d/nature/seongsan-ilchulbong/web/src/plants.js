@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { U, std } from './look.js';
+import { U, std, VEIL, VEIL0 } from './look.js';
 import { rng } from '../../../../shared/noise.js';
 import { weld } from '../../../../shared/batch.js';
 import { Sight } from './cull.js';
@@ -20,9 +20,9 @@ function plant(seed, hi) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('aF', new THREE.Float32BufferAttribute(a, 4)); return weld(g);
 }
 const mat = () => std({ roughness: .8, side: THREE.DoubleSide }, {
-  vpars: 'attribute vec4 aF; varying vec4 vF;', pars: 'varying vec4 vF;',
+  vpars: 'attribute vec4 aF; varying vec4 vF;', pars: VEIL0 + 'varying vec4 vF;',
   pre: 'vF=aF; { vec4 q=instanceMatrix*vec4(0.,0.,0.,1.); float g=sin(uT*1.1-q.x*.16+q.z*.07), w=(.35+.65*g*g)*sin(uT*1.9+q.x*.7+q.z*.9)*.5+g*.5; transformed.x+=w*.055*aF.x*aF.x; transformed.z+=w*.028*aF.x*aF.x; transformed*=uFlower; transformed.y-=(1.-uFlower)*3.; }',
-  albedo: `float cd=distance(vW,cameraPosition); vec3 leaf=mix(vec3(.030,.062,.018),vec3(.105,.165,.045),smoothstep(.05,.85,vF.x));
+  albedo: VEIL + `float cd=distance(vW,cameraPosition); vec3 leaf=mix(vec3(.030,.062,.018),vec3(.105,.165,.045),smoothstep(.05,.85,vF.x));
     if(vF.y>.5){ float r=length(vF.zw), th=atan(vF.w,vF.z); vec3 pet=vec3(.80,.565,.022);
       if(vF.y<1.5){ float k=pow(abs(cos(2.*th)),.55); if(r>.30+.68*k) discard; pet*=.70+.34*smoothstep(.10,.75,r); pet=mix(pet,vec3(.30,.33,.04),smoothstep(.22,.10,r)); }
       else { vec2 q=vF.zw*2.1+vec2(3.1,1.7); vec2 i=floor(q), f=fract(q)-.5; float a=h21(i+floor(vW.xz*3.))*6.28; f+=.16*vec2(cos(a),sin(a)); float t2=atan(f.y,f.x)+a, rr=length(f); if(r>1.02||rr>.24+.30*pow(abs(cos(2.*t2)),.55)) discard; pet*=.80+.30*h21(i+7.); }

@@ -23,6 +23,11 @@ const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix =
 const pause = ms => new Promise(r => setTimeout(r, ms)), DOWN = V(0, -1, 0), LAYER = 30;
 
 // ── 부딪히는 것. 도형마다 찾아보기 나무(BVH)를 만드는데, 가까이 갔을 때 하나씩 만든다
+// 큰 땅처럼 삼각형이 많은 도형을 size[m]짜리 칸의 도형 목록으로 나눈다. 점은 함께 쓰고 차례만 나누므로 가볍다. solid.meshes에 [도형, 행렬]로 넣는다. area: [x0, x1, z0, z1] 밖의 삼각형은 버린다
+export function tiles(g, size, area) {
+  const P = g.attributes.position.array, I = g.index.array, n = I.length / 3, id = new Int32Array(n), M = new Map(), N = []; for (let t = 0; t < n; t++) { const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, x = (P[a] + P[b] + P[c]) / 3, z = (P[a + 2] + P[b + 2] + P[c + 2]) / 3; if (area && (x < area[0] || x > area[1] || z < area[2] || z > area[3])) { id[t] = -1; continue; } const k = Math.floor(x / size) * 65536 + Math.floor(z / size); let i = M.get(k); if (i === undefined) { M.set(k, i = N.length); N.push(0); } id[t] = i; N[i]++; }
+  const L = N.map(n => new Uint32Array(n * 3)); N.fill(0); for (let t = 0; t < n; t++) { const i = id[t]; if (i < 0) continue; const o = N[i]; L[i][o] = I[t * 3]; L[i][o + 1] = I[t * 3 + 1]; L[i][o + 2] = I[t * 3 + 2]; N[i] += 3; } return L.map(l => { const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position); q.setIndex(new THREE.BufferAttribute(l, 1)); return q; });
+}
 export class Solid {
   constructor({ meshes = [], ground, water, gap = 0, round, cell, area, roofs }) { this.src = meshes; this.tiles = roofs; this.water = water; this.ground = ground && water ? (x, z) => Math.max(ground(x, z), water(x, z)) : ground ?? water; this.gap = gap; this.round = round; this.cell = cell; this.area = area; this.items = null; this.balls = []; this.c = V(); this.q = V(); this.box = new THREE.Box3(); this.sph = new THREE.Sphere(); this.ray_ = new THREE.Ray(); this.hit = { d: Infinity, n: V(), p: V() }; }
   // 목록을 읽어 칸으로 나눈다. 조금씩 하는 생성기
@@ -40,7 +45,7 @@ export class Solid {
       const R = this.cell, by = new Map(), A = this.area; for (const [g, M] of typeof this.tiles === 'function' ? this.tiles() : this.tiles) { if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox.clone().applyMatrix4(M), t = { g, M, b }; yield; for (let i = Math.floor((b.min.x - .2) / R); i <= Math.floor((b.max.x + .2) / R); i++) for (let j = Math.floor((b.min.z - .2) / R); j <= Math.floor((b.max.z + .2) / R); j++) { if (A && (i * R > A[1] || (i + 1) * R < A[0] || j * R > A[3] || (j + 1) * R < A[2])) continue; const k = i * 8192 + j; let o = by.get(k); if (!o) by.set(k, o = { roof: [], i, j, box: new THREE.Box3(), n: 0 }); o.roof.push(t); o.box.union(b); } }
       for (const o of by.values()) { o.box.min.set(o.i * R, o.box.min.y - .4, o.j * R); o.box.max.set((o.i + 1) * R, o.box.max.y + .05, (o.j + 1) * R); items.push(o); }
     }
-    this.items = items;
+    this.items = items; this.many = !!this.cell || items.length > 200;
   }
   // 판의 끝 가까이에서 진짜 기와가 n 쪽으로 얼마나 더 나와 있는지. p를 기와의 끝으로 옮기고 나온 길이를 돌려준다. 판은 25cm 간격이라 끝이 기와보다 짧다
   edge(p, n) {
@@ -65,7 +70,7 @@ export class Solid {
     if (!pos.length) pos.push(X, -1e3, Z, X + .01, -1e3, Z, X, -1e3, Z + .01); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(pos), 3)); g.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: pos.length / 3 }, (_, i) => i), 1)); return g;
   }
   // o에서 옆으로 r 안에 닿을 수 있는 칸. 칸이 수천 개인 곳에서도 둘레 40m(멀리 볼 때는 100m)만 뒤진다
-  by(o, r) { if (!this.cell || r > 80) return this.items; const L = this.lists ??= [{ R: 40 }, { R: 100 }], l = r > 20 ? L[1] : L[0], c = l.c; if (c && Math.hypot(o.x - c.x, o.z - c.z) + r < l.R) return l.some; l.c = V(o.x, 0, o.z); return l.some = this.items.filter(i => Math.hypot(Math.max(i.box.min.x - o.x, 0, o.x - i.box.max.x), Math.max(i.box.min.z - o.z, 0, o.z - i.box.max.z)) < l.R); }
+  by(o, r) { if (!this.many || r > 80) return this.items; const L = this.lists ??= [{ R: 40 }, { R: 100 }], l = r > 20 ? L[1] : L[0], c = l.c; if (c && Math.hypot(o.x - c.x, o.z - c.z) + r < l.R) return l.some; l.c = V(o.x, 0, o.z); return l.some = this.items.filter(i => Math.hypot(Math.max(i.box.min.x - o.x, 0, o.x - i.box.max.x), Math.max(i.box.min.z - o.z, 0, o.z - i.box.max.z)) < l.R); }
   bvh(o) { return o.bvh ??= new MeshBVH(o.g ??= this.sheet(o), { indirect: true }); }
   // 가까운 것을 미리 하나씩 준비한다. 만든 것이 있으면 true. ahead: 둥근 것을 이만큼 앞에서 모은다(빨리 날 때)
   near(p, R, ahead) { let best = null, d0 = R; for (const o of R < 20 ? this.by(p, R) : this.items) if (!o.bvh) { const d = o.box.distanceToPoint(p); if (d < d0) { d0 = d; best = o; } } if (best) this.bvh(best); if (this.round) this.balls = this.round(p.x + (ahead?.x ?? 0), p.z + (ahead?.z ?? 0), 34); return !!best; }
@@ -81,7 +86,7 @@ export class Solid {
   }
   // o에서 d(길이 1) 쪽으로 far까지. 맞으면 { d, n, p }, 아니면 null   balls: 둥근 것도 볼지
   ray(o, d, far, balls = true) {
-    const hy = this.cell ? Math.hypot(d.x, d.z) : 0; if (far * hy > 18) { const h = this.ray(o, d, 16 / hy, balls); if (h) return h; }      // 가까운 칸부터 본다
+    const hy = this.many ? Math.hypot(d.x, d.z) : 0; if (far * hy > 18) { const h = this.ray(o, d, 16 / hy, balls); if (h) return h; }      // 가까운 칸부터 본다
     const R = this.ray_, H = this.hit; R.origin.copy(o); R.direction.copy(d); H.d = far; H.ball = false; let ok = false; for (const it of this.by(o, far * Math.hypot(d.x, d.z))) { if (!it.box.containsPoint(o)) { if (!R.intersectBox(it.box, this.q) || this.q.distanceTo(o) > H.d) continue; } const h = this.bvh(it).raycastFirst(R, THREE.DoubleSide, 0, H.d); if (h && h.distance < H.d) { H.d = h.distance; H.n.copy(h.face.normal); if (H.n.dot(d) > 0) H.n.negate(); ok = true; } }
     if (balls) for (const b of this.balls) { if (this.under && b[5]) continue; const x = (o.x - b[0]) / b[3], y = (o.y - b[1]) / b[4], z = (o.z - b[2]) / b[3], u = d.x / b[3], v = d.y / b[4], w = d.z / b[3], A = u * u + v * v + w * w, B = x * u + y * v + z * w, C = x * x + y * y + z * z - 1; if (C < 0) continue; const D = B * B - A * C; if (D < 0) continue; const t = (-B - Math.sqrt(D)) / A; if (t > 0 && t < H.d) { H.d = t; H.n.set((x + u * t) / b[3], (y + v * t) / b[4], (z + w * t) / b[3]).normalize(); H.ball = ok = true; } }
     if (!ok) return null; H.p.copy(o).addScaledVector(d, H.d); return H;
@@ -275,10 +280,10 @@ export class Character {
   }
   // 걷거나 땅에 내려앉은 동물의 뒤가 막혔을 때 카메라를 둘 자리를 고른다. 위로 들거나(C.lift) 옆으로 돌려(C.side), 멀리서 볼 수 있으면서 덜 옮기는 쪽으로 간다
   dodge(dt, yaw, a, dist) {
-    const C = this.cam, S = this.solid, up = !!this.S.climb; if (C.first) { C.side = C.lift = 0; C.to = null; C.see = C.hold = 0; } C.see -= dt; C.hold -= dt;
+    const C = this.cam, S = this.solid, up = !!this.S.climb, bird = this.mode === 'fly'; if (C.first) { C.side = C.lift = 0; C.to = null; C.see = C.hold = 0; } C.see -= dt; C.hold -= dt;
     if (C.see <= 0 || C.gone && !C.lost) {
       C.see = .05; const m = Math.min(.25, S.ray(LK, T2.copy(this.vel).normalize(), .4, false)?.d ?? 1), next = this.vel.lengthSq() > .1 && m === .25 ? N2.copy(LK).addScaledVector(this.vel, .25) : null;
-      const at = (o, y, p, far) => { const h = S.ray(o, T1.set(-Math.cos(y) * Math.cos(p), Math.sin(p), Math.sin(y) * Math.cos(p)), far, false); return h ? h.d : far; }, one = (y, p) => Math.min(at(LK, y, p, dist + .1), next ? at(next, y, p, dist + .1) : 9), wide = (y, p) => { const o = one(y, p), w = e => Math.min(o, at(LK, y, p - e, dist), at(LK, y - e, p, dist), at(LK, y + e, p, dist)) / dist, f = w(.16); return f < .4 && o > .3 ? Math.max(f, Math.min(.4, w(.05))) : f; }, cost = (y, p) => (.09 * Math.abs(y) + (C.gone ? .22 : .05) * Math.abs(y - C.side) + .07 * Math.abs(p)) * (base < .35 ? .4 : 1);
+      const at = (o, y, p, far) => { const h = S.ray(o, T1.set(-Math.cos(y) * Math.cos(p), Math.sin(p), Math.sin(y) * Math.cos(p)), far, bird); return h ? h.d : far; }, one = (y, p) => Math.min(at(LK, y, p, dist + .1), next ? at(next, y, p, dist + .1) : 9), wide = (y, p) => { const o = one(y, p), w = e => Math.min(o, at(LK, y, p - e, dist), at(LK, y - e, p, dist), at(LK, y + e, p, dist)) / dist, f = w(.16); return f < .4 && o > .3 ? Math.max(f, Math.min(.4, w(.05))) : f; }, cost = (y, p) => (.09 * Math.abs(y) + (C.gone ? .22 : .05) * Math.abs(y - C.side) + .07 * Math.abs(p)) * (base < .35 ? .4 : 1);
       if (C.gone && !C.lost) C.hold = 0; C.lost = C.gone; const now = C.to, base = wide(yaw, a), kept = now && wide(yaw + now[0], a + now[1]) - cost(...now); C.fine = base > .9 ? (C.fine ?? 0) + .05 : 0;
       if (base > .8 && (!now || C.fine > .3)) C.to = null; else if ((base <= .8 || kept < .6) && !(C.hold > 0 && Math.abs(C.side - now?.[0]) > .15)) {
         const L = []; for (const p of up ? [0, -.35, -.7, .3] : [0, .3, .6, .9, 1.15, -.3]) if (a + p < 1.42 && a + p > -.9) for (const y of C.drag || base > .62 && !now?.[0] ? [0] : TURNS) L.push([y, p, Math.min(1, one(yaw + y, a + p) / dist) - cost(y, p)]); L.sort((x, y) => y[2] - x[2]); let best = kept ?? -1, to = null; const more = best < .3 ? .03 : .1;
