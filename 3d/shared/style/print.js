@@ -1,8 +1,8 @@
-import { B8, CLUMP, FOCUS, HAZE, HERO, PLACE, POOL } from './steps.js';
+import { B8, CLUMP, FOCUS, HAZE, HERO, MARK, PLACE, POOL } from './steps.js';
 import TOON from './toon.js';
 // 목판화: 색마다 판을 하나씩 파서 고르게 찍는다. 판은 황토, 붉은색, 쪽빛, 먹 넷이고, 풀빛은 황토와 쪽빛이 겹친 자리다. 하늘과 물은 판을 닦아 한쪽으로 짙어지게 한다(바림)
 // 판. r: 황토, g: 붉은색, b: 쪽빛, a: 먹. 0은 파낸 자리, 1은 물감이 묻는 자리다. 물감의 짙기는 몇 단계뿐이다
-const PLATE = `uniform float uDark; uniform vec4 uMood; ${FOCUS}${HERO}${POOL}${HAZE}${CLUMP}float cs=0.; float cut(float e, float x){ float d=clamp(fwidth(x)*1.3,.024+cs,.09+cs); return smoothstep(e-d,e+d,x); }
+const PLATE = `uniform float uDark; uniform vec4 uMood; ${FOCUS}${HERO}${POOL}${HAZE}${CLUMP}${MARK}float cs=0.; float cut(float e, float x){ float d=clamp(fwidth(x)*1.3,.024+cs,.09+cs); return smoothstep(e-d,e+d,x); }
 void main(){ vec4 G=texture2D(tGrain,vU), F=texture2D(tFlow,vU), H=texture2D(tTone,vec2(.5)), A=texture2D(tMean,vec2(.25,.5)); float w=inv(vU), dark=uDark>1.5?1.-H.x:uDark, clock=step(uDark,1.5), n=(G.a-.5)*.6+(G.b-.5)*.4; vec4 o; vec3 src=texture2D(tSrc,vU).rgb; float raw=lum(src), up=normalize(mat3(uCW)*spot(vU,.5)).y;
   if(w<=0.){ // 하늘: 낮에는 위가 짙고 지평선이 맑다. 저녁에는 지평선에 붉은빛과 황토를 닦아 넣고, 밤에는 쪽빛을 온통 깐다
     vec4 s=soft(tHalf,vU,3.); vec3 c=mix(s.rgb,src,smoothstep(.0,.08,s.a)); float e=max(up,0.)+smoothstep(.70,1.,vU.y)*smoothstep(.02,.12,up)*.30+n*.05, mx=max(c.r,max(c.g,c.b)), cl=smoothstep(.26,.10,(mx-min(c.r,min(c.g,c.b)))/max(mx,.02))*smoothstep(.5,.75,lum(c)), puff=cut(.5,cl+n*.5)*smoothstep(.02,.10,up);
@@ -19,6 +19,7 @@ void main(){ vec4 G=texture2D(tGrain,vU), F=texture2D(tFlow,vU), H=texture2D(tTo
     float leaf=cut(mix(.16,.035,clock),grn+n*.04)*cut(.09,(h.g-h.b)/hi+n*.05)*seen, rd=cut(.34,red+n*.08)*seen, or=cut(.17-.07*fur,red+n*.06)*(1.-rd)*(1.-leaf)*seen, oc=cut(.22,yel+n*.08)*(1.-leaf)*seen, sea=cut(.12,blu+n*.06)*seen*(1.-smoothstep(.1,.6,hz.z));
     o.r=max(max(leaf*mix(.72,.95,mid),oc*.80),max(or*mix(.70,.95,fur),rd*.45)); o.r=max(o.r,.24*mid*(1.-sea)); o.g=max(rd*mix(.80,1.,low),or*mix(.30,.55,mid));
     o.b=max(leaf*(.40+.26*mid+.26*low),max(sea*(.30+.28*mid+.30*low),(1.-leaf)*(1.-sea)*(.30*mid+.38*low)*mix(1.,.45,max(rd,or)))); o.a=.62*pit;
+    if(clock<.5) o.a=max(o.a,smoothstep(.20,.75,mark(vU).x)*smoothstep(.45,.85,lum(soft(tHalf,vU,2.6).rgb)/max(H.y,.05)));      // 책의 글자는 먹판에 새긴다
     // 동물이 되었을 때 그 뒤의 것은 조금 옅게 찍어 동물이 묻히지 않게 한다
     float back=uHero*smoothstep(1.4,3.,z/uF.z)*focus(z,0.); o*=vec4(1.-.40*back,1.-.45*back,1.-.25*back,1.-.5*back);
     // 멀어질수록 판을 옅게 찍고 쪽빛만 남긴다

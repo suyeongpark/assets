@@ -35,6 +35,8 @@ const ALL = Object.values(GROUPS).flat(), STEPS = Object.assign({}, SHARED, ...A
 // 화면이 밝아 글자를 먹빛으로 바꿀 화풍
 const LIGHT = ['수묵화', '수채화', '청록산수', '연필 스케치', '목판화'];
 export const STYLES = ['원래대로', ...Object.keys(PLANS)];
+// 목록에 넣지 않는 화풍을 더한다. 단계 대신 { run: 그리는 함수, warm: 준비하는 함수 }를 두면 그것을 부른다. 한 페이지에만 있는 '명장면'(style/scene.js)이 쓴다
+export const extend = s => { Object.assign(STEPS, s.steps); PLANS[s.name] = s.plan; };
 
 const RAW = STYLES[0], AUTO = '자동', G = new THREE.Vector3(), MOOD = new THREE.Vector4(), ss = THREE.MathUtils.smoothstep, tick = ms => new Promise(r => setTimeout(r, ms)), nextFrame = () => new Promise(requestAnimationFrame), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), targets = [...new Set(Object.values(STEPS).map(s => s[1]).filter(Boolean))];
 // 화면을 덮는 세모 하나
@@ -63,7 +65,7 @@ export class Style extends Pass {
   setSize(w, h) { const k = this.k = this.comp._pixelRatio; this.w = w; this.h = h; this.src.setSize(w, h); for (const id in this.rt) this.fit(this.rt[id]); this.u.uR.value.set(k / w, k / h); this.u.uS.value = k; }
   // 셰이더를 맡기고, 다 되면 작은 판에 한 번 그려 본다. 처음 그릴 때 드는 준비도 이때 끝난다. 한 화면에 하나씩만 그린다(turn). 여럿이 겹치면 화면이 멈춘다
   warm(k) {
-    return this.jobs[k] ??= (async () => {
+    return this.jobs[k] ??= STEPS[k].warm?.() ?? (async () => {
       const R = this.comp.renderer, { m, rt, id } = this.quad(k), into = f => { const to = R.getRenderTarget(); R.setRenderTarget(rt && (this.tiny[id] ??= target(STEPS[k]))); tri.material = m; try { f(); } finally { R.setRenderTarget(to); } };
       into(() => R.compile(tri, flat)); while (![...(R.properties.get(m).programs?.values() ?? [])].every(p => p.isReady())) await tick(10); await (this.turn = this.turn.then(nextFrame));
       into(() => { if (rt) return R.render(tri, flat); const cut = R.getScissorTest(), box = R.getScissor(new THREE.Vector4()); R.setScissorTest(true); R.setScissor(0, 0, 1, 1); try { R.render(tri, flat); } finally { R.setScissor(box); R.setScissorTest(cut); } });
@@ -71,7 +73,7 @@ export class Style extends Pass {
   }
   async prepare(name) { this.u.uN.value ??= await noiseSoon(() => tick(0)); return Promise.all(['keep', ...PLANS[name]].map(k => this.warm(k))); }
   async set(name) {
-    if (!STYLES.includes(name)) name = RAW; this.want = name; this.show(); if (name !== RAW && name !== this.name) { this.opener?.classList.add('busy'); await this.prepare(name); if (this.want !== name) return; } this.opener?.classList.remove('busy'); this.apply(name);
+    if (!PLANS[name]) name = RAW; this.picked?.(name); this.want = name; this.show(); if (name !== RAW && name !== this.name) { this.opener?.classList.add('busy'); await this.prepare(name); if (this.want !== name) return; } this.opener?.classList.remove('busy'); this.apply(name);
   }
   apply(name) {
     const on = name !== RAW, was = this.on; this.name = name; this.on = on; this.show(); document.body.dataset.look = name; newLoad(); if (on === was) return;
@@ -111,9 +113,9 @@ export class Style extends Pass {
       if (e.key === 'Escape') { open(false); opener.focus(); } else if (to !== undefined) { e.preventDefault(); e.stopPropagation(); open(true); (i < 0 ? L.find(b => b.dataset.st === this.want) : to ? L[Math.min(L.length - 1, Math.max(0, i + to))] : beside(L, L[i], e.key === 'ArrowDown' ? 1 : -1)).focus(); }      // 페이지의 화살표 이동과 겹치지 않게 멈춘다
     });
   }
-  show() { mark('#style-list button', b => { const n = b.dataset.st, on = n === this.want; if (SETS[n]) b.textContent = on ? `${n} ${this.tint}` : n; return on; }); if (this.opener) { this.opener.textContent = this.want === RAW ? '화풍' : this.want; this.opener.setAttribute('aria-pressed', this.want !== RAW); } }
+  show() { mark('#style-list button', b => { const n = b.dataset.st, on = n === this.want; if (SETS[n]) b.textContent = on ? `${n} ${this.tint}` : n; return on; }); if (this.opener) { const on = STYLES.indexOf(this.want) > 0; this.opener.textContent = on ? this.want : '화풍'; this.opener.setAttribute('aria-pressed', on); } }
   // 목록을 펼치면 나머지 화풍도 하나씩 미리 준비한다. 고른 것이 있으면 set이 먼저 맡긴다
-  async ahead() { if (this.going) return; this.going = true; for (const n in PLANS) { await this.prepare(n); await tick(30); } }
+  async ahead() { if (this.going) return; this.going = true; for (const n of STYLES.slice(1)) { await this.prepare(n); await tick(30); } }
   // uWas: 앞 장의 카메라. 세계의 자리가 앞 장에서 화면의 어디였는지 구한다
   render(renderer) { this.gaze(); this.draw(renderer, PLANS[this.name]); const m = this.u.uWas.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).elements; for (let i = 0; i < 12; i++) m[i] /= this.unit; }
   // uF: 바라보는 곳. 화면에서의 방향(xy, 거리 1에서의 길이)과 거리(z), 거리도 볼지(w: 0~1). 조작기의 target이고, 동물이 되면 그 동물이다. uHero: 그 동물이 화면에 있으면 1. 조작기가 없거나 동물의 눈으로 보아 바라보는 곳이 화면에 없으면 화면의 한가운데로 두고 거리는 보지 않는다
@@ -132,6 +134,6 @@ export class Style extends Pass {
   scale(p, m, log, far) { const k = this.unit; for (let i = 12; i < 15; i++) m[i] *= k; if (this.log) { p[11] = -.4995; p[15] = .5005; log.set(Math.log2(far + 1), k); } else { p[11] /= k; p[15] /= k; } }
   draw(renderer, list) {
     const u = this.u, c = this.camera; u.tSrc.value = this.src.texture; u.uPI.value.copy(c.projectionMatrixInverse); u.uCW.value.copy(c.matrixWorld); this.scale(u.uPI.value.elements, u.uCW.value.elements, u.uLog.value, c.far); u.uAng.value = 2 * this.k / (c.projectionMatrix.elements[5] * this.h); u.uT.value = performance.now() / 1000;
-    for (const k of list) { const { m, rt, t } = this.quad(k); renderer.setRenderTarget(rt); tri.material = m; renderer.render(tri, flat); if (rt) u[t].value = rt.texture; }
+    for (const k of list) { if (STEPS[k].run) { STEPS[k].run(); continue; } const { m, rt, t } = this.quad(k); renderer.setRenderTarget(rt); tri.material = m; renderer.render(tri, flat); if (rt) u[t].value = rt.texture; }
   }
 }

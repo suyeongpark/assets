@@ -172,14 +172,16 @@ const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { minDistance: 3, maxDistance: 160, autoRotate: true, autoRotateSpeed: -.6, rotateSpeed: .6 });
 // 시점: [카메라, 바라볼 곳, 화각]. '별 보기'는 제자리에서 고개만 돌린다.
 const NEAR = { '창 앞': 3, '올려다보기': 4, '정자석': 3.4, '고분': 16, '꽃밭': 9, '전체': 5.5 }, VIEWS = { '전체': [[8.6, 1.75, 15.4], [0, 4.45, 0], 43], '창 앞': [[2.35, 3.9, 6.6], [.25, 5.05, 1.0], 36], '올려다보기': [[-2.6, .75, 5.7], [-.1, 6.9, .2], 54], '정자석': [[3.7, 13.1, 5.0], [0, 8.75, 0], 34], '고분': [[15.5, 2.4, -23], [-9.5, 4.7, 3.2], 42], '꽃밭': [[EYE[0], 2.1, -EYE[1]], [0, 6.6, 0], 21], '별 보기': [[4.9, 1.45, 14.2], [1.0, 9.6, 1.2], 68] };
-const STAR = '별 보기'; let consB = null, fly = null, view = '전체', fovNow = 34, zoomF = 1, seen = false;
+// '꽃밭'에서 한 바퀴를 돌면 소나무, 고분, 기와집 속을 지나므로 자동 회전은 이 각도(라디안)만 좌우로 오간다
+const SWING = { '꽃밭': .3 };
+const STAR = '별 보기'; let dir = -1, az0 = 0, consB = null, fly = null, view = '전체', fovNow = 34, zoomF = 1, seen = false;
 // 화각은 시점과 '별 보기'의 확대에 따라 달라진다. 별을 볼 때는 화면을 덜 올린다
 const angle = () => { const t = Math.tan(fovNow * zoomF * Math.PI / 360); return 2 * Math.atan(innerWidth < innerHeight ? Math.min(t * 1.55, 1.1) : t) * 180 / Math.PI; };
 const lens = () => { camera.fov = angle(); camera.setViewOffset(innerWidth, innerHeight, 0, $('#panel').offsetHeight * (view === STAR ? .2 : .42), innerWidth, innerHeight); camera.updateProjectionMatrix(); };
 const { px, size } = fitWindow({ renderer, comp, camera, fov: angle, after: (w, h, r) => { if (view === STAR) lens(); starPx.value = r * Math.min(1.25, Math.max(.9, h / 850)); } });
 renderer.domElement.addEventListener('wheel', e => { if (view === STAR) { zoomF = clamp(zoomF * Math.exp(e.deltaY * .001), .35, 1.25); lens(); } }, { passive: true });
 function go(n, instant) {
-  const [p, t, f] = VIEWS[n]; view = n; keys.stop(); const st = n === STAR; ctl.enableZoom = !st; ctl.minDistance = st ? .1 : NEAR[n]; ctl.rotateSpeed = st ? -.35 : .6; zoomF = 1; fly = { ...flight(camera, ctl.target, new THREE.Vector3(...p), new THREE.Vector3(...t), instant), f0: fovNow, f1: f };
+  const [p, t, f] = VIEWS[n]; view = n; az0 = Math.atan2(p[0] - t[0], p[2] - t[2]); keys.stop(); const st = n === STAR; ctl.enableZoom = !st; ctl.minDistance = st ? .1 : NEAR[n]; ctl.rotateSpeed = st ? -.35 : .6; zoomF = 1; fly = { ...flight(camera, ctl.target, new THREE.Vector3(...p), new THREE.Vector3(...t), instant), f0: fovNow, f1: f };
   if (st && !instant && S.night < .6) { hour = 21; setPlay(false); } if (st && !seen && !q.has('c')) { seen = true; cons = true; press(); } markView(n);
 }
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
@@ -217,6 +219,7 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt * (playing ? 2 : 1); if (playing) hour = (hour + dt * .4) % 24; apply(dt);
   if (fly) { const k = glide(fly, dt, 2.2, camera, ctl.target); fovNow = fly.f0 + (fly.f1 - fly.f0) * k; lens(); if (k < 1) keepOut(camera.position); if (fly.u >= 1) fly = null; }
   const st = view === STAR; if (st) { ctl.maxPolarAngle = Math.PI; } else { const p = camera.position, g = GY(p.x, p.z) + .55; ctl.maxPolarAngle = polarAbove(camera, ctl.target, g); }
+  const lim = SWING[view]; if (lim) { const a = ctl.getAzimuthalAngle() - az0, d = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(d) > lim) dir = Math.sign(d); } else dir = -1; ctl.autoRotateSpeed = dir * (lim ? .3 : .6);
   const ar = ctl.autoRotate; if (fly || st) ctl.autoRotate = false; ctl.enabled = !fly; keys.move(dt); ctl.update(); ctl.autoRotate = ar;
   if (st && !fly) { const t = ctl.target.clone().sub(camera.position); if (ar && !drag) t.applyAxisAngle(camera.up, -dt * .012); camera.position.set(...VIEWS[STAR][0]); ctl.target.copy(camera.position).add(t); camera.lookAt(ctl.target); } else if (!fly) keepOut(camera.position);
   comp.render();

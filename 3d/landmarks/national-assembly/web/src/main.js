@@ -40,10 +40,11 @@ const river = new River(scene, [rooms.hall, rooms.chamber, ...far.slice(0, -1), 
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9);
 const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { maxDistance: 1500, autoRotate: true, autoRotateSpeed: -.7, rotateSpeed: .6 });
-// 시점: 카메라, 바라볼 곳, 최소 거리, 자동 회전 때 좌우로 오가는 각도(없으면 한 바퀴), 화각. in: 실내
-const VIEWS = { '정면': [[-46, 14, 300], [0, 23, 30], 120], '하늘에서': [[-205, 178, 292], [0, 14, 28], 130], '기둥 아래': [[-37.4, 6.9, 58.6], [-6, 21.5, 46], 26, .09, 60], '돔 가까이': [[70, 88, 112], [0, 54, 0], 62], '강변에서': [[120, 34, -960], [6, 40, 0], 170, .3, 25], '해태': [[-8.2, 3.4, 317], [-15.2, 5.2, 301], 8, .45],
+// 시점: 카메라, 바라볼 곳, 최소 거리, 자동 회전 때 좌우로 오가는 각도(라디안, 없으면 한 바퀴), 화각. in: 실내
+// '정면'에서 한 바퀴를 돌면 양옆 건물(±30도부터)과 가로수 속을 지나므로 건물의 한가운데에서 ±11도만 오간다
+const VIEWS = { '정면': [[-46, 14, 300], [0, 23, 30], 120, .2], '하늘에서': [[-205, 178, 292], [0, 14, 28], 130], '기둥 아래': [[-37.4, 6.9, 58.6], [-6, 21.5, 46], 26, .09, 60], '돔 가까이': [[70, 88, 112], [0, 54, 0], 62], '강변에서': [[120, 34, -960], [6, 40, 0], 170, .3, 25], '해태': [[-8.2, 3.4, 317], [-15.2, 5.2, 301], 8, .45],
   '로텐더홀': [[12.4, 11.8, 12.6], [-9, 17.2, -8.4], 0, .30, 68, 'in'], '본회의장': [[-31.1, 16.6, 4.9], [-52, 13.6, -.9], 0, .22, 70, 'in'] };
-let fly = null, view = '정면', az0 = 0;
+let fly = null, view = '정면', az0 = 0, dir = -1;
 // 실내는 첫 화면이 나온 뒤에 준비한다. 그 전에(open이 거짓) 실내나 실내가 문으로 들여다보이는 '기둥 아래'로 가려고 하면 서둘러 마치고 간다(goal)
 let open = false, goal = null, w = null; const early = () => { open = true; if (goal) go(goal); };
 const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => (VIEWS[view]?.[4] ?? 36) + (tall ? 18 : 0), after: (w, h, k) => { rooms.mirror.size(w * k, h * k); river.size(w * k, h * k); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * k); }, draw: () => { turn = 2; look(); comp.render(); } });
@@ -51,8 +52,8 @@ const inView = () => VIEWS[view][5] && !keys.free;
 function go(n, instant) {
   goal = null; if ((VIEWS[n][5] || n === '기둥 아래') && !open && !instant) { goal = n; markView(n); w?.rush(); return; }
   const [p, t, md, lim, , room] = VIEWS[n], was = zone(), cut = !instant && (room || was !== 'out'); const start = () => {
-    view = n; keys.stop(); size(); fly = flight(camera, ctl.target, new THREE.Vector3(...p), new THREE.Vector3(...t), instant || cut); if (innerWidth < innerHeight && !lim) fly.p1.sub(fly.t1).multiplyScalar(1.45).add(fly.t1);
-    if (room) { fly.t1.sub(fly.p1).normalize().multiplyScalar(.4).add(fly.p1); } az0 = Math.atan2(fly.p1.x - fly.t1.x, fly.p1.z - fly.t1.z); if (instant || cut) { camera.position.copy(fly.p1); ctl.target.copy(fly.t1); fly = null; } }; ctl.autoRotateSpeed = -Math.abs(ctl.autoRotateSpeed); cut ? cutTo(start) : start(); markView(n);
+    view = n; keys.stop(); size(); fly = flight(camera, ctl.target, new THREE.Vector3(...p), new THREE.Vector3(...t), instant || cut); if (innerWidth < innerHeight && (!lim || n === '정면')) { fly.p1.sub(fly.t1).multiplyScalar(1.45).add(fly.t1); if (lim) fly.p1.y = 30; }      // 세로 화면의 '정면'은 큰길 건너까지 물러나므로 가로수 위로 올린다
+    if (room) { fly.t1.sub(fly.p1).normalize().multiplyScalar(.4).add(fly.p1); } az0 = n === '정면' ? 0 : Math.atan2(fly.p1.x - fly.t1.x, fly.p1.z - fly.t1.z); if (instant || cut) { camera.position.copy(fly.p1); ctl.target.copy(fly.t1); fly = null; } }; cut ? cutTo(start) : start(); markView(n);
 }
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
 const spin = toggle('#views', '자동 회전', true, () => ctl.autoRotate = !ctl.autoRotate);
@@ -113,6 +114,7 @@ const outside = scene.children.filter(o => o !== rooms.hall && o !== rooms.chamb
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt * (playing ? 1.6 : 1); if (playing) hour = (hour + dt * .4) % 24; apply(dt);
   if (fly) { const k = glide(fly, dt, 2.4, camera, ctl.target), p = camera.position; if (fly.u < 1) { let g = roofAt(p.x, -p.z) + 6; const X = Math.abs(p.x), Z = Math.abs(p.z); if (X < 84 && Z < 64) g = Math.max(g, X < 34 && Z < 34 ? 76 : 48); p.y = Math.max(p.y, g * Math.min(1, 2.6 * Math.sin(Math.PI * k))); } if (fly.u >= 1) fly = null; }
+  const lim = VIEWS[view][3]; if (lim) { const a = ctl.getAzimuthalAngle() - az0, d = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(d) > lim) dir = Math.sign(d); } else dir = -1; ctl.autoRotateSpeed = dir * (lim ? .3 : .7);
   const ar = ctl.autoRotate; if (fly || inView()) ctl.autoRotate = ar && !!inView(); ctl.enabled = !fly; ctl.minDistance = inView() ? .1 : fly ? .1 : VIEWS[view][2]; ctl.maxDistance = inView() ? .4 : 1500; walkDown(zone() === 'out' ? dt : dt * .62); ctl.update(); ctl.autoRotate = ar;
   const near = zone() !== 'out' ? .12 : .8; if (Math.abs(near - camera.near) > camera.near * .1) { camera.near = near; camera.updateProjectionMatrix(); }
   camera.updateMatrixWorld(); if (trees.update(dt, camera) && S.power > .02) renderer.shadowMap.needsUpdate = true; const z = zone(); if (z !== 'chamber') traffic.update(dt * (playing ? 1.6 : 1), hour, camera); life.update(dt, hour, camera.position, z, show > 0); look(); comp.render(); px.tick(dt); requestAnimationFrame(frame);

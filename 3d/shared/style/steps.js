@@ -57,7 +57,9 @@ const EDGE = bare => `void main(){ vec2 T=vec2(textureSize(tDepth,0)), c=(floor(
 // 물체에 붙은 자리. xyz: 세계의 자리(하늘은 보는 방향), w: 그 자리에서 화면의 한 화소(배율 1)가 덮는 길이
 export const PLACE = `vec4 place(){ float d=texture2D(tDepth,vU).r; bool sky=d>.9999999; vec4 v=vec4(spot(vU,d),1.); return sky?vec4(normalize(mat3(uCW)*v.xyz)*1000.,1000.*uAng):vec4((uCW*v).xyz,-v.z*uAng); }\n`;
 // 바라보는 곳에 얼마나 가까운지(0~1). uF: 바라보는 곳의 화면에서의 방향(xy)과 거리(z), 거리도 볼지(w). z: 화소까지의 거리, back: 바라보는 곳의 뒤에 있는 것도 멀어진 만큼 덜 볼지(0~1). 하늘은 0
-export const FOCUS = `uniform vec4 uF; float focus(float z, float back){ vec4 v=uPI*vec4(vU*2.-1.,1.,1.); vec2 d=(v.xy/-v.z-uF.xy)/vec2(.56,.36); float e=log2(z/uF.z)*uF.w/.95; if(e>0.) e*=back; return z>1e6?0.:1.-smoothstep(.35,1.20,sqrt(dot(d,d)+e*e)); }\n`;
+//   panorama: 도시와 산을 한눈에 내려다보는 넓은 화면인지(0~1). 바라보는 곳에서 한 화소가 몇 미터를 덮는지로 정한다
+export const FOCUS = `uniform vec4 uF; float focus(float z, float back){ vec4 v=uPI*vec4(vU*2.-1.,1.,1.); vec2 d=(v.xy/-v.z-uF.xy)/vec2(.56,.36); float e=log2(z/uF.z)*uF.w/.95; if(e>0.) e*=back; return z>1e6?0.:1.-smoothstep(.35,1.20,sqrt(dot(d,d)+e*e)); }
+float panorama(){ return uF.w*smoothstep(.12,.50,uAng*uF.z); }\n`;
 // 동물이 되었을 때 그 동물이 있는 자리(0~1). z: 화소까지의 거리
 export const HERO = 'uniform float uHero; float hero(float z){ vec4 v=uPI*vec4(vU*2.-1.,1.,1.); return uHero*smoothstep(.30,.16,length(vec3(v.xy/-v.z*z-uF.xy*uF.z,z-uF.z))/uF.z); }\n';
 // 물인지(0~1). 하늘을 보고 누웠고 푸른 곳이다. 먼바다는 누운 정도를, 케이블 사이로 보이는 바다처럼 면을 알 수 없는 곳은 빛깔을 더 본다. w: 거리의 역수. tMean과 tHalf를 읽는다. 깊이는 EDGE처럼 화소의 한가운데에서만 읽어, 고른 면에 줄무늬가 생기지 않게 한다
@@ -72,6 +74,12 @@ vec3 haze(){ float b=below(), c=b>0.?soft(tHalf,vU,6.).a:1.; return c>.999?vec3(
 // 먼 숲을 덩어리의 색으로 바꾼다. 한 화소가 1미터쯤 되고(wild) 점이 사방으로 빽빽한 곳은 나무 하나하나가 아니라 큰 붓(tBroad)의 색을 따른다. 붓이 밝은 쪽으로 뭉갠 어두운 곳은 제 밝기로 되돌린다. u: 읽을 자리, w: 거리의 역수
 export const CLUMP = `vec3 clump(vec3 c, vec2 u, float w, float dark, out float wild){ vec3 B=texture2D(tBroad,u).rgb, E=textureLod(tA,vU,4.).xyz; float bl=lum(B), e=E.x+E.y, iso=length(vec2(E.x-E.y,2.*E.z))/(e+1e-7), t=(max(B.r,B.g)-B.b)/max(max(B.r,B.g),.02), g=.13*smoothstep(.76,1.03,bl/max(texture2D(tTone,vec2(.5)).y,.03)); wild=smoothstep(.22,.60,uAng/w)*smoothstep(.10+g,.24+g,t)*(1.-dark);
   float wood=wild*smoothstep(.02,.05,sqrt(e)/max(bl,.05)*.3)*(1.-smoothstep(.55,.85,iso)); c=mix(c,B*(1.+clamp((lum(textureLod(tHalf,u,3.).rgb)-bl)/max(bl,.02),-.35,.35)),wood*.92); float dim=lum(textureLod(tHalf,vU,1.).rgb)/max(lum(c),.02); return c*mix(1.,clamp(dim,.25,1.),smoothstep(.90,.65,dim)*(1.-wild)); }\n`;
+// 고른 면에 쓴 글자와 새긴 무늬. 붓이 지운 책의 글자와 도자기의 무늬를 되살릴 때 쓴다. x: 양쪽이 다 밝은 가는 획이 그 둘레보다 어두운 정도, y: 둘레에 견준 밝기(로그 2), z: 둘레에 무늬가 있는 정도(0~1)
+//   앞뒤로 떨어진 곳과 밝은 종이의 바깥은 한쪽만 밝으므로 글자로 보지 않는다. 푸른 도자기와 비늘의 어두운 틈, 촛불에 물든 종이보다 붉은 책상의 나뭇결도 글자가 아니다
+export const MARK = `vec3 mark(vec2 u){ float w=inv(u); if(w<=0.) return vec3(0.); vec4 b=soft(tHalf,u,2.6); float g=lum(b.rgb)+.006, l=lum(texture2D(tSrc,u).rgb)+.006, e=0.; for(int i=0;i<12;i++){ float a=float(i)*.7854; vec2 o=vec2(cos(a),sin(a))*(i<4?3.:i<8?6.:12.)*uR; if(max(abs(inv(u+o)/w-1.),abs(inv(u-o)/w-1.))<.05) e=max(e,min(lum(texture2D(tHalf,u+o).rgb),lum(texture2D(tHalf,u-o).rgb))); }
+  vec4 t=soft(tA,u,5.); return vec3(max(log2((e+.006)/l),0.)*smoothstep(.05,.0,(b.g-b.r)/max(b.g,.02))*smoothstep(1.3,1.05,b.b/max(b.r,.02))*smoothstep(.52,.65,b.g/max(b.r,.02)),log2(l/g),smoothstep(.04,.14,sqrt(t.x+t.y)/g)*step(.99,b.a)); }\n`;
+// 나무가 빽빽한 곳인지(0~1). 둘레의 평균이 풀빛이거나 단풍빛이고, 앞뒤로 떨어진 윤곽이나 사방으로 얽힌 색의 무늬가 빽빽하다. 벽돌집과 잿빛 지붕이 섞인 거리, 바위는 빼낸다
+export const FOREST = `float forest(){ vec3 g=soft(tHalf,vU,4.).rgb; vec4 E=textureLod(tA,vU,4.); float e=E.x+E.y, m=max(max(g.r,g.g),.02), t=(m-g.b)/m; return max(smoothstep(.10,.28,t)*smoothstep(-.06,.04,(g.g-g.r)/m),smoothstep(.30,.42,t))*max(smoothstep(.09,.17,soft(tRim,vU,5.).r),smoothstep(.16,.34,sqrt(e)/max(lum(g),.05))*(1.-smoothstep(.55,.85,length(vec2(E.x-E.y,2.*E.z))/(e+1e-7)))); }\n`;
 // 빗금 세 벌(rgb). 비스듬한 평면들로 물체를 얇게 썬 자리라, 벽에서는 곧고 바위에서는 굽은 면을 따라 휜다. 0: 선의 한가운데, 1: 선과 선의 사이
 //   한 줄은 여러 번 그은 선으로 나뉘고 끝으로 갈수록 1에 가까워진다. 그래서 문턱을 두면 선이 뾰족하게 끝난다. 화면에서 선의 사이가 늘 비슷하도록 두 곱절마다 다른 벌로 옮겨 간다
 const HATCH = `${PLACE}float rnd(float x){ return fract(sin(mod(x,1013.)*12.9898)*43758.5453); }

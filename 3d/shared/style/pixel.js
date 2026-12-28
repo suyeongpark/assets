@@ -1,4 +1,4 @@
-import { B8, HAZE, POOL } from './steps.js';
+import { B8, HAZE, MARK, POOL } from './steps.js';
 // 픽셀: 화면을 큰 칸으로 나누고 정해 둔 색 53개로만 칠한다
 // 칸의 크기는 화면의 짧은 쪽에 맞춘다(배율 1의 화소)
 const CELL = `float cell(){ return clamp(floor(1./max(uR.x,uR.y)/175.+.25),2.,5.); }\n`;
@@ -11,7 +11,7 @@ const BEFORE = 'void main(){ gl_FragColor=texelFetch(tCell,ivec2(gl_FragCoord.xy
 //   하늘의 색은 시각을 따른다. 저녁은 노랑에서 분홍을 지나 보라로, 밤은 남색으로 올라간다
 const PIXEL = `${CELL}uniform mat4 uWas; uniform vec4 uMood; uniform float uDark; vec2 gU;
 #define vU gU
-${POOL}${HAZE} const vec3 PAL[53]=vec3[53](
+${POOL}${HAZE}${MARK} const vec3 PAL[53]=vec3[53](
   vec3(.055,.055,.11),vec3(.11,.11,.20),vec3(.18,.19,.32),vec3(.27,.30,.44),vec3(.40,.44,.56),vec3(.56,.60,.68),vec3(.73,.76,.79),vec3(.88,.89,.88),vec3(.985,.98,.95),
   vec3(.09,.15,.42),vec3(.15,.29,.66),vec3(.24,.48,.86),vec3(.42,.68,.96),vec3(.64,.84,.98),vec3(.83,.94,.99),
   vec3(.05,.15,.15),vec3(.07,.27,.22),vec3(.14,.41,.25),vec3(.29,.56,.27),vec3(.51,.71,.31),vec3(.75,.84,.44),
@@ -37,9 +37,11 @@ void main(){ float s=cell(); vec2 id=floor(gl_FragCoord.xy), u=(id+.5)*s*uR, e=u
   // 윤곽: 뒤가 갑자기 멀어지는 칸 한 줄을 어둡게. 거리는 칸만큼 고른 값으로 견주어 잎이 자글거리지 않게 한다
   if(textureLod(tHalf,u,1.).a>.35){ float z=dist(u,0.), a=dist(u+vec2(e.x,0.),z)-z, b=dist(u-vec2(e.x,0.),z)-z, d=dist(u+vec2(0.,e.y),z)-z, f=dist(u-vec2(0.,e.y),z)-z, t=max(max(min(a,a+b),min(b,a+b)),max(min(d,d+f),min(f,d+f))); c*=1.-.62*smoothstep(.14,.24,t)*(1.-max(hz.y,below()*skyish(c4.rgb).x))*(1.-smoothstep(1.4,2.6,z-texture2D(tMean,vec2(.25,.5)).a)); }      // 아주 먼 능선과 수평선, 안개에 잠긴 땅끝에는 긋지 않는다
   if(sky>.5&&day<.9) c=mix(c,vec3(1.,.97,.86),step(.10,lum(peak)-lum(textureLod(tHalf,u,5.).rgb))*(1.-day)*(1.-step(.02,textureLod(tHalf,u,3.).a)));      // 별은 칸 하나로. 물체의 가장자리에서는 찍지 않는다
+  // 책의 글자: 칸 안에 걸린 획이 있으면 먹빛으로 누른다. 촛불에 물든 종이에는 풀빛을 고르지 않는다(warmth)
+  float warmth=0.; if(clock<.5&&w>0.){ float k=0.; for(int i=0;i<5;i++) k+=smoothstep(.35,1.1,mark(u+(i<4?vec2(i&1,i>>1)-.5:vec2(0.))*e*.6).x)*.2; c*=1.-.85*smoothstep(.12,.55,k)*smoothstep(.45,.9,lum(soft(tHalf,u,2.6).rgb)/max(lum(L),.02)); warmth=step(c4.g,c4.r)*step(c4.b,c4.g); }
   // 가장 가까운 색을 고른다. 두 색 사이는 고른 점무늬(디더링)로 섞는다
   //   하늘과 벽처럼 고른 곳은 점무늬를 거의 거두어 색 띠로 둔다
-  float b=bayer(ivec2(id)); c+=b*mix(.055*mix(.2,1.,smoothstep(.006,.03,texture2D(tFlow,u).w))*(1.-smoothstep(1.,2.2,off)),.010,sky)*(1.-mv)*mix(vec3(1.),vec3(.9,1.,1.15),.5); float best=9.; vec3 o=vec3(0.); for(int i=0;i<53;i++){ vec3 d=PAL[i]-c; float y=dot(d,LW), m=dot(d*d,vec3(.8,1.,.6))+y*y*2.2; if(m<best){ best=m; o=PAL[i]; } }
+  float b=bayer(ivec2(id)); c+=b*mix(.055*mix(.2,1.,smoothstep(.006,.03,texture2D(tFlow,u).w))*(1.-smoothstep(1.,2.2,off)),.010,sky)*(1.-mv)*mix(vec3(1.),vec3(.9,1.,1.15),.5); float best=9.; vec3 o=vec3(0.); for(int i=0;i<53;i++){ vec3 d=PAL[i]-c; float y=dot(d,LW), m=dot(d*d,vec3(.8,1.,.6))+y*y*2.2+warmth*step(PAL[i].r,PAL[i].g-.02); if(m<best){ best=m; o=PAL[i]; } }
   vec3 was=texelFetch(tBefore,ivec2(id+floor(go+.5)*step(.5,mv)),0).rgb, d=was-c; float y=dot(d,LW); if(dot(d*d,vec3(.8,1.,.6))+y*y*2.2<best+mix(mix(.010,.001,sky),.020,mv)) o=was; gl_FragColor=vec4(o,1.); }`;
 const SHOW = `${CELL}void main(){ ivec2 n=textureSize(tCell,0)-1; gl_FragColor=vec4(texelFetch(tCell,clamp(ivec2(floor(vU/uR/cell())),ivec2(0),n),0).rgb,1.); }`;
 

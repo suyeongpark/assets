@@ -195,7 +195,7 @@ const ctl = orbit(camera, renderer, { rotateSpeed: .5 }), style = new Style({ co
 let wide = 36;      // 가로 화면의 시야각. 경회루 2층에서는 마루와 천장이 함께 들어오게 넓힌다
 const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => hero?.on ? hero.fov : tall ? 68 : wide, draw: () => draw() });
 // 시점: [카메라, 바라볼 곳, 가장 가까이, 가장 멀리, 좌우로 돌 수 있는 각(라디안, 0이면 제한 없음), 그 가운데 방향]
-const VIEWS = { '전체': [[-92, 50, 172], [2, 17, -70], 70, 900, 0], '광화문': [[-24.5, 3.4, 66], [0, 9.6, 0], 24, 130, .5, -.05], '처마 아래': [[-13, 2.2, 25], [-1.5, 12.6, 2], 15, 40, .7], '근정전': [[-21, 3.6, -224], [1.5, 10.2, -291.5], 30, 74, .54, 0], '경회루': [[-181, 3.4, -357.8], [-101, 7.2, -416], 40, 100, .12, -1.0], '하늘에서': [[-430, 440, 300], [-20, 0, -365], 120, 1300, 0],
+const VIEWS = { '전체': [[-92, 50, 172], [2, 17, -70], 70, 900, 0, .13], '광화문': [[-24.5, 3.4, 66], [0, 9.6, 0], 24, 130, .5, -.05], '처마 아래': [[-13, 2.2, 25], [-1.5, 12.6, 2], 15, 40, .7], '근정전': [[-21, 3.6, -224], [1.5, 10.2, -291.5], 30, 74, .54, 0], '경회루': [[-181, 3.4, -357.8], [-101, 7.2, -416], 40, 100, .12, -1.0], '하늘에서': [[-430, 440, 300], [-20, 0, -365], 120, 1300, 0],
   '근정전 안': [[-2.3, 5.2, -283.6], [-1.55, 5.21, -286.9], 3.4, 3.4, .5, undefined, 1], '경회루 2층': [[-108.45, 7.4, -410.4], [-108.8, 7.34, -413.78], 3.4, 3.4, .5, undefined, 1], '민속박물관': [[136, 2.8, -545], [159.5, 17, -612], 50, 110, .24, -.20], '향원정': [[EYEPOINT[0], 2.1, -EYEPOINT[1]], [-11.4, 4.2, -717.9], 34, 58, .27, .10] };      // 마지막 1: 제자리에서 둘러보는 방 안 시점
 let fly = null, view = '전체', mid0 = 0, dir = -1;
 function go(n, instant) { hero?.leave(); const [p, t, a, b, lim, mid, inner] = VIEWS[n]; if (!instant && (inner || room)) return cutTo(() => { go(n, true); glide(fly, 1, 1, camera, ctl.target); fly.end(); fly = null; ctl.update(); });      // 방 안으로는 벽을 뚫고 날지 않고 장면을 바꾼다
@@ -252,8 +252,8 @@ function frame(now) {
   if (fly) { glide(fly, dt, 2.6, camera, ctl.target, d => Math.min(70, d * .32)); if (fly.u >= 1) { fly.end(); fly = null; } }
   // 땅속으로 들어가지 않게 내려다보는 각도를 제한한다
   const p = camera.position, g = (room ? ground(p.x, p.z) - EYE : Math.max(0, GY(p.x, p.z))) + (view === '하늘에서' || view === '전체' ? 24 : .9); ctl.maxPolarAngle = import.meta.env.VITE_TEST && window.__free ? Math.PI : polarAbove(camera, ctl.target, g);
-  // 땅에 선 시점은 담과 행각에 부딪히지 않게 좌우로 오가고, 높은 시점은 한 바퀴 돈다
-  const lim = VIEWS[view][4]; ctl.autoRotate = auto && !fly && !drag; if (lim) { let a = ctl.getAzimuthalAngle() - mid0; a = Math.atan2(Math.sin(a), Math.cos(a)); if (a > lim * .7) dir = 1; if (a < -lim * .7) dir = -1; } else dir = -1; ctl.autoRotateSpeed = dir * (lim ? .32 : .55); ctl.enabled = !fly; if (!fly) { step(dt); ctl.update(); } else camera.lookAt(ctl.target);
+  // 땅에 선 시점은 담과 행각에 부딪히지 않게 좌우로 오가고, '하늘에서'는 한 바퀴 돈다. '전체'는 서남쪽과 동남쪽의 높은 건물 속을 지나지 않게 그 사이만 오간다(끌어서 돌리는 것은 막지 않는다)
+  const lim = VIEWS[view][4] || (view === '전체' ? .76 : 0); ctl.autoRotate = auto && !fly && !drag; if (lim) { let a = ctl.getAzimuthalAngle() - mid0; a = Math.atan2(Math.sin(a), Math.cos(a)); if (a > lim * .7) dir = 1; if (a < -lim * .7) dir = -1; } else dir = -1; ctl.autoRotateSpeed = dir * (lim ? .32 : .55); ctl.enabled = !fly; if (!fly) { step(dt); ctl.update(); } else camera.lookAt(ctl.target);
   if (import.meta.env.VITE_TEST) { renderer.info.autoReset = false; renderer.info.reset(); }
   draw();
   px.tick(dt);
