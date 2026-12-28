@@ -33,6 +33,10 @@
 | [화풍](shared/style.md) | `style.js` |
 | [동물이 되어 보기](shared/character.md) | `character.js` `hero.js` |
 
+## 지금 하는 일
+
+남은 일과 끝난 일은 [작업 현황](tasks/README.md)에 표로 적어 둡니다.
+
 ## 문서를 고칠 때
 
 - 공용 모듈의 쓰는 법이 바뀌면 같은 커밋에서 그 문서도 고칩니다.
