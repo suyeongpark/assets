@@ -1,15 +1,14 @@
 import * as THREE from 'three';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise, fbm } from '../../../../shared/noise.js';
 import { S, DATES, setHour, phase, elevation } from './day.js';
 import LAY from './layout.json';
 import glb from '../../cheomseongdae.glb?gz';
 import props from './props.glb?gz';
-import { makeRenderer, orbit, autoRatio, skyLight, flight, glide, polarAbove, loadGlb, warm, skipDark } from '../../../../shared/stage.js';
+import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, loadGlb, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, ready } from '../../../../shared/ui.js';
 import { baseUniforms, follow, H21, haze, cloud, milkyWay, makePatch, skyShader, skyMesh } from '../../../../shared/shader.js';
+import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { STARS, starAt, starDome } from '../../../../shared/sky.js';
 
@@ -167,23 +166,17 @@ function plants() {
 }
 
 // ── 화면 합성과 조작
-// 장면만 4배로 표본화해 한 번 합치고, 번짐은 절반 크기로 구해 마지막에 톤매핑과 함께 더한다.
-const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false, generateMipmaps: false }), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .3, .5, .9), quad = new FullScreenQuad();
-const outMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { tA: { value: rt.texture }, tB: { value: bloom.renderTargetsHorizontal[0].texture } }, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'uniform sampler2D tA,tB; varying vec2 vUv; void main(){ gl_FragColor=vec4(texture2D(tA,vUv).rgb+texture2D(tB,vUv).rgb,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
-const pass = (m, to) => { quad.material = m; renderer.setRenderTarget(to); quad.render(renderer); };
-function draw() {
-  renderer.setRenderTarget(rt); renderer.render(scene, camera);
-  bloom.highPassUniforms.tDiffuse.value = rt.texture; bloom.highPassUniforms.luminosityThreshold.value = bloom.threshold; pass(bloom.materialHighPassFilter, bloom.renderTargetBright); let src = bloom.renderTargetBright;
-  bloom.separableBlurMaterials.forEach((m, i) => { const h = bloom.renderTargetsHorizontal[i], v = bloom.renderTargetsVertical[i]; m.uniforms.colorTexture.value = src.texture; m.uniforms.direction.value = UnrealBloomPass.BlurDirectionX; pass(m, h); m.uniforms.colorTexture.value = h.texture; m.uniforms.direction.value = UnrealBloomPass.BlurDirectionY; pass(m, v); src = v; });
-  const u = bloom.compositeMaterial.uniforms; u.bloomStrength.value = bloom.strength; u.bloomRadius.value = bloom.radius; pass(bloom.compositeMaterial, bloom.renderTargetsHorizontal[0]); pass(outMat, null);
-}
+// 번짐은 절반 크기로 구한다. 장면은 늘 2번 판에 그리므로 1번 판은 여러 번 표본화하지 않는다
+const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .5, .9); comp.renderTarget1.samples = 0; comp.passes.at(-1).needsSwap = false; { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => f(w / 2, h / 2); }
+const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { minDistance: 3, maxDistance: 160, autoRotate: true, autoRotateSpeed: -.6, rotateSpeed: .6 });
 // 시점: [카메라, 바라볼 곳, 화각]. '별 보기'는 제자리에서 고개만 돌린다.
 const NEAR = { '창 앞': 3, '올려다보기': 4, '정자석': 3.4, '고분': 16, '꽃밭': 9, '전체': 5.5 }, VIEWS = { '전체': [[8.6, 1.75, 15.4], [0, 4.45, 0], 43], '창 앞': [[2.35, 3.9, 6.6], [.25, 5.05, 1.0], 36], '올려다보기': [[-2.6, .75, 5.7], [-.1, 6.9, .2], 54], '정자석': [[3.7, 13.1, 5.0], [0, 8.75, 0], 34], '고분': [[15.5, 2.4, -23], [-9.5, 4.7, 3.2], 42], '꽃밭': [[EYE[0], 2.1, -EYE[1]], [0, 6.6, 0], 21], '별 보기': [[4.9, 1.45, 14.2], [1.0, 9.6, 1.2], 68] };
 const STAR = '별 보기'; let consB = null, fly = null, view = '전체', fovNow = 34, zoomF = 1, seen = false;
-// 느린 컴퓨터에서는 해상도를 낮춘다. 크기를 바꾸면 그린 화면이 지워지므로 바로 다시 그린다(안 그리면 한 프레임이 까맣게 깜빡인다)
-const px = autoRatio(() => { size(); draw(); }); function size() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; lens(); renderer.setPixelRatio(px.ratio); renderer.setSize(w, h, false); rt.setSize(Math.round(w * px.ratio), Math.round(h * px.ratio)); bloom.setSize(w * px.ratio / 2, h * px.ratio / 2); starPx.value = px.ratio * Math.min(1.25, Math.max(.9, h / 850)); }
-function lens() { const w = innerWidth, h = innerHeight, t = Math.tan(fovNow * zoomF * Math.PI / 360); camera.fov = 2 * Math.atan(w < h ? Math.min(t * 1.55, 1.1) : t) * 180 / Math.PI; camera.setViewOffset(w, h, 0, $('#panel').offsetHeight * (view === STAR ? .2 : .42), w, h); camera.updateProjectionMatrix(); } addEventListener('resize', size);
+// 화각은 시점과 '별 보기'의 확대에 따라 달라진다. 별을 볼 때는 화면을 덜 올린다
+const angle = () => { const t = Math.tan(fovNow * zoomF * Math.PI / 360); return 2 * Math.atan(innerWidth < innerHeight ? Math.min(t * 1.55, 1.1) : t) * 180 / Math.PI; };
+const lens = () => { camera.fov = angle(); camera.setViewOffset(innerWidth, innerHeight, 0, $('#panel').offsetHeight * (view === STAR ? .2 : .42), innerWidth, innerHeight); camera.updateProjectionMatrix(); };
+const { px, size } = fitWindow({ renderer, comp, camera, fov: angle, after: (w, h, r) => { if (view === STAR) lens(); starPx.value = r * Math.min(1.25, Math.max(.9, h / 850)); } });
 renderer.domElement.addEventListener('wheel', e => { if (view === STAR) { zoomF = clamp(zoomF * Math.exp(e.deltaY * .001), .35, 1.25); lens(); } }, { passive: true });
 function go(n, instant) {
   const [p, t, f] = VIEWS[n]; view = n; keys.stop(); const st = n === STAR; ctl.enableZoom = !st; ctl.minDistance = st ? .1 : NEAR[n]; ctl.rotateSpeed = st ? -.35 : .6; zoomF = 1; fly = { ...flight(camera, ctl.target, new THREE.Vector3(...p), new THREE.Vector3(...t), instant), f0: fovNow, f1: f };
@@ -226,11 +219,11 @@ function frame(now) {
   const st = view === STAR; if (st) { ctl.maxPolarAngle = Math.PI; } else { const p = camera.position, g = GY(p.x, p.z) + .55; ctl.maxPolarAngle = polarAbove(camera, ctl.target, g); }
   const ar = ctl.autoRotate; if (fly || st) ctl.autoRotate = false; ctl.enabled = !fly; keys.move(dt); ctl.update(); ctl.autoRotate = ar;
   if (st && !fly) { const t = ctl.target.clone().sub(camera.position); if (ar && !drag) t.applyAxisAngle(camera.up, -dt * .012); camera.position.set(...VIEWS[STAR][0]); ctl.target.copy(camera.position).add(t); camera.lookAt(ctl.target); } else if (!fly) keepOut(camera.position);
-  draw();
+  comp.render();
   px.tick(dt);
   requestAnimationFrame(frame);
 }
 // 해가 비추는 때와 투광기가 비추는 때는 빛의 수가 달라 셰이더가 따로 필요하다. 첫 화면에 쓰는 쪽을 먼저 만들고, 다른 쪽은 화면이 나온 뒤에 만든다
 const swap = () => { const was = [sun, ...spots].map(l => [l, l.visible]), night = sun.visible; sun.visible = !night; for (const l of spots) l.visible = night; return () => was.forEach(([l, v]) => { l.visible = v; }); };
-await build(); setSeason(season); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); fovNow = VIEWS[view][2]; camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); size(); if (view === STAR) U.uDim.value = .16; if (cons) lineK = 1; setHour(hour, season); tw.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2) % 6]]); apply(.016); renderer.shadowMap.needsUpdate = true; w = await warm(renderer, scene, camera, { readBuffer: rt }, { draw, states: [swap] }); w.rest.then(() => { both = true; }); apply(.016); renderer.shadowMap.needsUpdate = true; draw(); renderer.getContext().finish();    // 낮과 밤의 셰이더를 미리 만들어 해 질 때 끊기지 않게
+await build(); setSeason(season); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); fovNow = VIEWS[view][2]; camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); size(); if (view === STAR) U.uDim.value = .16; if (cons) lineK = 1; setHour(hour, season); tw.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2) % 6]]); apply(.016); renderer.shadowMap.needsUpdate = true; w = await warm(renderer, scene, camera, comp, { states: [swap] }); w.rest.then(() => { both = true; }); apply(.016); renderer.shadowMap.needsUpdate = true; comp.render(); renderer.getContext().finish();    // 낮과 밤의 셰이더를 미리 만들어 해 질 때 끊기지 않게
 ready(); requestAnimationFrame(frame);

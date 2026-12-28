@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
-import { noiseTex, rng } from './noise.js';
+import { noiseNow, noiseSoon, rng } from './noise.js';
 import { newLoad } from './stage.js';
 import { btn, mark, q } from './ui.js';
 import { B8, COMMON, F32, STEPS as SHARED, VERT } from './style/steps.js';
@@ -39,8 +39,9 @@ const grain = () => { const R = rng(5), t = new THREE.Data3DTexture(new Uint8Arr
 
 export class Style extends Pass {
   constructor({ comp, camera, buttons = true, start = q.get('st') }) {
-    super(); this.comp = comp; this.camera = camera; this.name = this.want = RAW; this.on = false; this.w = this.h = 4; this.k = 1; this.own = []; this.rt = {}; this.quads = {}; this.jobs = {}; this.tiny = {}; this.turn = Promise.resolve();
-    const v = k => ({ value: k }); this.u = { tSrc: v(null), tDepth: v(null), uPI: v(new THREE.Matrix4()), uCW: v(new THREE.Matrix4()), uR: v(new THREE.Vector2()), uS: v(1), uAng: v(1), uT: v(0), uN: v(noiseTex), uV: v(null) }; for (const t of targets) this.u[t] = v(null);
+    super(); this.needsSwap = false; this.comp = comp;      // 화면에 바로 그리므로 두 판을 바꾸지 않는다. 바꾸면 켠 동안과 끈 뒤에 장면이 다른 판에 그려져, 한 판만 여러 점을 재는 페이지에서 가장자리가 거칠어진다
+    this.camera = camera; this.name = this.want = RAW; this.on = false; this.w = this.h = 4; this.k = 1; this.own = []; this.rt = {}; this.quads = {}; this.jobs = {}; this.tiny = {}; this.turn = Promise.resolve();
+    const v = k => ({ value: k }); this.u = { tSrc: v(null), tDepth: v(null), uPI: v(new THREE.Matrix4()), uCW: v(new THREE.Matrix4()), uR: v(new THREE.Vector2()), uS: v(1), uAng: v(1), uT: v(0), uN: v(null), uV: v(null), uWas: v(new THREE.Matrix4()) }; for (const t of targets) this.u[t] = v(null);
     this.src = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); if (buttons) this.buttons(); if (STYLES.includes(start)) this.apply(this.want = start);      // 화풍을 정해 연 페이지는 warm이 첫 화면의 셰이더와 함께 준비한다
   }
   // 단계 하나의 재질과 그릴 판. 처음 쓸 때 만든다
@@ -59,7 +60,7 @@ export class Style extends Pass {
       into(() => { if (rt) return R.render(tri, flat); const cut = R.getScissorTest(), box = R.getScissor(new THREE.Vector4()); R.setScissorTest(true); R.setScissor(0, 0, 1, 1); try { R.render(tri, flat); } finally { R.setScissor(box); R.setScissorTest(cut); } });
     })();
   }
-  prepare(name) { return Promise.all(['keep', ...PLANS[name]].map(k => this.warm(k))); }
+  async prepare(name) { this.u.uN.value ??= await noiseSoon(() => tick(0)); return Promise.all(['keep', ...PLANS[name]].map(k => this.warm(k))); }
   async set(name) {
     if (!STYLES.includes(name)) name = RAW; this.want = name; this.show(); if (name !== RAW && name !== this.name) { this.opener?.classList.add('busy'); await this.prepare(name); if (this.want !== name) return; } this.opener?.classList.remove('busy'); this.apply(name);
   }
@@ -68,7 +69,7 @@ export class Style extends Pass {
     if (on) { this.comp.addPass(this); this.hook(); } else { this.comp.removePass(this); for (const f of this.own) f(); this.own = []; }
   }
   hook() {
-    this.u.uV.value ??= grain();
+    this.u.uV.value ??= grain(); this.u.uN.value ??= noiseNow();
     const P = this.comp.passes, swap = (p, f) => { const had = Object.hasOwn(p, 'render'), old = p.render; p.render = f(old.bind(p)); this.own.push(() => { if (had) p.render = old; else delete p.render; }); };
     const first = P.find(p => p.scene && p.camera), last = P.filter(p => p.enabled && p !== this).at(-1);
     // 장면을 그린 판의 깊이를 읽을 수 있게 한다
@@ -85,8 +86,8 @@ export class Style extends Pass {
   buttons() {
     const row = document.querySelector('#panel .row') ?? document.getElementById('panel'), box = document.createElement('div'), css = document.createElement('style'), light = `body:is(${LIGHT.map(n => `[data-look="${n}"]`)})`; box.id = 'styles'; box.innerHTML = '<button id="style-open" aria-haspopup="true" aria-controls="style-list"></button><div id="style-list" role="group" aria-label="화풍"></div>'; row.append(box);
     css.textContent = `@layer page{#styles{position:relative;flex:none}#style-open{width:92px;padding:0}#style-open::after{content:'';display:inline-block;margin:0 0 3px 7px;border:4px solid transparent;border-bottom-color:currentColor;border-top:0}#style-open.busy{animation:style-busy .8s infinite alternate}@keyframes style-busy{to{opacity:.45}}
-      #style-list{display:none;position:absolute;right:-6px;bottom:calc(100% + 24px);grid-template-columns:repeat(3,92px);gap:6px;padding:10px;max-height:min(330px,calc(100vh - 200px));overflow:auto;background:#12151cf0;border:1px solid var(--line);border-radius:12px;z-index:5}.open>#style-list{display:grid}#style-list button{padding:0}@media(max-width:640px){#style-open{width:78px}}}
-      ${light} :is(#clock,#credit,#view-name){background:#f7f0e052;box-shadow:0 0 0 7px #f7f0e052;border-radius:4px} ${light} :is(#clock,#keys,#credit,#view-name),${light} :is(#clock,#credit,#view-name) *{color:#1d1a17;text-shadow:0 0 6px #f7f0e0,0 0 6px #f7f0e0} body[data-look=목판화] :is(#clock,#credit,#view-name){background:#f1e7d0d9;box-shadow:0 0 0 7px #f1e7d0d9}`; document.head.append(css);
+      #style-list{display:none;position:absolute;right:-6px;bottom:calc(100% + 24px);grid-template-columns:repeat(3,92px);gap:6px;padding:10px;max-height:min(330px,calc(100vh - 200px));overflow:auto;background:#12151cf0;border:1px solid var(--line);border-radius:12px;z-index:5}.open>#style-list{display:grid}#style-list button{padding:0}@media(max-width:640px){#style-open{width:78px}#panel .row:has(>#track):has(>:nth-child(4)){flex-wrap:wrap}#panel .row:has(>:nth-child(4))>#track{flex-basis:calc(100% - 90px)}#track~#styles{margin-left:auto}#panel .row:has(>:nth-child(4)) #style-list{bottom:calc(100% + 72px)}}}
+      ${light} :is(#clock,#credit,#view-name){background:#f7f0e052;box-shadow:0 0 0 7px #f7f0e052;border-radius:4px} ${light} :is(#clock,#keys,#credit,#view-name),${light} :is(#clock,#credit,#view-name) *{color:#1d1a17;text-shadow:0 0 6px #f7f0e0,0 0 6px #f7f0e0} ${light} #clock em{background:none} body:is([data-look=애니],[data-look=인상파],[data-look=픽셀]) :is(#clock,#keys,#credit,#view-name){text-shadow:0 0 3px #000c,0 1px 8px #000a} body[data-look=목판화] :is(#clock,#credit,#view-name){background:#f1e7d0d9;box-shadow:0 0 0 7px #f1e7d0d9}`; document.head.append(css);
     const [opener, list] = box.children, open = on => { if (on === box.classList.contains('open')) return; box.classList.toggle('open', on); opener.setAttribute('aria-expanded', on); if (!on) return; list.style.right = ''; const { left } = list.getBoundingClientRect(); if (left < 8) list.style.right = `${left - 14}px`; this.ahead(); };
     this.opener = opener; opener.setAttribute('aria-expanded', false); opener.onclick = () => open(!box.classList.contains('open')); addEventListener('pointerdown', e => { if (!box.contains(e.target)) open(false); });
     for (const n of STYLES) btn('#style-list', n, () => this.set(n)).dataset.st = n; this.show();
@@ -98,7 +99,8 @@ export class Style extends Pass {
   show() { mark('#style-list button', b => b.dataset.st === this.want); if (this.opener) { this.opener.textContent = this.want === RAW ? '화풍' : this.want; this.opener.setAttribute('aria-pressed', this.want !== RAW); } }
   // 목록을 펼치면 나머지 화풍도 하나씩 미리 준비한다. 고른 것이 있으면 set이 먼저 맡긴다
   async ahead() { if (this.going) return; this.going = true; for (const n in PLANS) { await this.prepare(n); await tick(30); } }
-  render(renderer) { this.draw(renderer, PLANS[this.name]); }
+  // uWas: 앞 장의 카메라. 세계의 자리가 앞 장에서 화면의 어디였는지 구한다
+  render(renderer) { this.draw(renderer, PLANS[this.name]); this.u.uWas.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse); }
   draw(renderer, list) {
     const u = this.u, c = this.camera; u.tSrc.value = this.src.texture; u.uPI.value.copy(c.projectionMatrixInverse); u.uCW.value.copy(c.matrixWorld); u.uAng.value = 2 * this.k / (c.projectionMatrix.elements[5] * this.h); u.uT.value = performance.now() / 1000;
     for (const k of list) { const { m, rt, t } = this.quad(k); renderer.setRenderTarget(rt); tri.material = m; renderer.render(tri, flat); if (rt) u[t].value = rt.texture; }

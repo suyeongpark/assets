@@ -3,6 +3,7 @@ import { S, setHour, phase } from './day.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
+import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { U, HEAD, V3, night } from './look.js';
 import { loadGate } from './gate.js';
@@ -30,6 +31,7 @@ const flakes = (() => { const n = 5200, p = new Float32Array(n * 3); for (let i 
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9), ctl = orbit(camera, renderer, { rotateSpeed: .5 });
+const style = new Style({ comp, camera });
 const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 62 : INSIDE[view] ?? 38, after: (w, h, r) => { flakes.material.uniforms.uPx.value = h * r * 1.4; }, draw: () => draw() });
 let fly = null, view = '전체', base = 0, dir = -1;
 function go(n, instant) {

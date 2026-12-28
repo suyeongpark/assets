@@ -16,6 +16,7 @@ import { Rooms } from './rooms.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, cleanPass, loadGlb, warm } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
+import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
 const still = q.get('play') === '0', V = (...a) => new THREE.Vector3(...a), RUNS = Object.fromEntries(Object.keys(MISSIONS).map(k => [k, new Mission(k)])), TEST = import.meta.env.VITE_TEST;
@@ -32,6 +33,7 @@ const envLight = skyLight(renderer, scene, sky, envMat);
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .95); comp.insertPass(cleanPass(), 1); { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => f(w / 2, h / 2); } comp.renderTarget1.samples = 0;
+const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { minDistance: 5, maxDistance: 2600, rotateSpeed: .5 }); let tall = false, Hpx = 800, ratio = 1;
 const { px, size } = fitWindow({ renderer, comp, camera, fov: t => (tall = t) ? 56 : 40, lift: .4, after: (w, h, r) => { starPx.value = r; Hpx = h; ratio = r; }, draw: () => draw() });
 const FIRST = '중계'; let fly = null, view = FIRST, auto = true, clockT = 0, shift = 0, drag = false, yaw = 0, pitch = 0, inSky = false, run = MISSIONS[q.get('m')] ? q.get('m') : '4차', M = RUNS[run], p = 0, T = 0, playing = !still, f = M.fly(0), hour = 0, cutOn = q.get('cut') === '1', shotKey = '', far = 0;

@@ -5,6 +5,7 @@ import { U, HEAD } from './look.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
+import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { loadHall } from './building.js';
 import * as H from './hall.js';
@@ -37,6 +38,7 @@ const river = new River(scene, [rooms.hall, rooms.chamber, ...far.slice(0, -1), 
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9);
+const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { maxDistance: 1500, autoRotate: true, autoRotateSpeed: -.7, rotateSpeed: .6 });
 // 시점: 카메라, 바라볼 곳, 최소 거리, 자동 회전 때 좌우로 오가는 각도(없으면 한 바퀴), 화각. in: 실내
 const VIEWS = { '정면': [[-46, 14, 300], [0, 23, 30], 120], '하늘에서': [[-205, 178, 292], [0, 14, 28], 130], '기둥 아래': [[-37.4, 6.9, 58.6], [-6, 21.5, 46], 26, .09, 60], '돔 가까이': [[70, 88, 112], [0, 54, 0], 62], '강변에서': [[120, 34, -960], [6, 40, 0], 170, .3, 25], '해태': [[-8.2, 3.4, 317], [-15.2, 5.2, 301], 8, .45],

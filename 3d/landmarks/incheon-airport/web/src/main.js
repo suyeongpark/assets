@@ -12,6 +12,7 @@ import { Life } from './life.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
+import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 1, 30000); scene.add(sky);
@@ -27,6 +28,7 @@ for (const n in by) if (/^(T2|Towers|T1|Concourse|Bridges)/.test(n)) skin(by[n])
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .9), ctl = orbit(camera, renderer, { minDistance: 40, maxDistance: 6000, rotateSpeed: .5 });
+const style = new Style({ comp, camera });
 let baseFov = 40, fovNow = 0, init = true;
 const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 58 : 40, lift: .4, after: (w, h, r) => { baseFov = camera.fov; if (fovNow) { camera.fov = fovNow; camera.updateProjectionMatrix(); } hall.mirror.size(w * r, h * r); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); }, draw: () => { turn = 0; draw(); } });
 // 시점: 카메라 [x, 높이, y(북서쪽 +)], 바라볼 곳, 흔들림 폭, 그림자 반경. in은 터미널 안, chase는 비행기를 따라간다, near는 들어갈 때 맞출 활주로의 일

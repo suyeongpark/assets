@@ -16,20 +16,22 @@ export const mix = (a, b, t) => a + (b - a) * t;
 
 function texture(data, S) { const t = new THREE.DataTexture(data, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; }
 // 이음매 없는 노이즈 텍스처. 바위, 도로, 구름, 폭포가 모두 이것을 샘플링한다.
-const S = 512, H = [];
-const data = new Uint8Array(S * S * 4);
-for (let c = 0; c < 4; c++) {
-  const f = new Float32Array(S * S); let lo = 9, hi = -9;
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let s = 0, a = 0.5; for (let o = 0, p = 4; o < 6; o++, p *= 2) { s += a * noise(x / S * p + c * 64 * 0, y / S * p, p) * (1); a *= 0.55; } f[y * S + x] = s; }
+// 만드는 데 0.1~0.4초가 들어서, noiseTex나 waterNormals를 쓰는 페이지에서만 열 때 만든다. 나중에 쓸 곳은 noiseSoon으로 조금씩 나누어 만든다
+const S = 512; let maps, job;
+function* bake() {
+  const f = new Float32Array(S * S), data = new Uint8Array(S * S * 4), nd = new Uint8Array(S * S * 4); let lo = 9, hi = -9;
+  for (let y = 0; y < S; y++) { for (let x = 0; x < S; x++) { let s = 0, a = 0.5; for (let o = 0, p = 4; o < 6; o++, p *= 2) { s += a * noise(x / S * p, y / S * p, p); a *= 0.55; } f[y * S + x] = s; } if (y % 16 === 15) yield; }
   for (const v of f) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   // 채널마다 위치를 밀어 서로 다른 무늬로 쓴다.
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) data[(y * S + x) * 4 + c] = 255 * (f[((y + c * 149) % S) * S + (x + c * 211) % S] - lo) / (hi - lo);
-  H.push(f); if (c === 0) { for (let k = 1; k < 4; k++) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) data[(y * S + x) * 4 + k] = 255 * (f[((y + k * 149) % S) * S + (x + k * 211) % S] - lo) / (hi - lo); break; }
+  for (let c = 0; c < 4; c++) { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) data[(y * S + x) * 4 + c] = 255 * (f[((y + c * 149) % S) * S + (x + c * 211) % S] - lo) / (hi - lo); yield; }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = (f[y * S + (x + 1) % S] - f[y * S + (x + S - 1) % S]) * 14, dy = (f[((y + 1) % S) * S + x] - f[((y + S - 1) % S) * S + x]) * 14, l = Math.hypot(dx, dy, 1), i = (y * S + x) * 4;
+    nd[i] = 127.5 - 127.5 * dx / l; nd[i + 1] = 127.5 - 127.5 * dy / l; nd[i + 2] = 127.5 + 127.5 / l; nd[i + 3] = 255;
+  }
+  maps = [texture(data, S), texture(nd, S)];
 }
-export const noiseTex = texture(data, S);
-const nd = new Uint8Array(S * S * 4), h = H[0];
-for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-  const dx = (h[y * S + (x + 1) % S] - h[y * S + (x + S - 1) % S]) * 14, dy = (h[((y + 1) % S) * S + x] - h[((y + S - 1) % S) * S + x]) * 14, l = Math.hypot(dx, dy, 1), i = (y * S + x) * 4;
-  nd[i] = 127.5 - 127.5 * dx / l; nd[i + 1] = 127.5 - 127.5 * dy / l; nd[i + 2] = 127.5 + 127.5 / l; nd[i + 3] = 255;
-}
-export const waterNormals = texture(nd, S);
+export const noiseNow = () => { job ??= bake(); while (!maps) job.next(); return maps[0]; };
+// rest(): 한 토막마다 기다릴 일
+export async function noiseSoon(rest) { job ??= bake(); while (!maps) { job.next(); await rest(); } return maps[0]; }
+export const noiseTex = /*#__PURE__*/ noiseNow();
+export const waterNormals = /*#__PURE__*/ (() => (noiseNow(), maps[1]))();

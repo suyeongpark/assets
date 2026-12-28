@@ -4,6 +4,7 @@ import { U, HEAD } from './look.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, ready, cutTo } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
+import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { sq, uv, land, hill, floorY, solid, KING, P } from './geo.js';
 import { loadModel } from './model.js';
@@ -22,6 +23,7 @@ const glowSky = new THREE.HemisphereLight(0x8f98b4, 0x75644e, 0); scene.add(glow
 const model = await loadModel(scene); buildGround(scene); const city = new City(scene, sun), life = new Life(scene, sun, city), water = new Water(scene), garden = new Garden(scene, model, [city.root, life.trees.root, life.props.root, scene.getObjectByName('Ground'), scene.getObjectByName('Hills')].filter(Boolean));
 
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .92);
+const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { maxDistance: 900, autoRotate: true, autoRotateSpeed: -.6, rotateSpeed: .6 });
 // 시점: 카메라와 바라볼 곳을 광장 좌표 (u, v, 높이)로 적는다. 최소 거리, 자동 회전 때 좌우로 오가는 각도(없으면 한 바퀴), 화각
 const at = (u, v, h) => sq(u, v, h), VIEWS = {

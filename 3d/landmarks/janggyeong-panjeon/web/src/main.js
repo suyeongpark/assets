@@ -10,6 +10,7 @@ import printUrl from './data/print.png';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, loadGlb, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, milkyWay, skyMaterial, skyMesh } from '../../../../shared/shader.js';
+import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
 skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다
@@ -58,6 +59,7 @@ const lampB = new THREE.PointLight(0xffd9a8, 0, 2.2, 1.6); scene.add(lampB); lam
 
 // ── 화면과 시점
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .55, .9), beam = new BeamPass(camera, sun, comp), ctl = orbit(camera, renderer, { autoRotate: true, rotateSpeed: .5 }), note = $('#note'); comp.insertPass(beam, 1);
+const style = new Style({ comp, camera });
 const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 60 : 40, draw: () => draw() });
 // [카메라, 바라볼 곳, 거리 범위, 좌우로 도는 폭(도, 0이면 한 바퀴), 설명]
 const A1 = -YH - 1.62, VIEWS = {

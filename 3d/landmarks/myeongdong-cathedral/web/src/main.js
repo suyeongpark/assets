@@ -12,6 +12,7 @@ import { sound, strike, on as soundOn } from './sound.js';
 import { makeRenderer, orbit, makeComposer, cleanPass, fitWindow, skyLight, flight, glide, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
+import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .12, 9000);
@@ -23,6 +24,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.
 const model = await loadModel(scene), G = model.groups; buildGround(scene); const city = new City(scene, sun), life = new Life(scene, city), extra = new Extra(scene, model.D); life.indoor(G.In, model.D.seats);
 
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .5, .92), beam = new BeamPass(camera, sun, comp); comp.insertPass(cleanPass(), 1); comp.insertPass(beam, 2); beam.enabled = false; const ctl = orbit(camera, renderer, { minDistance: .4, maxDistance: 900, rotateSpeed: .45, autoRotate: false });
+const style = new Style({ comp, camera });
 const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => (VIEWS[view]?.f ?? 50) + (tall ? 14 : 0), lift: .34, after: (w, h, r) => { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
 // 시점: 카메라와 바라볼 곳은 모델 좌표 (정문에서 제단 쪽, 왼쪽, 높이). sway: 자동 회전 때 좌우로 오가는 정도, r: 그림자를 만드는 반경, f: 화각, in: 성당 안
 const V = (x, y, h) => new THREE.Vector3(...W(x, y, h)), VIEWS = {
@@ -100,7 +102,7 @@ function step(dt) { model.time(hour); shows(dt); city.update(dt, hour, camera); 
 function draw(dt) { if (city.trees.update(dt, camera)) renderer.shadowMap.needsUpdate = true; if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; sh.h = -9; } else if (sunMap) { sunMap = false; model.stainMap(renderer, sun, cutOn || rise >= 0 && rise < 8.4); } comp.render(); }      // 해가 진 뒤에는 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
 // 시험용: st=카메라 x,y,h,바라볼 x,y,h,화각 (모델 좌표)
 const spec = c => { fly = null; auto = false; camera.position.copy(V(c[0], c[1], c[2])); ctl.target.copy(V(c[3], c[4], c[5])); VIEWS['시험'] = { ...VIEWS['전체'], f: c[6] ?? 60, r: c[7] ?? 80, in: 0 }; view = '시험'; size(); };
-const v0 = VIEWS[q.get('v')] ? q.get('v') : '전체'; put(VIEWS[v0], v0, true); if (import.meta.env.VITE_TEST && q.has('st')) spec(q.get('st').split(',').map(Number));
+const v0 = VIEWS[q.get('v')] ? q.get('v') : '전체'; put(VIEWS[v0], v0, true); if (import.meta.env.VITE_TEST && q.has('spec')) spec(q.get('spec').split(',').map(Number));
 U.uT.value = 5; for (let i = 0; i < 40; i++) { city.S.update(.2, camera); city.cars.update(.2, camera); } inReady = !!VIEWS[v0].in; step(.016); apply(9); if (S.power > .02) model.stainMap(renderer, sun);
 const later = inReady ? [] : [G.In, G.InOrgan]; warmed = await warm(renderer, scene, camera, comp, { draw: () => draw(.016), later }); const cuts = warmed.rest.then(() => { inReady = true; model.slice(true); const w = warm(renderer, scene, camera, comp); model.slice(cutOn || rise >= 0); return w; });      // 자르는 재질은 안이 준비된 뒤에 뒤에서 만든다 step(.016); draw(.016); renderer.getContext().finish(); T = 0;
 ready(); requestAnimationFrame(frame);

@@ -13,6 +13,7 @@ import glb from '../../incheon_bridge.glb?gz';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, loadGlb, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, thicken } from '../../../../shared/shader.js';
+import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
 const TEST = import.meta.env.VITE_TEST;
@@ -70,6 +71,7 @@ const traffic = new Traffic(scene, sun), ships = new Ships(scene, hidden), plane
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .9);
+const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { minDistance: 30, maxDistance: 5200, rotateSpeed: .5 });
 const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 58 : 36, lift: .4, draw, after: (w, h, r) => { sea.size(w * r, h * r); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
 // 시점: 카메라 [x, 높이, y(인천항 쪽 +)], 바라볼 곳, 흔들림 폭, 그림자 반경. ride는 차, 배, 비행기를 타고 간다

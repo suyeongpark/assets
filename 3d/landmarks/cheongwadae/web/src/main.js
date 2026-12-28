@@ -12,6 +12,7 @@ import { Roofing } from './roofing.js';
 import { buildFountain } from './fountain.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
+import { Style } from '../../../../shared/style.js';
 import { smooth } from '../../../../shared/noise.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
@@ -37,6 +38,7 @@ const grass = (x, z) => kindAt(x, -z) === 8, folk = life(scene, sun, city, grass
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .92); comp.insertPass(cleanPass(), 1);
+const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { autoRotate: true, rotateSpeed: .55 });
 let near = -1; let view = '본관', hour = q.has('t') ? +q.get('t') : 11.4, playing, season = q.get('s') || '가을', wet = q.get('w') === '1', wetK = 0, ride = null, fly = null, base = 0, dir = 1, inside = -1, bright = 0, shadowAt = null, mist = 0, msg = null;
 const fovOf = () => { const f = ride ? 58 : keys?.free ? 54 : VIEWS[view][4]; return tall() ? Math.min(78, f * 1.32) : f; }; let keys;

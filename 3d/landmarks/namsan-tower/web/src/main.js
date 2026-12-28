@@ -13,6 +13,7 @@ import { Folk } from './folk.js';
 import { makeRenderer, orbit, makeComposer, cleanPass, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
+import { Style } from '../../../../shared/style.js';
 import { glow, setGlow } from '../../../../shared/glow.js';
 import { Mirror } from '../../../../shared/mirror.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -36,6 +37,7 @@ const { g: model, deck, hide, cabins, lamps, locks } = await loadTower(summit), 
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9), ctl = orbit(camera, renderer, { minDistance: 48, maxDistance: 1500, rotateSpeed: .6, autoRotateSpeed: -.9 }); comp.insertPass(cleanPass(), 1);
+const style = new Style({ comp, camera });
 const mirror = new Mirror(scene, [city]); U.uM.value = mirror.uniforms.uM.value; U.uTM.value = mirror.uniforms.uTM.value;
 const floorM = deck.children.find(m => m.material?.name === 'Floor'), outer = [...cabins, ...model.getObjectByName('Summit').children, ...model.getObjectByName('Tower').children, drive.park.root];
 let baseFov = 36, init = true; const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 50 : 36, after: (w, h, r) => { baseFov = camera.fov; mirror.size(w * r * .8, h * r * .8); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); }, draw: () => draw() });

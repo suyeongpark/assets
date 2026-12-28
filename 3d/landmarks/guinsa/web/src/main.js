@@ -9,6 +9,7 @@ import { router } from './route.js';
 import { makeRenderer, orbit, makeComposer, cleanPass, fitWindow, skyLight, flight, warm, skipDark, polarAbove } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
+import { Style } from '../../../../shared/style.js';
 import { smooth } from '../../../../shared/noise.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
@@ -31,6 +32,7 @@ const TD = +(q.get('td') ?? .3), wood = buildTrees(scene, sun, clear, { detail: 
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .92); comp.insertPass(cleanPass(), 1);
+const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { autoRotate: true, rotateSpeed: .55 });
 let near = -1, route; let view = '전체', hour = q.has('t') ? +q.get('t') : 9.6, playing, season = q.get('s') || '여름', fest = q.get('l') === '1', ride = null, fly = null, base = 0, dir = 1, inside = -1, bright = 0, shadowAt = null, mist = 0, msg = null;
 const fovOf = () => { const f = ride ? 56 : keys?.free ? 52 : VIEWS[view][4]; return tall() ? Math.min(74, f * 1.32) : f; }; let keys;

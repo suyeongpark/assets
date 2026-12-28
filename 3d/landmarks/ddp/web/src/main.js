@@ -10,6 +10,7 @@ import { Inside, EYE, light, floorAt, indoors, doorway, past } from './inside.js
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
+import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, 1, 16000);
@@ -25,6 +26,7 @@ const town = new Town(scene, sun), bed = scene.add(new THREE.Group()).children.a
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .5, .95);
+const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { minDistance: 6, maxDistance: 900, rotateSpeed: .5 });
 // 시점: 카메라 [x 동쪽, 높이, y 북쪽], 바라볼 곳, 자동 회전의 폭, 그림자 반경. room: 실내
 const along = (a, b, d, e) => { const [p, t] = [rooms.at(a, d), rooms.at(b, e)]; return { p: [p[0], p[1] + EYE + .05, -p[2]], t: [t[0], t[1] + 1.5, -t[2]] }; };

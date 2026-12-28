@@ -11,6 +11,7 @@ import { Life } from './life.js';
 import { makeRenderer, orbit, makeComposer, cleanPass, fitWindow, skyLight, flight, glide, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
+import { Style } from '../../../../shared/style.js';
 import { glow, setGlow } from '../../../../shared/glow.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
@@ -28,6 +29,7 @@ const water = new Water(scene, [city.S.root, city.O.root, life.up.root, life.car
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .5, .9); comp.insertPass(cleanPass(), 1); const ctl = orbit(camera, renderer, { minDistance: .4, maxDistance: 900, rotateSpeed: .45, autoRotate: false });
+const style = new Style({ comp, camera });
 let baseFov = 50, turn = 0; const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => (VIEWS[view]?.f ?? 50) + (tall ? 14 : 0), lift: .34, after: (w, h, r) => { water.size(w * r * .75, h * r * .75); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); turn = 2; }, draw: () => draw(0) });
 // 시점: 카메라와 바라볼 곳을 [s, t, 높이]나 {x, y, h}로 적는다. sway: 자동 회전 때 좌우로 오가는 각도, r: 그림자를 만드는 반경
 const V = (s, t, h) => { const [x, z] = P(s, t); return new THREE.Vector3(x, h, z); }, W = (x, y, h) => new THREE.Vector3(x, h, -y), low = (s, h) => at(PATH, s) + h;
@@ -84,7 +86,7 @@ const keys = moveKeys({ camera, ctl, ground, solid, box: [-900, 2900, -900, 900,
 // 걷다가 바닥이 낮아지면(계단, 징검다리) 따라 내려간다. 떠올랐을 때(E)는 그대로 둔다
 let foot = false; function walkDown(dt) { const y0 = camera.position.y; keys.move(dt); if (!keys.free) { foot = false; return; } const p = camera.position, f = floor(p.x, p.z); if (f === null) return; const g = p.y - f - EYE; if (p.y > y0 + .001 && g > .02 && !(foot && g < .02)) foot = false; else if (g < .05) foot = true; if (!foot || g < .002 || g > 1.4) return; const d = Math.min(g, dt * Math.max(1.6, g * 18)); p.y -= d; ctl.target.y -= d; }
 // 시험용: st=s,t,산책로에서의 높이,바라볼 s,t,높이,화각
-const CAM = import.meta.env.VITE_TEST && q.has('st') ? (c => [...V(c[0], c[1], low(c[0], c[2])).toArray(), ...V(c[3], c[4], low(c[3], c[5])).toArray(), c[6]])(q.get('st').split(',').map(Number)) : null;
+const CAM = import.meta.env.VITE_TEST && q.has('spec') ? (c => [...V(c[0], c[1], low(c[0], c[2])).toArray(), ...V(c[3], c[4], low(c[3], c[5])).toArray(), c[6]])(q.get('spec').split(',').map(Number)) : null;
 function move(dt) {
   if (fly) { glide(fly, dt, 2.4, camera, ctl.target, d => Math.min(60, d * .08)); if (fly.u >= 1) fly = null; } const v = VIEWS[view];
   ctl.autoRotate = auto && !fly && !still && !keys.free; ctl.autoRotateSpeed = v.sway * 12 * Math.cos(T * .16); ctl.enabled = !fly; ctl.minDistance = v.r > 200 ? 60 : 1; if (!keys.free) { const g = ground(camera.position.x, camera.position.z), t = ctl.target; ctl.maxPolarAngle = fly ? Math.PI : Math.acos(Math.max(-.6, Math.min(.98, (Math.max(g - 1.2, at(WATER, 0) - 1) - t.y) / camera.position.distanceTo(t)))); }
