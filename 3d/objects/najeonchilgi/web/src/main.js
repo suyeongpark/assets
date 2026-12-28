@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { $, q, btn, mark, markView, toggle, timeBar, cutTo, ready } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 import { makeRenderer, orbit, makeComposer, warm, cleanPass, fitWindow, flight, glide } from '../../../../shared/stage.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { loadInlay, bakeMap, najeon, U, irid, LEAF, STAMEN, HEART, PETAL } from './inlay.js';
@@ -12,6 +13,7 @@ import { STEPS, TELL, PIECE, NAMES, MARKS } from './tell.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, wide = () => innerWidth > 640 && innerWidth > innerHeight * .9, UP = V3(0, 1, 0), RD = Math.PI / 180;
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .004, 30), ctl = orbit(camera, renderer, { minDistance: .03, maxDistance: 2, rotateSpeed: .6 }), T = ctl.target;
 const { comp } = makeComposer(renderer, scene, camera, .10, .45, 1.0); comp.insertPass(cleanPass(), 1);
+const style = new Style({ comp, camera });
 const K = await loadInlay(); bakeMap(renderer); const room = makeRoom(renderer, scene);
 
 // ── 상자

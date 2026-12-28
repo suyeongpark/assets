@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import raw from './book.bin.gz?b64';
 import { makeRenderer, orbit, makeComposer, warm, cleanPass, fitWindow, flight, glide, readPack, polarAbove } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, cutTo, ready } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { makeBook, HAE_S, EON_S } from './book.js';
 import { makeRoom, makeEnv } from './room.js';
@@ -16,6 +17,7 @@ const base = paperUniforms(P), B = { hae: makeBook(P, base, HAE, HAE_S), eon: ma
 // 두 책은 같은 방식으로 다룬다. goal: 넘긴 장 수(0 덮음 ~ end 끝, 표지도 한 장으로 센다). segs [처음, 끝, 풀이, 덧붙임, 불확실, 갈래], secs [이름, 첫 구절, 면]
 Object.assign(B.hae, { key: 'hae', segs: D.segs, secs: D.secs, goal: 0, dirty: true, end: HAE.NL - 1, cover: '훈민정음' }); Object.assign(B.eon, { key: 'eon', segs: D.eon.segs, secs: D.eon.secs, goal: 0, dirty: true, end: EON.NL - 1, cover: '훈민정음 언해' }); let cur = B.hae;
 const { comp, bloom } = makeComposer(renderer, scene, camera, .22, .55, .92); comp.insertPass(cleanPass(), 1);
+const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { minDistance: .035, maxDistance: 1.55 }), T = ctl.target, compact = () => innerWidth <= 640; const syncCompact = () => document.body.classList.toggle('compact', compact()); syncCompact(); addEventListener('resize', syncCompact);
 const { px, size } = fitWindow({ renderer, comp, camera, fov: p => p ? 44 : 35, lift: .42, after: () => document.documentElement.style.setProperty('--ph', $('#panel').offsetHeight + 'px') });
 const shade = () => { renderer.shadowMap.needsUpdate = true; };
@@ -159,7 +161,7 @@ const turn = d => { setPlay(false); if (mode === 'eon') { diff = false; goStep(s
 $('#toc').onchange = () => { const v = $('#toc').value; setPlay(false); if (mode === 'eon') { diff = false; goStep(STOC[+v][1]); return; } if (v === 'c') { go(0); card(); return; } const s = cur.secs[+v]; go(showAt(s[2])); if (VIEWS[name].shut) view('읽기'); select(s[1]); };
 for (const [k, l, m, b] of [['hae', '해례본', 'book', B.hae], ['eon', '언해본', 'book', B.eon], ['both', '비교', 'eon'], ['why', '글자의 원리', 'why'], ['make', '글자 만들기', 'make']]) btn('#modes', l, () => setMode(m, b)).dataset.m = k;
 for (const n in VIEWS) btn('#views', n, () => view(n)).dataset.v = n; for (const n in CMP) btn('#views', n, () => { diff = false; if (n !== '나란히') goStep(step); cmpView(n); }).dataset.c = n; toggle('#views', '자동 회전', auto, () => { auto = !auto; return auto; }); for (const m in room.MODES) btn('#lights', m, () => light(m)).dataset.l = m;
-addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.code, inp = /INPUT|SELECT/.test(e.target.tagName); if (k === 'Space' && !/BUTTON|INPUT|SELECT/.test(e.target.tagName) && live()) { e.preventDefault(); $('#play').click(); return; } if ((k === 'ArrowLeft' || k === 'ArrowRight' || k === 'PageUp' || k === 'PageDown') && !inp && live()) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) turn(k === 'ArrowLeft' || k === 'PageDown' ? 1 : -1); } if (k === 'Home' && !inp && live()) turn(-99); if (k === 'End' && !inp && live()) turn(99); }, true);
+addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.code, inp = /INPUT|SELECT/.test(e.target.tagName) || !!e.target.closest?.('#styles'); if (k === 'Space' && !/BUTTON|INPUT|SELECT/.test(e.target.tagName) && live()) { e.preventDefault(); $('#play').click(); return; } if ((k === 'ArrowLeft' || k === 'ArrowRight' || k === 'PageUp' || k === 'PageDown') && !inp && live()) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) turn(k === 'ArrowLeft' || k === 'PageDown' ? 1 : -1); } if (k === 'Home' && !inp && live()) turn(-99); if (k === 'End' && !inp && live()) turn(99); }, true);
 let keys = null; keys = moveKeys({ camera, ctl, ground: (x, z) => LABM(mode) ? -.2 : Math.abs(x) < room.half()[0] && Math.abs(z) < room.half()[1] ? .026 : -.24, box: [-1.55, 1.55, -1.0, 1.55, 1.5], walk: .10, max: .7, reach: .35, can: () => !fly, onStart: () => { sway = 0; }, solid: p => (mode === 'why' || mode === 'make') && p.z < .06 && Math.abs(p.x) < .45 && p.y < .55 }); $('#keys').textContent = '← → 책장 · W A S D 이동 · Q E 높이';
 
 // ── 시작

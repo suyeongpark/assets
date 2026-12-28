@@ -8,6 +8,7 @@ import { Field, ground, RACK } from './field.js';
 import { Lab, LAB, NAMES, SPEC } from './lab.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, cleanPass, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, cutTo, ready } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
@@ -17,6 +18,7 @@ skipDark(); const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow 
 const field = new Field(scene, sun), smoke = new Smoke(scene), flames = new Flames(scene), lab = new Lab(scene), envLight = skyLight(renderer, scene, field.sky, field.envMat);
 const lamp = new THREE.PointLight(0xffc890, 0, 9, 1.4); lamp.position.set(LAB[0] - .7, 2.1, LAB[2] + 1.9); scene.add(lamp);      // 상 앞을 비추는 등불
 const { comp, bloom } = makeComposer(renderer, scene, camera, .2, .5, 1); comp.insertPass(cleanPass(), 1); { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => f(w / 2, h / 2); }
+const style = new Style({ comp, camera });
 
 // ── 화차, 재워 둔 화살, 전시대, 산화신기전과 가위다리
 const cart = new THREE.Group(); cart.position.copy(PIVOT); scene.add(cart); mesh(part(['Axle', 'Body', 'Launcher'], 'Cart'), cart); const prop = mesh(part(['Prop']), cart), cords = [0, 1, 2, 3, 4, 5, 6].map(r => mesh(part(['Cord' + r], 'Cart'), cart)); prop.position.set(INFO.rear[0], INFO.rear[2], -INFO.rear[1]);

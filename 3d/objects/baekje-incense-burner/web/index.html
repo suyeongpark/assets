@@ -12,7 +12,7 @@ label.s{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
 #card .set{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}#card .set button{height:28px;padding:0 9px;font-size:12.5px}#card small{display:block;font-size:11.5px;color:var(--dim);margin:11px 0 0}
 #fold{height:26px;padding:0 8px;font-size:12px}#card.fold>*:not(h2){display:none}
 .tag{position:fixed;left:0;top:0;pointer-events:none;font-size:12.5px;white-space:nowrap;text-shadow:0 0 4px #000,0 1px 8px #000;opacity:0;transition:opacity .3s}.tag i{position:absolute;width:6px;height:6px;border-radius:50%;background:#ffd27a;box-shadow:0 0 0 2px #0008;left:-3px;top:-3px}.tag span{position:absolute;left:26px;top:-24px;border-bottom:1px solid #ffd27a90;padding:0 2px 2px}.tag.l span{left:auto;right:26px}.tag:before{content:"";position:absolute;width:27px;height:1px;background:#ffd27a90;transform-origin:0 0;transform:rotate(-12deg)}.tag.l:before{transform:rotate(192deg)}
-@media(max-width:640px){#clock b{font-size:22px}#clock span{margin-top:3px;font-size:12px;max-width:210px}#card{left:8px;right:8px;width:auto;top:auto;bottom:calc(var(--ph,190px) + 14px);max-height:27vh;padding:10px 12px 12px}#card h3{font-size:16px;margin-top:9px}#card p{font-size:13px;margin-top:5px}input[type=range]{width:78px}.tag{font-size:11px}#credit{max-width:120px}}
+@media(max-width:640px){#clock b{font-size:22px}#clock span{margin-top:3px;font-size:12px;max-width:210px}#card{left:8px;right:8px;width:auto;top:auto;bottom:calc(var(--ph,190px) + 14px);max-height:27vh;padding:10px 12px 12px}#card h3{font-size:16px;margin-top:9px}#card p{font-size:13px;margin-top:5px}input[type=range]{width:78px}.tag{font-size:11px}#credit{max-width:120px}#lights{order:-2}#styles{order:-1}}
 </style></head><body>
 <div id="credit">치수와 도상의 근거는 README에</div>
 <div id="cut"></div>
@@ -21,7 +21,7 @@ label.s{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
 <div id="card"></div>
 <div id="panel">
   <div class="row"><div class="group" id="views"><span>시점</span></div><div class="group" id="see"><span>보기</span></div></div>
-  <div class="row"><div class="group" id="lights"><span>조명</span></div><div class="group"><label class="s">향 <input id="power" type="range" min="0" max="1" step=".01" aria-label="향의 세기"></label><label class="s">바람 <input id="wind" type="range" min="0" max="1" step=".01" aria-label="바람의 세기"></label></div><div class="group" id="etc"></div></div>
+  <div class="row styles"><div class="group" id="lights"><span>조명</span></div><div class="group"><label class="s">향 <input id="power" type="range" min="0" max="1" step=".01" aria-label="향의 세기"></label><label class="s">바람 <input id="wind" type="range" min="0" max="1" step=".01" aria-label="바람의 세기"></label></div><div class="group" id="etc"></div></div>
 </div>
 <div id="msg">향을 피우는 중입니다</div>
 <script>

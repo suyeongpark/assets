@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { $, q, btn, mark, markView, toggle, timeBar, cutTo, ready } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 import { makeRenderer, orbit, makeComposer, warm, cleanPass, fitWindow, flight, glide } from '../../../../shared/stage.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { U } from './look.js';
@@ -14,6 +15,7 @@ import { TELL, LIT, PHASE } from './text.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), RD = Math.PI / 180, small = () => innerWidth <= 640, ease = (v, to, d) => Math.abs(to - v) <= d ? to : v + Math.sign(to - v) * d;
 const renderer = makeRenderer(); renderer.toneMapping = THREE.NeutralToneMapping; const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .01, 60), ctl = orbit(camera, renderer, { minDistance: .1, maxDistance: 3, rotateSpeed: .55 }), T = ctl.target; scene.background = new THREE.Color(0x030304);
 const { comp, bloom } = makeComposer(renderer, scene, camera, .05, .5, 1.1); comp.insertPass(cleanPass(), 1); const compact = () => document.body.classList.toggle('compact', small()); compact(); addEventListener('resize', compact);
+const style = new Style({ comp, camera });
 const [jar] = await Promise.all([makeJar(scene, renderer), loadMoon()]), ball = makeBall(jar), R = makeRoom(scene), night = makeNight(scene, R.mat), gallery = makeGallery(scene, R.mat), work = makeWork(scene, R.mat, jar.u.uCrack.value), hide0 = jar.hide; jar.mats.push(...work.mats); jar.hide = v => { gallery.box.visible = v; for (const m of work.mats) m.visible = !v; return hide0(v); };
 const L = makeLight(renderer, scene, jar, R);
 

@@ -9,7 +9,7 @@
 | `makeRenderer()` | 렌더러를 만들어 문서에 붙인다. 그림자는 `needsUpdate`를 켤 때만 굽는다 |
 | `orbit(camera, renderer, 옵션)` | 드래그와 휠. `OrbitControls`를 돌려준다 |
 | `makeComposer(renderer, scene, camera, 세기, 반지름, 문턱)` | `{ comp, bloom }`. 장면, 빛 번짐, 색 보정 순서 |
-| `fitWindow({ renderer, comp, camera, fov, lift, after, draw })` | `{ px, size }`. 창 크기와 해상도를 맞춘다 |
+| `fitWindow({ renderer, comp, camera, fov, lift, after, draw, top })` | `{ px, size }`. 창 크기와 해상도를 맞춘다 |
 | `skyLight(renderer, scene, sky, 재질)` | 하늘에서 오는 간접광. `light(시각, 세기)`를 화면마다 부르면 필요할 때만 다시 굽는다 |
 | `flight`, `glide` | 시점 사이를 부드럽게 옮긴다 |
 | `polarAbove(camera, target, 높이)` | 카메라가 땅 밑으로 내려가지 않는 각도 |
@@ -24,6 +24,7 @@
 - `lift`: 조작판에 가리지 않게 화면을 올리는 정도. 기본 `.42`
 - `after(w, h, 배율)`: 크기가 바뀔 때 함께 할 일. 거울이나 `uPx`를 맞춥니다.
 - `draw`: 한 화면을 그리는 함수. 물에 비친 모습처럼 `comp.render()`만으로 끝나지 않으면 넘깁니다.
+- `top`: 가장 높은 화소 배율. 기본 `1.5`이고 기기의 배율을 넘지는 않습니다. 털과 비늘이 가는 [청룡](../../3d/blue-dragon/)은 `1.75`를 씁니다.
 - 화면마다 `px.tick(dt)`를 부르면 느릴 때 해상도를 낮추고, 여유가 생기면 되돌립니다. 규칙은 [성능](../performance.md#해상도-조절)에 있습니다. `flight`를 쓰지 않고 시점을 크게 바꾸거나 무거운 효과를 켜고 끄는 단추에서는 `newLoad()`를 부릅니다.
 
 **시점 옮기기**

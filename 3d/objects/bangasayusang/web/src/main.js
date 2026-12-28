@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { $, q, btn, mark, markView, toggle, cutTo, ready } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 import { makeRenderer, orbit, makeComposer, warm, cleanPass, fitWindow, flight, glide } from '../../../../shared/stage.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -12,6 +13,7 @@ import { makeStatue, STEPS } from './cast.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), RD = Math.PI / 180, small = () => innerWidth <= 640;
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(28, 1, .012, 14), ctl = orbit(camera, renderer, { minDistance: .1, maxDistance: 3.7, rotateSpeed: .6 }), T = ctl.target; scene.background = new THREE.Color(0x030303);
 const { comp } = makeComposer(renderer, scene, camera, .05, .5, 1.15); comp.insertPass(cleanPass(), 1); comp.addPass(new FXAAPass()); /* 해상도를 낮춰 그릴 때도 윤곽이 매끄럽게 */ const compact = () => document.body.classList.toggle('compact', small()); compact(); addEventListener('resize', compact);
+const style = new Style({ comp, camera });
 makeRoom(scene); const candle = makeCandle(scene), S = makeStatue(scene), L = makeLight(renderer, scene, candle);
 
 // ── 시점. [방위, 높이(도), 거리, 바라보는 곳, 좌우로 흔드는 각도, 빛의 방향]. 방위 0이 앞, +가 불상의 왼쪽

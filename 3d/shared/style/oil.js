@@ -8,8 +8,8 @@ void main(){ vec4 F=texture2D(tFlow,vU), B=texture2D(tB,vU); vec2 nrm=vec2(-F.y,
   float edge=smoothstep(.010,.065,F.w); vec2 q=vU+nrm*px*(s*6.+(B.r-.5)*3.)*(1.-.6*edge); vec3 big=texture2D(tKuw,q).rgb, fine=texture2D(tFine,vU+nrm*px*(B.r-.5)*1.5).rgb; fine=mix(fine,texture2D(tSrc,vU).rgb,.38*smoothstep(.05,.16,F.w)); vec3 c=mix(big,fine,edge*.9);
   // 앞에 놓인 것의 둘레를 어둡게 눌러, 빛깔이 비슷한 뒤와 나뉘게 한다
   if(!sky){ float z=-log2(inv(vU)), d=0.; for(int i=2;i<5;i++){ float l=float(i), m=textureLod(tHalf,vU,l).a; d+=clamp((z-textureLod(tA,vU,l).a/max(m,.05))*4.,0.,1.)*m/3.; } c*=1.-.42*d; }
-  // 붓질마다 색이 조금씩 다르다
-  c*=1.+s*(sky?.07:.13); c+=vec3(.030,.004,-.030)*s*(sky?.5:1.);
+  // 붓질마다 색이 조금씩 다르다. 항아리와 벽처럼 매끈한 면에서는 얼룩무늬로 보이지 않게 줄인다
+  float vary=sky?.5:mix(.12,1.,smoothstep(.015,.050,F.w)); c*=1.+s*.13*vary; c+=vec3(.030,.004,-.030)*s*vary;
   float g=mix(textureLod(tHalf,vec2(.5),20.).g,textureLod(tHalf,vU,5.).g,.6); c=pow(max(c,0.),vec3(mix(.62,1.08,smoothstep(.03,.36,g)))); c+=vec3(.010,.022,.026)*(1.-smoothstep(.05,.30,g)); float L=lum(c); c=mix(vec3(L),c,1.12); c=mix(c,c*c*(3.-2.*c),.75); L=lum(c);
   c=mix(c*vec3(.62,.98,.98)+vec3(.010,.040,.044)*(1.-L),c*vec3(1.10,1.,.82)+vec3(.02,.006,0.),smoothstep(.05,.75,L));
   float e=.7; vec2 X=vec2(px.x*e,0.), Y=vec2(0.,px.y*e); vec2 h=vec2(body(vU+X)-body(vU-X),body(vU+Y)-body(vU-Y)); float lit=dot(h,vec2(.55,-.80)); c*=1.+clamp(lit,-.5,.7)*(sky?.35:.55); c+=vec3(1.,.96,.88)*pow(max(lit,0.),2.)*(.05+.30*L);

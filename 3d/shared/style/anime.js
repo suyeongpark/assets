@@ -8,7 +8,7 @@ void main(){ vec4 F=texture2D(tFlow,vU); float busy=smoothstep(.12,.40,textureLo
   float herd=crowd(A)*(1.-snow); if(herd>0.){ vec3 B=texture2D(tBroad,vU).rgb; float l=lum(B), t=(lum(soft(tHalf,vU,2.6).rgb)*.75+lum(soft(tHalf,vU,1.2).rgb)*.25-l)/max(l,.02); B=max(mix(vec3(l),B,1.45),0.)*(1.05+.20*smoothstep(-.03,.05,t)+.22*smoothstep(.09,.17,t)-.20*smoothstep(.06,.14,-t)-.06); c=mix(c,B,herd*.94); }      // 먼 숲은 더 넓은 덩어리로 칠하고, 우거진 갓의 밝고 어두운 자리만 몇 단계로 또렷하게 얹는다
   // 밝기: 화면의 평균에 맞춰 밝히고, 빛과 그늘을 부드러운 단계로 나눈다. 밤은 덜 밝혀 불빛을 또렷하게 둔다
   float p=clamp(log(mix(.25,.62,day))/log(clamp(mix(g,gl,.7*(1.-sky)),.02,.8)),mix(.42,.36,back),1.05), v=max(c.r,max(c.g,c.b)), V=pow(v,p); vec3 h=c/max(v,.004);
-  h/=mix(vec3(1.),A/max(A.r,max(A.g,A.b)),mix(.30,.62,day)*warm*(1.-sky)); h/=max(h.r,max(h.g,h.b));      // 노을과 등불에 온통 물든 화면은 물든 빛을 조금 덜어 낸다
+  h/=mix(vec3(1.),A/max(A.r,max(A.g,A.b)),mix(.30,.62,day)*warm*(1.-sky)*(1.-smoothstep(.62,.92,lum(c)))); h/=max(h.r,max(h.g,h.b));      // 노을과 등불에 온통 물든 화면은 물든 빛을 조금 덜어 낸다. 하얗게 빛나는 곳까지 덜어 내면 푸른 얼룩이 되므로 거기는 둔다
   float S=smoothstep(0.,1.,V), st=mix(V,S,.45)*4.; V=mix(mix(V,S,.45),(floor(st)+smoothstep(.3,.7,fract(st)))/4.,.35); V=mix(V,pow(V,.74),(1.-day)*(1.-sky));
   // 빛깔: 옅은 색일수록 더 맑게. 풀과 잎은 연둣빛으로
   float sat=1.-min(h.r,min(h.g,h.b)); h=max(1.-(1.-h)*(1.+.6*(1.-sat)*smoothstep(.02,.12,sat)),0.); float gr=smoothstep(.04,.30,h.g-max(h.r*.92,h.b))*(1.-sky); h=mix(h,h*vec3(1.08,1.,.74),gr*V);
@@ -24,7 +24,8 @@ void main(){ vec4 F=texture2D(tFlow,vU); float busy=smoothstep(.12,.40,textureLo
     vec3 clear=mix(mix(vec3(.72,.91,.98),vec3(.34,.68,.96),smoothstep(0.,.28,y)),vec3(.13,.42,.86),smoothstep(.18,.85,y)), cloud=mix(mix(vec3(.80,.88,.98),vec3(1.,.995,.985),smoothstep(.60,.90,m)),white,snow);
     // 노을: 아래는 노랑과 주황, 위로 갈수록 분홍, 보라, 파랑. 빛을 받은 구름은 그 자리보다 아래쪽의 색을 띤다
     float glow=smoothstep(.12,.46,(q.r-q.b)/max(m,.01)), e=y*(.82-.10*glow); vec3 set=ramp(vec3(1.,.87,.52),vec3(1.,.69,.45),vec3(.97,.57,.62),vec3(.66,.49,.83),vec3(.33,.40,.80),vec4(.07,.17,.33,.68),e)*mix(.82,1.10,smoothstep(.35,.95,m/max(lum(soft(tHalf,vU,5.).rgb),.05)));
-    vec3 night=o*.9+mix(vec3(.05,.10,.24),vec3(.0,.01,.07),smoothstep(0.,.6,y)); o=mix(o,mix(mix(night,mix(o,set,warm),day),mix(clear,cloud,cl),blue),sky); }
+    vec3 night=o*.9+mix(vec3(.05,.10,.24),vec3(.0,.01,.07),smoothstep(0.,.6,y)); o=mix(o,mix(mix(night,mix(o,set,warm),day),mix(clear,cloud,cl),blue),sky);
+    o=mix(o,q*1.2+vec3(.045,.040,.085),day*(1.-smoothstep(.06,.16,m))*sky); }      // 물건이 밝아도 빈 뒤편이 까만 전시실은 하늘이 아니므로 어둡게 둔다
   // 먼 곳은 옅은 하늘빛 공기에 잠긴다. 거리는 화면의 평균에 견준다
   float far=(1.-sky)*smoothstep(1.,5.5,-log2(max(w,1e-7))-texture2D(tMean,vec2(.25,.5)).a)*smoothstep(0.,.04,1.-texture2D(tMean,vec2(.75,.5)).a); vec3 air=mix(mix(vec3(.15,.23,.50),vec3(.95,.66,.64),day),vec3(.66,.85,.97),(1.-warm)*day); o=mix(o,air,far*.42);
   // 윤곽은 그 자리의 색을 짙게 한 가는 선

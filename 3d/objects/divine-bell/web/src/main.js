@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { $, q, btn, mark, markView, toggle, cutTo, ready } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 import { makeRenderer, orbit, makeComposer, warm, cleanPass, fitWindow, skyLight, flight, glide } from '../../../../shared/stage.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { follow } from '../../../../shared/shader.js';
@@ -15,6 +16,7 @@ import { ABOUT, LEGEND, WHY, PHRASE, STEPS, MAKE_NOTE, TAGS } from './story.js';
 const compact = () => innerWidth <= 640, wide = () => innerWidth > 640, RAD = Math.PI / 180;
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, .02, 900), ctl = orbit(camera, renderer, { minDistance: .2, maxDistance: 24, rotateSpeed: .55, maxPolarAngle: 2.9 }), T = ctl.target;
 const { comp, bloom } = makeComposer(renderer, scene, camera, .10, .5, 1.0); comp.insertPass(cleanPass(), 1); const syncCompact = () => document.body.classList.toggle('compact', compact()); syncCompact(); addEventListener('resize', syncCompact);
+const style = new Style({ comp, camera });
 
 // ── 장면
 const sun = new THREE.DirectionalLight(0xffffff, 0); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); { const c = sun.shadow.camera; c.left = c.bottom = -8.5; c.right = c.top = 8.5; c.near = 5; c.far = 60; } sun.shadow.bias = -.0004; sun.shadow.normalBias = .012; scene.add(sun, sun.target); sun.target.position.set(0, 2.6, 0);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { $, q, btn, mark, markView, toggle, cutTo, ready } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 import { makeRenderer, orbit, makeComposer, warm, cleanPass, fitWindow, flight, glide } from '../../../../shared/stage.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { U } from './gold.js';
@@ -12,6 +13,7 @@ import { sound } from './sound.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), compact = () => innerWidth <= 640, RAD = Math.PI / 180, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .006, 80), ctl = orbit(camera, renderer, { minDistance: .05, maxDistance: 3, rotateSpeed: .7 }), T = ctl.target;
 const { comp } = makeComposer(renderer, scene, camera, .07, .5, 1.1); comp.insertPass(cleanPass(), 1); const syncCompact = () => document.body.classList.toggle('compact', compact()); syncCompact(); addEventListener('resize', syncCompact);
+const style = new Style({ comp, camera });
 const room = makeRoom(scene, renderer), crown = makeCrown(), { root, st } = crown; st.stand = room.cone; scene.add(root);
 
 // ── 지금의 상태

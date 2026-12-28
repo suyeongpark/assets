@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 import { makeRenderer, orbit, makeComposer, warm, cleanPass, fitWindow, skyLight, flight, glide, skipDark } from '../../../../shared/stage.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { follow } from '../../../../shared/shader.js';
@@ -15,6 +16,7 @@ import { makePaths } from './paths.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), off = V3(0, 0, 0), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), compact = () => innerWidth <= 640;
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, .008, 900), ctl = orbit(camera, renderer, { minDistance: .05, maxDistance: 9, rotateSpeed: .6 }), T = ctl.target;
 const { comp } = makeComposer(renderer, scene, camera, .10, .5, 1.0); comp.insertPass(cleanPass(), 1); const syncCompact = () => document.body.classList.toggle('compact', compact()); syncCompact(); addEventListener('resize', syncCompact);
+const style = new Style({ comp, camera });
 
 // ── 해와 그림자. 그림자 지도는 보는 거리에 맞춰 넓이를 바꾼다(반구 안의 그림자는 지도가 아니라 metal.js의 셰이더가 광선으로 계산한다)
 skipDark(); const sun = new THREE.DirectionalLight(0xffffff, 0), RANGE = [.30, .75, 3.2]; let range = 1, tick = 0; sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.normalBias = .0006; scene.add(sun, sun.target);

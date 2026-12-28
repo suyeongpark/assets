@@ -3,6 +3,7 @@ import nrRaw from './dragon.webp?b64';
 import hRaw from './dragon_h.webp?b64';
 import { makeRenderer, orbit, makeComposer, warm, cleanPass, fitWindow, flight, glide, polarAbove, bytes } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, cutTo, ready } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import * as K from './mech.js';
 import { LOD } from './geo.js';
@@ -31,6 +32,7 @@ const streams = STREAM.map(s => { const m = streamMat(), n = 28, g = new THREE.T
 const caps = [0, 1].map(p => { const g = new THREE.Group(), r0 = POT.r - POT.t, r1 = POT.r - .001, ht = CUT.y1 - CUT.y0; g.position.set(POT.x[p], POT.y0, POT.z); const S = mat('section'); S.side = THREE.DoubleSide; g.userData.e = [-1, 1].map(e => { const o = new THREE.Mesh(new THREE.PlaneGeometry(r1 - r0, ht).translate((r0 + r1) / 2, CUT.y0 + ht / 2, 0).rotateY(-PI / 2), S), h = new THREE.Group(); h.add(o); g.add(h); return h; }); for (const y of [CUT.y0, CUT.y1]) g.add(new THREE.Mesh(new THREE.RingGeometry(r0, r1, 30, 1, PI / 2 - CUT.mid - CUT.half, CUT.half * 2).rotateX(PI / 2).translate(0, y, 0), S)); g.visible = false; scene.add(g); return g; });
 
 const { comp, bloom } = makeComposer(renderer, scene, camera, .16, .5, .95); comp.insertPass(cleanPass(), 1);
+const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { minDistance: .16, maxDistance: 14 }), T = ctl.target; const sync = () => document.body.classList.toggle('compact', compact()); sync(); addEventListener('resize', sync);
 const { px, size } = fitWindow({ renderer, comp, camera, fov: p => p ? 50 : 38, lift: .42, after: () => document.documentElement.style.setProperty('--ph', $('#panel').offsetHeight + 'px') });
 

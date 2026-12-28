@@ -1,12 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Spine, NS } from './spine.js';
 import { makeFilm, DUR, FLY_ON, FLY_OFF, ROAR } from './film.js';
-import { warm } from '../../../shared/stage.js';
+import { makeComposer, fitWindow, warm } from '../../../shared/stage.js';
+import { Style } from '../../../shared/style.js';
 import bin from './dragon.bin.gz?inline';
 import palette from './palette.png?inline'; import glowPng from './palette_glow.png?inline'; import scaleN from './detail_scale.png?inline'; import hairN from './detail_hair.png?inline';
 
@@ -107,16 +104,17 @@ function pose(time, fly, roar, look) {
 }
 
 // ── 후처리와 크기
-const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .26, .55, .8); comp.addPass(new RenderPass(scene, camera)); comp.addPass(bloom); const outP = new OutputPass(); comp.addPass(outP);
+const { comp } = makeComposer(renderer, scene, camera, .26, .55, .8), outP = comp.passes.at(-1);
 // 블렌더 렌더의 'AgX 고대비'에 맞춘 마지막 색 보정
 outP.material.fragmentShader = outP.material.fragmentShader.replace(/\}\s*$/, ' vec3 g_ = gl_FragColor.rgb; g_ = pow(g_, vec3(1.32)); float l_ = dot(g_, vec3(.2126,.7152,.0722)); g_ = max(mix(vec3(l_), g_, 1.0), 0.); gl_FragColor.rgb = g_*(1.+.12*(1.-g_)); }');
-const MAXR = Math.min(devicePixelRatio, 1.75); let ratio = MAXR, home = 1;
-function size_() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; const lift = $('#panel').offsetHeight * .45; camera.setViewOffset(w, h, 0, lift, w, h); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); comp.setPixelRatio(ratio); comp.setSize(w, h); px.value = h * ratio / (2 * Math.tan(camera.fov * Math.PI / 360)); }
+const style = new Style({ comp, camera });
+// 용은 털과 비늘이 가늘어 배율을 1.75까지 쓴다
+const { px: res, size: size_ } = fitWindow({ renderer, comp, camera, fov: () => camera.fov, lift: .45, top: 1.75, after: (w, h, r) => { px.value = h * r / (2 * Math.tan(camera.fov * Math.PI / 360)); } });
 const centre = new V(.4, 6.3, 0); { const fit = Math.max(1, 1.42 / (innerWidth / innerHeight)); controls.target.copy(centre); camera.position.set(centre.x + 1.5, centre.y + 1.2, 38 * fit); if (q.get('v')) { const [az, el, d] = q.get('v').split(',').map(Number), tg = (q.get('at') || '').split(',').map(Number); if (tg.length === 3) controls.target.set(tg[0], tg[2], -tg[1]); camera.position.setFromSphericalCoords(d, Math.PI / 2 - el, az).add(controls.target); } }
-size_(); addEventListener('resize', size_);
+size_();
 
 // ── 조작
-const S = { time: 0, travel: 0, vel: 0, flying: false, fly: 0, roar: 9, speed: 1, glow: 1, far: 1, frames: 0, look: new THREE.Vector2(), mouse: null, spine, ratio: () => ratio }; window.__dragon = S;
+const S = { time: 0, travel: 0, vel: 0, flying: false, fly: 0, roar: 9, speed: 1, glow: 1, far: 1, frames: 0, look: new THREE.Vector2(), mouse: null, spine, ratio: () => res.ratio }; window.__dragon = S;
 const press = (b, v) => b.setAttribute('aria-pressed', v); $('#fly').onclick = () => { S.flying = !S.flying; press($('#fly'), S.flying); }; $('#roar').onclick = () => { S.roar = 0; }; $('#spin').onclick = () => { controls.autoRotate = !controls.autoRotate; press($('#spin'), controls.autoRotate); };
 $('#speed').oninput = e => S.speed = +e.target.value; $('#glow').oninput = e => S.glow = +e.target.value;
 renderer.domElement.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') S.mouse = [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2]; }); document.addEventListener('pointerleave', () => S.mouse = null);
@@ -141,15 +139,12 @@ function draw(dt) {
   if (FILM) { const [p, l, fov] = film.shot(S.film); camera.position.set(p.x, p.z, -p.y); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(l.x, l.z, -l.y); camera.updateMatrixWorld(); } else controls.update(dt);
   sky.position.copy(camera.position); camera.getWorldDirection(sky.material.uniforms.view.value); sky.material.uniforms.lit.value = .75 + .25 * S.glow + .5 * open; comp.render(dt); S.frames++;
 }
-// ── 느리면 해상도를 낮추고 여유가 있으면 되돌린다
-let last = 0, slow = 0, cnt = 0, hold = 0; function loop(now) { const ms = now - last, dt = Math.min(.05, ms / 1000); last = now;
-  if (ms < 400) { slow += ms; if (++cnt === 40) { const m = slow / 40; if (m > 24 && ratio > .8) { ratio = Math.max(.8, ratio * .85); hold = 8; size_(); } else if (m < 17.5 && ratio < MAXR && --hold < 0) { ratio = Math.min(MAXR, ratio * 1.1); hold = 20; size_(); } S.ms = m; slow = cnt = 0; } }
-  step(dt * S.speed); draw(dt); requestAnimationFrame(loop); }
+let last = 0; function loop(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; res.tick(dt); step(dt * S.speed); draw(dt); requestAnimationFrame(loop); }
 const film = FILM && makeFilm(spine);
 // 첫 그림을 그리기 전에 셰이더를 한꺼번에 맡긴다
 await warm(renderer, scene, camera, comp);
 if (FILM) {      // 영상: 바깥(film.mjs)에서 한 프레임씩 부른다. 실제 시간과 상관없이 늘 같은 결과가 나온다
-  ratio = +q.get('ratio') || 1; camera.near = .2; size_(); camera.clearViewOffset(); S.film = 0; let n = 0; const fps = +q.get('fps') || 60; S.dur = DUR;
+  res.ratio = +q.get('ratio') || 1; camera.near = .2; size_(); camera.clearViewOffset(); S.film = 0; let n = 0; const fps = +q.get('fps') || 60; S.dur = DUR;
   const advance = () => { const dt = 1 / fps, a = S.film; if (n++) { S.film = (n - 1) * dt; for (const x of ROAR) if (a < x && S.film >= x) S.roar = 0; S.flying = S.film >= FLY_ON && S.film < FLY_OFF; step(dt); } spine.update(S.travel, S.time, 1 - .55 * S.fly, S.fly); film.track(dt); };
   S.to = f => { while (n <= f) advance(); draw(1 / fps); return S.travel; };      // f번째 프레임까지 움직이고 그린다
   S.canvas = renderer.domElement; $('#msg').style.display = 'none'; S.to(0); S.ready = true;

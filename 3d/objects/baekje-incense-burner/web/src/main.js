@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { $, q, btn, mark, markView, toggle, cutTo, ready } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 import { makeRenderer, orbit, makeComposer, warm, cleanPass, fitWindow, flight, glide } from '../../../../shared/stage.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { U, PROJ } from './metal.js';
@@ -11,6 +12,7 @@ import { FIND, DIG } from './story.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = x => x * x * (3 - 2 * x), compact = () => innerWidth <= 640, wide = () => innerWidth > 640;
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .006, 30), ctl = orbit(camera, renderer, { minDistance: .03, maxDistance: 2.6, rotateSpeed: .55, maxPolarAngle: 1.75 }), T = ctl.target; scene.background = new THREE.Color(0);
 const { comp, bloom } = makeComposer(renderer, scene, camera, .16, .55, 1.0); comp.insertPass(cleanPass(), 1); const syncCompact = () => document.body.classList.toggle('compact', compact()); syncCompact(); addEventListener('resize', syncCompact);
+const style = new Style({ comp, camera });
 const room = makeRoom(scene, renderer, U), burner = await makeBurner(), { parts } = burner; scene.add(burner.group); const smoke = makeSmoke(scene, burner.H), flow = makeFlow(burner.H, U); scene.add(flow);
 
 // ── 상태. open: 분해, cut: 단면, dig: 발견 이야기의 장(-1이면 아님)

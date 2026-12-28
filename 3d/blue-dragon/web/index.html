@@ -9,13 +9,15 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .group{display:flex;gap:8px;align-items:center}
 button{font:inherit;color:var(--ink);background:none;border:1px solid var(--line);border-radius:8px;height:36px;padding:0 14px;cursor:pointer;white-space:nowrap}button:hover{background:#ffffff1a}button[aria-pressed=true]{background:var(--ink);color:#04121f;border-color:var(--ink)}
 :focus-visible{outline:2px solid var(--hot);outline-offset:2px}
-label{display:flex;align-items:center;gap:10px;color:var(--dim);white-space:nowrap}input[type=range]{width:110px;height:24px;accent-color:var(--hot);cursor:pointer}
+label{display:flex;align-items:center;gap:10px;color:var(--dim);white-space:nowrap}#styles button{padding:0}
+/* 공용 page.css의 시각 막대 모양 대신 브라우저의 막대를 쓴다 */
+input[type=range]{appearance:auto;-webkit-appearance:auto;background:none;border-radius:0;margin:2px;width:110px;height:24px;accent-color:var(--hot);cursor:pointer}input[type=range]::-webkit-slider-thumb{all:revert}input[type=range]::-moz-range-thumb{all:revert}
 #msg{position:fixed;inset:0;display:grid;place-items:center;background:#020a14;transition:opacity .8s;text-align:center;padding:24px;line-height:1.7}#msg.done{opacity:0;pointer-events:none}#msg a{color:var(--hot)}
 @media(max-width:640px){#panel{bottom:10px;padding:10px 12px;width:calc(100vw - 24px)}input[type=range]{width:88px}button{padding:0 12px}}
 @media(prefers-reduced-motion:reduce){#msg{transition:none}}
 </style></head><body>
 <div id="panel">
-  <div class="group"><button id="fly" aria-pressed="false">비행</button><button id="roar">포효</button><button id="spin" aria-pressed="false">자동 회전</button></div>
+  <div class="group row"><button id="fly" aria-pressed="false">비행</button><button id="roar">포효</button><button id="spin" aria-pressed="false">자동 회전</button></div>
   <div class="group"><label>속도<input id="speed" type="range" min="0" max="2" step="0.05" value="1"></label><label>빛<input id="glow" type="range" min="0" max="2" step="0.05" value="1"></label></div>
 </div>
 <div id="msg" role="status">청룡을 불러오는 중입니다</div>

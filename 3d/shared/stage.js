@@ -99,20 +99,20 @@ export function skipDark() {
 // 숫자가 아닌 값(NaN, 무한대)이 빛 번짐을 타고 화면 전체를 검게 만들지 않게 거르는 단계. comp.insertPass(cleanPass(), 1)로 장면 바로 뒤에 넣는다
 export const cleanPass = () => new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vU; void main(){ vec4 c=texture2D(tDiffuse,vU); uvec3 b=floatBitsToUint(c.rgb)&0x7f800000u; if(b.x==0x7f800000u||b.y==0x7f800000u||b.z==0x7f800000u) c=vec4(0.,0.,0.,1.); gl_FragColor=vec4(clamp(c.rgb,0.,60.),1.); }' });
 
-// 해상도 배율. 느리면 낮추고, 여유가 wait초 이어지면 되돌린다. 바뀌면 onChange를 부른다
+// 해상도 배율. 느리면 낮추고, 여유가 wait초 이어지면 되돌린다. 바뀌면 onChange를 부른다   top: 가장 높은 배율(기기의 배율을 넘지는 않는다)
 //   되돌리고 1분 안에 다시 느려지면 이 배율은 버거운 것이므로, 다음에 되돌려 볼 때까지 기다리는 시간을 두 배로 늘린다(낮출 때마다 화면이 0.2초쯤 멈춘다). 화풍이나 시점이 바뀌면(newLoad) 처음부터 다시 본다
 let load = 0; export const newLoad = () => { load++; };
-export function autoRatio(onChange) {
-  const max = () => Math.min(devicePixelRatio, 1.5); let slow = 0, fast = 0, frames = 0, wait = 8, since = 99, seen = load;
+export function autoRatio(onChange, top = 1.5) {
+  const max = () => Math.min(devicePixelRatio, top); let slow = 0, fast = 0, frames = 0, wait = 8, since = 99, seen = load;
   const px = { ratio: max(), tick(dt) {
     if (++frames <= 40 || document.hidden) return; since += dt; if (seen !== load) { seen = load; wait = 8; since = 99; }
     slow = slow * .95 + (dt > .024 ? 1 : 0) * .05; if (slow > .7 && px.ratio > .75) { px.ratio = Math.max(.75, px.ratio - .25); slow = fast = 0; wait = since < 60 ? wait * 2 : 8; onChange(); }
     fast = dt < .0185 ? fast + dt : Math.max(0, fast - dt * 4); if (fast > wait && px.ratio < max()) { px.ratio += .25; fast = -30; since = 0; onChange(); }
   } }; return px;
 }
-// 창 크기에 맞춘다. fov(세로 화면인지): 화각   lift: 아래 조작판에 가리지 않게 화면을 올리는 정도   after(w, h, 배율): 덧붙일 일
-export function fitWindow({ renderer, comp, camera, fov, lift = .42, after, draw = () => comp.render() }) {
-  const px = autoRatio(() => { size(); draw(); }); // 크기를 바꾸면 그린 화면이 지워지므로 바로 다시 그린다(안 그리면 한 프레임이 까맣게 깜빡인다). 물 반사처럼 먼저 그릴 것이 있으면 draw로 그것까지 그린다
+// 창 크기에 맞춘다. fov(세로 화면인지): 화각   lift: 아래 조작판에 가리지 않게 화면을 올리는 정도   after(w, h, 배율): 덧붙일 일   top: 가장 높은 배율(기본 1.5)
+export function fitWindow({ renderer, comp, camera, fov, lift = .42, after, draw = () => comp.render(), top }) {
+  const px = autoRatio(() => { size(); draw(); }, top); // 크기를 바꾸면 그린 화면이 지워지므로 바로 다시 그린다(안 그리면 한 프레임이 까맣게 깜빡인다). 물 반사처럼 먼저 그릴 것이 있으면 draw로 그것까지 그린다
   function size() {
     const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = fov(w < h); camera.setViewOffset(w, h, 0, document.getElementById('panel').offsetHeight * lift, w, h); camera.updateProjectionMatrix();
     renderer.setPixelRatio(px.ratio); renderer.setSize(w, h, false); comp.setPixelRatio(px.ratio); comp.setSize(w, h); after?.(w, h, px.ratio);

@@ -14,6 +14,7 @@ import { Animals } from '../../../../shared/animals.js';
 import { std } from './look.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, cleanPass, loadGlb, warm } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, cutTo, ready, timeBar, showTime } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
@@ -28,6 +29,7 @@ const gulls = new Animals(scene, std, Array.from({ length: 11 }, (_, i) => ({ ki
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .22, .55, .95); comp.insertPass(cleanPass(), 1); { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => f(w / 2, h / 2); } comp.renderTarget1.samples = 0;
+const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { rotateSpeed: .5 }); let tall = false, Hpx = 800, ratio = 1;
 let live = false; const { px, size } = fitWindow({ renderer, comp, camera, fov: t => (tall = t) ? 58 : 40, lift: .42, after: (w, h, r) => { starPx.value = r; Hpx = h; ratio = r; sea.size(w * r, h * r); if (live) sea.render(renderer, camera); } });
 const FIRST = '전체', want = { row: on('row', true) ? 1 : 0, sail: on('sail', false) ? 1 : 0, mast: on('mast', false) ? 1 : 0, open: on('open', false) ? 1 : 0, anchor: 0, smoke: on('smoke', true), turn: 0, pan: on('pan', false), cut: +q.get('cut') || 0 };

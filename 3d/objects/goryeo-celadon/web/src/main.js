@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import raw from './pattern.bin.gz?b64';
 import { $, q, btn, mark, markView, toggle, timeBar, cutTo, ready } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 import { makeRenderer, orbit, makeComposer, warm, cleanPass, fitWindow, flight, glide, readPack } from '../../../../shared/stage.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { profile, profileTexture, lathe, rows, TAU } from './lathe.js';
@@ -13,6 +14,7 @@ import { makeMaking, STAGES, stageAt, DONE } from './making.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), compact = () => innerWidth <= 640, D2R = Math.PI / 180;
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(28, 1, .006, 12), ctl = orbit(camera, renderer, { minDistance: .03, maxDistance: 2.4, rotateSpeed: .55 }), T = ctl.target; scene.background = new THREE.Color(0x050506);
 const { comp, bloom } = makeComposer(renderer, scene, camera, .10, .5, 1.0); comp.insertPass(cleanPass(), 1); const syncCompact = () => document.body.classList.toggle('compact', compact()); syncCompact(); addEventListener('resize', syncCompact);
+const style = new Style({ comp, camera });
 
 // ── 병. 무늬와 잔금은 셰이더가 그린다
 const pack = await readPack(raw), P = profile(pack.A('loop'), pack.D.nInner, pack.D.nOuter, pack.D.S), st = steps(), ar = areas(), field = inlayGLSL(P);
