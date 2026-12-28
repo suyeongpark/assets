@@ -1,5 +1,6 @@
 import { FOCUS, LOOSE } from './steps.js';
 // 그림책. 큰 붓으로 고른 색의 밝기를 그늘, 가운데, 빛 세 가지 색으로 옮기고, 멀수록 안개에 묻는다. 빛과 그림자는 원래 화면에 있는 것을 그대로 쓰고, 윤곽선은 긋지 않는다
+// wb: 본디 붉은 쪽인 색의 차고 따뜻한 정도. 시각이 없는 페이지(uDark 2)에서 촛불에 물든 흰 종이가 빛을 덜어 낸 뒤 보랏빛으로 넘어가지 않게 한다
 const TALE = `${FOCUS}uniform vec4 uMood; uniform float uDark;
 vec3 pal(vec4 m, vec3 a, vec3 b, vec3 c, vec3 d){ return a*m.x+b*m.y+c*m.z+d*m.w; }
 void main(){ vec4 G=texture2D(tGrain,vU), H=texture2D(tTone,vec2(.5)), m=uMood; float rest=max(1.-m.x-m.y-m.z-m.w,0.); m.x+=rest*H.x; m.z+=rest*(1.-H.x); float w=inv(vU), g=H.y, night=m.z, dark=uDark>1.5?1.-H.x:uDark; vec3 src=texture2D(tSrc,vU).rgb; float raw=lum(src);
@@ -17,12 +18,12 @@ void main(){ vec4 G=texture2D(tGrain,vU), H=texture2D(tTone,vec2(.5)), m=uMood; 
     vec3 b=soft(tHalf,vU,3.).rgb; float far=smoothstep(.25,.60,uAng*z)*smoothstep(.0,.10,(max(b.r,b.g)-b.b)/max(max(b.r,b.g),.03));
     if(far>0.){ vec4 s=vec4(c,1.)*.5; for(int i=0;i<10;i++){ float e=float(i)*2.4; vec2 u=vU+vec2(cos(e),sin(e))*sqrt(float(i)+.6)*4.*uR; float v=inv(u); s+=vec4(textureLod(tKuw,u,1.).rgb,1.)*step(abs(v*z-1.),.12)*step(1e-9,v); } b=s.rgb/s.a; c*=pow(max(lum(b),.01)/max(lum(c),.01),far*.5); }
     // wash: 노을과 등불에 온통 물든 빛을 조금 덜어 내는 값
-    float x=max((H.a-1.)/.45,-.65)*(1.-.7*m.x); c*=pow(max(x<0.?vec3(1.,1.+x*.5,1.+x):vec3(1.-x,1.-x*.5,1.),.08),vec3(-.6));
+    float x=max((H.a-1.)/.45,-.65)*(1.-.7*m.x), wb=c.g<=c.r?c.b/max(c.r,.001):1.; c*=pow(max(x<0.?vec3(1.,1.+x*.5,1.+x):vec3(1.-x,1.-x*.5,1.),.08),vec3(-.6)); if(uDark>1.5&&wb<1.){ c.g=min(c.g,c.r); c.b=min(c.b,c.g*.95); }
     // 밝기의 사다리. 화면의 평균에 견준 밝기를 퍼진 정도로 나눈 값(t)으로 세 색을 부드럽게 잇는다. 아주 밝은 곳도 크림색에서 멈춘다. 밤에는 한 단계쯤 가라앉혀 불빛을 돋보이게 한다
     // 나무와 단청처럼 붉은 것은 그늘을 청록 대신 밤색으로, 바위와 기와처럼 푸른빛이 도는 것은 가운데와 빛을 차게, 풀과 나무처럼 풀빛인 것은 가운데를 풀빛으로 둔다
     float mx=max(c.r,max(c.g,c.b)), sat=(mx-min(c.r,min(c.g,c.b)))/max(mx,.03), warm=smoothstep(.02,.20,(c.r-c.g)/max(mx,.03))*smoothstep(.15,.45,sat)*smoothstep(.06,.16,mx)*(1.-far*.7), cool=smoothstep(mix(.04,.14,night),mix(.18,.36,night),(c.b-c.r)/max(mx,.03))*(1.-smoothstep(.55,.85,raw)*m.y); sh=mix(sh,lum(sh)*vec3(1.30,.90,.82),warm*.8); float leaf=smoothstep(.08,.28,(min(c.r,c.g)-c.b)/max(mx,.03))*(1.-smoothstep(.04,.17,(c.r-c.g)/max(mx,.03)))*(1.-smoothstep(.36,.52,sat)*smoothstep(-.10,-.01,(c.r-c.g)/max(mx,.03)))*(1.-.8*night*smoothstep(-.12,0.,(c.r-c.g)/max(mx,.03))); md=mix(md,pal(m,vec3(.62,.70,.45),vec3(.62,.55,.38),vec3(.25,.36,.44),vec3(.40,.74,.62)),leaf); md=mix(md,pal(m,vec3(.56,.69,.65),vec3(.58,.58,.62),vec3(.27,.32,.60),vec3(.36,.68,.80)),cool); li=mix(li,pal(m,vec3(.86,.93,.86),vec3(.90,.74,.70),vec3(.62,.62,.78),vec3(.88,.96,.95)),cool);
     // 어두운 방의 유물은 밤의 보랏빛을 덜어, 청자와 금빛이 제 빛깔로 보이게 한다
-    float own=step(1.5,uDark)*night; md=mix(md,vec3(lum(md)),own*.7*smoothstep(.12,.22,sat)*smoothstep(.10,.25,mx)); li=mix(li,vec3(lum(li))*vec3(1.03,1.,.95),own*smoothstep(.20,.40,mx));
+    float own=step(1.5,uDark)*night; md=mix(md,vec3(lum(md))*vec3(1.03,1.,.95),own*max(.7*smoothstep(.12,.22,sat),smoothstep(.98,.85,wb))*smoothstep(.10,.25,mx)); li=mix(li,vec3(lum(li))*vec3(1.03,1.,.95),own*smoothstep(.20,.40,mx));
     float l=max(lum(c),.002), t=log2(max(l/g,.05))/clamp(H.z,.35,1.35)-(uDark<1.5?.35:.45)*night, k1=smoothstep(-1.6,-.1,t), k2=.62*smoothstep(0.,1.6,t)+.38*smoothstep(1.2,2.8,t); vec3 r=mix(mix(sh*mix(.82,1.,smoothstep(-3.,-1.4,t)),md,k1),li,k2);
     // 본디 빛깔을 절반쯤 남긴다. 짙은 빛깔일수록 더
     float hb=smoothstep(mix(.004,.012,own),mix(.03,.07,own),l); vec3 h=clamp(c/l,mix(.45,.02,hb),mix(1.6,5.,hb)); h=pow(h,vec3(mix(.45,mix(.62,.74,warm),smoothstep(.10,.50,sat))*(1.-.35*m.y)*(1.-.3*leaf)*(1.+.8*own*smoothstep(.12,.22,sat)))); o=r*h; o*=lum(r)/max(lum(o),.01); o/=max(1.,max(o.r,max(o.g,o.b)));

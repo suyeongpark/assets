@@ -39,7 +39,7 @@ void main(){ vec4 F=texture2D(tFlow,vU), H=texture2D(tTone,vec2(.5)), M=texture2
       noon=mix(noon,mix(vec3(.82,.92,1.),vec3(1.),step(.75,puff)),min(puff*2.,1.)); dusk+=vec3(.12,.10,.06)*(cut(clamp(rel*6.*low+1.,0.,2.),.03)-1.);
       o=noon*(m.x+m.w)+dusk*m.y+deep*m.z;
       o=mix(o,vec3(1.,.98,.88),smoothstep(mix(.92,.62,dark),mix(.96,.72,dark),raw)*max(dark,smoothstep(.06,.10,raw-lum(wide.rgb))*open)); o+=smoothstep(.05,.2,raw-l)*step(textureLod(tHalf,vU,2.5).a,.01)*dark; }
-    else o=c*1.05;
+    else o=mix(c,src*1.2,smoothstep(.02,.08,raw-l)*dark)*1.05;      // 궤도와 별처럼 가늘고 밝은 것은 큰 붓에 지워지므로 제 색으로 되돌린다
     float e=0.; for(int i=0;i<6;i++){ float a=float(i)*1.0472; e=max(e,texture2D(tLine,vU+vec2(cos(a),sin(a))*1.1*uR).r); } o=mix(o,vec3(.05,.05,.09),e*.7); }
   gl_FragColor=vec4(clamp(o,0.,1.),1.); }`;
 export default { name: '카툰', plan: ['dim', 'tensor', 'blurX', 'blurY', 'rough', 'broad', 'fine', 'rim', 'mean', 'tone', 'toneWas', 'nib', 'toon'], steps: { nib: [LINE, 'tLine', 1, B8], toon: [TOON] } };

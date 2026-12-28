@@ -8,15 +8,17 @@ const WASH = `uniform float uDark; uniform vec4 uMood; ${FOCUS}${HERO}${POOL}${H
     float g=lum(soft(tHalf,vU,4.).rgb); D*=1.-dark*max(smoothstep(.04,.16,raw-g),smoothstep(.45,.75,raw)); tint=vec3(1.,.88,1.); }
   else { float z=1./w, me=hero(z), fo=focus(z,1.), fine=uAng*z; vec3 hz=clock>.5?haze():vec3(0.); vec2 o=((G.gb-.5)*vec2(8.,6.)+(G.a-.5)*vec2(10.,8.))*uR*(1.-me)*(1.-.85*(1.-dark)*smoothstep(.015,.05,F.w)*smoothstep(.10,.04,fine)); if(abs(inv(vU+o)/w-1.)>.04) o=vec2(0.);
     vec3 c=mix(textureLod(tKuw,vU+o,0.).rgb,textureLod(tHalf,vU+o*.4,.4).rgb,max(smoothstep(.03,.10,F.w)*.7,max(fo*.6*(1.-uHero)*smoothstep(.004,.02,F.w),me*smoothstep(.035,.08,F.w))));
-    float wild; c=clump(c,vU+o,w,dark,wild); float wet=pool(w)*clock*(1.-me)*(1.-hz.y);
+    float wild; c=clump(c,vU+o,w,dark,wild);
+    // 중간 거리의 숲: 잎 하나하나의 밝고 어두운 점을 큰 붓의 색으로 고르고, 옅은 먹을 깔아 흰 벽과 지붕이 숲 앞으로 나오게 한다
+    float wood=smoothstep(.06,.18,fine)*(1.-me)*(1.-dark)*clock; if(wood>0.){ vec3 g4=soft(tHalf,vU,4.).rgb; vec2 t4=textureLod(tA,vU,4.).xy; wood*=smoothstep(.10,.28,(max(g4.r,g4.g)-g4.b)/max(max(g4.r,g4.g),.02))*smoothstep(-.02,.08,(g4.g-g4.r)/max(g4.g,.02))*smoothstep(.10,.30,sqrt(t4.x+t4.y)/max(lum(g4),.05))*smoothstep(.10,.20,soft(tRim,vU,5.2).r)*smoothstep(.03,.10,soft(tRim,vU,3.).r); if(wood>0.) c=mix(c,mix(soft(tBroad,vU,1.).rgb,soft(tHalf,vU,2.).rgb,.6),wood*.85); } float wet=pool(w)*clock*(1.-me)*(1.-hz.y);
     float zl=log2(z), open=smoothstep(0.,.04,1.-texture2D(tMean,vec2(.75,.5)).a), f=smoothstep(.4,2.6,zl-A.a)*open, rg=0.;
     // 짙기: 화면의 땅과 둘레에 견준 밝기를 네 단으로 나눈다. 단의 경계는 얼룩으로 흔들어 번진 듯 들쭉날쭉하다
     float l=max(lum(c),.002), near=max(lum(textureLod(tHalf,vU,5.5).rgb),.01), calm=1.-smoothstep(.004,.02,F.w), v=.62+.21*log2(max(l/max(H.y,.05),.03))/clamp(H.z,.6,1.35)+.10*clamp(log2(l/near),0.,1.5)*(1.-wild)-mix(.34,.12,clock)*clamp(-log2(l/max(lum(textureLod(tHalf,vU,3.).rgb),.01))-.03,0.,1.)*(1.-f)*(1.+2.*wild)*(1.-uHero)*smoothstep(.10,.03,abs(textureLod(tA,vU,3.).a-zl)), k=clamp((mix(.71,.68,clock)-v)/.57,0.,1.)*4.; k+=((G.b-.5)*.8+(G.a-.5)*.6)*smoothstep(0.,.5,k)*(1.-.7*me)*(1.-.5*calm); k=max(k,0.);
     D=mix(k,floor(k)+smoothstep(.18,.82,fract(k)),.72-.42*calm-.27*wild*(1.-calm)); D=pow(D*.25,1.45)*.86*(.72+.56*G.a); D=max(D,(1.-clock)*.15*smoothstep(.05,.13,(c.g-c.r)/max(c.g,.02))*smoothstep(.03,-.03,(c.b-c.g)/max(c.g,.02))*(.7+.6*G.a));      // 푸른 자기는 밝아도 옅은 먹을 남겨 흰 무늬가 보이게 한다
     // 밝은 풀밭과 차밭: 종이를 다 비우면 이랑까지 사라지므로 이랑 사이의 그늘을 가는 붓으로 남긴다
-    vec3 g3=textureLod(tHalf,vU,3.).rgb; float gl=lum(g3), grn=smoothstep(.10,.28,(g3.g-g3.r)/max(g3.g,.02))*smoothstep(.0,.2,(g3.g-g3.b)/max(g3.g,.02))*smoothstep(.75,1.1,gl/max(H.y,.05))*(1.-uHero*.6), gap=log2(gl/max(lum(textureLod(tHalf,vU,.5).rgb),.01)); D=max(D,grn*(.05+.50*smoothstep(.05,.45,gap))*(.55+.9*G.a));
+    vec3 g3=textureLod(tHalf,vU,3.).rgb; float gl=lum(g3), grn=smoothstep(.10,.28,(g3.g-g3.r)/max(g3.g,.02))*smoothstep(.0,.2,(g3.g-g3.b)/max(g3.g,.02))*smoothstep(.75,1.1,gl/max(H.y,.05))*(1.-uHero*.6), gap=log2(gl/max(lum(textureLod(tHalf,vU,.5).rgb),.01)); D=max(D,grn*(1.-wood)*(.05+.50*smoothstep(.05,.45,gap))*(.55+.9*G.a));
     // 가까운 돌담과 석단: 밝은 돌은 비우되, 돌과 돌 사이의 틈은 옅은 붓선으로 남긴다
-    D=max(D,.27*smoothstep(.07,.30,gap)*(.5+G.a)*smoothstep(.10,.04,fine)*(1.-wild)*(1.-uHero)*(1.-wet)*(1.-dark)*clock);
+    D=max(D,.27*smoothstep(.07,.30,gap)*(.5+G.a)*smoothstep(.10,.04,fine)*(1.-wild)*(1.-wood)*(1.-uHero)*(1.-wet)*(1.-dark)*clock);
     // 먼 산: 옅은 먹 한 번. 능선 바로 밑이 짙고 아래로 풀어진다
     if(f>0.) for(int i=0;i<4;i++){ float lv=3.+float(i); vec4 a=soft(tA,vU,lv); rg+=clamp((a.a+(1.-soft(tHalf,vU,lv).a)*(A.a+3.5)-zl)*1.1,0.,1.)*.25; }
     D=mix(D,.05+rg*.42+D*.22,f*(1.-dark));
@@ -24,7 +26,7 @@ const WASH = `uniform float uDark; uniform vec4 uMood; ${FOCUS}${HERO}${POOL}${H
     // 동물의 짙은 깃과 털은 제 짙기의 먹으로 눌러, 밝은 도시나 바다 위에서도 형체가 먼저 읽히게 한다
     D=max(D,me*(1.-dark)*.58*smoothstep(.85,.25,l/max(H.y,.05))*(.75+.5*G.a));
     // 물은 비운다. 비친 그림자는 옅게 남기고, 가로 붓선은 비스듬히 보아 가늘게 눕는 먼 물에만 긋는다
-    float str=smoothstep(.60,.70,G.a*.62+G.b*.38)*smoothstep(-.10,-.05,up); D=mix(D,str*.13+.34*smoothstep(.50,.26,l/max(H.y,.05)),wet*(1.-dark)); D*=1.-hz.x*(1.-dark);
+    D=max(D,wood*.17*(.6+.8*G.a)); float str=smoothstep(.60,.70,G.a*.62+G.b*.38)*smoothstep(-.10,-.05,up); D=mix(D,str*.13+.34*smoothstep(.50,.26,l/max(H.y,.05)),wet*(1.-dark)); D*=1.-hz.x*(1.-dark);
     // 밤: 옅은 먹 바탕에 불빛을 비운다. 빛이 닿지 않는 것은 바탕보다 조금 짙은 덩어리다
     if(dark>0.&&clock>.5){ float lh=lum(textureLod(tHalf,vU,.8).rgb), lit=smoothstep(.10,.48,max(l,lh*.9)), n=mix(.72,.26,smoothstep(.015,.10,mix(l,lh,.7)))*(.75+.5*G.a); n=mix(n,.0,lit); n=mix(n,min(n,.30)*(.7+.6*G.a),wet); D=mix(D,mix(n,max(D*.8,n*.5),.25),dark); }
     // 담채: 단청, 단풍, 깃발처럼 빛깔이 강한 것에만 아주 옅게

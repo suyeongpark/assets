@@ -12,7 +12,7 @@ const FILM = q.has('film'); if (FILM) $('#panel').style.display = 'none';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); document.body.prepend(renderer.domElement); renderer.domElement.setAttribute('aria-label', '움직이는 청룡 3D 화면');
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.15; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, .5, 400), controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.enablePan = false; controls.minDistance = 7; controls.maxDistance = 90; controls.autoRotateSpeed = .8;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, .5, 400), controls = camera.orbit = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.enablePan = false; controls.minDistance = 7; controls.maxDistance = 90; controls.autoRotateSpeed = .8;
 const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);      // 블렌더 좌표(z가 위)를 그대로 쓴다
 
 // ── 모델 풀기
