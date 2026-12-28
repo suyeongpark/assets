@@ -23,12 +23,12 @@ def gwanghwamun():
     for c, p in ar:
         q = [(c+x, z) for x, z in p if c+x >= -1e-6]; n = len(q); cum = np.concatenate([[0], np.cumsum([hypot(b[0]-a[0], b[1]-a[1]) for a, b in zip(q, q[1:])])]); mid = np.array([c, p[1][1]])
         v = [(x, y, z) for x, z in q for y in (GY+.05, 0)]; g.add('Stone', v, [[2*i, 2*i+1, 2*i+3, 2*i+2] for i in range(n-1)], [[(GY/3.6, cum[i]/2.4), (0, cum[i]/2.4), (0, cum[i+1]/2.4), (GY/3.6, cum[i+1]/2.4)] for i in range(n-1)])
-        # 홍예석
+        # 홍예석. 줄눈은 돌을 맞댄 틈이라 8mm로 가늘고, 돌보다 조금 짙은 잿빛이다
         o = []
         for x, z in q: d = np.array([x-c, z-mid[1]]) if z > mid[1] else np.array([x-c, 0.]); d = d/(np.linalg.norm(d)+1e-9); o.append((max(x+d[0]*.72, 0), z+d[1]*.72))
         v = [(x, GY+.05, z) for x, z in q]+[(x, GY+.05, z) for x, z in o]+[(x, GY-.05, z) for x, z in o]
         for i in range(n-1): k = .93+.10*((i*7) % 5)/5; g.add('Granite', [v[i], v[i+1], v[i+1+n], v[i+n], v[i+n], v[i+1+n], v[i+1+2*n], v[i+2*n]], [[0, 1, 2, 3], [4, 5, 6, 7]])
-        for i in range(1, n-1): a, b = Vector(v[i]), Vector(v[i+n]); d = Vector((b.z-a.z, 0, -(b.x-a.x))).normalized()*.012; g.solid('tile', [a-d+Vector((0, .004, 0)), a+d+Vector((0, .004, 0)), b+d+Vector((0, .004, 0)), b-d+Vector((0, .004, 0))], [[0, 1, 2, 3]], m='Deco')
+        for i in range(1, n-1): a, b = Vector(v[i]), Vector(v[i+n]); d = Vector((b.z-a.z, 0, -(b.x-a.x))).normalized()*.004; g.solid('gray', [a-d+Vector((0, .004, 0)), a+d+Vector((0, .004, 0)), b+d+Vector((0, .004, 0)), b-d+Vector((0, .004, 0))], [[0, 1, 2, 3]], m='Deco')
         ztop = max(z for _, z in q); [ball(g, 'Granite', (c+x if c else abs(x), GY+.14, ztop+.42+z), (r, .16, r)) for x, z, r in ((0, 0, .26), (.13, .13, .10), (0, -.12, .13))]
     g.box('Granite', (0, 0, ZS), (GX+.06, GY+.06, ZS+.16), skip='-x -y'); w = 2.13      # 여장
     for i in range(7):
