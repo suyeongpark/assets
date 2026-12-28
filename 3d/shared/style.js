@@ -19,6 +19,7 @@ import PLAN from './style/blueprint.js';
 // 화풍: 다 그린 화면을 마지막에 유화, 수묵화 같은 그림으로 다시 칠한다. 모델과 재질은 건드리지 않는다
 //   new Style({ comp, camera })      comp에 단계를 모두 넣은 뒤, fitWindow의 size()와 warm보다 먼저 만든다. 이것으로 끝이고 화면마다 부를 것은 없다
 //   comp: makeComposer가 돌려준 것(EffectComposer면 된다)   camera: 장면을 그리는 원근 카메라
+//   unit: 장면의 길이 1을 몇 미터로 볼지(기본 1). 먼 숲, 등고선, 구름 띠는 미터로 정한 거리를 본다
 //   buttons: 조작판에 '화풍' 단추를 붙일지(기본 true)   start: 처음 화풍(기본은 주소의 ?st=유화). 모르는 이름이면 원래대로
 //   style.set('유화')로 바꾼다. 셰이더가 준비되면 바뀌고, 그때 끝나는 약속을 돌려준다. 지금 화풍은 style.name, 이름은 모두 STYLES에 있다
 // 원래대로일 때는 comp에 들어가지 않아 화면도 속도도 이 모듈이 없을 때와 같다. 켤 때 comp의 끝에 단계를 넣고, 장면의 깊이 텍스처를 붙이고 마지막 단계의 그림을 이 모듈의 판으로 돌린다.
@@ -38,16 +39,16 @@ const target = ([, , d, type, mip]) => Object.assign(new THREE.WebGLRenderTarget
 const grain = () => { const R = rng(5), t = new THREE.Data3DTexture(new Uint8Array(32768).map(() => R() * 256), 32, 32, 32); t.format = THREE.RedFormat; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
 
 export class Style extends Pass {
-  constructor({ comp, camera, buttons = true, start = q.get('st') }) {
+  constructor({ comp, camera, unit = 1, buttons = true, start = q.get('st') }) {
     super(); this.needsSwap = false; this.comp = comp;      // 화면에 바로 그리므로 두 판을 바꾸지 않는다. 바꾸면 켠 동안과 끈 뒤에 장면이 다른 판에 그려져, 한 판만 여러 점을 재는 페이지에서 가장자리가 거칠어진다
-    this.camera = camera; this.name = this.want = RAW; this.on = false; this.w = this.h = 4; this.k = 1; this.own = []; this.rt = {}; this.quads = {}; this.jobs = {}; this.tiny = {}; this.turn = Promise.resolve();
-    const v = k => ({ value: k }); this.u = { tSrc: v(null), tDepth: v(null), uPI: v(new THREE.Matrix4()), uCW: v(new THREE.Matrix4()), uR: v(new THREE.Vector2()), uS: v(1), uAng: v(1), uT: v(0), uN: v(null), uV: v(null), uWas: v(new THREE.Matrix4()) }; for (const t of targets) this.u[t] = v(null);
+    this.camera = camera; this.unit = unit; this.log = comp.renderer.capabilities.logarithmicDepthBuffer; this.name = this.want = RAW; this.on = false; this.w = this.h = 4; this.k = 1; this.own = []; this.rt = {}; this.quads = {}; this.jobs = {}; this.tiny = {}; this.turn = Promise.resolve();
+    const v = k => ({ value: k }); this.u = { tSrc: v(null), tDepth: v(null), uPI: v(new THREE.Matrix4()), uCW: v(new THREE.Matrix4()), uR: v(new THREE.Vector2()), uS: v(1), uAng: v(1), uT: v(0), uN: v(null), uV: v(null), uWas: v(new THREE.Matrix4()), uLog: v(new THREE.Vector2()) }; for (const t of targets) this.u[t] = v(null);
     this.src = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); if (buttons) this.buttons(); if (STYLES.includes(start)) this.apply(this.want = start);      // 화풍을 정해 연 페이지는 warm이 첫 화면의 셰이더와 함께 준비한다
   }
   // 단계 하나의 재질과 그릴 판. 처음 쓸 때 만든다
   quad(k) {
     if (this.quads[k]) return this.quads[k]; const def = STEPS[k], [f, t, d, type] = def, id = t + d + type, use = targets.filter(t => new RegExp(`\\b${t}\\b`).test(COMMON + f)); if (t && !this.rt[id]) this.fit(this.rt[id] = target(def));
-    return this.quads[k] = { t, id, rt: t ? this.rt[id] : null, m: new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VERT, fragmentShader: `${use.length ? `uniform sampler2D ${use};` : ''}${COMMON}${f}`, depthTest: false, depthWrite: false, toneMapped: false }) };
+    return this.quads[k] = { t, id, rt: t ? this.rt[id] : null, m: new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VERT, fragmentShader: `${use.length ? `uniform sampler2D ${use};` : ''}${COMMON}${f}`, depthTest: false, depthWrite: false, toneMapped: false, defines: this.log ? { LOGZ: 1 } : {} }) };
   }
   // 칠하는 판은 화소 배율이 높아도 130만 화소를 크게 넘지 않게 둔다. 붓과 선의 굵기는 배율에 상관없이 화면의 크기로 정한다(uR: 배율 1의 한 화소)
   fit(r) { const { w, h } = this, m = Math.min(Math.max(this.k, 1), Math.max(1, Math.sqrt(w * h / 1.3e6))); r.setSize(Math.ceil(w / m / r.div), Math.ceil(h / m / r.div)); }
@@ -72,7 +73,8 @@ export class Style extends Pass {
     this.u.uV.value ??= grain(); this.u.uN.value ??= noiseNow();
     const P = this.comp.passes, swap = (p, f) => { const had = Object.hasOwn(p, 'render'), old = p.render; p.render = f(old.bind(p)); this.own.push(() => { if (had) p.render = old; else delete p.render; }); };
     const first = P.find(p => p.scene && p.camera), last = P.filter(p => p.enabled && p !== this).at(-1);
-    // 장면을 그린 판의 깊이를 읽을 수 있게 한다
+    // 장면을 그린 판의 깊이를 읽을 수 있게 한다. 여러 점을 재는 판에서 깊이를 옮기지 않게 해 둔 페이지는 켠 동안만 옮긴다
+    for (const t of [this.comp.renderTarget1, this.comp.renderTarget2]) if (!t.resolveDepthBuffer) { t.resolveDepthBuffer = true; this.own.push(() => { t.resolveDepthBuffer = false; }); }
     swap(first, draw => (r, w, read, ...a) => { if (!read.depthTexture) { read.dispose(); read.depthTexture = new THREE.DepthTexture(4, 4); this.own.push(() => { read.dispose(); read.depthTexture.dispose(); read.depthTexture = null; }); } this.u.tDepth.value = read.depthTexture; draw(r, w, read, ...a);
       // 두 판을 번갈아 쓰므로, 마지막 단계 앞에 판을 바꾸는 단계가 둘 이상 켜져 있으면 장면의 판이 다시 쓰인다
       let n = 0; for (const p of P) if (p.enabled && p.needsSwap && p !== first && p !== last && p !== this) n++; if (n > 1) { this.draw(r, ['keep']); this.u.tDepth.value = this.u.tKeep.value; }
@@ -87,7 +89,7 @@ export class Style extends Pass {
     const row = document.querySelector('#panel .row') ?? document.getElementById('panel'), box = document.createElement('div'), css = document.createElement('style'), light = `body:is(${LIGHT.map(n => `[data-look="${n}"]`)})`; box.id = 'styles'; box.innerHTML = '<button id="style-open" aria-haspopup="true" aria-controls="style-list"></button><div id="style-list" role="group" aria-label="화풍"></div>'; row.append(box);
     css.textContent = `@layer page{#styles{position:relative;flex:none}#style-open{width:92px;padding:0}#style-open::after{content:'';display:inline-block;margin:0 0 3px 7px;border:4px solid transparent;border-bottom-color:currentColor;border-top:0}#style-open.busy{animation:style-busy .8s infinite alternate}@keyframes style-busy{to{opacity:.45}}
       #style-list{display:none;position:absolute;right:-6px;bottom:calc(100% + 24px);grid-template-columns:repeat(3,92px);gap:6px;padding:10px;max-height:min(330px,calc(100vh - 200px));overflow:auto;background:#12151cf0;border:1px solid var(--line);border-radius:12px;z-index:5}.open>#style-list{display:grid}#style-list button{padding:0}@media(max-width:640px){#style-open{width:78px}#panel .row:has(>#track):has(>:nth-child(4)){flex-wrap:wrap}#panel .row:has(>:nth-child(4))>#track{flex-basis:calc(100% - 90px)}#track~#styles{margin-left:auto}#panel .row:has(>:nth-child(4)) #style-list{bottom:calc(100% + 72px)}}}
-      ${light} :is(#clock,#credit,#view-name){background:#f7f0e052;box-shadow:0 0 0 7px #f7f0e052;border-radius:4px} ${light} :is(#clock,#keys,#credit,#view-name),${light} :is(#clock,#credit,#view-name) *{color:#1d1a17;text-shadow:0 0 6px #f7f0e0,0 0 6px #f7f0e0} ${light} #clock em{background:none} body:is([data-look=애니],[data-look=인상파],[data-look=픽셀]) :is(#clock,#keys,#credit,#view-name){text-shadow:0 0 3px #000c,0 1px 8px #000a} body[data-look=목판화] :is(#clock,#credit,#view-name){background:#f1e7d0d9;box-shadow:0 0 0 7px #f1e7d0d9}`; document.head.append(css);
+      ${light} :is(#clock,#credit,#view-name){background:#f7f0e052;box-shadow:0 0 0 7px #f7f0e052;border-radius:4px} ${light} :is(#clock,#keys,#credit,#view-name),${light} :is(#clock,#credit,#view-name) *{color:#1d1a17;text-shadow:0 0 6px #f7f0e0,0 0 6px #f7f0e0} ${light} #clock em{background:none} ${light} #clock:has(em:not(:empty),#card:not(:empty)){background:#f7f0e099;box-shadow:0 0 0 7px #f7f0e099} body:is([data-look=애니],[data-look=인상파],[data-look=픽셀]) :is(#clock,#keys,#credit,#view-name){text-shadow:0 0 3px #000c,0 1px 8px #000a} body[data-look=목판화] :is(#clock,#credit,#view-name){background:#f1e7d0d9;box-shadow:0 0 0 7px #f1e7d0d9}`; document.head.append(css);
     const [opener, list] = box.children, open = on => { if (on === box.classList.contains('open')) return; box.classList.toggle('open', on); opener.setAttribute('aria-expanded', on); if (!on) return; list.style.right = ''; const { left } = list.getBoundingClientRect(); if (left < 8) list.style.right = `${left - 14}px`; this.ahead(); };
     this.opener = opener; opener.setAttribute('aria-expanded', false); opener.onclick = () => open(!box.classList.contains('open')); addEventListener('pointerdown', e => { if (!box.contains(e.target)) open(false); });
     for (const n of STYLES) btn('#style-list', n, () => this.set(n)).dataset.st = n; this.show();
@@ -100,9 +102,11 @@ export class Style extends Pass {
   // 목록을 펼치면 나머지 화풍도 하나씩 미리 준비한다. 고른 것이 있으면 set이 먼저 맡긴다
   async ahead() { if (this.going) return; this.going = true; for (const n in PLANS) { await this.prepare(n); await tick(30); } }
   // uWas: 앞 장의 카메라. 세계의 자리가 앞 장에서 화면의 어디였는지 구한다
-  render(renderer) { this.draw(renderer, PLANS[this.name]); this.u.uWas.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse); }
+  render(renderer) { this.draw(renderer, PLANS[this.name]); const m = this.u.uWas.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).elements; for (let i = 0; i < 12; i++) m[i] /= this.unit; }
+  // 길이에 unit을 곱한다. 깊이를 로그로 적는 페이지는 near와 far가 아주 멀어 그 역행렬로는 셰이더에서 방향을 구할 자릿수가 모자라므로, 방향이 같은 near 1, far 1000의 것으로 바꾼다
+  scale(p, m, log, far) { const k = this.unit; for (let i = 12; i < 15; i++) m[i] *= k; if (this.log) { p[11] = -.4995; p[15] = .5005; log.set(Math.log2(far + 1), k); } else { p[11] /= k; p[15] /= k; } }
   draw(renderer, list) {
-    const u = this.u, c = this.camera; u.tSrc.value = this.src.texture; u.uPI.value.copy(c.projectionMatrixInverse); u.uCW.value.copy(c.matrixWorld); u.uAng.value = 2 * this.k / (c.projectionMatrix.elements[5] * this.h); u.uT.value = performance.now() / 1000;
+    const u = this.u, c = this.camera; u.tSrc.value = this.src.texture; u.uPI.value.copy(c.projectionMatrixInverse); u.uCW.value.copy(c.matrixWorld); this.scale(u.uPI.value.elements, u.uCW.value.elements, u.uLog.value, c.far); u.uAng.value = 2 * this.k / (c.projectionMatrix.elements[5] * this.h); u.uT.value = performance.now() / 1000;
     for (const k of list) { const { m, rt, t } = this.quad(k); renderer.setRenderTarget(rt); tri.material = m; renderer.render(tri, flat); if (rt) u[t].value = rt.texture; }
   }
 }

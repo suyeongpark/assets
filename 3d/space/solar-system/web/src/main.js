@@ -9,6 +9,7 @@ import { station, voyager, craft } from './probe.js';
 import { Rig, EYE, basisUp, dot, sub, len, unit, cross } from './rig.js';
 import { orbit, makeComposer, cleanPass, fitWindow, warm } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, cutTo, ready } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 document.body.classList.add('compact');
 
 // 깊이는 로그로 적는다: 몇 m 앞의 탐사선과 수십억 km 밖의 행성이 한 화면에 있다
@@ -57,6 +58,7 @@ let issAt = 0; function flyStation() {
 
 // ── 화면 합성과 카메라
 const { comp, bloom } = makeComposer(renderer, scene, camera, .30, .5, 1.12), ctl = orbit(camera, renderer, { rotateSpeed: .6, autoRotateSpeed: -.35, zoomSpeed: .8 }); comp.insertPass(cleanPass(), 1);
+const style = new Style({ comp, camera, unit: 1e-5 });
 let baseFov = 40; const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 58 : 40, lift: .5, after: (w, h, r) => { if (w < h) { camera.setViewOffset(w, h, 0, $('#panel').offsetHeight * .14, w, h); camera.updateProjectionMatrix(); } baseFov = camera.fov; U.uRes.value.set(w * r, h * r); U.uRatio.value = r; sky.px.value = r; lens(); } });
 function lens() { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (innerHeight * px.ratio); }
 const solids = () => SOLID; let SOLID = []; const reachR = b => b.size * Math.max(...b.ax) * 1.03;
@@ -144,7 +146,7 @@ function dressBodies() {
   cam = rig.world(); qi.copy(camera.quaternion).invert(); near.length = 0; const B = rig.basis, seen = [], half = Math.hypot(1, camera.aspect) * Math.tan(camera.fov * Math.PI / 360);
   for (const b of [...BODIES, halley]) { b.v ??= new V3(); rig.turn(sub(b.pos, cam), b.v); b.d = b.v.length(); b.rpx = b.size / Math.max(Math.sqrt(Math.max(b.d * b.d - b.size * b.size * .999, 1e-9)), 1e-6) / U.uPx.value / px.ratio; }
   BODIES.forEach((b, i) => {
-    const u = b.u, full = b.d < b.size * b.reach * 1.25, m = b.mesh; let vis = !b.hide && (b.rpx > .7 || full); if (vis && !full) { tv.copy(b.v).applyQuaternion(qi); const R = b.size * b.reach * 1.45; if (tv.z > R || Math.hypot(tv.x, tv.y) - R * Math.sqrt(1 + half * half) > -tv.z * half * 1.12) vis = false; } m.visible = vis;
+    const u = b.u, full = b.d < b.size * b.reach * 1.25, m = b.mesh; let vis = !b.hide && (b.rpx > .7 || full); if (vis && !full) { tv.copy(b.v).applyQuaternion(qi); const R = b.size * b.reach * 1.45; if (tv.z > R || Math.hypot(tv.x, tv.y) - R * Math.sqrt(1 + half * half) > -tv.z * half * 1.12) vis = false; } m.visible = vis; b.shape.visible = style.on;
     // 멀어서 점이 된 천체
     const w = Math.min(1, Math.max(0, (2.3 - b.rpx) / 1.4)), k = b.n === 'sun' ? (row ? 0 : Math.min(1, Math.max(0, (60 - b.rpx) / 40))) : w * Math.min(1, .16 + (b.rpx * 1.1) ** .7) * (b.parent ? .75 : 1); dots.set(i, b.v, b.c, b.n === 'sun' ? k * 1.5 : k * 1.3, b.hide || k <= .01 ? 0 : b.n === 'sun' ? 74 : 2.7 + (b.parent ? 0 : .7)); if (!vis) return; if (b.rpx > 3 || full) near.push(b);
     u.uCs.value.copy(b.v).divideScalar(b.size); const F = b.F, c = sub(b.pos, cam).map(v => v / b.size); u.uC.value.set(dot(c, F[0]), dot(c, F[1]), dot(c, F[2])); const X = F.map(a => [dot(a, B[0]), dot(a, B[1]), dot(a, B[2])]); u.uM.value.set(...X[0], ...X[1], ...X[2]); u.uR.value = b.size; u.uFull.value = full; const dd = b.d / b.size; u.uH.value = full ? 1 : dd * b.reach / Math.sqrt(Math.max(1e-4, dd * dd - b.reach * b.reach)); seen.push(b);

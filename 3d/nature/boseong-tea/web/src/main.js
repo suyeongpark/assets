@@ -11,6 +11,7 @@ import { Mist } from './mist.js';
 import { Brew, STEPS, TOTAL } from './brew.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 import { follow, milkyWay, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
@@ -24,6 +25,7 @@ terrain(scene); build(scene); const rows = hedges(scene), leaf = leaves(scene, m
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .55, .92), mist = new Mist(camera); for (const t of [comp.renderTarget1, comp.renderTarget2]) t.depthTexture = new THREE.DepthTexture(4, 4); comp.insertPass(mist, 1);
 // 낮에는 번짐이 거의 없으므로 끈다. 이때 물안개는 다중 표본이 아닌 그림에 그려 바로 화면으로 보낸다
 const last_ = comp.passes[comp.passes.length - 1], draw_ = last_.render; last_.render = (r, w, read, ...a) => draw_.call(last_, r, w, mist.enabled && mist.direct ? mist.plain : read, ...a);
+const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { autoRotate: true, rotateSpeed: .5 }), note = $('#note'), tall = () => innerWidth < innerHeight; let ratio = 1;
 const { px, size } = fitWindow({ renderer, comp, camera, fov: t => t ? 58 : 40, after: (w, h, r) => { ratio = r; bloom.setSize(w * r / 2, h * r / 2); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
 

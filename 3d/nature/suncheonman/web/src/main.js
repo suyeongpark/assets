@@ -9,6 +9,7 @@ import { Life, WALK, MUD, FIELD, SPOT } from './life.js';
 import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
@@ -18,6 +19,7 @@ const land = makeLand(scene), canopy = makeCanopy(scene), plants = new Plants(sc
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .92); comp.addPass(new FXAAPass()); comp.renderTarget1.samples = comp.renderTarget2.samples = 2; const bloomSize = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => bloomSize(w >> 2, h >> 2);      // 뒤처리를 가볍게: 번짐은 작게
+const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { minDistance: 2, maxDistance: 4200, rotateSpeed: .5 });
 let ride = null; const { px, size } = fitWindow({ renderer, comp, camera, draw: () => draw(true), fov: tall => (tall ? 62 : 42) + (ride === 'boat' ? 14 : 0), lift: .4, after: (w, h, r) => { water.size(w * r, h * r); starPx.value = r; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
 // 시점: 카메라 [x, y(북), 높이], 바라볼 곳, 흔들림, 그림자 반경   ride: 배나 사람을 따라간다

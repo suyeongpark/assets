@@ -88,6 +88,8 @@ void main(){ ${HIT} float al=cov; vec3 lit=vec3(0.);
   if(tc>0.&&b>.98){ vec3 m=uM[1]; vec3 x=vRay-uCsF*dot(vRay,uCsF)/dot(uCsF,uCsF); vec3 nq=-q/max(b,1e-3); float st=.62+.55*noise(nq*2.6+3.)+.32*noise(nq*7.)+.16*noise(nq*19.); float r=max(b,1.); vec3 co=vec3(1.,.72,.42)*pow(r,-3.6)*max(st,.0)*.40+vec3(1.,.60,.28)*pow(r,-2.)*.035*max(st,.2); lit+=co*(1.-cov)*smoothstep(uH2,uH2*.35,b); }
   col=col*cov+lit; ${OUT} }`.replace('vec3 m=uM[1]; vec3 x=vRay-uCsF*dot(vRay,uCsF)/dot(uCsF,uCsF); ', '').replace('uniform float uGlare;', 'uniform float uH2;');
 
+// 깊이만 다시 적는 판(b.shape). 천체는 먼 것부터 덧그리므로, 앞에 있는 천체의 대기나 고리 둘레의 빈 곳이 뒤에 있는 천체의 깊이를 지운다. 깊이를 읽는 화풍을 켰을 때만 그린다
+const SHAPE = ring => `void main(){ ${HIT} float tr=1e30; ${ring} if(cov<=.5) discard; gl_FragDepth=log2(1.+t*uR*fwd)*logDepthBufFC*.5; gl_FragColor=vec4(0.); }`;
 const geo = new THREE.PlaneGeometry(2, 2), PARTS = { rock: ROCK, gas: GAS, earth: EARTH, sun: SUN };
 const v3 = () => ({ value: new THREE.Vector3() });
 export const REACH = { sun: 5 };   // 네모의 크기 [반지름]
@@ -98,7 +100,7 @@ export function makeBall(b, U) {
   if (b.kind === 'earth') Object.assign(own, { uLand: U.uLand, uTint: U.uTint, uRelief: U.uRelief, uNight: U.uNightMap, uCloud: { value: 1 }, uDrift: { value: 0 } });
   if (b.kind === 'sun') own.uH2 = { value: REACH.sun };
   const m = new THREE.ShaderMaterial({ uniforms: { ...own, uPx: U.uPx, uT: U.uT }, vertexShader: VERT, fragmentShader: HEAD + PARTS[b.kind], blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthFunc: THREE.AlwaysDepth, side: THREE.DoubleSide });
-  const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; b.reach = b.ring ? b.ring[1] + .02 : REACH[b.kind] || 1.02 + 7 * (b.atm?.[3] || 0); return mesh;
+  const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; b.shape = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: m.uniforms, vertexShader: VERT, fragmentShader: HEAD + (b.kind === 'gas' ? RING + SHAPE('vec4 rg=ring(Db,tr); if(rg.a>.5&&(tr<t||cov<=.5)){ t=tr; cov=1.; }') : SHAPE('')), colorWrite: false, side: THREE.DoubleSide })); b.shape.frustumCulled = b.shape.visible = false; b.shape.renderOrder = 40; mesh.add(b.shape); b.reach = b.ring ? b.ring[1] + .02 : REACH[b.kind] || 1.02 + 7 * (b.atm?.[3] || 0); return mesh;
 }
 export async function loadEarth(U) { const im = await createImageBitmap(await (await fetch(colorURL)).blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none' }), t = new THREE.Texture(im); t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; const [a, r, n] = await Promise.all([gray(landURL), gray(reliefURL), gray(nightURL)]); U.uTint = { value: t }; U.uLand = { value: a }; U.uRelief = { value: r }; U.uNightMap = { value: n }; }
 

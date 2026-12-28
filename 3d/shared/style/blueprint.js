@@ -9,7 +9,7 @@ void main(){ vec4 F=texture2D(tFlow,vU), G=texture2D(tGrain,vU), H=texture2D(tHa
   float bold=smoothstep(.22,.50,r)*(1.-.55*far)*(1.-.66*busy), thin=smoothstep(.18,.46,E.g)*(1.-.75*far)*(1.-.62*busy)*(1.-.5*wide), fine=smoothstep(.20,.60,E.b)*(1.-far)*(1.-.75*busy)*(1.-.8*wide);
   // 면: 밝은 면일수록 옅게 비친다. 그늘에는 빗금을 옅게 긋는다
   vec3 k=mix(texture2D(tKuw,vU).rgb,texture2D(tHalf,vU).rgb,smoothstep(.02,.10,F.w)*.6); float l=lum(k), a=clamp(mix(g,lum(L),.8*(1.-sky)),.03,.85), t=pow(l,clamp(log(mix(.36,.50,day))/log(a),.28,1.3)); t=smoothstep(.05,.95,t); float dim=(1.-t)*(1.-sky)*(1.-far), hat=(1.-smoothstep(.05,.42,H.r))*smoothstep(.45,.75,dim)*.20*(1.-.6*busy);
-  float face=(1.-sky)*(.02+.26*t*t)*(1.-.6*far)+sky*mix(.0,.10,smoothstep(.55,.95,l))*day*(1.-smoothstep(.30,.65,(A.r-A.b)/g));
+  float face=(1.-sky)*(.02+.26*t*t)*(1.-.6*far)*(1.+wide)+sky*mix(.0,.10,smoothstep(.55,.95,l))*day*(1.-smoothstep(.30,.65,(A.r-A.b)/g));
   // 먼 땅의 등고선. 간격은 거리에 따라 두 곱절씩 넓어지고, 다섯 줄마다 조금 굵다
   float cont=0.; if(wide>0.){ float gap=exp2(ceil(log2(q.w*11.))), y=q.y/gap, dy=fwidth(y); cont=(rule(y,.0)*.34+rule(y*.2,.35)*.34)*(1.-smoothstep(.16,.34,dy))*wide*(1.-.45*far); }
   float star=sky*(1.-day)*smoothstep(.05,.15,lum(texture2D(tSrc,vU).rgb)-lum(textureLod(tHalf,vU,2.).rgb)), lamp=(1.-day)*(1.-sky)*smoothstep(.35,.75,l)*.30;

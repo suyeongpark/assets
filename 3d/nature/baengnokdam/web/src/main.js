@@ -10,6 +10,7 @@ import { Vapor } from './clouds.js';
 import { Life } from './life.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
@@ -21,6 +22,7 @@ const { hide, lod } = build(scene), life = new Life(scene), lake = new Lake(scen
 // ── 화면 합성: 장면을 그린 다음 깊이를 읽어 구름을 얹는다
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .95), vapor = new Vapor(camera); for (const t of [comp.renderTarget1, comp.renderTarget2]) { t.samples = 2; t.depthTexture = new THREE.DepthTexture(4, 4); } comp.insertPass(vapor, 1);
 { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => f(w >> 1, h >> 1); }      // 빛 번짐은 흐린 그림이라 절반 크기로도 같아 보인다
+const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { minDistance: 6, maxDistance: 46000, rotateSpeed: .5 }), FOV = tall => tall ? 58 : 38;
 const { px, size } = fitWindow({ renderer, comp, camera, draw: () => draw(true), fov: FOV, lift: .4, after: (w, h, r) => { lake.size(w * r, h * r); starPx.value = r; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
 

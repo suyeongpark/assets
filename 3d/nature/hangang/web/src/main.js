@@ -17,6 +17,7 @@ import cityBin from './city.bin?gz';
 import coverPng from './cover.png?inline';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, bytes, gunzip, loadGlb, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
+import { Style } from '../../../../shared/style.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Batch, weld } from '../../../../shared/batch.js';
@@ -54,6 +55,7 @@ await build(); const traffic = new Traffic(scene, hidden, sun), trains = new Tra
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .9);
+const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { enablePan: true, screenSpacePanning: false, minDistance: 1.2, maxDistance: 480, zoomSpeed: .8, rotateSpeed: .5, panSpeed: .8 });
 const stroll = new Stroll(scene, renderer, comp);
 const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 54 : 36, lift: .38, draw, after: (w, h, r) => { water.size(w * r, h * r); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });

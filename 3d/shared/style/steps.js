@@ -5,7 +5,14 @@ export const HF = THREE.HalfFloatType, B8 = THREE.UnsignedByteType, F32 = THREE.
 export const COMMON = `varying vec2 vU; uniform sampler2D tSrc,tDepth,uN; uniform mat4 uPI,uCW; uniform vec2 uR; uniform float uS,uAng,uT;
 const vec3 LW=vec3(.299,.587,.114); float lum(vec3 c){ return dot(c,LW); }
 // 깊이의 역수(1/거리). 평평한 면에서는 화면을 따라 고르게 변하므로, 굽거나 끊긴 곳만 골라낼 수 있다. 하늘은 0
+//   spot: 깊이가 d인 곳의 카메라 앞 자리   slack: 깊이의 자릿수 때문에 inv에 생기는 오차의 크기. LOGZ: 깊이를 로그로 적는 페이지(logarithmicDepthBuffer). uLog는 깊이 1의 로그와 화풍이 볼 길이의 배율(unit)
+#ifdef LOGZ
+uniform vec2 uLog; float inv(vec2 uv){ float d=texture2D(tDepth,uv).r; return d>.9999999?0.:1./max((exp2(d*uLog.x)-1.)*uLog.y,1e-9); }
+vec3 spot(vec2 u, float d){ vec4 v=uPI*vec4(u*2.-1.,1.,1.); return v.xyz/-v.z*(exp2(min(d,.9999999)*uLog.x)-1.)*uLog.y; } float slack(float w){ return (w+w*w*uLog.y)*uLog.x*3e-7; }
+#else
 float inv(vec2 uv){ float d=texture2D(tDepth,uv).r; return d>.9999999?0.:max(uPI[2][3]*(d*2.-1.)+uPI[3][3],1e-7); }
+vec3 spot(vec2 u, float d){ vec4 v=uPI*vec4(u*2.-1.,min(d,.9999999)*2.-1.,1.); return v.xyz/v.w; } float slack(float w){ return (uPI[3][3]-uPI[2][3])*4e-7; }
+#endif
 // 작은 그림(밉맵) l을 네 번 읽어 모난 자국 없이 흐리게
 vec4 soft(sampler2D t, vec2 u, float l){ vec2 o=uR*exp2(l); return (textureLod(t,u+o*vec2(.5,1.),l)+textureLod(t,u+o*vec2(-1.,.5),l)+textureLod(t,u+o*vec2(-.5,-1.),l)+textureLod(t,u+o*vec2(1.,-.5),l))*.25; }
 `;
@@ -34,25 +41,25 @@ const KUWA = (src, px, R, lod, small, calm = '.009') => { const q = (x, y = '') 
   ${q('Rq/=Wq; Gq/=Wq; Bq/=Wq; vec4 q=max(Sq/Wq-Rq*Rq-Gq*Gq-Bq*Bq,0.)*260.; q*=q; q=1./(1.+q*q); o+=vec4(dot(Rq,q),dot(Gq,q),dot(Bq,q),dot(q,O));')} gl_FragColor=vec4(o.rgb/o.a,1.); }`; };
 // 멀리 있는 숲(0~1). 한 화소에 담긴 길이(미터)가 길고 잔무늬가 빽빽하며, 화면의 평균(A)에 견주어 빛깔이 있고 푸른빛이 적은 곳, 또는 고른 땅에 점이 아주 빽빽한 곳(눈 덮인 숲)이다. 나무를 하나씩 세운 숲과 산에 무늬로만 그린 숲을 다 고르고, 잿빛 바위와 건물은 뺀다. 이런 곳은 아주 큰 붓(tBroad)으로 덩어리를 칠한다
 export const CROWD = 'float crowd(vec3 A){ float w=inv(vU); if(w<=0.) return 0.; vec3 c=soft(tBroad,vU,2.).rgb/max(A,.02), e=textureLod(tE,vU,4.5).rgb; float m=max(c.r,c.g), t=(m-c.b)/m; float even=1.-smoothstep(.08,.20,e.g), hue=smoothstep(.015,.06,(max(m,c.b)-min(c.r,min(c.g,c.b)))/max(m,c.b)); return smoothstep(.22,.60,uAng/w)*(1.-smoothstep(.03,.08,e.r))*max(hue*max(smoothstep(.05,.17,t)*smoothstep(.06,.20,e.g),smoothstep(-.14,-.06,t)*even*smoothstep(.006,.025,e.b)),even*smoothstep(.030,.065,e.b)*.85); }\n';
-// 붓털과 먹의 얼룩이 될 잔무늬. 세계의 자리에서 읽어 물체에 붙어 있고, 거리에 따라 두 크기를 섞어 화면에서는 늘 비슷한 굵기다
-const GRAIN = `precision highp sampler3D; uniform sampler3D uV; float foot; float solid(vec3 p, float unit, float size){ float s=log2(unit*size), k=floor(s), f=s-k, l=max(log2(foot)-k,0.); vec3 q=p*exp2(-k)/32.; float a=textureLod(uV,q,l).r-.5, b=textureLod(uV,q*.5+.31,max(l-1.,0.)).r-.5; return (a*(1.-f)+b*f)/sqrt((1.-f)*(1.-f)+f*f)+.5; }
-void main(){ float d=texture2D(tDepth,vU).r; bool sky=d>.9999999; vec4 v=uPI*vec4(vU*2.-1.,min(d,.9999999)*2.-1.,1.); v/=v.w; vec3 p=sky?normalize(mat3(uCW)*v.xyz)*1000.:(uCW*v).xyz; float unit=(sky?1000.:-v.z)*uAng; foot=max(length(dFdx(p)),length(dFdy(p))); if(foot>.25*max(-v.z,1e-6)) foot=unit;      // 물체의 가장자리는 이웃한 화소와 거리가 크게 달라 그대로 쓰면 무늬가 뭉개진다
+// 붓털과 먹의 얼룩이 될 잔무늬. 세계의 자리에서 읽어 물체에 붙어 있고, 거리에 따라 두 크기를 섞어 화면에서는 늘 비슷한 굵기다. 크기(k)마다 어긋나게 한 만큼은 k로 정한다. 그래야 다음 크기로 넘어가는 자리에 금이 가지 않는다
+const GRAIN = `precision highp sampler3D; uniform sampler3D uV; float foot; float solid(vec3 p, float unit, float size){ float s=log2(unit*size), k=floor(s), f=s-k, l=max(log2(foot)-k,0.); vec3 q=p*exp2(-k)/32.; float a=textureLod(uV,q+fract(k*.31),l).r-.5, b=textureLod(uV,q*.5+fract(k*.31+.31),max(l-1.,0.)).r-.5; return (a*(1.-f)+b*f)/sqrt((1.-f)*(1.-f)+f*f)+.5; }
+void main(){ float d=texture2D(tDepth,vU).r; bool sky=d>.9999999; vec4 v=vec4(spot(vU,d),1.); vec3 p=sky?normalize(mat3(uCW)*v.xyz)*1000.:(uCW*v).xyz; float unit=(sky?1000.:-v.z)*uAng; foot=max(length(dFdx(p)),length(dFdy(p))); if(foot>.25*max(-v.z,1e-6)) foot=unit;      // 물체의 가장자리는 이웃한 화소와 거리가 크게 달라 그대로 쓰면 무늬가 뭉개진다
   vec4 F=texture2D(tFlow,vU);
   float calm=1.-smoothstep(.01,.09,F.w); gl_FragColor=vec4(solid(p,unit,2.4),solid(p+7.7,unit,mix(6.,13.,calm)),solid(p+3.1,unit,34.),solid(p+5.3,unit,120.)); }`;
 // 먹선의 바탕. r: 앞뒤로 떨어진 윤곽, g: 면이 꺾이는 모서리, b: 문살이나 돌 틈처럼 색으로만 보이는 가는 선. 밝기로 나누므로 밤에도 같다
 //   깊이는 화소의 한가운데에서만 읽는다. 어긋나게 읽으면 평평한 면에 물결무늬가 생긴다
-const EDGE = `void main(){ vec2 T=vec2(textureSize(tDepth,0)), c=(floor(vU*T)+.5)/T; float o=max(1.,floor(uS+.5)), w=inv(c), n0=uPI[3][3]-uPI[2][3], r=0., g=0.; vec2 D[4]; D[0]=vec2(1,0); D[1]=vec2(0,1); D[2]=vec2(1,1); D[3]=vec2(1,-1);
-  if(w>0.) for(int i=0;i<4;i++){ vec2 d=D[i]*o/T; float an=uAng*o/uS*length(D[i]), a=inv(c+d), b=inv(c-d), k=(2.*w-a-b)/(w*an); k=sign(k)*max(abs(k)-n0*4e-7/(w*an),0.); float jump=1.-min(a,b)/w; r=max(r,step(0.,k)*smoothstep(.012,.12,jump-an*12.)*smoothstep(2.,8.,k)); g=max(g,smoothstep(.35,1.3,abs(k))*(k>0.?1.:.7)); }
+const EDGE = `void main(){ vec2 T=vec2(textureSize(tDepth,0)), c=(floor(vU*T)+.5)/T; float o=max(1.,floor(uS+.5)), w=inv(c), n0=slack(w), r=0., g=0.; vec2 D[4]; D[0]=vec2(1,0); D[1]=vec2(0,1); D[2]=vec2(1,1); D[3]=vec2(1,-1);
+  if(w>0.) for(int i=0;i<4;i++){ vec2 d=D[i]*o/T; float an=uAng*o/uS*length(D[i]), a=inv(c+d), b=inv(c-d), k=(2.*w-a-b)/(w*an); k=sign(k)*max(abs(k)-n0/(w*an),0.); float jump=1.-min(a,b)/w; r=max(r,step(0.,k)*smoothstep(.012,.12,jump-an*12.)*smoothstep(2.,8.,k)); g=max(g,smoothstep(.35,1.3,abs(k))*(k>0.?1.:.7)); }
   vec2 F=texture2D(tFlow,vU).xy, n=vec2(-F.y,F.x)*uR; float a=0., b=0., wa=0., wb=0., lo=9., hi=0.; for(int i=-5;i<=5;i++){ float x=float(i), l=lum(texture2D(tSrc,vU+n*x).rgb); lo=min(lo,l); hi=max(hi,l); float p=exp(-x*x*.55), q=exp(-x*x*.09); a+=l*p; wa+=p; b+=l*q; wb+=q; } a/=wa; b/=wb; float see=smoothstep(mix(.022,.06,smoothstep(6.,10.,-log2(max(w,1e-7)))),mix(.11,.24,smoothstep(6.,10.,-log2(max(w,1e-7)))),(hi-lo)/(b+.04)); vec2 e=min(vU,1.-vU)/uR; see*=smoothstep(1.,4.,min(e.x,e.y));      // 안개나 구름에 묻혀 그림에서 보이지 않는 윤곽은 긋지 않는다
   gl_FragColor=vec4(r*see,g*see,clamp((b-a)/(b+.035)*2.4,0.,1.)*step(4.,min(e.x,e.y)),1.); }`;
 
 // 물체에 붙은 자리. xyz: 세계의 자리(하늘은 보는 방향), w: 그 자리에서 화면의 한 화소(배율 1)가 덮는 길이
-export const PLACE = `vec4 place(){ float d=texture2D(tDepth,vU).r; bool sky=d>.9999999; vec4 v=uPI*vec4(vU*2.-1.,min(d,.9999999)*2.-1.,1.); v/=v.w; return sky?vec4(normalize(mat3(uCW)*v.xyz)*1000.,1000.*uAng):vec4((uCW*v).xyz,-v.z*uAng); }\n`;
+export const PLACE = `vec4 place(){ float d=texture2D(tDepth,vU).r; bool sky=d>.9999999; vec4 v=vec4(spot(vU,d),1.); return sky?vec4(normalize(mat3(uCW)*v.xyz)*1000.,1000.*uAng):vec4((uCW*v).xyz,-v.z*uAng); }\n`;
 // 빗금 세 벌(rgb). 비스듬한 평면들로 물체를 얇게 썬 자리라, 벽에서는 곧고 바위에서는 굽은 면을 따라 휜다. 0: 선의 한가운데, 1: 선과 선의 사이
 //   한 줄은 여러 번 그은 선으로 나뉘고 끝으로 갈수록 1에 가까워진다. 그래서 문턱을 두면 선이 뾰족하게 끝난다. 화면에서 선의 사이가 늘 비슷하도록 두 곱절마다 다른 벌로 옮겨 간다
 const HATCH = `${PLACE}float rnd(float x){ return fract(sin(mod(x,1013.)*12.9898)*43758.5453); }
 float row(float u, float t){ float i=floor(u), h=rnd(i), v=t*(.7+.6*h)+h*17., e=abs(fract(v)-.5)*2., q=rnd(i*3.+floor(v)*7.+2.); return clamp(abs(fract(u)-.5+(h-.5)*.36)*2.+smoothstep(.55,1.,e)*.75+(q-.35)*.34,0.,1.); }
-float band(vec3 p, vec3 a, vec3 b, float unit, float gap, float n){ vec3 X=dFdx(p), Y=dFdy(p); float r=clamp(length(vec2(dot(X,a),dot(Y,a)))*uS,unit*.22,unit*1.6), k=log2(r*gap), f=fract(k), z=exp2(-floor(k)), u=dot(p,a)*z+n, t=dot(p,b)*z*.085; return mix(row(u,t),row(u*.5+31.,t*.5),smoothstep(.35,.65,f)); }
+float band(vec3 p, vec3 a, vec3 b, float unit, float gap, float n){ vec3 X=dFdx(p), Y=dFdy(p); float r=clamp(length(vec2(dot(X,a),dot(Y,a)))*uS,unit*.22,unit*1.6), k=log2(r*gap), f=fract(k), o=floor(k), z=exp2(-o), u=dot(p,a)*z, t=dot(p,b)*z*.085; return mix(row(u+n+o*31.,t),row(u*.5+n+o*31.+31.,t*.5),smoothstep(.35,.65,f)); }
 void main(){ vec4 q=place(), G=texture2D(tGrain,vU); float n=(G.a-.5)*.55+(G.b-.5)*.24; gl_FragColor=vec4(band(q.xyz,vec3(.619,.699,.359),vec3(.51,-.71,.48),q.w,6.4,n),band(q.xyz,vec3(-.55,.62,.56),vec3(.60,.76,-.25),q.w,7.,n*.8),band(q.xyz,vec3(.300,.929,-.220),vec3(.81,-.12,.57),q.w,5.6,-n),1.); }`;
 
 // 화면 전체의 평균. 왼쪽 반: 색의 평균과 평균 거리(로그), 오른쪽 반: 하늘을 뺀 색의 평균과 하늘 아닌 곳의 몫. 가장 작은 밉맵은 가로세로가 홀수인 단계에서 끝줄을 버려 한쪽으로 치우치므로 쓰지 않는다
