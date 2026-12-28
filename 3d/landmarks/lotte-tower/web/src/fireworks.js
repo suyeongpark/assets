@@ -33,10 +33,12 @@ export class Fireworks {
   start(on) { this.on = on; if (on) { this.t0 = this.t; this.next = 0; } }
   update(dt, night) {
     const on = this.on && night > .5, r = this.r, t = this.u.uT0.value = this.t += dt;
-    if (on && t > this.next && t - this.t0 > .1) { const k = 1 + (r() < .5) + (r() < .2) * 2; for (let j = 0; j < k; j++) { const s = this.sh[this.i], c = this.co[this.i], pc = this.pal[Math.floor(r() * 8)], a = r() * 6.28, d = 130 + r() * 190; s.set(Math.cos(a) * d, 390 + r() * 190, Math.sin(a) * d, t + j * .22); c.set(...pc, r() < .62 ? 0 : 1); this.i = (this.i + 1) % N; } this.next = t + .7 + r() * .9; }
-    const A = this.w.uAmp; A.value += ((on ? 1 - .45 * U.uTxtOn.value : 0) - A.value) * Math.min(1, dt * (on ? 9 : 1.6)); this.w.uT1.value = Math.max(0, t - this.t0); this.q.visible = A.value > .01;
+    if (on && t > this.next && t - this.t0 > .1) { const k = 1 + (r() < .5) + (r() < .2) * 2, b = this.shy?.(); for (let j = 0; j < k; j++) { const s = this.sh[this.i], c = this.co[this.i], pc = this.pal[Math.floor(r() * 8)], a = r() * 6.28, d = 130 + r() * 190; s.set(Math.cos(a) * d, 390 + r() * 190, Math.sin(a) * d, t + j * .22); for (let n = 0; b && Math.hypot(s.x - b.x, s.z - b.z) < 170; n++) { if (n > 9) { s.w = -99; break; } const a = r() * 6.28, d = 130 + r() * 190; s.x = Math.cos(a) * d; s.z = Math.sin(a) * d; } c.set(...pc, r() < .62 ? 0 : 1); this.i = (this.i + 1) % N; } this.next = t + .7 + r() * .9; }
+    const A = this.w.uAmp, c0 = this.shy?.(); this.mute = !!c0 && Math.hypot(c0.x, c0.z) < (this.mute ? 135 : 115); A.value += ((on && !this.mute ? 1 - .45 * U.uTxtOn.value : 0) - A.value) * Math.min(1, dt * (this.mute ? 5 : on ? 9 : 1.6)); this.w.uT1.value = Math.max(0, t - this.t0); this.q.visible = A.value > .01;
     const F = U.uFlash.value.set(0, 0, 0); let live = false; this.sh.forEach((s, i) => { const e = t - s.w; if (e > -.1 && e < 4.8) live = true; if (e > 0 && e < 2.5) { const k = Math.exp(-e * 2.2); F.x += this.co[i].x * k; F.y += this.co[i].y * k; F.z += this.co[i].z * k; } }); const c = (t - this.t0) % WAVE, k = A.value * Math.exp(-Math.max(0, c - 4.6) * 1.1) * Math.min(1, c * 2) * 1.5; F.x += k; F.y += k * .72; F.z += k * .42; this.p.visible = live;
   }
+  // 날고 있는 새가 비켜 갈 둥근 모양: 하늘에서 터져 퍼지는 불꽃. 새의 자리(shy)를 넘기면 그 둘레에는 쏘지 않고, 새가 탑 가까이 있으면 외벽 불꽃도 잠깐 쉰다
+  balls() { const L = []; if (this.shy?.()) for (const s of this.sh) { const e = this.t - s.w; if (e > -.3 && e < 4.4) { const R = 8 + 84 * (1 - Math.exp(-1.15 * Math.max(0, e))); L.push([s.x + 3 * e, s.y - 3 * e * e, s.z + e, R, R]); } } return L; }
 }
 // 외벽에 띄우는 글자. 카운트다운 숫자와 새해 인사
 export class Letters {

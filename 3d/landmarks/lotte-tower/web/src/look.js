@@ -4,8 +4,8 @@ import { S } from './day.js';
 import { baseUniforms, H21, haze, thicken, makePatch } from '../../../../shared/shader.js';
 // 모든 재질이 함께 쓰는 값. 시각이 바뀌면 이것만 고친다.
 const v3 = () => new THREE.Vector3();
-export const U = { ...baseUniforms(S), uWN: { value: waterNormals }, uBeacon: { value: 0 }, uPx: { value: .001 }, uC1: { value: v3() }, uC2: { value: v3() }, uPatA: { value: 0 }, uPatB: { value: 0 }, uPatMix: { value: 1 }, uFlash: { value: v3() }, uTxt: { value: null }, uTxtOn: { value: 0 } };
-export const HEAD = `uniform sampler2D uN,uWN,uTxt; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uC1,uC2,uFlash; uniform float uNight,uLamp,uCity,uBeacon,uT,uPx,uPatA,uPatB,uPatMix,uTxtOn;
+export const U = { ...baseUniforms(S), uWN: { value: waterNormals }, uBeacon: { value: 0 }, uPx: { value: .001 }, uC1: { value: v3() }, uC2: { value: v3() }, uPatA: { value: 0 }, uPatB: { value: 0 }, uPatMix: { value: 1 }, uFlash: { value: v3() }, uTxt: { value: null }, uTxtOn: { value: 0 }, uVeil: { value: 0 }, uFly: { value: 0 } };      // uVeil: 새가 되었을 때 카메라에서 이만큼[m] 안의 나뭇잎을 그리지 않는다   uFly: 새로 나는 동안 1. 가까운 땅을 더 잘게 그린다
+export const HEAD = `uniform sampler2D uN,uWN,uTxt; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uC1,uC2,uFlash; uniform float uNight,uLamp,uCity,uBeacon,uT,uPx,uPatA,uPatB,uPatMix,uTxtOn,uFly;
 ${H21}${haze('15000.', '1.3')}
 vec3 hue(float h){ vec3 c=clamp(abs(fract(h+vec3(0.,.6667,.3333))*6.-3.)-1.,0.,1.); return mix(c*c,vec3(1.),.04); }
 // 외벽 조명 연출. a: 타워를 도는 각(0~1), h: 높이[m]. 층 띠, 마름모 철골, 세로 틈의 선이 모두 같은 무늬를 쓴다

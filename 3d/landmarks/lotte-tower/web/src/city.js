@@ -16,7 +16,7 @@ const WIN = {
     cw*=.86+.22*texture2D(uN,vec2(vB.x*.03+q*7.,vB.y*.012)).r; vec3 gl=kd==2.?vec3(.045,.085,.12):vec3(.06,.075,.09); gl*=.7+.8*h21(floor(gu)+q*50.);
     if(kd==1.){ float cp=step(.86,fract(vB.x/13.+q*3.)); cw=mix(cw,cw*mix(vec3(.62,.72,.80),vec3(.80,.62,.50),step(.5,fract(q*23.))),cp); }
     diffuseColor.rgb=mix(cw,gl,mix(win,mid*wall,fd));
-    vec3 rf=kd==2.?vec3(.21,.21,.205):fract(q*7.7)<.40&&kd<.5?vec3(.050,.14,.085):fract(q*7.7)<.6?vec3(.20,.19,.175):vec3(.29,.28,.265); rf*=.72+.5*fract(q*31.7); diffuseColor.rgb=mix(diffuseColor.rgb,rf*(.75+.4*texture2D(uN,vW.xz*.06).g),top); kB.x=mix(win,mid*wall*.6,fd); kB.y=kd==2.?.16:.3;`,
+    vec3 rf=kd==2.?vec3(.21,.21,.205):fract(q*7.7)<.40&&kd<.5?vec3(.050,.14,.085):fract(q*7.7)<.6?vec3(.20,.19,.175):vec3(.29,.28,.265); rf*=.72+.5*fract(q*31.7); if(uFly>0.&&cd<16.) rf*=1.+(texture2D(uN,vW.xz*2.3).r*.5+texture2D(uN,mat2(.8,.6,-.6,.8)*vW.xz*7.1).g*.5-.5)*uFly*smoothstep(16.,3.,cd); diffuseColor.rgb=mix(diffuseColor.rgb,rf*(.75+.4*texture2D(uN,vW.xz*.06).g),top); kB.x=mix(win,mid*wall*.6,fd); kB.y=kd==2.?.16:.3;`,
   rough: 'roughnessFactor=mix(roughnessFactor,kB.y,kB.x);',
   emit: `float amt=uCity*(kd==2.?.12+.26*fract(q*6.1):kd==1.?.27:.07+.24*fract(q*7.3)); vec2 gc=kd==2.?floor(gu/vec2(4.,1.)):floor(gu); float on=step(h21(gc+floor(q*977.)),amt); vec3 lc=mix(vec3(1.,.62,.30),vec3(.80,.88,1.),step(kd==2.?.55:.78,h21(gc+q*331.)));
     totalEmissiveRadiance+=lc*mix(win*on*(.7+.6*h21(gc+5.)),wall*amt*mid*.75*(.3+1.4*h21(floor(gu/3.)+q*91.)),fd)*1.15; float st=exp(-max(vB.y,0.)*.30)*wall*step(5.2,vH); totalEmissiveRadiance+=vec3(1.,.60,.28)*uCity*st*.30;
@@ -49,6 +49,7 @@ export function buildCity(scene) {
 const CLEAR = [...STREET.keep, ...STREET.shelters.map(s => [s[0], s[1], 5.5]), [-187, 66, 9], [-172, 60, 12], [-150, 52, 9], [-130, 47, 9], [-268, 100, 24], [-28, -88, 40], [-135, -535, 55], [-190, -565, 35]];
 const PARK = ['zelkova', 'zelkova', 'oak', 'maple', 'cherry', 'ginkgo'], pick = a => a[Math.floor(R() * a.length)];
 // 심을 자리와 종류. 나무의 모양은 공용 모듈이 만든다. 메타세쿼이아는 없어서 전나무에 붉은 빛깔을 곱해 대신한다
+const VEIL = 'if(uVeil>0.&&vLf.x>.5&&distance(vW,cameraPosition)<uVeil*(.7+.6*fract(vLf.z*7.13))) discard;', leafy = (...a) => { const f = glowing(...a); return (o, p) => f(o, { ...p, pars: 'uniform float uVeil;', albedo: VEIL }); };
 export function buildTrees(scene, sun) {
   const L = [], add = (kind, x, y, s, z = -.05) => { if (inWater(x, y) || CLEAR.some(c => Math.hypot(x - c[0], y - c[1]) < c[2])) return; L.push({ kind: kind === 'meta' ? 'fir' : kind, at: [x, z, -y], h: H[kind] * s, tint: kind === 'meta' ? [3.6, .95, .55] : undefined }); }, H = { pine: 10, oak: 10, zelkova: 11, ginkgo: 11, maple: 7.5, cherry: 7.5, willow: 9.5, meta: 15 };
   const roads = G.roads.filter(r => r[0] < 3 && Math.hypot(r[2], r[3]) < 16000).map(r => [r[1] / 20 + 2, pts(r, 2)]), hash = new Set(); for (const [w, P] of roads) for (const s of walk(P, 3)) for (let e = -w; e <= w; e += 2.5) hash.add(Math.round((s[0] + s[3] * e) / 3) * 9000 + Math.round((s[1] - s[2] * e) / 3)); const onRoad = (x, y) => hash.has(Math.round(x / 3) * 9000 + Math.round(y / 3));
@@ -61,7 +62,7 @@ export function buildTrees(scene, sun) {
   for (let i = 0; i < 620; i++) { const x = -335 + R() * 200, y = -490 + R() * 175; if (!inPoly(W.isle, x, y) || G.isleb.some(b => { const P = pts(b); return inPoly(P, x, y) || P.some(p => Math.hypot(p[0] - x, p[1] - y) < 4); }) || ISLE.keep.some(([a, b, c]) => Math.hypot(x - a, y - b) < c + 1.5) || ISLEPATH.some(([P]) => P.some(([a, b], i) => i && seg(x, y, P[i - 1], P[i]) < 2.4))) continue; { const south = y < -455 && x > -285; if (south && R() < .45) continue; add(south ? pick(['maple', 'cherry', 'willow']) : pick(['maple', 'maple', 'ginkgo', 'cherry', 'meta', 'pine']), x, y, (south ? .66 : .68) + R() * .25, .6); } }
   for (const [x, y, z, h, pink] of STREET.beds) L.push({ kind: pink ? 'azalea' : 'shrub', at: [x, z, -y], h });
   // 호수와 섬, 타워 둘레는 멀리서도 잎이 보이게, 나머지는 가볍게
-  const mine = t => Math.hypot(t.at[0], t.at[2] - 250) < 520, look = k => glowing(k, '(vec3(1.,.66,.34)*(.10+.62*smoothstep(13.,2.,vW.y))+vec3(.42,.55,.95)*.16)', { envMapIntensity: .7 });
+  const mine = t => Math.hypot(t.at[0], t.at[2] - 250) < 520, look = k => leafy(k, '(vec3(1.,.66,.34)*(.10+.62*smoothstep(13.,2.,vW.y))+vec3(.42,.55,.95)*.16)', { envMapIntensity: .7 });
   const both = [[L.filter(mine), 1.25, [40, 420, 1800, 4000, 4000], 900, true], [L.filter(t => !mine(t)), .8, [20, 200, 1500, 6000, 30000], 500, false]].map(([l, detail, caps, shade, receive]) => new Trees(scene, look(receive ? 1 : .35), l, { sun, season: '가을', detail, caps, shade, receive })); if (import.meta.env.VITE_TEST) console.log('나무', ...both.map(T => T.n));
   // 물에 비칠 때는 가장 자세한 단계와 아주 먼 단계를 뺀다
   return { both, hit: p => both.some(T => T.hit(p)), update: (dt, cam) => both.map(T => T.update(dt, cam)).some(Boolean), mirror: on => { both[1].root.visible = !on; for (const S of both[0].sets) if (S) S.forEach((m, l) => { m.visible = m.count > 0 && !(on && (l < 1 || l > 3)); }); } };

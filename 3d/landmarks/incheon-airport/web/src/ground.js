@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { D, site, land, aprons, pairs, hillAt, HILL, deck, onApron, onLand, inBld } from './geo.js';
-import { U, MAP, std, parts, give, HEAD } from './look.js';
+import { U, MAP, std, parts, give, HEAD, TURF } from './look.js';
 import { glow as points, setGlow } from '../../../../shared/glow.js';
 import { rng } from '../../../../shared/noise.js';
 import { curve } from './ops.js';
@@ -27,13 +27,13 @@ const shape = (L, mat, order) => { const p = [], id = []; for (const P of L) { c
 const VU = { vpars: 'attribute vec4 aL; varying vec2 vQ; varying vec4 vL;', vert: 'vQ=uv; vL=aL;', pars: 'varying vec2 vQ; varying vec4 vL; float bar(float x, float a, float b, float w){ return clamp((min(x-a,b-x))/w+.5,0.,1.)*clamp((b-a)/w,0.,1.); }\n' };
 
 // ── 재질
-const GRASS = { albedo: `vec2 g=vW.xz; float d=distance(vW,cameraPosition), n0=texture2D(uN,g*.00041).r, n1=texture2D(uN,g*.0031+.3).g, n2=texture2D(uN,g*.021).b, n3=texture2D(uN,mat2(.8,.6,-.6,.8)*g*.117).g, n4=texture2D(uN,mat2(.6,-.8,.8,.6)*g*.61+n3*.4).r; n3=mix(n3,texture2D(uN,mat2(.28,.96,-.96,.28)*g*.173+n2*.3).b,.5); float near=exp(-d*.075);
+const GRASS = { pars: TURF, albedo: `vec2 g=vW.xz; float d=distance(vW,cameraPosition), n0=texture2D(uN,g*.00041).r, n1=texture2D(uN,g*.0031+.3).g, n2=texture2D(uN,g*.021).b, n3=texture2D(uN,mat2(.8,.6,-.6,.8)*g*.117).g, n4=texture2D(uN,mat2(.6,-.8,.8,.6)*g*.61+n3*.4).r; n3=mix(n3,texture2D(uN,mat2(.28,.96,-.96,.28)*g*.173+n2*.3).b,.5); float near=exp(-d*.075);
   float dry=smoothstep(.34,.66,n0*.45+n1*.40+n2*.15), mow=.5+.5*sin(g.x*.21+sin(g.y*.004)*2.); diffuseColor.rgb=mix(vec3(.066,.112,.026),vec3(.150,.150,.052),dry*.80); diffuseColor.rgb*=.82+.26*n2+.22*(n3-.5)+.85*(n4-.5)*near+.30*(texture2D(uN,mat2(.42,.91,-.91,.42)*g*.0523).g-.5)*exp(-d*.004); diffuseColor.rgb*=1.+.09*(mow-.5)*smoothstep(3000.,300.,d); diffuseColor.rgb*=mix(vec3(1.),vec3(.72,.92,.62),smoothstep(700.,3200.,d));
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.175,.105),smoothstep(.66,.84,n1*.6+n2*.4)*.40);`, rough: 'roughnessFactor=1.;', bump: 'hs=exp(-distance(vW,cameraPosition)*.09); hg=(texture2D(uN,mat2(.6,-.8,.8,.6)*vW.xz*.61).r+.6*texture2D(uN,mat2(.28,.96,-.96,.28)*vW.xz*.37).b)*.12*hs;' };
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.175,.105),smoothstep(.66,.84,n1*.6+n2*.4)*.40); if(uFly>0.&&d<60.){ diffuseColor.rgb*=1.+grain(g,d)*1.1; if(d<16.) diffuseColor.rgb*=mix(1.,turf(g,d),.85*smoothstep(16.,3.,d)); }`, rough: 'roughnessFactor=1.;', bump: 'hs=exp(-distance(vW,cameraPosition)*.09); hg=(texture2D(uN,mat2(.6,-.8,.8,.6)*vW.xz*.61).r+.6*texture2D(uN,mat2(.28,.96,-.96,.28)*vW.xz*.37).b)*.12*hs;' };
 // 콘크리트 계류장: 7.5m 판, 이음매, 기름때와 바퀴 자국
 const APRON = { albedo: `vec2 g=vW.xz, c=g/7.5, cf=abs(fract(c)-.5)*7.5; float d=distance(vW,cameraPosition), w=max(fwidth(g.x),fwidth(g.y)); float jn=max(smoothstep(3.75-.05-w,3.75-.02,cf.x),smoothstep(3.75-.05-w,3.75-.02,cf.y))*clamp(.10/w,0.,1.); float r=h21(floor(c)), n0=texture2D(uN,g*.0043).r, n1=texture2D(uN,g*.031).g, n2=texture2D(uN,g*.37).b;
   diffuseColor.rgb=vec3(.345,.330,.300)*(.84+.09*r+.16*n0+.10*(n1-.5)+.16*(n2-.5)*exp(-d*.03)); diffuseColor.rgb*=1.-.14*smoothstep(.55,.85,n1*.7+n0*.3); diffuseColor.rgb*=1.-.45*jn;`, rough: .80 };
-const ASPH = `vec2 g=vW.xz; float d=distance(vW,cameraPosition), n0=texture2D(uN,g*.0061).r, n1=texture2D(uN,g*.043+.2).g, n2=texture2D(uN,g*.71).b, n3=texture2D(uN,g*2.9).r; float tone=.80+.34*n0+.18*(n1-.5)+(.22*(n2-.5)+.45*(n3-.5)*exp(-d*.12))*exp(-d*.02);`;
+const ASPH = `vec2 g=vW.xz; float d=distance(vW,cameraPosition), n0=texture2D(uN,g*.0061).r, n1=texture2D(uN,g*.043+.2).g, n2=texture2D(uN,g*.71).b, n3=texture2D(uN,g*2.9).r; float tone=.80+.34*n0+.18*(n1-.5)+(.22*(n2-.5)+.45*(n3-.5)*exp(-d*.12))*exp(-d*.02); if(uFly>0.&&d<40.) tone*=1.+grain(g,d)*.8;`;
 const SHOULDER = { albedo: ASPH + 'diffuseColor.rgb=vec3(.150,.146,.138)*tone;' }, PAVE = { albedo: ASPH + 'float cr=max(step(.995,fract(vQ.y/6.)),0.)*exp(-d*.02); diffuseColor.rgb=vec3(.108,.109,.112)*tone*(1.-.10*exp(-pow((abs(vQ.x)-5.)/1.6,2.)))*(1.-.25*cr);', rough: .78 };
 // 활주로: 표시선, 번호, 바퀴 자국까지 한 장에 그린다. vQ.x 옆으로, vQ.y 남쪽 끝에서 잰 거리, vL.x 길이, vL.y 번호의 줄
 const RUNWAY = { albedo: ASPH + `float u=vQ.x, v=vQ.y, L=vL.x; bool far=v>L*.5; float e=far?L-v:v, x=far?u:-u, wu=max(fwidth(vQ.x),1e-3), we=max(fwidth(vQ.y),1e-3), ax=abs(x);
@@ -102,8 +102,8 @@ export function buildGround(scene) {
 // ── 바다: 물결의 기울기로 하늘을 비추고 해의 반짝임을 더한다
 function sea() {
   const m = new THREE.Mesh(new THREE.CircleGeometry(30000, 96).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: `varying vec3 vW; ${HEAD}
-    void main(){ vec3 V=cameraPosition-vW; float d=length(V); V/=d; vec2 p=vW.xz; vec2 s=(texture2D(uWN,p*.0021+uT*.0012).xy-.5)*.7+(texture2D(uWN,p.yx*.0083-uT*.0031).yx-.5)*.8*exp(-d*.00012)+(texture2D(uWN,p*.041+uT*.009).xy-.5)*.7*exp(-d*.0009); vec3 n=normalize(vec3(s.x*.26,1.,s.y*.26)); float c=max(dot(n,V),0.), F=.03+.80*pow(1.-c,4.4); vec3 r=reflect(-V,n); r.y=abs(r.y); vec3 sky=mix(uHor,uZen,sqrt(r.y)); sky=mix(sky,uGlow,pow(max(dot(r,uSun),0.),8.)*.35);
-      vec3 lit=uZen*1.2+uHor*.5+uSunC*.14*max(uSun.y,0.); float st=texture2D(uN,p*vec2(.00023,.00011)).r; vec3 body=mix(vec3(.030,.082,.086),vec3(.105,.115,.092),smoothstep(.35,.70,st))*lit; vec3 col=mix(body,sky*.92,F); vec3 H=normalize(V+uSun); float g=pow(max(dot(n,H),0.),420.)*step(0.,uSun.y); col+=uSunC*g*1.6; gl_FragColor=vec4(hazed(clamp(col,0.,8.),vW),1.); }` })); m.position.y = -4; m.frustumCulled = false; m.renderOrder = -21; return m;
+    void main(){ vec3 V=cameraPosition-vW; float d=length(V); V/=d; vec2 p=vW.xz; vec2 s=(texture2D(uWN,p*.0021+uT*.0012).xy-.5)*.7+(texture2D(uWN,p.yx*.0083-uT*.0031).yx-.5)*.8*exp(-d*.00012)+(texture2D(uWN,p*.041+uT*.009).xy-.5)*.7*exp(-d*.0009); vec2 r2=vec2(0.); if(uFly>0.&&d<140.){ r2=(texture2D(uWN,p*.41+vec2(uT*.05,uT*.03)).xy-.5)*1.5*exp(-d*.03)+(texture2D(uWN,p.yx*1.13+vec2(-uT*.09,uT*.07)).yx-.5)*1.6*exp(-d*.08)+(texture2D(uWN,p*2.9+vec2(uT*.16,-uT*.12)).xy-.5)*1.5*exp(-d*.24); s+=r2; } vec3 n=normalize(vec3(s.x*.26,1.,s.y*.26)); float c=max(dot(n,V),0.), F=.03+.80*pow(1.-c,4.4); vec3 r=reflect(-V,n); r.y=abs(r.y); vec3 sky=mix(uHor,uZen,sqrt(r.y)); sky=mix(sky,uGlow,pow(max(dot(r,uSun),0.),8.)*.35);
+      vec3 lit=uZen*1.2+uHor*.5+uSunC*.14*max(uSun.y,0.); float st=texture2D(uN,p*vec2(.00023,.00011)).r; vec3 body=mix(vec3(.030,.082,.086),vec3(.105,.115,.092),smoothstep(.35,.70,st))*lit; if(uFly>0.) body*=1.+clamp(dot(r2,normalize(uSun.xz+vec2(.001)))*.9,-.45,.7); vec3 col=mix(body,sky*.92,F); vec3 H=normalize(V+uSun); float g=pow(max(dot(n,H),0.),420.)*step(0.,uSun.y); col+=uSunC*g*1.6; gl_FragColor=vec4(hazed(clamp(col,0.,8.),vW),1.); }` })); m.position.y = -4; m.frustumCulled = false; m.renderOrder = -21; return m;
 }
 
 // ── 비행장의 불빛

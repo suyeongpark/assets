@@ -3,6 +3,7 @@
 <title>인천국제공항의 하루</title>
 <style>/* 공통 모양은 3d/shared/page.css */
 :root{--panel-w:1000px}
+#jump{display:none;position:fixed;right:14px;top:36px;background:var(--panel)}body.hero #jump{display:block}@media(max-width:640px){#jump{right:12px;top:48px}}
 </style></head><body class="compact">
 <div id="clock" aria-live="off"><b>15:00</b><span>낮</span></div>
 <div id="panel">
@@ -10,6 +11,7 @@
   <div class="row"><div class="group" id="views"><span>시점</span></div></div>
   <div class="row"><div class="group" id="acts"><span>비행기</span></div><div id="now"></div></div>
 </div>
+<button id="jump" type="button">바닷가로 옮기기</button>
 <div id="cut"></div>
 <div id="credit">활주로·유도로·도로·건물 자료 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자</div>
 <div id="msg">활주로를 여는 중입니다</div>

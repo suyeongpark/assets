@@ -73,7 +73,7 @@ export async function loadTower(scene) {
   const g = await loadGlb(glb, true), seen = new Set(), names = [], fold = new Fold(), fixed = [], panes = [], drop = [], node = n => g.scene.children.filter(c => n.test(c.name)), high = node(/High$|^Lantern|^Beacons/), room = node(/^Deck$/)[0];
   g.scene.traverse(m => {
     for (let q = m; q; q = q.parent) if (q === room) return;
-    if (!m.isMesh) return; const t = m.material, n = t.name.split('.')[0]; if (n.startsWith('StBed')) { drop.push(m); return; }      // 화단은 나무 모듈의 관목으로 심는다
+    if (!m.isMesh) return; const t = m.material, n = m.userData.mat = t.name.split('.')[0]; if (n.startsWith('StBed')) { drop.push(m); return; }      // 화단은 나무 모듈의 관목으로 심는다
     if (n === 'Spandrel') { let q = m, hide = false; while (q) { if (/^Floors/.test(q.name)) hide = true; q = q.parent; } if (hide) { drop.push(m); return; } }
     let top = m; while (top.parent !== g.scene) top = top.parent; const moving = /^(Ride|Gondola)/.test(top.name);
     m.castShadow = !FLAT.test(n) && n !== 'Fin'; m.receiveShadow = true; if (n === 'StPane') panes.push(m); else if (!moving) fixed.push(m); if (n !== 'SeamLED' && n !== 'StPaint' && n !== 'StTactile' && n !== 'StPane' && foldable(EMIT[n])) { if (!EMIT[n] && n !== 'Spandrel' && !names.includes(n)) names.push(n); fold.add(m, moving ? 'ride' : top.name === 'PlayIsle' ? 'isle' : 'town', EMIT[n]); return; } if (seen.has(t)) return; seen.add(t); if (!EMIT[n] && n !== 'Spandrel') names.push(n); t.emissive.set(0); t.side = THREE.DoubleSide;
