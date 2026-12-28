@@ -1,10 +1,5 @@
-import { B8, FOCUS, HF, LOOSE } from './steps.js';
+import { FOCUS, LOOSE } from './steps.js';
 // 그림책. 큰 붓으로 고른 색의 밝기를 그늘, 가운데, 빛 세 가지 색으로 옮기고, 멀수록 안개에 묻는다. 빛과 그림자는 원래 화면에 있는 것을 그대로 쓰고, 윤곽선은 긋지 않는다
-// 화면의 빛(x: 낮 1, 밤 0. 시각을 모르는 페이지에서만 쓰고, 아주 밝거나 어두워질 때만 바뀐다), 하늘을 뺀 곳의 밝기(y), 그곳의 밝기가 퍼진 정도(z, 로그), 물든 빛의 차고 따뜻한 정도(a). 앞 장의 값에서 조금씩 옮겨 가, 카메라를 돌려도 색과 단계가 흔들리지 않는다
-const TONE = `void main(){ vec4 A=texture2D(tMean,vec2(.25,.5)), L=texture2D(tMean,vec2(.75,.5)), was=texture2D(tToneWas,vec2(.5)); float g=lum(A.rgb), l=clamp(mix(g,lum(L.rgb),smoothstep(.02,.15,L.a)),.03,.8); float sky=clamp((g-lum(L.rgb)*L.a)/max(1.-L.a,.02),0.,1.); float x=smoothstep(.17,.33,l)*mix(1.,smoothstep(.08,.22,sky),smoothstep(.04,.15,1.-L.a)); x=was.a<.3?step(.55,x):x>.95?1.:x<.15?0.:step(.5,was.x); float n=0., s=0., q=0.; for(int j=0;j<6;j++) for(int i=0;i<8;i++){ vec4 c=textureLod(tHalf,(vec2(i,j)+.5)/vec2(8.,6.),3.5); float v=log2(max(lum(c.rgb),.01)), k=c.a*c.a+.001; n+=k; s+=v*k; q+=v*v*k; } s/=n; vec4 now=vec4(x,l,sqrt(max(q/n-s*s,0.)),1.+(A.b-A.r)/max(max(A.r,A.b),.03)*.45); gl_FragColor=was.a<.3?now:mix(was,now,.06); }`;
-const WAS = 'void main(){ gl_FragColor=texture2D(tTone,vec2(.5)); }';
-// 색을 절반 크기로 모으면서 밤의 작은 불빛을 덜어 낸다. 둘레 여덟 곳이 거의 다 어두운 밝은 점만 불빛으로 보고, 그 어두운 곳들의 밝기로 누른다. 불빛은 다 칠한 뒤 제자리에 다시 찍는다
-const DIM = `uniform float uDark; void main(){ vec3 c=texture2D(tSrc,vU).rgb; float l=lum(c), n=0., s=0.; if(uDark>.01&&l>.12){ for(int i=0;i<8;i++){ float a=float(i)*.7854+.3, v=lum(texture2D(tSrc,vU+vec2(cos(a),sin(a))*(i%2==0?3.5:7.)*uR).rgb), k=smoothstep(.72,.5,v/l); n+=k; s+=v*k; } c*=mix(1.,s/max(n*l,.01),smoothstep(4.8,6.4,n)); } gl_FragColor=vec4(c,inv(vU)>0.?1.:0.); }`;
 const TALE = `${FOCUS}uniform vec4 uMood; uniform float uDark;
 vec3 pal(vec4 m, vec3 a, vec3 b, vec3 c, vec3 d){ return a*m.x+b*m.y+c*m.z+d*m.w; }
 void main(){ vec4 G=texture2D(tGrain,vU), H=texture2D(tTone,vec2(.5)), m=uMood; float rest=max(1.-m.x-m.y-m.z-m.w,0.); m.x+=rest*H.x; m.z+=rest*(1.-H.x); float w=inv(vU), g=H.y, night=m.z, dark=uDark>1.5?1.-H.x:uDark; vec3 src=texture2D(tSrc,vU).rgb; float raw=lum(src);
@@ -36,4 +31,4 @@ void main(){ vec4 G=texture2D(tGrain,vU), H=texture2D(tTone,vec2(.5)), m=uMood; 
   o=clamp(mix(S,o,land),0.,1.); o=mix(o,o*o*(3.-2.*o),.30); vec2 v=vU-.5; o*=1.-.20*dot(v,v); gl_FragColor=vec4(o+(G.r-.5)*.026+(G.b-.5)*.016,1.); }`;
 
 // sets: 다시 누르면 차례로 바뀌는 색 묶음. uMood에 넣는 낮, 저녁, 밤, 바다의 몫이다. '자동'은 해의 높이를 따른다(style.js)
-export default { name: '그림책', plan: ['dim', ...LOOSE.slice(1, 5), 'fine', 'mean', 'grain', 'tone', 'toneWas', 'tale'], sets: { 노을: [0, 1, 0, 0], 바다: [0, 0, 0, 1], 밤: [0, 0, 1, 0] }, steps: { dim: [DIM, 'tHalf', 2, B8, true], tone: [TONE, 'tTone', 512, HF], toneWas: [WAS, 'tToneWas', 512, HF], tale: [TALE] } };
+export default { name: '그림책', plan: ['dim', ...LOOSE.slice(1, 5), 'fine', 'mean', 'grain', 'tone', 'toneWas', 'tale'], sets: { 노을: [0, 1, 0, 0], 바다: [0, 0, 0, 1], 밤: [0, 0, 1, 0] }, steps: { tale: [TALE] } };

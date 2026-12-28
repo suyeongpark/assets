@@ -48,10 +48,11 @@ void main(){ float d=texture2D(tDepth,vU).r; bool sky=d>.9999999; vec4 v=vec4(sp
   float calm=1.-smoothstep(.01,.09,F.w); gl_FragColor=vec4(solid(p,unit,2.4),solid(p+7.7,unit,mix(6.,13.,calm)),solid(p+3.1,unit,34.),solid(p+5.3,unit,120.)); }`;
 // 먹선의 바탕. r: 앞뒤로 떨어진 윤곽, g: 면이 꺾이는 모서리, b: 문살이나 돌 틈처럼 색으로만 보이는 가는 선. 밝기로 나누므로 밤에도 같다
 //   깊이는 화소의 한가운데에서만 읽는다. 어긋나게 읽으면 평평한 면에 물결무늬가 생긴다
-const EDGE = `void main(){ vec2 T=vec2(textureSize(tDepth,0)), c=(floor(vU*T)+.5)/T; float o=max(1.,floor(uS+.5)), w=inv(c), n0=slack(w), r=0., g=0.; vec2 D[4]; D[0]=vec2(1,0); D[1]=vec2(0,1); D[2]=vec2(1,1); D[3]=vec2(1,-1);
-  if(w>0.) for(int i=0;i<4;i++){ vec2 d=D[i]*o/T; float an=uAng*o/uS*length(D[i]), a=inv(c+d), b=inv(c-d), k=(2.*w-a-b)/(w*an); k=sign(k)*max(abs(k)-n0/(w*an),0.); float jump=1.-min(a,b)/w; r=max(r,step(0.,k)*smoothstep(.012,.12,jump-an*12.)*smoothstep(2.,8.,k)); g=max(g,smoothstep(.35,1.3,abs(k))*(k>0.?1.:.7)); }
-  vec2 F=texture2D(tFlow,vU).xy, n=vec2(-F.y,F.x)*uR; float a=0., b=0., wa=0., wb=0., lo=9., hi=0.; for(int i=-5;i<=5;i++){ float x=float(i), l=lum(texture2D(tSrc,vU+n*x).rgb); lo=min(lo,l); hi=max(hi,l); float p=exp(-x*x*.55), q=exp(-x*x*.09); a+=l*p; wa+=p; b+=l*q; wb+=q; } a/=wa; b/=wb; float see=smoothstep(mix(.022,.06,smoothstep(6.,10.,-log2(max(w,1e-7)))),mix(.11,.24,smoothstep(6.,10.,-log2(max(w,1e-7)))),(hi-lo)/(b+.04)); vec2 e=min(vU,1.-vU)/uR; see*=smoothstep(1.,4.,min(e.x,e.y));      // 안개나 구름에 묻혀 그림에서 보이지 않는 윤곽은 긋지 않는다
-  gl_FragColor=vec4(r*see,g*see,clamp((b-a)/(b+.035)*2.4,0.,1.)*step(4.,min(e.x,e.y)),1.); }`;
+//   bare: 깊이로 얻는 두 가지(r, g)만 구하고, 벽 앞의 고양이처럼 조금만 떨어진 것과 그림에서 보이지 않는 윤곽도 남긴다
+const EDGE = bare => `void main(){ vec2 T=vec2(textureSize(tDepth,0)), c=(floor(vU*T)+.5)/T; float o=max(1.,floor(uS+.5)), w=inv(c), n0=slack(w), r=0., g=0.; vec2 D[4]; D[0]=vec2(1,0); D[1]=vec2(0,1); D[2]=vec2(1,1); D[3]=vec2(1,-1);
+  if(w>0.) for(int i=0;i<4;i++){ vec2 d=D[i]*o/T; float an=uAng*o/uS*length(D[i]), a=inv(c+d), b=inv(c-d), k=(2.*w-a-b)/(w*an); k=sign(k)*max(abs(k)-n0/(w*an),0.); float jump=1.-min(a,b)/w; r=max(r,step(0.,k)*${bare ? 'smoothstep(.006,.025,jump)*smoothstep(4.,14.,k)' : 'smoothstep(.012,.12,jump-an*12.)*smoothstep(2.,8.,k)'}); g=max(g,smoothstep(.35,1.3,abs(k))*(k>0.?1.:.7)); }
+  ${bare ? 'gl_FragColor=vec4(r,g,0.,1.);' : `vec2 F=texture2D(tFlow,vU).xy, n=vec2(-F.y,F.x)*uR; float a=0., b=0., wa=0., wb=0., lo=9., hi=0.; for(int i=-5;i<=5;i++){ float x=float(i), l=lum(texture2D(tSrc,vU+n*x).rgb); lo=min(lo,l); hi=max(hi,l); float p=exp(-x*x*.55), q=exp(-x*x*.09); a+=l*p; wa+=p; b+=l*q; wb+=q; } a/=wa; b/=wb; float see=smoothstep(mix(.022,.06,smoothstep(6.,10.,-log2(max(w,1e-7)))),mix(.11,.24,smoothstep(6.,10.,-log2(max(w,1e-7)))),(hi-lo)/(b+.04)); vec2 e=min(vU,1.-vU)/uR; see*=smoothstep(1.,4.,min(e.x,e.y));      // 안개나 구름에 묻혀 그림에서 보이지 않는 윤곽은 긋지 않는다
+  gl_FragColor=vec4(r*see,g*see,clamp((b-a)/(b+.035)*2.4,0.,1.)*step(4.,min(e.x,e.y)),1.);`} }`;
 
 // 물체에 붙은 자리. xyz: 세계의 자리(하늘은 보는 방향), w: 그 자리에서 화면의 한 화소(배율 1)가 덮는 길이
 export const PLACE = `vec4 place(){ float d=texture2D(tDepth,vU).r; bool sky=d>.9999999; vec4 v=vec4(spot(vU,d),1.); return sky?vec4(normalize(mat3(uCW)*v.xyz)*1000.,1000.*uAng):vec4((uCW*v).xyz,-v.z*uAng); }\n`;
@@ -67,9 +68,16 @@ void main(){ vec4 q=place(), G=texture2D(tGrain,vU); float n=(G.a-.5)*.55+(G.b-.
 // 화면 전체의 평균. 왼쪽 반: 색의 평균과 평균 거리(로그), 오른쪽 반: 하늘을 뺀 색의 평균과 하늘 아닌 곳의 몫. 가장 작은 밉맵은 가로세로가 홀수인 단계에서 끝줄을 버려 한쪽으로 치우치므로 쓰지 않는다
 const MEAN = `void main(){ vec4 s=vec4(0.), l=vec4(0.); float z=0.; for(int j=0;j<6;j++) for(int i=0;i<8;i++){ vec2 u=(vec2(i,j)+.5)/vec2(8.,6.); vec4 c=textureLod(tHalf,u,4.5); s+=c; l+=vec4(c.rgb,1.)*c.a*c.a; z+=textureLod(tA,u,4.5).a; } gl_FragColor=vU.x<.5?vec4(s.rgb/48.,z/max(s.a,.01)):vec4(l.rgb/max(l.a,.01),s.a/48.); }`;
 
+// 화면의 빛(x: 낮 1, 밤 0. 시각을 모르는 페이지에서만 쓰고, 아주 밝거나 어두워질 때만 바뀐다), 하늘을 뺀 곳의 밝기(y), 그곳의 밝기가 퍼진 정도(z, 로그), 물든 빛의 차고 따뜻한 정도(a). 앞 장의 값에서 조금씩 옮겨 가, 카메라를 돌려도 색과 단계가 흔들리지 않는다
+const TONE = `void main(){ vec4 A=texture2D(tMean,vec2(.25,.5)), L=texture2D(tMean,vec2(.75,.5)), was=texture2D(tToneWas,vec2(.5)); float g=lum(A.rgb), l=clamp(mix(g,lum(L.rgb),smoothstep(.02,.15,L.a)),.03,.8); float sky=clamp((g-lum(L.rgb)*L.a)/max(1.-L.a,.02),0.,1.); float x=smoothstep(.17,.33,l)*mix(1.,smoothstep(.08,.22,sky),smoothstep(.04,.15,1.-L.a)); x=was.a<.3?step(.55,x):x>.95?1.:x<.15?0.:step(.5,was.x); float n=0., s=0., q=0.; for(int j=0;j<6;j++) for(int i=0;i<8;i++){ vec4 c=textureLod(tHalf,(vec2(i,j)+.5)/vec2(8.,6.),3.5); float v=log2(max(lum(c.rgb),.01)), k=c.a*c.a+.001; n+=k; s+=v*k; q+=v*v*k; } s/=n; vec4 now=vec4(x,l,sqrt(max(q/n-s*s,0.)),1.+(A.b-A.r)/max(max(A.r,A.b),.03)*.45); gl_FragColor=was.a<.3?now:mix(was,now,.06); }`;
+const WAS = 'void main(){ gl_FragColor=texture2D(tTone,vec2(.5)); }';
+// 색을 절반 크기로 모으면서 밤의 작은 불빛을 덜어 낸다. 둘레 여덟 곳이 거의 다 어두운 밝은 점만 불빛으로 보고, 그 어두운 곳들의 밝기로 누른다. 불빛은 다 칠한 뒤 제자리에 다시 찍는다
+const DIM = `uniform float uDark; void main(){ vec3 c=texture2D(tSrc,vU).rgb; float l=lum(c), n=0., s=0.; if(uDark>.01&&l>.12){ for(int i=0;i<8;i++){ float a=float(i)*.7854+.3, v=lum(texture2D(tSrc,vU+vec2(cos(a),sin(a))*(i%2==0?3.5:7.)*uR).rgb), k=smoothstep(.72,.5,v/l); n+=k; s+=v*k; } c*=mix(1.,s/max(n*l,.01),smoothstep(4.8,6.4,n)); } gl_FragColor=vec4(c,inv(vU)>0.?1.:0.); }`;
+
 export const STEPS = {
   keep: [KEEP, 'tKeep', 1, F32], half: [HALF, 'tHalf', 2, B8, true], tensor: [TENSOR, 'tA', 2, HF, true], blurX: [BLUR(0), 'tB', 2, HF], blurY: [BLUR(1), 'tFlow', 2, HF],
-  kuwa: [KUWA('tHalf', 3, '4.', '.6'), 'tKuw', 3, B8, true], rough: [KUWA('tHalf', 3, '4.', '.6'), 'tKuw', 4, B8, true], fine: [KUWA('tSrc', 1, '2.8', '0.', true), 'tFine', 1, B8], loose: [KUWA('tSrc', 1, '1.8', '0.', true, '.02'), 'tFine', 1, B8], broad: [KUWA('tHalf', 9, '4.', '2.2'), 'tBroad', 8, B8, true], grain: [GRAIN, 'tGrain', 1, B8], edge: [EDGE, 'tE', 1, B8, true], mean: [MEAN, 'tMean', 64, HF], hatch: [HATCH, 'tHatch', 1, B8],
+  kuwa: [KUWA('tHalf', 3, '4.', '.6'), 'tKuw', 3, B8, true], rough: [KUWA('tHalf', 3, '4.', '.6'), 'tKuw', 4, B8, true], fine: [KUWA('tSrc', 1, '2.8', '0.', true), 'tFine', 1, B8], loose: [KUWA('tSrc', 1, '1.8', '0.', true, '.02'), 'tFine', 1, B8], broad: [KUWA('tHalf', 9, '4.', '2.2'), 'tBroad', 8, B8, true], grain: [GRAIN, 'tGrain', 1, B8], edge: [EDGE(), 'tE', 1, B8, true], rim: [EDGE(true), 'tRim', 1, B8, true], mean: [MEAN, 'tMean', 64, HF], hatch: [HATCH, 'tHatch', 1, B8],
+  dim: [DIM, 'tHalf', 2, B8, true], tone: [TONE, 'tTone', 512, HF], toneWas: [WAS, 'tToneWas', 512, HF],
 };
 // 형태를 따르는 화풍이 먼저 거치는 차례. 색을 줄이고, 흐름의 방향을 구하고, 면을 고르게 한다
 export const FLOW = ['half', 'tensor', 'blurX', 'blurY', 'kuwa'];
