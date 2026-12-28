@@ -51,12 +51,13 @@ const BOX = [], col = (x, y, r, a, b) => BOX.push([x, y, r, r, 0, a, b]);
 }
 const hit = (q, x, y, z) => { if (z < q[5] || z > q[6]) return false; const dx = x - q[0], dy = y - q[1]; if (Math.abs(dx) + Math.abs(dy) > (q[2] + q[3]) * 1.5) return false; const c = q[4] ? Math.cos(q[4]) : 1, s = q[4] ? Math.sin(q[4]) : 0; return Math.abs(dx * c + dy * s) < q[2] && Math.abs(dy * c - dx * s) < q[3]; };
 export function addSolids(list) { for (const [x, y, a, b, r, z0, z1] of list) BOX.push([x, y, a + .3, b + .3, r, z0, z1]); }
+// 발 높이 f에서 물인 곳: 경회루 연못, 금천, 향원지
+export const wet = (x, y, f) => f < .9 && (x > -191 && x < -64 && y > 362 && y < 474.5 && !(x > -113.2 && x < -74.2 && y > 394.5 && y < 441.3) && !(x > -75 && [[405.8, 1.75], [420.2, 1.2], [430.6, 1.2]].some(([b, h]) => Math.abs(y - b) < h))
+  || Math.abs(x) < 46.5 && Math.abs(x) > 4.6 && y > 151.3 && y < 156.7 || y > 660 && y < 760 && inPoly(HYANG, x, y) && !ISL(x, y) && bridge(x, y) < -5);
 export function blocked(x, y, z) {      // z: 눈높이
   const f = z - EYE;
   for (const d of DECK) if (d[4] > .5 && f < d[4] - .85 && f > -3 && in4(d, x, y) && !RAMP.some(r => in4(r, x, y))) return true;      // 단의 옆면
-  if (x > -191 && x < -64 && y > 362 && y < 474.5 && f < .9 && !(x > -113.2 && x < -74.2 && y > 394.5 && y < 441.3) && !(x > -75 && [[405.8, 1.75], [420.2, 1.2], [430.6, 1.2]].some(([b, h]) => Math.abs(y - b) < h))) return true;      // 경회루 연못
-  if (Math.abs(x) < 46.5 && Math.abs(x) > 4.6 && y > 151.3 && y < 156.7 && f < .9) return true;      // 금천
-  if (f < .9 && y > 660 && y < 760 && inPoly(HYANG, x, y) && !ISL(x, y) && bridge(x, y) < -5) return true;      // 향원지
+  if (wet(x, y, f)) return true;
   if (z > 4.9 && z < 6.0 && in4(F2[0], x, y) && !HOLE(x, y)) return true;      // 경회루 2층 바닥
   for (const q of BOX) if (hit(q, x, y, z)) return true; return false;
 }

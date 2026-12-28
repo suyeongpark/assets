@@ -39,10 +39,12 @@ export function buildPeople({ std, scene, floor }) {
   const wing = s => { const g = new THREE.BufferGeometry(), v = [[.10, 0, s * .04], [.13, 0, s * .24], [.02, 0, s * .46], [-.09, 0, s * .24], [-.08, 0, s * .04]], p = []; for (let i = 1; i < 4; i++) p.push(...v[0], ...v[i], ...v[i + 1]); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); return g; };
   const bird = mergeGeometries([part(ball(.075, 2.1, .85, .85, .03, 0, 0, 8, 6), [28, 28, 34]), part(ball(.05, 1.1, 1, 1, .19, .03, 0, 7, 5), [18, 18, 22]), part(ball(.06, 1.2, .6, .8, .02, -.03, 0, 7, 5), [226, 224, 216]), part(box(.26, .012, .06, -.24, .01, 0), [24, 30, 46]), part(wing(-1), [30, 34, 46], 1), part(wing(1), [30, 34, 46], 2)]);
   const B = 26, birds = flock(std, bird, B, birdMove(false), { bird: true, emit: '' }); birds.castShadow = false; birds.layers.set(1); scene.add(birds); const BC = [[-93, 24, -418, 46], [0, 34, -291, 40], [10, 27, -20, 36], [-11, 17, -718, 30], [159, 48, -624, 34]], bs = Array.from({ length: B }, (_, i) => { birds.geometry.attributes.aP.setXYZ(i, r() * TAU, .55, 0); return { c: BC[i % 5], a: r() * TAU, r: .7 + r() * .6, h: r() * 9, v: .15 + r() * .08 }; });
-  let T = 20; return function walk(dt, cam, night) {
+  let T = 20; const walk = (dt, cam, night, close) => {      // close: 동물이 되어 낮은 데서 볼 때
     // 교대 행렬: 문 쪽에서 월대 끝까지 갔다가 돌아온다
     T += dt; const t = T % 124, out = t < 62, u = Math.min(1, Math.max(0, out ? (t - 8) / 46 : (t - 70) / 46)), lead = out ? -20 - u * 28 : -40 + u * 28, d = out ? 1 : -1; for (const q of troop) { q.at[0] = q.side * d; q.at[2] = -(lead + q.row * d); q.face = d > 0 ? S : -S; q.pace = u > 0 && u < 1 ? 28 / 46 : 0; }
-    P.share = 1 - .5 * night; P.keep = cam.y < 6 ? 4.5 : .8; P.update(dt, cam);
+    P.share = 1 - .5 * night; P.keep = close ? .75 : cam.y < 6 ? 4.5 : .8; P.update(dt, cam);
     birds.visible = night < .6; bs.forEach((b, i) => { b.a += dt * b.v; const [x, y, z, R] = b.c, e = R * b.r * (1 + .2 * Math.sin(b.a * 3 + i)); pose(birds, i, x + Math.cos(b.a) * e, y + b.h + Math.sin(b.a * 2 + i) * 1.5, z + Math.sin(b.a) * e, -b.a - Math.PI / 2, 1.15, 0, .25); }); birds.instanceMatrix.needsUpdate = true;
   };
+  // 둘레 r 안의 사람 [x, 발 높이, z]
+  walk.near = (x, z, r) => list.filter((q, i) => (i * .618) % 1 < P.share && Math.hypot(q.at[0] - x, q.at[2] - z) < r).map(q => [q.at[0], floor(q.at[0], -q.at[2]), q.at[2]]); return walk;
 }

@@ -98,15 +98,15 @@ function material(src, inn) {
 }
 const slab = g => { if (!box.has(g)) { g.computeBoundingBox(); const b = g.boundingBox, s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()); box.set(g, new THREE.BoxGeometry(s.x, s.y, s.z).translate(c.x, c.y, c.z)); } return box.get(g); };      // 막돌 벽과 난간은 판 하나로 부딪힌다
 // kind: 0 절집, 1 둘레, 2 집 안(In 으로 시작하는 것은 가까이에서만 그린다)
-const inner = [], back = [[], []], walls = [], box = new Map(); let hero;      // walls: 고양이가 부딪힐 벽, 계단, 담장, 마루 [도형, 행렬]
-const BLOCK = /^(Terrace|Corridor|Jahamun|Anyangmun|Beomyeongnu|Jwagyeongnu|Museoljeon|Dabotap|Seokgatap|StoneLantern|Pillar|Fence|Rubble|BackTerrace|YardStones|Terrain|Birojeon|Gwaneumjeon|Daeungjeon|Geungnakjeon|InDae|InGe)(?!.*(Roof|Bracket|Lantern\d*$|Figures))|^StoneLantern/;
+const inner = [], back = [[], []], walls = [], tiles = [], holy = [], box = new Map(); let hero;      // walls: 고양이가 부딪힐 벽, 계단, 담장, 마루 [도형, 행렬]   tiles: 올라설 지붕의 기와   holy: 타지 않을 석탑과 석등의 상자
+const BLOCK = /^(Terrace|Corridor|Jahamun|Anyangmun|Beomyeongnu|Jwagyeongnu|Museoljeon|Dabotap|Seokgatap|StoneLantern|Pillar|Fence|Rubble|BackTerrace|YardStones|Terrain|Birojeon|Gwaneumjeon|Daeungjeon|Geungnakjeon|InDae|InGe|Bracket)(?!.*(Lantern\d*$|Figures))|^StoneLantern/;
 async function load(data, kind) {
   const around = kind === 1;
   const g = await loadGlb(data, true), bins = new Map(), c = new THREE.Vector3(); g.scene.updateMatrixWorld(true);
   g.scene.traverse(m => {
     if (!m.isMesh) return; c.setFromMatrixPosition(m.matrixWorld); const near = !around;
     let top = m; for (let o = m; o; o = o.parent) if (/^In(Dae|Ge)/.test(o.name)) top = o; const room = kind === 2 && /^In(Dae|Ge)/.exec(top.name), part = room ? -1 : -c.z > 45 ? 1 : c.x < -28 ? 2 : 0;
-    let own = m; while (own.parent?.parent && own.parent.parent !== g.scene) own = own.parent; if (BLOCK.test(own.name) && !/^(Tile|Lantern|Gold|Taeng)/.test(m.material.name)) walls.push([/^(Rubble|Fence)/.test(own.name) ? slab(m.geometry) : m.geometry, m.matrixWorld.clone()]);
+    let own = m; while (own.parent?.parent && own.parent.parent !== g.scene) own = own.parent; if (BLOCK.test(own.name)) { const M = m.matrixWorld.clone(), n = own.name; if (/^Tile/.test(m.material.name)) tiles.push([m.geometry, M]); else if (!/^(Lantern|Gold|Taeng)/.test(m.material.name) && !/^In.*Bracket/.test(n)) { const g = /^(Rubble|Fence|Bracket)/.test(n) ? slab(m.geometry) : m.geometry; walls.push([g, M]); if (/^(Dabotap|Seokgatap|StoneLantern)/.test(n)) { g.computeBoundingBox(); holy.push(g.boundingBox.clone().applyMatrix4(M).expandByScalar(.1)); } } }
     const k = part + m.geometry.uuid + near; if (!bins.has(k)) bins.set(k, { g: m.geometry, m: material(m.material, kind === 2 && !!m.geometry.attributes.uv1), l: [], near, room, part }); bins.get(k).l.push(m.matrixWorld.clone());
   });
   for (const { g, m, l, near, room, part } of bins.values()) { const o = new THREE.InstancedMesh(g, m, l.length); l.forEach((x, i) => o.setMatrixAt(i, x)); o.computeBoundingSphere(); o.castShadow = near && !room; o.receiveShadow = true; o.renderOrder = around ? 3 : 0; scene.add(o); if (room) inner.push([o, room[1] === 'Dae' ? 0 : 1]); else if (part) { back[0].push(o); if (part === 1) back[1].push(o); } }
@@ -196,7 +196,8 @@ function life(dt) {
 // 고양이가 되어 걷기. 나무줄기와 사람은 둥근 기둥으로 부딪힌다
 const trunks = TREES.map(([, x, y, z, h]) => [x, z + 1, -y, .10 + h * .016, 2.2]);
 hero = new Character({ Hero: Cat, label: '고양이가 되어 걷기', box: '#views', float: true, scene, camera, renderer, ctl, sun, std, comp, dim: () => within >= 0, solid: { meshes: () => [...walls, ...[...ROOMS.map(o => o.solid[o.solid.length - 2]), [-2.36, -1.94, -10.55, -6.7, -1, 3.75], [1.94, 2.36, -10.55, -6.7, -1, 3.75]].map(([a, b, c, d, e, f]) => [new THREE.BoxGeometry(b - a, f - e, d - c).translate((a + b) / 2, (e + f) / 2, -(c + d) / 2), new THREE.Matrix4()])],      // 불단에는 오르지 못하고, 백운교 옆벽 속의 좁은 틈은 메운다
-   cell: 8, area: [-90, 60, -104, 62], round: (x, z, r) => [...trunks.filter(t => Math.hypot(t[0] - x, t[2] - z) < r), ...folk.filter(o => !o.hide && Math.hypot(o.at[0] - x, o.at[2] - z) < 6).map(o => [o.at[0], o.at[1] + .8, o.at[2], .22, 1.1])] },
+   roofs: () => tiles, cell: 8, area: [-90, 60, -104, 62], round: (x, z, r) => [...trunks.filter(t => Math.hypot(t[0] - x, t[2] - z) < r), ...folk.filter(o => !o.hide && Math.hypot(o.at[0] - x, o.at[2] - z) < 6).map(o => [o.at[0], o.at[1] + .8, o.at[2], .22, 1.1])] },
+  climb: (x, y, z, n) => { const p = new THREE.Vector3(x, y, z), q = p.clone().addScaledVector(n, .3), r = roomAt(q); return (r < 0 || r === 1 && q.z > -20.4) && !holy.some(b => b.containsPoint(p)); },      // 집 안의 벽과 불단, 석탑과 석등은 타지 않는다. 극락전 앞의 툇간은 바깥으로 본다
   start: () => ({ at: [1.3, ZC + .3, -10.6], yaw: 1.72 }), limit: [-84, 54, -98, 56], fall: -30, onStart: () => { fly = null; keys.stop(); } });
 const keys = moveKeys({ camera, ctl, ground: (x, z) => ground(x, -z), box: [-120, 70, -120, 120, 90], walk: 1.3, max: 30, reach: 25, can: () => !fly, onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }, solid: blocked });
 size(); let last = 0, reach = 1; const keep = new THREE.Vector3(), v = new THREE.Vector3();

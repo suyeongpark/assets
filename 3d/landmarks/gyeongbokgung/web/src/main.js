@@ -10,10 +10,13 @@ import { makeRenderer, orbit, makeComposer, warm, skipDark, fitWindow, skyLight,
 import { q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, ready, cutTo } from '../../../../shared/ui.js';
 import { baseUniforms, follow, H21, haze, makePatch, skyMaterial, skyMesh, FACES } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
+import { Style } from '../../../../shared/style.js';
+import { Character } from '../../../../shared/character.js';
+import { Mackerel } from '../../../../shared/hero.js';
 import { Trees } from '../../../../shared/trees.js';
 import { Batch } from '../../../../shared/batch.js';
 import { ROOM, ROOM_EMIT, ROOM_OCC, roomOf } from './room.js';
-import { HYANG, EYE, floorAt, blocked, addSolids } from './walk.js';
+import { HYANG, EYE, floorAt, blocked, addSolids, wet } from './walk.js';
 import { buildCity, BOUND } from './city.js';
 import { buildPeople } from './people.js';
 import { buildGarden, EYEPOINT } from './garden.js';
@@ -138,6 +141,9 @@ const STEPS = `if(vW.y>.74&&vW.y<15.05&&vW.z<-559.7&&vW.z>-608.5){ bool lo=vW.z>
 // 비슷한 재질은 셰이더 하나를 나눠 쓰고, 어느 것인지는 재질마다의 값(uPart)으로 고른다. 처음 열 때 만들 셰이더가 줄어든다. 같은 묶음은 그림(map)이 있는지가 같아야 한다
 const KITS = [['Deco', 'Deco2', 'Tile', 'TileF', 'TileB', 'TileBF', 'Wall', 'Door', 'Door2', 'Maru', 'Jeondol'], ['Stone', 'Granite', 'Paving', 'WhiteG', 'Sago', 'Soil'], ['Dark', 'Plaster', 'White', 'Gold', 'Lamp'], ['Grass', 'Slab']];
 const which = L => '(' + L.map(i => 'uPart==' + i).join('||') + ')', pick = (kit, code) => { const by = new Map(); kit.forEach((n, i) => { const c = code(n); if (c) by.set(c, [...by.get(c) ?? [], i]); }); return kit.length < 2 ? [...by.keys()][0] ?? '' : [...by].map(([c, L]) => `if${which(L)}{ ${c} }`).join(' else '); };
+// 고양이가 부딪힐 벽, 계단, 담장, 마루 [도형, 행렬, 쓸 높이]. 돌난간과 공포는 상자로 바꾸고, 기와는 따로 모아(tiles) 매끈한 판으로 만든다
+const walls = [], tiles = [], boxed = new Map(), slab = g => { if (!boxed.has(g)) { if (!g.boundingBox) g.computeBoundingBox(); const s = g.boundingBox.getSize(V3()), c = g.boundingBox.getCenter(V3()); boxed.set(g, new THREE.BoxGeometry(s.x, s.y, s.z).translate(c.x, c.y, c.z)); } return boxed.get(g); };
+const wall = (nm, n, geo, list) => { if (/^Tile/.test(n)) return void list.forEach(M => tiles.push([geo, M])); if (/^(Lamp|Gold|Water)/.test(n) || /^InBracket|InStaff|Sign|Beast|Finial/.test(nm)) return; const top = /^(H\d|W\d|Corridor|InnerWall|PalaceWall)/.test(nm) ? 5 : /^In/.test(nm) ? 9 : Infinity, g = /^Lotus|^Bracket/.test(nm) ? slab(geo) : geo; for (const M of list) walls.push([g, M, top]); };
 let water = null, pond = null, pond2 = null; const water2 = [], lods = new Map();
 async function loadPalace() {
   const [g, fg] = await Promise.all([loadGlb(glb, true), loadGlb(farGlb, true)]), groups = new Map(), seen = new Set(), flip = new THREE.Matrix4().makeScale(-1, 1, 1), nameOf = m => m.parent.name + '|' + m.name; g.scene.updateMatrixWorld(true); fg.scene.updateMatrixWorld(true);
@@ -149,8 +155,8 @@ async function loadPalace() {
   const mats = {};
   for (const { m, neg, list, lod } of groups.values()) {
     const t = m.material, n = t.name.split('.')[0]; let geo = m.geometry;
-    if (neg && flipped.has(m.geometry)) geo = flipped.get(m.geometry); else if (neg) { geo = geo.clone(); flipped.set(m.geometry, geo); for (const a of ['position', 'normal']) { const p = geo.attributes[a]; for (let i = 0; i < p.count; i++) p.setX(i, -p.getX(i)); } const x = geo.index.array; for (let i = 0; i < x.length; i += 3) { const s = x[i]; x[i] = x[i + 1]; x[i + 1] = s; } }
-    if (!seen.has(t)) { seen.add(t); t.emissive.set(0); t.side = THREE.DoubleSide; t.envMapIntensity = .9; if (t.map) t.map.anisotropy = 8; if (n === 'Maru') t.roughness = .72; if (n.startsWith('Tile')) { t.roughness = .6; t.color.setScalar(n.startsWith('TileB') ? .95 : .80); } mats[n] = t; if (n === 'Water') { t.roughness = .05; t.color.set(0x0b1a17); }
+    if (neg && flipped.has(m.geometry)) geo = flipped.get(m.geometry); else if (neg) { geo = geo.clone(); flipped.set(m.geometry, geo); for (const a of ['position', 'normal']) { const p = geo.attributes[a]; for (let i = 0; i < p.count; i++) p.setX(i, -p.getX(i)); } const x = geo.index.array; for (let i = 0; i < x.length; i += 3) { const s = x[i]; x[i] = x[i + 1]; x[i + 1] = s; } geo.computeBoundingBox(); }
+    wall(m.name && !/^mesh/i.test(m.name) ? nameOf(m) : m.parent.name, n, geo, list); if (!seen.has(t)) { seen.add(t); t.emissive.set(0); t.side = THREE.DoubleSide; t.envMapIntensity = .9; if (t.map) t.map.anisotropy = 8; if (n === 'Maru') t.roughness = .72; if (n.startsWith('Tile')) { t.roughness = .6; t.color.setScalar(n.startsWith('TileB') ? .95 : .80); } mats[n] = t; if (n === 'Water') { t.roughness = .05; t.color.set(0x0b1a17); }
       const kit = KITS.find(L => L.includes(n)) ?? [n], is = re => { const L = kit.flatMap((k, i) => re.test(k) ? [i] : []); return L.length === kit.length ? 'true' : L.length ? which(L) : 'false'; }, part = { value: kit.indexOf(n) }, glow = pick(kit, k => EMIT[k] ?? LIT);
       const tint = pick(kit, k => ({ Grass: 'float gn=texture2D(uN,vW.xz*.06).r, gm=texture2D(uN,vW.xz*.011).g; diffuseColor.rgb=mix(vec3(.040,.062,.018),vec3(.098,.105,.036),gn*.5+gm*.5);', Soil: 'diffuseColor.rgb*=.78+.36*texture2D(uN,vW.xz*.017).g;', WhiteG: 'diffuseColor.rgb*=.84+.30*texture2D(uN,vec2(vW.x+vW.z,vW.y*.35)*.07).g;', Paving: 'diffuseColor.rgb*=.80+.40*texture2D(uN,vW.xz*.021).g;', Slab: 'vec2 sv=vW.xz/vec2(1.2,.6); sv.x+=.5*mod(floor(sv.y),2.); vec2 sf=fract(sv); float sn=smoothstep(170.,60.,distance(vW,cameraPosition)); diffuseColor.rgb=vec3(.29,.275,.25)*(.86+.24*mix(.5,h21(floor(sv)),sn)+.12*texture2D(uN,vW.xz*.03).g)*mix(1.,step(.015,sf.x)*step(.03,sf.y)*.4+.6,sn);', Granite: 'diffuseColor.rgb*=vec3(1.05,1.02,1.);' + STEPS, Stone: 'diffuseColor.rgb*=vec3(1.12,1.07,1.02)*(.90+.28*texture2D(uN,vec2(vW.x+vW.z,vW.y)*.05).b*.8);' + STEPS, Tile: 'diffuseColor.rgb*=.80+.42*texture2D(uN,vW.xz*.23).r;', TileF: 'diffuseColor.rgb*=.80+.42*texture2D(uN,vW.xz*.23).r;', Plaster: 'diffuseColor.rgb*=.78+.4*texture2D(uN,vec2(vW.x+vW.z,vW.y*.4)*.31).r;' })[k]);
       // 처마 밑과 건물 안쪽은 하늘빛이 덜 닿는다
@@ -185,14 +191,14 @@ Object.assign(m.material.uniforms, U); m.rotation.x = -Math.PI / 2; m.visible = 
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9);
-const ctl = orbit(camera, renderer, { rotateSpeed: .5 });
+const ctl = orbit(camera, renderer, { rotateSpeed: .5 }), style = new Style({ comp, camera }); let hero;
 let wide = 36;      // 가로 화면의 시야각. 경회루 2층에서는 마루와 천장이 함께 들어오게 넓힌다
-const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 68 : wide, draw: () => draw() });
+const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => hero?.on ? hero.fov : tall ? 68 : wide, draw: () => draw() });
 // 시점: [카메라, 바라볼 곳, 가장 가까이, 가장 멀리, 좌우로 돌 수 있는 각(라디안, 0이면 제한 없음), 그 가운데 방향]
 const VIEWS = { '전체': [[-92, 50, 172], [2, 17, -70], 70, 900, 0], '광화문': [[-24.5, 3.4, 66], [0, 9.6, 0], 24, 130, .5, -.05], '처마 아래': [[-13, 2.2, 25], [-1.5, 12.6, 2], 15, 40, .7], '근정전': [[-21, 3.6, -224], [1.5, 10.2, -291.5], 30, 74, .54, 0], '경회루': [[-181, 3.4, -357.8], [-101, 7.2, -416], 40, 100, .12, -1.0], '하늘에서': [[-430, 440, 300], [-20, 0, -365], 120, 1300, 0],
   '근정전 안': [[-2.3, 5.2, -283.6], [-1.55, 5.21, -286.9], 3.4, 3.4, .5, undefined, 1], '경회루 2층': [[-108.45, 7.4, -410.4], [-108.8, 7.34, -413.78], 3.4, 3.4, .5, undefined, 1], '민속박물관': [[136, 2.8, -545], [159.5, 17, -612], 50, 110, .24, -.20], '향원정': [[EYEPOINT[0], 2.1, -EYEPOINT[1]], [-11.4, 4.2, -717.9], 34, 58, .27, .10] };      // 마지막 1: 제자리에서 둘러보는 방 안 시점
 let fly = null, view = '전체', mid0 = 0, dir = -1;
-function go(n, instant) { const [p, t, a, b, lim, mid, inner] = VIEWS[n]; if (!instant && (inner || room)) return cutTo(() => { go(n, true); glide(fly, 1, 1, camera, ctl.target); fly.end(); fly = null; ctl.update(); });      // 방 안으로는 벽을 뚫고 날지 않고 장면을 바꾼다
+function go(n, instant) { hero?.leave(); const [p, t, a, b, lim, mid, inner] = VIEWS[n]; if (!instant && (inner || room)) return cutTo(() => { go(n, true); glide(fly, 1, 1, camera, ctl.target); fly.end(); fly = null; ctl.update(); });      // 방 안으로는 벽을 뚫고 날지 않고 장면을 바꾼다
   view = n; keys.stop(); fly = flight(camera, ctl.target, V3(...p), V3(...t), instant); ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; ctl.minDistance = 1; ctl.maxDistance = 4000; ctl.maxPolarAngle = Math.PI; fly.end = () => { mid0 = mid ?? Math.atan2(p[0] - t[0], p[2] - t[2]); ctl.minDistance = a; ctl.maxDistance = b; if (lim) { ctl.minAzimuthAngle = mid0 - lim; ctl.maxAzimuthAngle = mid0 + lim; } };
   markView(n); }
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
@@ -209,8 +215,8 @@ function sortParts() {
   for (const { im, c, R, r, near, lod, isFar } of parts) { const d = Math.max(1, P.distanceTo(c) - R); if (im !== water && !water2.includes(im)) im.visible = r * ppu / d > (room === 'hall' && d > 30 ? 7 : 1.6) && !(near && d > near) && !(lod && lod.on === !!isFar); }
 }
 function apply(dt) {
-  room = roomOf(camera.position.x, camera.position.y, camera.position.z); dark += ((room === 'hall' ? 1 : 0) - dark) * (1 - Math.exp(-dt * 3)); const near = room ? .12 : .5; if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
-  const wf = room === 'loft' ? 54 : 36; if (Math.abs(wf - wide) > .02) { wide += (wf - wide) * (1 - Math.exp(-dt * 6)); if (innerWidth >= innerHeight) { camera.fov = wide; camera.updateProjectionMatrix(); } }
+  room = roomOf(camera.position.x, camera.position.y, camera.position.z); dark += ((room === 'hall' ? 1 : 0) - dark) * (1 - Math.exp(-dt * 3)); const near = room ? .12 : .5; if (!hero.on && camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
+  const wf = room === 'loft' ? 54 : 36; if (!hero.on && Math.abs(wf - wide) > .02) { wide += (wf - wide) * (1 - Math.exp(-dt * 6)); if (innerWidth >= innerHeight) { camera.fov = wide; camera.updateProjectionMatrix(); } }
   sortParts();
   setHour(hour); follow(U, S, sun); const n = S.night;
   // 그림자 범위를 보고 있는 곳에 맞춘다
@@ -221,12 +227,19 @@ function apply(dt) {
   want.set(...COL[color ?? (hour > 12 && hour < 19 ? '노을빛' : hour < 7 ? '달빛' : '금빛')]); tw.lerp(want, 1 - Math.exp(-dt * 2)); if (pond) { const P = camera.position, d1 = P.distanceTo(pond.position), d2 = Math.hypot(P.x + 11, P.y, P.z + 712); pond.visible = room !== 'hall' && d1 < d2 && d1 < (P.y < 9 ? 165 : 340); pond2.visible = !room && d2 < d1 && d2 < 170; const rc = pond.getReflectionCamera(camera); rc.layers.set(0); if (room !== 'loft') rc.layers.enable(2); pond2.getReflectionCamera(camera).layers.set(3); if (water) water.visible = !pond.visible; for (const m of water2) m.visible = !pond2.visible; garden(P); }
   batch.update(camera);
   for (const w of woods) if (w.update(dt, camera)) renderer.shadowMap.needsUpdate = true;
-  city.drive(dt, camera, S, hour); walk(dt, camera.position, n); showTime(hour, phase(hour));
+  city.drive(dt, camera, S, hour); walk(dt, camera.position, n, hero.on); showTime(hour, phase(hour));
 }
 size(); let last = 0, drag = false; renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
 // 땅에 붙어 걸을 때는 계단과 비탈을 따라 내려간다. 높이 키를 누르거나 높은 데서 나서면 그대로 떠 있다
 const base = (x, z) => Math.max(z > 0 ? -.97 : 0, GY(x, z)), ground = (x, z) => floorAt(x, -z, camera.position.y - EYE, base(x, z)) + EYE, solid = p => blocked(p.x, -p.z, p.y) || city.solid(p.x, p.y, p.z) || woods.some(w => w.hit(p)), walk = buildPeople({ std, scene, floor: (x, y) => floorAt(x, y, 0, base(x, -y)) });
 city.park(base);
+// 고양이가 되어 걷기. 밤에는 전각을 비추는 등줄과 방 안의 빛을 함께 받는다. 나무줄기와 사람은 둥근 기둥으로 부딪힌다
+const furry = (o, p) => std(o, { ...p, pars: RINGF + ROOM + (p.pars ?? ''), emit: (p.emit ?? '') + NN + 'totalEmissiveRadiance+=diffuseColor.rgb*(uTw*(ul*1.6+.10)+vec3(.05,.07,.12)*.7)*uLamp;' + ROOM_EMIT(() => 'false'), occ: ROOM_OCC }), trunks = [];
+const START = { '광화문': [-9, .5, 16, 1.9], '처마 아래': [-9, .5, 16, 1.9], '경회루': [-68.5, .5, -419.5, 3.1], '경회루 2층': [-93.7, 6.4, -418, 1.57], '근정전 안': [1.6, 3.1, -284.5, 1.57], '향원정': [-7.4, .5, -756, -1.3], '민속박물관': [158, .5, -551, 1.57] };
+hero = new Character({ Hero: Mackerel, label: '고양이가 되어 걷기', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: furry, comp, dim: () => room === 'hall',
+  climb: (x, y, z, n) => !(Math.abs(x + n.x * .3) < 15.1 && Math.abs(z + n.z * .3 + 291.5) < 10.3 && y > 2 && y < 12) && !(Math.abs(z - 21) < 5 && Math.abs(Math.abs(x) - 24) < 5),      // 근정전 안의 어좌와 기둥, 해태는 타지 않는다
+  solid: { meshes: () => walls, roofs: () => tiles, cell: 8, area: [-320, 270, -880, 70], ground: (x, z) => wet(x, -z, 0) ? -3 : base(x, z), round: (x, z, r) => [...trunks.filter(t => Math.abs(t[0] - x) < r && Math.abs(t[2] - z) < r), ...walk.near(x, z, 6).map(([a, y, b]) => [a, y + .8, b, .22, 1.1])] },
+  start: () => { const [x, y, z, yaw] = START[view] ?? [2.6, .5, -243, 1.72]; return { at: [x, y, z], yaw }; }, limit: [-318, 262, -858, 62], ban: (x, z, y) => wet(x, -z, y) || !(inPoly(LAWN, x, -z) && z < 9 || Math.abs(x) < 34 && z > 0 && z < 62), fall: -8, onStart: () => { fly = null; keys.stop(); } });
 const keys = moveKeys({ camera, ctl, ground, solid, box: [-780, 890, -1100, 600, 600], walk: 3.5, max: 120, reach: 110, can: () => !fly, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } }); let foot = false;
 function step(dt) {
   const p = camera.position, y0 = p.y, g0 = ground(p.x, p.z); keys.move(dt); if (!keys.free) { foot = false; return; } const g = ground(p.x, p.z); if (p.y - y0 > Math.max(0, g - g0) + 1e-4 || p.y - g > 1.2) foot = false; else if (p.y - g < .12) foot = true;
@@ -235,6 +248,7 @@ function step(dt) {
 function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shadowH = -9; } comp.render(); }      // 해가 진 뒤에는 나무가 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt * (playing ? 3 : 1); if (playing) hour = (hour + dt * .55) % 24; apply(dt);
+  if (hero.on) { hero.update(dt); draw(); px.tick(dt); return requestAnimationFrame(frame); }
   if (fly) { glide(fly, dt, 2.6, camera, ctl.target, d => Math.min(70, d * .32)); if (fly.u >= 1) { fly.end(); fly = null; } }
   // 땅속으로 들어가지 않게 내려다보는 각도를 제한한다
   const p = camera.position, g = (room ? ground(p.x, p.z) - EYE : Math.max(0, GY(p.x, p.z))) + (view === '하늘에서' || view === '전체' ? 24 : .9); ctl.maxPolarAngle = import.meta.env.VITE_TEST && window.__free ? Math.PI : polarAbove(camera, ctl.target, g);
@@ -245,6 +259,6 @@ function frame(now) {
   px.tick(dt);
   requestAnimationFrame(frame);
 }
-const plan = await loadPalace(), batch = new Batch(scene, parts.map(p => p.im)); plant(plan); garden = buildGarden({ std, scene, plan: { keep: plan.keep.slice(0, -1) }, water: HYANG, inside: inPoly }); addSolids(plan.solid); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); fly.end(); fly = null; ctl.update(); apply(10); await warm(renderer, scene, camera, comp, { draw, more: [pond, pond2].map(p => () => p.onBeforeRender(renderer, scene, camera)) }); draw(); renderer.getContext().finish();
-if (import.meta.env.VITE_TEST) { window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, frame, batch }; window.__cam = ([x, y, z, a, b, c, h]) => { if (h !== undefined) hour = h; auto = false; fly = null; ctl.minDistance = .01; ctl.maxDistance = 1e5; ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; view = '전체'; camera.position.set(x, y, z); ctl.target.set(a, b, c); window.__free = true; }; window.__top = () => { const f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), m = {}; let calls = 0; scene.traverse(q => { if (!q.isMesh || !q.visible || q.frustumCulled && !f.intersectsObject(q)) return; const g = q.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3 * (q.isInstancedMesh ? q.count : 1), k = (q.name || '?').replace(/[\d_.]+/g, '#').split('|')[0] || q.name; const e = m[k] ??= [0, 0]; e[0] += n; e[1]++; calls++; }); return [calls, Object.entries(m).sort((a, b) => b[1][0] - a[1][0]).slice(0, 22).map(([k, v]) => k + ':' + Math.round(v[0] / 1000) + 'k/' + v[1])]; }; window.__info = () => { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, px: px.ratio }; }; }
-ready(); requestAnimationFrame(frame);
+const plan = await loadPalace(), batch = new Batch(scene, parts.map(p => p.im)); plant(plan); for (const w of woods) for (let i = 0; i < w.n * 4; i += 4) if (w.X[i + 3] > 2.5) trunks.push([w.X[i], w.X[i + 1] + 1, w.X[i + 2], .10 + w.X[i + 3] * .016, 2.2]); garden = buildGarden({ std, scene, plan: { keep: plan.keep.slice(0, -1) }, water: HYANG, inside: inPoly }); addSolids(plan.solid); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); fly.end(); fly = null; ctl.update(); apply(10); const { rest } = await warm(renderer, scene, camera, comp, { draw, more: [pond, pond2].map(p => () => p.onBeforeRender(renderer, scene, camera)) }); draw(); renderer.getContext().finish();
+if (import.meta.env.VITE_TEST) { window.__scene = { hero, walls, keys, wet, style, floorAt, base, THREE, renderer, scene, camera, comp, ctl, sun, U, px, frame, batch }; window.__cam = ([x, y, z, a, b, c, h]) => { if (h !== undefined) hour = h; auto = false; fly = null; ctl.minDistance = .01; ctl.maxDistance = 1e5; ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; view = '전체'; camera.position.set(x, y, z); ctl.target.set(a, b, c); window.__free = true; }; window.__top = () => { const f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), m = {}; let calls = 0; scene.traverse(q => { if (!q.isMesh || !q.visible || q.frustumCulled && !f.intersectsObject(q)) return; const g = q.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3 * (q.isInstancedMesh ? q.count : 1), k = (q.name || '?').replace(/[\d_.]+/g, '#').split('|')[0] || q.name; const e = m[k] ??= [0, 0]; e[0] += n; e[1]++; calls++; }); return [calls, Object.entries(m).sort((a, b) => b[1][0] - a[1][0]).slice(0, 22).map(([k, v]) => k + ':' + Math.round(v[0] / 1000) + 'k/' + v[1])]; }; window.__info = () => { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, px: px.ratio }; }; }
+ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
