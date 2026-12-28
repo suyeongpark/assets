@@ -19,7 +19,7 @@ const MAIN = {
   millakro: { path: T3(D.millakro), two: true, lanes: 1, lw: 3.3, walk: [2.4, 2.4], speed: 9 }, dong: { path: T3(D.dong), two: true, lanes: 1, lw: 3.3, walk: [2.6, 2.6], speed: 9 }
 };
 export const ROADS = Object.values(MAIN); for (const r of ROADS) r.mix = CITY;
-const half = r => (r.two ? r.lanes : r.lanes / 2) * r.lw + .4;
+export const half = r => (r.two ? r.lanes : r.lanes / 2) * r.lw + .4;
 // 골목: 큰길의 보도에 닿기 전에 끊는다
 const LANES = TOWN.lanes.map(P => { let best = [], run = []; for (const p of [...even(P, 3), null]) { if (p && ROADS.every(r => { const w = half(r) + Math.max(...r.walk); r.flat ??= r.path.map(q => [q[0], -q[2]]); return lineD(r.flat, p[0], p[1]) > w + .1; })) run.push(p); else { if (run.length > best.length) best = run; run = []; } } return best; }).filter(P => P.length > 8).map(P => ({ path: T3(P), lanes: 1, lw: 4.6, walk: 0, signal: false }));
 

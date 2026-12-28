@@ -5,8 +5,10 @@ import { baseUniforms, H21, haze, thicken, makePatch } from '../../../../shared/
 // 모든 재질이 함께 쓰는 값. 시각이 바뀌면 이것만 고친다.
 const v3 = () => new THREE.Vector3();
 export const U = { ...baseUniforms(S), uWN: { value: waterNormals }, uBeacon: { value: 0 }, uPx: { value: .001 },
-  uC1: { value: v3() }, uC2: { value: v3() }, uPatA: { value: 0 }, uPatB: { value: 0 }, uPatMix: { value: 1 }, uFlash: { value: v3() } };
-export const HEAD = `uniform sampler2D uN,uWN; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uC1,uC2,uFlash; uniform float uNight,uLamp,uCity,uBeacon,uT,uPx,uPatA,uPatB,uPatMix;
+  uC1: { value: v3() }, uC2: { value: v3() }, uPatA: { value: 0 }, uPatB: { value: 0 }, uPatMix: { value: 1 }, uFlash: { value: v3() }, uFly: { value: 0 } };      // uFly: 갈매기가 되어 날면 1. 가까운 물결, 모래, 노면, 콘크리트의 무늬를 더 잘게 그린다
+export const HEAD = `uniform sampler2D uN,uWN; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uC1,uC2,uFlash; uniform float uNight,uLamp,uCity,uBeacon,uT,uPx,uPatA,uPatB,uPatMix,uFly;
+// 새의 눈높이에서만 보이는 잔무늬: 얼룩과 알갱이. q는 면 위의 자리[m], d는 카메라에서의 거리
+float grain(vec2 q, float d){ vec2 a=mat2(.80,.60,-.60,.80)*q, b=mat2(.28,.96,-.96,.28)*q; return (texture2D(uN,q*.083).g-.5)*.45*exp(-d*.03)+(texture2D(uN,a*.29).b-.5)*.55*exp(-d*.08)+(texture2D(uN,b*1.07).g-.5)*.55*exp(-d*.25)+(texture2D(uN,a*3.7).r-.5)*.70*exp(-d*.50); }
 ${H21}${haze('11500.', '1.3')}
 vec3 hue(float h){ vec3 c=clamp(abs(fract(h+vec3(0.,.6667,.3333))*6.-3.)-1.,0.,1.); return mix(c*c,vec3(1.),.04); }
 // 다리 조명 연출. w: 월드 위치. 케이블, 행어, 트러스, 앵커블록, 물 위 반사가 모두 같은 무늬를 쓴다

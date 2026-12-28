@@ -5,9 +5,9 @@ import { BED, bedTex } from './geo.js';
 import { baseUniforms, H21, relief, thicken, makePatch } from '../../../../shared/shader.js';
 // 모든 재질이 함께 쓰는 값. 시각, 물때, 안개가 바뀌면 이것만 고친다.
 const v3 = (...a) => new THREE.Vector3(...a);
-export const U = { ...baseUniforms(S), uWN: { value: waterNormals }, uBeacon: { value: 0 }, uPx: { value: .001 }, uSunC: { value: v3() }, uTide: { value: 0 }, uFog: { value: 0 }, uClear: { value: 0 }, uBed: { value: bedTex }, uC1: { value: v3(.1, 1, .5) }, uC2: { value: v3(.8, .92, 1) } };
+export const U = { ...baseUniforms(S), uWN: { value: waterNormals }, uBeacon: { value: 0 }, uPx: { value: .001 }, uSunC: { value: v3() }, uTide: { value: 0 }, uFog: { value: 0 }, uClear: { value: 0 }, uBed: { value: bedTex }, uC1: { value: v3(.1, 1, .5) }, uC2: { value: v3(.8, .92, 1) }, uFly: { value: 0 } };      // uFly: 갈매기가 되어 날면 1. 가까운 물결, 갯벌, 풀, 콘크리트의 무늬를 더 잘게 그린다
 const f = v => v.toFixed(1);
-export const HEAD = `uniform sampler2D uN,uWN,uBed; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uSunC,uC1,uC2; uniform float uNight,uLamp,uCity,uBeacon,uT,uPx,uTide,uFog,uClear;
+export const HEAD = `uniform sampler2D uN,uWN,uBed; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uSunC,uC1,uC2; uniform float uNight,uLamp,uCity,uBeacon,uT,uPx,uTide,uFog,uClear,uFly;
 // 맑은 낮에 높은 곳에서 볼 때(uClear)는 먼 곳만 옅어진다
 float airK(float d){ return 1.-exp(-pow(d/mix(11500.,27000.,uClear),mix(1.25,1.6,uClear))); }
 vec3 clearSky(vec3 c, float y){ return mix(c,c*mix(vec3(.74,.93,1.12),vec3(.47,.79,1.12),smoothstep(0.,.35,y)),uClear); }
@@ -23,6 +23,8 @@ vec3 fogCol(vec3 v, float d){ float a=max(dot(v,uSun),0.), t=clamp((52.-cameraPo
 vec3 hazed(vec3 c, vec3 w){ vec3 v=w-cameraPosition; float d=length(v); v/=max(d,1e-3); float h=airK(d); float a=max(dot(v,uSun),0.); c=mix(c,clearSky(mix(uHor,uGlow,pow(a,5.)*.5)*.86,0.),h); float k=fogK(cameraPosition,v,d); return k<.002?c:mix(c,fogCol(v,d),k); }
 // 바다 밑과 갯벌의 높이(평균해수면 기준). 자료 밖은 깊은 바다
 float bedH(vec2 p){ vec2 u=(vec2(p.x-(${f(BED.x)}),-p.y-(${f(BED.y)}))/${f(BED.s)}+.5)/vec2(${f(BED.n)},${f(BED.m)}); return any(greaterThan(abs(u-.5),vec2(.499)))?-12.:texture2D(uBed,u).r; }
+// 새의 눈높이에서만 보이는 잔무늬: 얼룩과 알갱이. q는 면 위의 자리[m], d는 카메라에서의 거리
+float grain(vec2 q, float d){ vec2 a=mat2(.80,.60,-.60,.80)*q, b=mat2(.28,.96,-.96,.28)*q; return (texture2D(uN,q*.083).g-.5)*.45*exp(-d*.03)+(texture2D(uN,a*.29).b-.5)*.55*exp(-d*.08)+(texture2D(uN,b*1.07).g-.5)*.55*exp(-d*.25)+(texture2D(uN,a*3.7).r-.5)*.70*exp(-d*.50); }
 // 사장교 구간의 노면 높이(bridge.py의 zroad와 같은 식)
 float zroad(float x){ float d=abs(x), m=min(d,500.); return 83.3-3.05e-5*m*m-.0305*max(0.,d-500.); }
 // 케이블 조명: 주탑에서 부챗살로 번지는 빛의 흐름

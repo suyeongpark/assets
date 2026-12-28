@@ -2,11 +2,14 @@ import * as THREE from 'three';
 import { S, setHour, phase } from './day.js';
 import { G, at, LEN, EDGE, WALK, height } from './geo.js';
 import { U, patch, std } from './look.js';
+import { Character } from '../../../../shared/character.js';
+import { Gull } from '../../../../shared/hero.js';
+import { LIMIT, bridge, chunks, ground, water, wires, rounds, perch } from './solid.js';
 import { sky, skyMat } from './sky.js';
 import { Sea } from './sea.js';
 import { buildLand, buildCity, buildWoods } from './city.js';
 import { buildShore, even } from './shore.js';
-import { Town } from './town.js';
+import { Town, ROADS, half } from './town.js';
 import { Folk } from './folk.js';
 import { glow, setGlow } from './glow.js';
 import { Boats } from './boats.js';
@@ -52,8 +55,8 @@ const EMIT = {
 };
 const THIN = { Cable: .30, Hanger: .031, Rail: .045, Pole: .085, TrussLED: .24, Truss: .26 };
 // 콘크리트의 얼룩과 물때, 도장면의 옅은 때
-const STAIN = 'float st=texture2D(uN,vec2((vW.x+vW.z)*.09,vW.y*.012)).r, sp=texture2D(uN,vW.xz*.05+vW.y*.03).g; diffuseColor.rgb*=.78+.26*st+.14*sp; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.11,.08),smoothstep(2.6,.6,vW.y+st*1.6)*.75);', CLEAR = 'diffuseColor.a=smoothstep(.10,.55,vThin);';
-const ALB = { Concrete: STAIN, Pier: STAIN, Anchor: STAIN, Asphalt: 'float a0=texture2D(uN,vec2(vW.x*.012,vW.z*.35)).r, a1=texture2D(uN,vW.xz*.7).g; diffuseColor.rgb*=.72+.34*a0+.30*a1;', Tower: 'diffuseColor.rgb*=.93+.12*texture2D(uN,vec2((vW.x+vW.z)*.11,vW.y*.016)).r;', Frame: SHADE, DeckSteel: SHADE, Truss: SHADE, TrussLED: SHADE,
+const STAIN = 'float st=texture2D(uN,vec2((vW.x+vW.z)*.09,vW.y*.012)).r, sp=texture2D(uN,vW.xz*.05+vW.y*.03).g; diffuseColor.rgb*=.78+.26*st+.14*sp; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.11,.08),smoothstep(2.6,.6,vW.y+st*1.6)*.75); if(uFly>0.){ float nd=distance(vW,cameraPosition); if(nd<60.){ vec2 q=abs(vN0.y)>.5?vW.xz:vec2(vW.x+vW.z,vW.y), jl=abs(fract(q/vec2(3.6,2.7))-.5)*vec2(3.6,2.7); diffuseColor.rgb*=1.+grain(q,nd)*.8-.16*smoothstep(.52,.80,texture2D(uN,q.yx*.61).b)*exp(-nd*.10)-.35*step(.5,vN0.y)*smoothstep(.022,.008,min(1.8-jl.x,1.35-jl.y))*exp(-nd*.06); } }', CLEAR = 'diffuseColor.a=smoothstep(.10,.55,vThin);';
+const ALB = { Concrete: STAIN, Pier: STAIN, Anchor: STAIN, Asphalt: 'float a0=texture2D(uN,vec2(vW.x*.012,vW.z*.35)).r, a1=texture2D(uN,vW.xz*.7).g; diffuseColor.rgb*=.72+.34*a0+.30*a1; if(uFly>0.) diffuseColor.rgb*=1.+grain(vW.xz,distance(vW,cameraPosition))*1.3;', Tower: 'diffuseColor.rgb*=.93+.12*texture2D(uN,vec2((vW.x+vW.z)*.11,vW.y*.016)).r; if(uFly>0.) diffuseColor.rgb*=1.+grain(abs(vN0.y)>.5?vW.xz:vec2(vW.x+vW.z,vW.y),distance(vW,cameraPosition))*.35;', Frame: SHADE, DeckSteel: SHADE, Truss: SHADE, TrussLED: SHADE,
   Facade: 'if(abs(vN0.z)<.5){ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.36,.40),step(.62,h21(floor(vec2(vW.y/2.42,vW.z/2.2))))*.5); }', Hanger: 'diffuseColor.a=clamp(pow(vThin,.5)*(1.+.5*uLamp),0.,1.);', Rail: CLEAR, Pole: CLEAR };
 // 다리의 재질 스물을 셰이더 넷에 나눠 담고, 어느 것인지는 재질마다의 값(uPart)으로 고른다. 처음 열 때 만들 셰이더가 22개에서 6개로 준다. 하나로 다 합치면 화면을 채우는 주탑이 느려진다
 const PART = 'uniform int uPart;\n', KITS = [['Tower'], ['Concrete', 'Pier', 'Anchor', 'Facade'], ['Hanger', 'Rail', 'Pole']], KIT = {};
@@ -65,7 +68,7 @@ async function loadBridge() {
   for (const { g, t, l } of bins.values()) {
     const n = t.name.split('.')[0]; if (!seen.has(t)) { seen.add(t); t.emissive.set(0); t.side = THREE.DoubleSide; if (n === 'Marking') { t.polygonOffset = true; t.polygonOffsetFactor = -1; t.polygonOffsetUnits = -8; } const fade = n === 'Hanger' || n === 'Rail' || n === 'Pole'; if (fade) t.transparent = true;
       const { L, code } = kit(n); patch(t, code); const was = t.onBeforeCompile; t.onBeforeCompile = s => { was(s); s.uniforms.uPart = { value: L.indexOf(n) }; }; }
-    const m = new THREE.InstancedMesh(g, t, l.length); l.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = !/Marking|Asphalt|Lamp|Beacon/.test(n); m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
+    const m = new THREE.InstancedMesh(g, t, l.length); l.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = !/Marking|Asphalt|Lamp|Beacon/.test(n); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); bridge(g, n, l);
   }
 }
 // ── 빛점: 가로등, 케이블밴드와 트러스 격점의 LED, 항공장애등은 깜박인다
@@ -81,7 +84,8 @@ const fire = new Fireworks(scene);
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .9);
 const style = new Style({ comp, camera });
 const ctl = orbit(camera, renderer, { minDistance: 30, maxDistance: 3200, rotateSpeed: .5 });
-const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 58 : 36, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); }, draw: () => draw() });
+let hero, H = 800; const zoomPx = () => { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / H; };
+const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => hero?.on ? hero.fov : tall ? 58 : 36, lift: .4, after: (w, h, r) => { sea.size(w * r, h * r); H = h * r; zoomPx(); }, draw: () => draw() });
 // 시점: 카메라 [x, 높이, y(해변 쪽 +)], 바라볼 곳, 흔들림 폭, 그림자 반경. ride는 차를 타고 달린다
 const VIEWS = {
   '광안리 해변': { p: [-70, 7.4, 1216], t: [20, 40, 0], sway: .10, r: 620 }, '하늘에서': { p: [900, 235, -610], t: [40, 30, 40], sway: .5, r: 640 }, '해변 산책로': { walk: 1046, r: 110, sway: 0 }, '주탑': { p: [88, 74, -232], t: [246, 56, 0], sway: .8, r: 260 },
@@ -89,7 +93,7 @@ const VIEWS = {
 };
 const v3 = a => new THREE.Vector3(a[0], a[1], -a[2]); let fly = null, view = '광안리 해변', auto = true, yaw = 0, pitch = 0, T = 0, shadowR = 620, shH = -9; const shC = new THREE.Vector3(1e9, 0, 0);
 function go(n, instant) {
-  const V = VIEWS[n], was = VIEWS[view]; view = n; keys.stop(); shadowR = V.r; yaw = pitch = 0; markView(n);
+  if (hero.on) { hero.leave(); low(); } const V = VIEWS[n], was = VIEWS[view]; view = n; keys.stop(); shadowR = V.r; yaw = pitch = 0; markView(n);
   if (V.ride) { ctl.enabled = false; fly = null; const f = () => town.seat(V.ride, q.has('s') && instant ? +q.get('s') : V.s); instant ? f() : cutTo(f); return; }
   if (V.walk) stroll(V, V.walk); const p1 = v3(V.p), t1 = v3(V.t); if (camera.aspect < 1 && !V.walk) p1.sub(t1).multiplyScalar(V.r > 500 ? 1.0 : 1.25).add(t1); if (instant || was.ride) { const f = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; instant ? f() : cutTo(f); return; }
   fly = flight(camera, ctl.target, p1, t1);
@@ -113,15 +117,22 @@ function apply(dt) {
   renderer.toneMappingExposure = 1.0 + .12 * n; bloom.strength = .04 + .26 * S.lamp;
   envLight(hour, .72 + .28 * S.lamp);
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
-  const c = VIEWS[view].ride || keys.free ? camera.position : ctl.target, far = c.distanceTo(shC); if (keys.free) shadowR = [110, 260, 620].find(r => camera.position.y < r * .42) ?? 640; if (S.power > .02 && (Math.abs(hour - shH) > .02 || far > shadowR * .3 || sun.shadow.camera.right !== shadowR)) { shC.copy(c); const r = shadowR; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 3200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0009; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(1600).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
+  const air = hero.on && hero.aim(top, SPAN), c = air ? air.at : VIEWS[view].ride || keys.free ? camera.position : ctl.target, far = c.distanceTo(shC); if (keys.free && !air) shadowR = [110, 260, 620].find(r => camera.position.y < r * .42) ?? 640; if (S.power > .02 && (Math.abs(hour - shH) > .02 || far > (air ? air.r : shadowR) * .3 || sun.shadow.camera.right !== (air ? air.r : shadowR))) { shC.copy(c); const r = air ? air.r : shadowR; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 3200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0009; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(1600).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   const k = (hour + 6) % 24, ci = COL[color ?? names[Math.floor(k / 1.3) % 6]], pi = pat ?? [0, 1, 4, 0, 2, 3][Math.floor(k / .9) % 6], e = init ? 1 : 1 - Math.exp(-dt * 2.5); U.uC1.value.lerp(w1.set(...ci[0]), e); U.uC2.value.lerp(w1.set(...ci[1]), e);
   if (pi !== curP) { U.uPatA.value = curP < 0 ? pi : curP; U.uPatB.value = curP = pi; U.uPatMix.value = init ? 1 : 0; } U.uPatMix.value = Math.min(1, U.uPatMix.value + dt / 1.5); init = false;
   showTime(hour, phase(hour));
 }
 const keys = moveKeys({ camera, ctl, ground: (x, z) => Math.max(1.6, height(x, -z) + 1.8), box: [-2000, 2000, -1700, 1300, 700], walk: 3.2, max: 160, reach: 300, solid: p => town.solid(p), can: () => !fly && !VIEWS[view].ride, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
 if (import.meta.env.VITE_TEST) { window.__keys = { camera, ctl, get free() { return keys.free; }, ground: (x, z) => Math.max(1.6, height(x, -z) + 1.8), solid: p => town.solid(p) }; window.__shadow = () => { shH = -9; }; window.__stroll = s => { const V = VIEWS['해변 산책로']; stroll(V, s); camera.position.copy(v3(V.p)); ctl.target.copy(v3(V.t)); }; window.__perf = { scene, town, folk, shore, woods, sea, renderer, px }; }
+// 괭이갈매기가 되어 날기. 부딪힐 것과 앉을 자리는 solid.js에 있다. SPAN: 날 때 그림자 지도를 만들 반경[m]
+const SPAN = [220, 400, 700, 1200], top = (x, z) => height(x, -z);
+// 차에 타고 있었다면 새는 찻길 밖, 다리 옆 하늘에서 가던 쪽을 보며 시작한다
+const outside = () => { const k = VIEWS[view].ride; if (!k) return; const p = [], t = []; town.spot(k, 0, 0, p); town.spot(k, 60, 0, t); const o = k < 0 ? 26 : 10; camera.position.set(p[0], p[1] + o, 34); ctl.target.set(t[0], p[1] + o - 12, 22); camera.lookAt(ctl.target); camera.updateMatrixWorld(); return true; };
+hero = new Character({ Hero: Gull, label: '갈매기가 되어 날기', box: '#views', scene, camera, renderer, ctl, sun, std: (o, p) => std(o, { ...p, parts: p?.pre }), comp, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*vec3(.30,.26,.235);', clip: .8, swift: 50, top: 260, solid: { chunks: chunks({ shore, town, folk, roads: ROADS.map(r => [r.path, half(r)]) }), ground, water, round: rounds({ town, woods, folk, boats, fire }), wires }, perch, limit: LIMIT,
+  start: () => ({ at: [-150, 66, -150], yaw: -.35 }), before: outside, onStart: () => { fly = null; keys.stop(); shH = -9; U.uFly.value = 1; folk.tight = true; fire.shy = folk.shy = () => hero.pos; }, onStop: () => { low(); ctl.enabled = !VIEWS[view].ride; } });
+function low() { shH = -9; U.uFly.value = 0; folk.tight = false; fire.shy = folk.shy = null; zoomPx(); }      // 끄거나 다른 시점으로 갈 때 날기에만 쓰는 것을 거둔다
 function move(dt) {
-  const V = VIEWS[view];
+  const V = VIEWS[view]; if (hero.on) { hero.update(dt); zoomPx(); return; }
   if (V.ride) {
     if (Math.abs(town.far(V.ride)) > 1050 && town.far(V.ride) * V.ride > 0) cutTo(() => town.seat(V.ride, V.s));
     town.spot(V.ride, 0, V.h, o3); camera.position.fromArray(o3); town.spot(V.ride, 60, V.h + (V.ride < 0 ? 7 : 1.2), o3); w1.fromArray(o3); w2.copy(w1).sub(camera.position); w2.applyAxisAngle(camera.up, yaw); w2.y += pitch * 60; if (!drag) { yaw *= Math.exp(-dt * .5); pitch *= Math.exp(-dt * .5); } camera.lookAt(w1.copy(camera.position).add(w2)); ctl.target.copy(w1); camera.near = .3;
@@ -145,5 +156,6 @@ function frame(now) {
   px.tick(dt);
   requestAnimationFrame(frame);
 }
-await loadBridge(); go(VIEWS[q.get('v')] ? q.get('v') : '광안리 해변', true); T = U.uT.value = 3; for (let i = 0; i < 90 && fire.on; i++) { setHour(hour); fire.update(.05, S.lamp); } boats.update(.01, 0); setHour(hour); around(.001); move(.016); apply(.016); around(.016); await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
-ready(); requestAnimationFrame(frame);
+await loadBridge(); go(VIEWS[q.get('v')] ? q.get('v') : '광안리 해변', true); T = U.uT.value = 3; for (let i = 0; i < 90 && fire.on; i++) { setHour(hour); fire.update(.05, S.lamp); } boats.update(.01, 0); setHour(hour); around(.001); move(.016); apply(.016); around(.016); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
+if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, traffic: town.cars, town, folk, shore, woods, boats, fire, sea, hero, keys, style, S, height };
+ready(); rest.then(() => hero.prepare()).then(() => sea.hidden.push(hero.shade.root, hero.mark)); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);      // 발밑 그림자와 내려앉을 자리의 고리는 물에 비치지 않는다
