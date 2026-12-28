@@ -6,6 +6,7 @@ import { S } from './day.js';
 import { glow as points } from '../../../../shared/glow.js';
 import { flock as herd, pose, birdMove } from '../../../../shared/flock.js';
 import { People, crowd } from '../../../../shared/people.js';
+import { giveWay } from '../../../../shared/character.js';
 // 탐방객, 노루, 까마귀, 섬의 불빛. 자리와 움직임은 분위기를 위해 만든 것이다
 const R = rng(21);
 // aP의 셋째 값: 노루가 고개를 숙인 정도
@@ -31,10 +32,13 @@ export class Life {
     // 섬의 불빛과 먼바다의 고깃배
     const L = rows('lamps', 3), n = L.length + 46; this.g = glow(n); const q = this.g.geometry.attributes; L.forEach((l, i) => { q.position.setXYZ(i, l[0], l[2], -l[1]); const w = R(); q.aC.setXYZ(i, ...(w < .68 ? [1.5, .92, .42] : w < .9 ? [1.2, 1.2, 1.1] : [.7, 1., 1.4])); q.aR.setX(i, 9 + 8 * R()); }); for (let i = L.length; i < n; i++) { const t = R() * 6.28, d = 30000 + R() * 26000; q.position.setXYZ(i, Math.cos(t) * d * 1.25, 12, Math.sin(t) * d * .85); q.aC.setXYZ(i, 2.4, 2.9, 2.6); q.aR.setX(i, 34); } scene.add(this.g);
   }
-  update(dt, t, hour, eye) {
+  // bird: 날고 있는 새의 자리. 까마귀는 새를 비켜 가고, 걷는 사람은 바로 앞의 새에게 길을 내준다
+  update(dt, t, hour, eye, bird) {
     const day = hour > 6.6 && hour < 18.2; this.g.visible = S.lamp > .001;
-    for (const m of this.men) if (m.root.visible = day) m.update(dt, eye);
+    for (const m of this.men) if (m.root.visible = day) { giveWay(m.list, bird); m.update(dt, eye); }
     const P = this.dm.geometry.attributes.aP; this.herd.forEach((d, i) => { d.t -= dt; if (d.t < 0) { d.walk = d.walk ? 0 : R() < .45 ? 1 : 0; d.t = d.walk ? 4 + 5 * R() : 9 + 16 * R(); d.up = R() < .35; d.turn = (R() - .5) * .5; } const w = P.getY(i), nw = w + (d.walk - w) * Math.min(1, dt * 3), g = d.walk || d.up ? 0 : 1; d.g += (g - d.g) * Math.min(1, dt * 1.6); P.setXYZ(i, i * 1.7, nw, d.g); if (nw > .02) { const nx = d.x + Math.cos(d.a) * nw * .55 * dt, ny = d.y + Math.sin(d.a) * nw * .55 * dt; d.a += d.turn * dt; d.x = nx; d.y = ny; } const h = height(d.x, d.y), hx = height(d.x + Math.cos(d.a) * 2, d.y + Math.sin(d.a) * 2); pose(this.dm, i, d.x, h + d.z * .8 - .02, -d.y, d.a, d.h, Math.atan2(hx - h, 2) * .8); }); P.needsUpdate = true; this.dm.instanceMatrix.needsUpdate = true;
-    const Q = this.cm.geometry.attributes.aP; this.cm.visible = S.night < .5; this.fly.forEach((c, i) => { const v = c.w / c.r, a = c.p + t * v, x = c.c[0] + Math.cos(a) * c.r, y = c.c[1] + Math.sin(a) * c.r * c.e, h = c.c[2] + 3.5 * Math.sin(t * .31 + c.k) + 1.5 * Math.sin(t * .83 + c.p), dx = -Math.sin(a) * v, dy = Math.cos(a) * c.e * v, fl = Math.max(0, Math.sin(t * .55 + c.k * 3)); Q.setXYZ(i, c.k * 3, .12 + .62 * Math.min(1, fl * 2.2), 0); pose(this.cm, i, x, h, -y, Math.atan2(dy, dx), 1.25, .06 * Math.cos(t * .31 + c.k), (v > 0 ? -1 : 1) * .38); }); Q.needsUpdate = true; this.cm.instanceMatrix.needsUpdate = true;
+    const Q = this.cm.geometry.attributes.aP; this.cm.visible = S.night < .5; this.fly.forEach((c, i) => { const v = c.w / c.r, a = c.p + t * v, x = c.c[0] + Math.cos(a) * c.r, y = c.c[1] + Math.sin(a) * c.r * c.e, h = c.c[2] + 3.5 * Math.sin(t * .31 + c.k) + 1.5 * Math.sin(t * .83 + c.p), o = this.aside(c, dt, bird, x, h, -y), dx = -Math.sin(a) * v, dy = Math.cos(a) * c.e * v, fl = Math.max(0, Math.sin(t * .55 + c.k * 3)); Q.setXYZ(i, c.k * 3, .12 + .62 * Math.min(1, fl * 2.2), 0); pose(this.cm, i, x + o[0], h + o[1], -y + o[2], Math.atan2(dy, dx), 1.25, .06 * Math.cos(t * .31 + c.k), (v > 0 ? -1 : 1) * .38); }); Q.needsUpdate = true; this.cm.instanceMatrix.needsUpdate = true;
   }
+  // 까마귀가 날고 있는 새의 둘레 5m 밖으로 비켜난 만큼. 부드럽게 나갔다가 돌아온다
+  aside(c, dt, b, x, y, z) { const o = c.o ??= [0, 0, 0]; let w = [0, 0, 0]; if (b) { const d = [x - b.x, y - b.y, z - b.z], l = Math.hypot(...d) || 1; if (l < 5) w = d.map(v => v / l * (5 - l)); } const k = 1 - Math.exp(-dt / (b ? .18 : .6)); for (let i = 0; i < 3; i++) o[i] += (w[i] - o[i]) * k; return o; }
 }

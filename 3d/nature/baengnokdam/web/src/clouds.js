@@ -23,9 +23,15 @@ export class Vapor extends Pass {
       float dz(vec2 uv){ float z=min(texture2D(tDepth,uv).r,.9999999)*2.-1.; return 1./(uPI[2][3]*z+uPI[3][3]); }
       void main(){ float L=dz(vU); vec4 s=vec4(0.); float w=0.; vec2 b=floor(vU*uR-.5); for(int j=-1;j<3;j++) for(int i=-1;i<3;i++){ vec2 q=(b+vec2(float(i),float(j))+.5)/uR; float l=dz(q); vec2 e=(q-vU)*uR; float k=exp(-dot(e,e)*.55)/(.002+min(abs(l-L)/L,1.)); s+=texture2D(tV,q)*k; w+=k; } s/=w; gl_FragColor=vec4(texture2D(tC,vU).rgb*(1.-s.a)+s.rgb,1.); }` }));
   }
+  // 가까이 나는 새는 구름을 얹은 뒤에 그린다. 화소마다 하나뿐인 깊이로 구름을 가리면 새의 윤곽이 계단처럼 깨진다. hero: 공용 character.js의 주인공. 켜져 있을 때만 쓴다
+  bird(renderer, target) {
+    const { hero, camera: c } = this, m = c.layers.mask, auto = renderer.autoClear; hero.lights(); hero.body.root.visible = true; c.layers.set(30); renderer.autoClear = false; renderer.setRenderTarget(target); renderer.render(hero.scene, c); renderer.autoClear = auto; c.layers.mask = m; hero.body.root.visible = false;
+  }
+  // 구름을 얹으면서 장면의 깊이도 옮겨 적는 판
+  deep() { const m = this.mixer.material.clone(); m.uniforms = this.u; m.depthWrite = m.depthTest = true; m.depthFunc = THREE.AlwaysDepth; m.fragmentShader = m.fragmentShader.replace(/}\s*$/, ' gl_FragDepth=texture2D(tDepth,vU).r; }'); return new FullScreenQuad(m); }
   setSize(w, h) { const a = Math.max(4, w * .4 | 0), b = Math.max(4, h * .4 | 0); this.rt.setSize(a, b); this.u.uR.value.set(a, b); }
   render(renderer, write, read) {
     const u = this.u, c = this.camera; u.tDepth.value = read.depthTexture; u.tC.value = read.texture; u.uPI.value.copy(c.projectionMatrixInverse); u.uCW.value.copy(c.matrixWorld); u.uS.value = this.sea; u.uF.value = this.fog; u.uCam.value.copy(c.position);
-    renderer.setRenderTarget(this.rt); this.march.render(renderer); renderer.setRenderTarget(this.renderToScreen ? null : write); this.mixer.render(renderer);
+    renderer.setRenderTarget(this.rt); this.march.render(renderer); renderer.setRenderTarget(this.renderToScreen ? null : write); const h = this.hero; (h ? this.mixD ??= this.deep() : this.mixer).render(renderer); if (h) this.bird(renderer, write);
   }
 }

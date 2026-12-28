@@ -4,7 +4,7 @@ import { S } from './day.js';
 import { baseUniforms, H21, air, relief, makePatch } from '../../../../shared/shader.js';
 // 모든 재질이 함께 쓰는 값. 시각과 파도가 바뀌면 이것만 고친다. (성산일출봉의 look.js를 고친 것)
 const v3 = () => new THREE.Vector3(), one = v => { const t = new THREE.DataTexture(new Uint8Array([v]), 1, 1, THREE.RedFormat); t.needsUpdate = true; return t; };
-export const U = { ...baseUniforms(S), uWN: { value: waterNormals }, uEq: { value: S.eq }, uSunC: { value: v3() }, uLow: { value: 0 }, uPx: { value: .001 }, uWave: { value: 0 }, uSea: { value: 0 }, uHex: { value: 0 }, uForm: { value: 9 }, uHM: { value: one(0) }, uSN: { value: one(128) }, uSF: { value: one(128) } };
+export const U = { ...baseUniforms(S), uWN: { value: waterNormals }, uEq: { value: S.eq }, uSunC: { value: v3() }, uLow: { value: 0 }, uPx: { value: .001 }, uWave: { value: 0 }, uSea: { value: 0 }, uHex: { value: 0 }, uForm: { value: 9 }, uHM: { value: one(0) }, uSN: { value: one(128) }, uSF: { value: one(128) }, uLev: { value: 0 }, uVeil: { value: 0 }, uFly: { value: 0 } };       // uLev: 갈매기가 떠 있는 물결의 높이(비침을 맞춘다)   uVeil: 카메라에서 이만큼[m] 안의 잎을 걷는다   uFly: 1이면 가까운 땅에 잔결을 더한다. 모두 새로 날 때만 쓴다
 // ── 너울. 바다, 바위, 물보라가 같은 식으로 움직인다. p = (동쪽, 북쪽) [m]
 //   phase: 정수일 때 물마루가 지난다. 정수 부분은 파도의 번호   swell: 수면의 높이   after: 물마루가 지난 뒤의 초
 export const PERIOD = 8.6, LEN = 66, DIR = [.26, .966];
@@ -28,3 +28,10 @@ export const HEADW = HEAD + WAVE;
 export const patch = makePatch({ uniforms: U, head: HEADW, vhead: 'uniform float uT,uWave,uForm;', wrap: ({ bump, ...o }) => ({ ...o, bump: relief(bump, 'vec2 dh=clamp(dg,-.9,.9);') }) });
 export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
 export const MOON = `totalEmissiveRadiance+=diffuseColor.rgb*vec3(.10,.13,.22)*uNight*.62;`;
+// 땅에 내려앉은 새의 눈높이에서 보는 풀밭의 밝기(평균 1쯤). 칸마다 끝이 가늘어지는 잎 하나를 두고, 방향과 크기가 다른 다섯 겹을 겹친다. 새로 나는 동안(uFly) 16m 안에만 그린다. (백록담의 look.js에서 가져옴)
+export const TURF = `uniform float uFly; float turf(vec2 p, float cd){
+  float v=.46; vec3 z=texture2D(uN,p*.47).rgb; float clump=z.b; vec2 w=(z.rg-.5)*.18;
+  for(int i=0;i<5;i++){ float n=float(i); if(n>2.&&cd>4.) break; float a=n*2.4+.5, c=cos(a), s=sin(a); vec2 q=(mat2(c,-s,s,c)*(p+w)+n*vec2(3.7,1.9))*vec2(34.-n*2.2,8.5-n*.7); q.y+=h21(vec2(floor(q.x),n))*7.; vec2 k=floor(q), f=fract(q)-.5; float h=h21(k+n*17.), j=h21(k+n*31.+5.), t=f.y+.5;
+    f.x-=(h-.5)*.45+(j-.5)*.8*t*t; float wd=.17*(1.-t*t*.9), e=.05+.035*cd; v=mix(v,(.50+.85*t)*(.72+.56*j),smoothstep(wd+e,wd-e,abs(f.x))*step(.30-.25*clump,h)*smoothstep(0.,.05,t)); }
+  return v*1.12; }
+`;

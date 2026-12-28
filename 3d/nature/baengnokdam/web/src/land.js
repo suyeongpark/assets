@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { U, HEAD, std, NIGHTL } from './look.js';
+import { U, HEAD, std, NIGHTL, TURF } from './look.js';
 import { D, A, rows, att, surf, solid, small, tex } from './data.js';
 import { forest } from './plants.js';
 // 땅, 바위, 호숫가, 데크, 섬과 바다의 재질. (성산일출봉의 land.js에서 짜임을 가져와 다시 썼다)
@@ -35,7 +35,7 @@ const meshes = [], add = (scene, g, m, cast = true, recv = true) => { if (g.inde
 const lin = c => new THREE.Color().setRGB(...c, THREE.LinearSRGBColorSpace);
 
 export function build(scene) {
-  const ground = far => std({ roughness: .96 }, { vpars: 'attribute vec4 aM,aE; attribute vec2 aB; varying vec4 vM,vE; varying vec2 vB;', vert: 'vM=aM; vE=aE; vB=vec2(aB.x/15.,aB.y/255.);', pars: 'varying vec4 vM,vE; varying vec2 vB; float gH, wetK=0.;\n' + VEG + ROCK + FAR,
+  const ground = far => std({ roughness: .96 }, { vpars: 'attribute vec4 aM,aE; attribute vec2 aB; varying vec4 vM,vE; varying vec2 vB;', vert: 'vM=aM; vE=aE; vB=vec2(aB.x/15.,aB.y/255.);', pars: 'varying vec4 vM,vE; varying vec2 vB; float gH, wetK=0.;\n' + TURF + VEG + ROCK + FAR,
     albedo: `float cd=distance(vW,cameraPosition), nr=smoothstep(260.,30.,cd), nm=smoothstep(480.,110.,cd); big(vW); fp=max(length(dFdx(vW)),length(dFdy(vW))); vec4 rk=vec4(.1,.1,.1,1.); if(vM.x>.10||vE.w>.04) rk=rockC(vW,vB.x,vE.y,0.,smoothstep(480.,60.,cd));      // 바위가 없는 풀밭에서는 셈을 건너뛴다
       float sel=gB.a*.6+gB.b*.4, fine=gB.a; if(nm>0.) fine=mix(gB.a,texture2D(uN,RT*vW.xz*.31+vW.y*.21).r,nm); float rm=smoothstep(.36,.60,vM.x+(sel-.5)*.40+(fine-.5)*.30*nm);
       vec3 gr=vec3(.1); if(vM.x<.92) gr=veg(vW,vM.y,nr,nm);
@@ -46,11 +46,12 @@ export function build(scene) {
       float bare=smoothstep(.28,.70,vM.z+(sel-.5)*.35+(fine-.5)*.35*nm); c=mix(gr,soil,bare); } vec3 st=rk.rgb*(.55+.9*smoothstep(.35,.65,fine)); c=mix(c,st,smoothstep(.35,.75,vE.w+(fine-.5)*.9)*.62*(1.-.4*nr)); c=mix(c,rk.rgb,rm); c=mix(c,vec3(.165,.135,.100)*(.7+.6*fine),vM.w*.7);
       // 물가의 젖은 띠와 물이 빠지며 남긴 줄
       float lk=vE.z*step(vW.y,1846.); wetK=lk*smoothstep(uLevel+.55,uLevel+.05,vW.y+(sel-.5)*.5); c*=1.-.55*wetK; c*=1.-.16*lk*smoothstep(.62,.40,fract(vW.y*2.1+sel*.6))*smoothstep(0.,.2,vW.y-uLevel);
-      c*=.46+.54*vE.x; diffuseColor.rgb=c; float sn1=0.; if(uSnow>0.) sn1=uSnow*smoothstep(.50,.66,gA.b*.34+gB.a*.30+vN0.y*.62-.10+.10*(1.-rm)*(1.-vM.y)-.12*rm*(fine)-.10*vM.y*sel); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.70,.76,.86),vec3(.86,.89,.93),vE.x),sn1*.95);
+      c*=.46+.54*vE.x; if(uFly>0.&&cd<16.){ float ga=uFly*(1.-rm)*(1.-smoothstep(.25,.6,vM.z))*(1.-vM.w)*(1.-uSnow)*smoothstep(16.,4.,cd), a=texture2D(uN,vW.xz*1.7).r-.5; c*=mix(vec3(1.),turf(vW.xz,cd)*mix(vec3(1.),vec3(1.14,1.02,.74),smoothstep(-.1,.3,a)),ga); }      // 풀잎
+      diffuseColor.rgb=c; float sn1=0.; if(uSnow>0.) sn1=uSnow*smoothstep(.50,.66,gA.b*.34+gB.a*.30+vN0.y*.62-.10+.10*(1.-rm)*(1.-vM.y)-.12*rm*(fine)-.10*vM.y*sel); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.70,.76,.86),vec3(.86,.89,.93),vE.x),sn1*.95);
       { float q=max(abs(vW.x),abs(vW.z)), e=smoothstep(1700.,2620.,q+(sel-.5)*260.); if(e>0.){ float t0; diffuseColor.rgb=mix(diffuseColor.rgb,farC(vW,normalize(vN0).y,t0),e); } }
       float fk=.25+.75*smoothstep(.35,.04,fp), gn=0.; if(nr>0.) gn=texture2D(uN,mat2(.96,.28,-.28,.96)*vW.xz*.53).b*.09*nr*fk; float gm=gB.a*.75+gA.b*1.3; if(nm>0.) gm=mix(gm,gA.b*1.3+gB.a*.3+fk*texture2D(uN,mat2(.8,.6,-.6,.8)*vW.xz*.071).r*.9+texture2D(uN,mat2(.45,.89,-.89,.45)*vW.xz*.19).g*.30*fk,nm); gH=mix((gm-.95+gn)*(1.+.8*vM.y)-.7,(rk.a-mix(.45,2.25,vE.y))*mix(1.1,2.6,vE.y),rm)*(1.-.75*sn1*(1.-rm))*smoothstep(4200.,500.,cd);`,
     rough: 'roughnessFactor=mix(roughnessFactor,.42,wetK*.7);', bump: 'hg=gH;', occ: 'reflectedLight.indirectDiffuse*=.24+.76*vE.x*vE.x; reflectedLight.directDiffuse*=mix(smoothstep(.0,.20,dot(normalize(vN0),uSun)),1.,smoothstep(.0,-.05,uSun.y));', emit: NIGHTL });
-  const m = ground(); for (const n of ['land', 'slope']) { const g = surf(n); att(g, 'aM', A(n + '.m'), 4); att(g, 'aE', A(n + '.e'), 4); att(g, 'aB', A(n + '.b'), 2, false); add(scene, g, m); }
+  const m = ground(), hit = { ground: [] }; for (const n of ['land', 'slope']) { const g = surf(n); att(g, 'aM', A(n + '.m'), 4); att(g, 'aE', A(n + '.e'), 4); att(g, 'aB', A(n + '.b'), 2, false); hit.ground.push(g); add(scene, g, m); }
 
   // 제주도: 높이에 따라 숲, 목장과 오름, 밭과 귤밭, 바닷가 마을이 이어진다
   add(scene, surf('far'), std({ roughness: 1 }, { pars: 'float tw0;\n' + FAR, bump: '{ float e=1.2+2.2*smoothstep(7000.,26000.,distance(vW,cameraPosition)); vec3 q=normalize(vN0); normal=normalize((viewMatrix*vec4(normalize(vec3(q.x*e,q.y,q.z*e)),0.)).xyz); }',      // 멀리서도 오름과 골짜기의 음영이 읽히게 기울기를 키운다
@@ -68,15 +69,15 @@ export function build(scene) {
 
   // 데크, 밧줄, 표지목, 초소, 대피소, 표지석. 겨울에는 상고대가 앉는다
   const RIME = k => `{ float rm=max(uSnow*smoothstep(.6,.9,normalize(vN0).y),uRime*${k}*smoothstep(.25,.6,texture2D(uN,vW.xz*.9+vW.y*1.3).r+.25)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.86,.92),rm*.92); }`;
-  const flat = (n, col, alb, k = '.95', o = {}) => add(scene, solid(n), std({ roughness: .9, flatShading: true, color: lin(col), ...o }, { albedo: alb + RIME(k), emit: NIGHTL }));
+  const flat = (n, col, alb, k = '.95', o = {}) => add(scene, hit[n] = solid(n), std({ roughness: .9, flatShading: true, color: lin(col), ...o }, { albedo: alb + RIME(k), emit: NIGHTL }));
   const deck = [flat('wood', [.215, .185, .152], 'float a=texture2D(uN,vW.xz*vec2(.9,2.3)).r, b=texture2D(uN,vW.xz*.11).g, id=h21(floor(vW.xz*3.7)); diffuseColor.rgb*=(.55+.55*a+.35*b)*(.90+.2*id)*mix(1.,.55,smoothstep(.4,-.2,normalize(vN0).y));', '.55'), flat('rope', [.17, .085, .045], '', '1.')];
   flat('sign', [.105, .062, .036], 'diffuseColor.rgb*=.7+.6*texture2D(uN,vec2((vW.x+vW.z)*2.,vW.y*.3)).r;'); flat('hut', [.44, .45, .44], 'vec3 q=vW-vec3(' + [D.hutAt[0], D.hutAt[2], -D.hutAt[1]].map(v => v.toFixed(2)).join(',') + '); diffuseColor.rgb*=(.82+.3*texture2D(uN,vW.xz*.4+vW.y*.3).r); diffuseColor.rgb*=1.-.35*smoothstep(.03,.0,abs(fract((atan(q.z,q.x)+3.1416)*1.9099)-.5))*step(q.y,1.6);', '.95', { flatShading: false }); flat('shelter', [.17, .115, .075], 'if(normalize(vN0).y>.3) diffuseColor.rgb=vec3(.10,.115,.11);', '.5');
-  const [x, y, z, a] = D.stoneAt, st = (n, col, alb) => { const M = add(scene, small(n), std({ roughness: .92, flatShading: n === 'stone', color: lin(col) }, { albedo: alb, emit: NIGHTL })); M.position.set(x, z, -y); M.rotation.y = a; M.updateMatrix(); return M; }; st('stone', [.235, .230, .215], 'float a=texture2D(uN,vW.xz*.9+vW.y*.7).r, b=texture2D(uN,vW.xz*3.1+vW.y*2.3).g; diffuseColor.rgb*=.55+.6*a+.35*b; { float s=uSnow*smoothstep(.5,.8,normalize(vN0).y); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.86,.92),s); }'); st('ink', [.010, .010, .011], '');
+  const [x, y, z, a] = D.stoneAt, st = (n, col, alb) => { const M = add(scene, small(n), std({ roughness: .92, flatShading: n === 'stone', color: lin(col) }, { albedo: alb, emit: NIGHTL })); M.position.set(x, z, -y); M.rotation.y = a; M.updateMatrix(); return M; }; hit.stone = st('stone', [.235, .230, .215], 'float a=texture2D(uN,vW.xz*.9+vW.y*.7).r, b=texture2D(uN,vW.xz*3.1+vW.y*2.3).g; diffuseColor.rgb*=.55+.6*a+.35*b; { float s=uSnow*smoothstep(.5,.8,normalize(vN0).y); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.86,.92),s); }'); st('ink', [.010, .010, .011], '');
   { // 표지목의 글: '명승 제90호 한라산 백록담'(자료), 방향 표지의 두 길
     const board = (t, w, h, vert) => { const c = document.createElement('canvas'), s = 160; c.width = w * s * 2; c.height = h * s * 2; const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.fillStyle = '#efe6cf'; g.textAlign = 'center'; g.textBaseline = 'middle'; if (vert) { const L = [...t], q = c.height / (L.length + .6); g.font = `700 ${Math.min(q * .92, c.width * .8)}px "Apple SD Gothic Neo","Noto Sans KR",sans-serif`; L.forEach((k, i) => g.fillText(k, c.width / 2, q * (i + .8))); } else { g.font = `600 ${c.height * .56}px "Apple SD Gothic Neo","Noto Sans KR",sans-serif`; g.fillText(t, c.width / 2, c.height / 2); } const T = new THREE.CanvasTexture(c); T.colorSpace = THREE.SRGBColorSpace; T.anisotropy = 8; const M = new THREE.Mesh(new THREE.PlaneGeometry(w, h), std({ map: T, transparent: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2 }, { emit: NIGHTL })); scene.add(M); return M; };
     const face = (M, p, d) => { M.position.set(p[0], p[2], -p[1]); M.rotation.y = Math.atan2(d[0], -d[1]); };
     const [s0, s1] = D.signs, dir = (a, t = 0) => [Math.cos(a + t), Math.sin(a + t)], a0 = s0[3], e = dir(a0), l = [-e[1], e[0]]; for (const sg of [-1, 1]) face(board('명승 제90호 한라산 백록담', .24, 1.9, 1), [s0[0] + e[0] * sg * .125, s0[1] + e[1] * sg * .125, s0[2] + s0[4] * .53], [e[0] * sg, e[1] * sg]);
     for (const [t, zz, o, q] of [['관음사  8.7km', 2.0, .5, .1], ['성판악  9.6km', 1.62, -.5, -.2]]) for (const sg of [-1, 1]) { const d = dir(a0, q); face(board(t, 1.0, .24), [s1[0] + l[0] * o + d[0] * sg * .03, s1[1] + l[1] * o + d[1] * sg * .03, s1[2] + zz], [d[0] * sg, d[1] * sg]); }
   }
-  const F = forest(scene); return { hide: [...deck, ...F.hide], lod: F.lod };
+  const F = forest(scene); return { hide: [...deck, ...F.hide], lod: F.lod, solid: Object.assign(hit, F.solid) };
 }

@@ -6,7 +6,9 @@ import { baseUniforms, H21, air, makePatch } from '../../../../shared/shader.js'
 const N2 = noiseTex.clone(); N2.anisotropy = 2; N2.needsUpdate = true;      // 비스듬히 볼 때의 읽기를 줄여 가볍게 한다
 const v3 = () => ({ value: new THREE.Vector3() }), tex = () => ({ value: null });
 export const U = { ...baseUniforms(S), uN: { value: N2 }, tL: tex(), uWN: { value: waterNormals }, uEq: { value: S.eq }, uSunC: v3(), uLow: { value: 0 }, uPx: { value: .001 }, uTide: { value: 0 }, uWind: { value: 1 }, uMir: { value: 0 }, uEye: v3(), uFwd: { value: new THREE.Vector2(0, -1) },
-  tH: tex(), tM: tex(), tF: tex(), tA: tex(), tB: tex(), uRd: v3(), uRt: v3(), uSua: v3(), uPa: v3(), uPb: v3(), uGrs: v3(), uWood: v3(), uPlume: { value: 1 }, uRice: { value: 1 }, uFall: { value: 0 }, uHour: { value: 12 } };
+  tH: tex(), tM: tex(), tF: tex(), tA: tex(), tB: tex(), uRd: v3(), uRt: v3(), uSua: v3(), uPa: v3(), uPb: v3(), uGrs: v3(), uWood: v3(), uPlume: { value: 1 }, uRice: { value: 1 }, uFall: { value: 0 }, uHour: { value: 12 },
+  uFly: { value: 0 },      // 1이면 갈매기가 되어 나는 중이다. 가까운 갈대밭의 윗면을 더 잘게 그린다
+  uVeil: { value: 0 } };      // 갈매기가 되었을 때 카메라에서 이만큼[m] 안의 나뭇잎을 그리지 않는다
 // 땅의 자료를 읽는 함수들. p는 화면의 (x, z)
 //   tH 가까운 땅의 높이, tM 넓은 땅(높이, 숲), tF 먼 땅   tA 갈대, 칠면초, 길, 논둑까지의 거리   tB 논의 상태, 논마다 다른 난수, 물이 드는 곳(+갈대의 짙기), 숲
 export const HEAD = `precision highp sampler2D; uniform sampler2D uN,uWN,tL,tH,tM,tF,tA,tB; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uSunC,uRd,uRt,uSua,uPa,uPb,uGrs,uWood,uEye; uniform vec2 uFwd; uniform float uNight,uLamp,uCity,uLow,uT,uPx,uTide,uWind,uMir,uPlume,uRice,uFall,uHour; uniform mat3 uEq;
@@ -27,5 +29,5 @@ vec4 tn(vec2 q){ vec2 x=dFdx(q), y=dFdy(q); return mix(textureGrad(uN,q+gOa,x,y)
 `;
 const NIGHT = 'if(uLamp>.01) totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.60,.26)*uLamp*.42*texture2D(tL,nuv(vW.xz)).r; totalEmissiveRadiance+=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),.65)*vec3(.11,.145,.24)*uNight*.72;';
 // n: 월드 법선을 새로 정하는 코드. emit에는 달밤의 옅은 빛을 늘 더한다
-export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vK;', vhead: HEAD.replace('precision highp sampler2D;', ''), wrap: ({ n, emit = '', ...o }) => ({ ...o, emit: NIGHT + emit, bump: n ? `{ vec3 wn=vec3(0.,1.,0.); ${n} normal=normalize((viewMatrix*vec4(wn,0.)).xyz); }` : '' }) });
+export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vUp;', vhead: HEAD.replace('precision highp sampler2D;', ''), wrap: ({ n, emit = '', ...o }) => ({ ...o, emit: NIGHT + emit, bump: n ? `{ vec3 wn=vec3(0.,1.,0.); ${n} normal=normalize((viewMatrix*vec4(wn,0.)).xyz); }` : '' }) });
 export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);

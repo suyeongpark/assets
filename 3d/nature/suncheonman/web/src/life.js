@@ -6,6 +6,7 @@ import glb from '../../suncheonman.glb?gz';
 import { loadGlb } from '../../../../shared/stage.js';
 import { glow as points, setGlow } from '../../../../shared/glow.js';
 import { People, crowd } from '../../../../shared/people.js';
+import { giveWay } from '../../../../shared/character.js';
 import { Animals } from '../../../../shared/animals.js';
 // 모델(.glb)에서 가져온 것들과 그 움직임: 탐방로와 다리, 탐조선, 사람, 새, 짱뚱어와 게, 밤의 불빛. 움직임은 분위기를 위해 만든 것이다
 const gltf = await loadGlb(glb, true), json = gltf.parser.json, GEO = {};
@@ -41,7 +42,7 @@ export class Life {
   constructor(scene) {
     this.scene = scene; this.o = new THREE.Object3D(); this.t = 0; this.w = new THREE.Object3D(); this.season = '가을';
     const add = (n, m) => { const M = new THREE.Mesh(GEO[n], m); M.castShadow = M.receiveShadow = true; M.matrixAutoUpdate = false; scene.add(M); return M; }, wood = PAINT({ albedo: GRAIN }, .8);
-    this.built = [add('Planks', PAINT(PLANK)), ...['Boardwalk', 'Trail', 'MujinBridge', 'Observatory'].map(n => add(n, wood))]; add('Pier', wood); add('Visitor', PAINT(GLOW('.55'), .5)); add('Houses', PAINT(HOUSE, .85)); add('Greenhouses', PAINT({ ...GLOW('.05'), albedo: 'float gh=abs(fract(dot(vW.xz,vec2(.37,.31)))-.5); diffuseColor.rgb*=(.46+.22*texture2D(uN,vW.xz*.11).r)*vec3(1.18,1.04,.88);' }, .35));
+    this.built = [add('Planks', PAINT(PLANK)), ...['Boardwalk', 'Trail', 'MujinBridge', 'Observatory'].map(n => add(n, wood))]; this.fixed = [...this.built, add('Pier', wood), add('Visitor', PAINT(GLOW('.55'), .5)), add('Houses', PAINT(HOUSE, .85)), add('Greenhouses', PAINT({ ...GLOW('.05'), albedo: 'float gh=abs(fract(dot(vW.xz,vec2(.37,.31)))-.5); diffuseColor.rgb*=(.46+.22*texture2D(uN,vW.xz*.11).r)*vec3(1.18,1.04,.88);' }, .35))];
     const inst = (n, c, m, cast = true) => { const I = new THREE.InstancedMesh(GEO[n], m, c); I.frustumCulled = false; I.castShadow = cast; I.receiveShadow = true; I.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(I); return I; };
     // 탐조선 세 척
     this.boats = [0, 1, 2].map(i => { const m = new THREE.Mesh(GEO.Boat, this.boatMat ??= PAINT(GLOW('.5'), .45)); m.castShadow = m.receiveShadow = true; scene.add(m); return { m, s: [.105, .30, .80][i] * LANE.L, v: [4.6, 4.2, 4.4][i], p: {}, a: 0 }; });
@@ -71,16 +72,18 @@ export class Life {
     scene.add(this.glow = glow(L)); lightMap(L.filter(l => l[0] < 1700 && l[0] > -2880 && -l[2] > -3080 && -l[2] < 1480).map(l => [l[0], -l[2], l[6] < .3 ? 4.6 : l[6] < .5 ? 15 : 24, l[6] < .3 ? 1.15 : .75])); this.far = [this.gb, this.cb];
   }
   put(I, i, x, y, z, a, k = 1, pitch = 0, roll = 0, sy = 1) { const o = this.o; o.position.set(x, z, -y); o.rotation.set(roll, a, pitch, 'YZX'); o.scale.set(k, k, k * sy); o.updateMatrix(); I.setMatrixAt(i, o.matrix); }
+  // 나는 두루미의 자리. 갈매기가 5m 안으로 다가오면 옆과 위아래로 비켰다가 천천히 줄로 돌아온다
+  part(b, dt, x, y, z, bird) { if (!bird && !b.o) return [x, y, z]; const o = b.o ??= [0, 0, 0], X = bird ? x - bird.x : 9, Y = bird ? y + bird.z : 9, Z = bird ? z - bird.y : 9, d = Math.hypot(X, Y, Z) || 1, k = Math.max(0, 5 - d) / d; let sum = 0; [X, Y, Z].forEach((v, i) => { o[i] += (v * k - o[i]) * (1 - Math.exp(-dt / (k ? .25 : .9))); sum += Math.abs(o[i]); }); if (!bird && sum < .002) b.o = null; return [x + o[0], y + o[1], z + o[2]]; }
   setSeason(s) { this.season = s; const w = s === '겨울'; this.st.forEach(m => m.visible = w); this.nFly = w ? this.fly.length : s === '가을' ? 27 : 0; this.body.visible = this.wing.visible = this.nFly > 0; this.gb.visible = this.cb.visible = !w; }
-  // eye: 카메라   walk: 탐방로를 함께 걷는 중   free: 키보드로 다니는 중
-  update(dt, t, hour, eye, wakes, walk, free) {
+  // eye: 카메라   walk: 탐방로를 함께 걷는 중   free: 키보드로 다니는 중   bird: 갈매기가 되었을 때 갈매기의 자리. 바로 앞의 사람은 멈추고, 나는 두루미는 비켜 가고, 백로와 오리는 가까이 가면 날아오른다
+  update(dt, t, hour, eye, wakes, walk, free, bird) {
     const day = hour > 6.2 && hour < 19.4, tide = U.uTide.value, o = this.o, cx = eye.x, cy = -eye.z;
     this.boats.forEach((b, i) => { b.s += b.v * dt; LANE.at(b.s, b.p); const q = LANE.at(b.s + 7); let d = Math.atan2(q.y - b.p.y, q.x - b.p.x); b.a += Math.atan2(Math.sin(d - b.a), Math.cos(d - b.a)) * (b.on ? Math.min(1, dt * 1.6) : 1); b.on = true; b.m.position.set(b.p.x, tide + .06 + .035 * Math.sin(t * 1.1 + i * 2), -b.p.y); b.m.rotation.set(.012 * Math.sin(t * .9 + i), b.a, .010 * Math.sin(t * 1.3 + i), 'YXZ'); wakes[i].set(b.p.x, -b.p.y, Math.cos(b.a) * b.v, -Math.sin(b.a) * b.v); });
     // 사람. 시점을 보는 동안에는 바로 앞을 막는 사람을 지우고(keep), 함께 걸을 때는 지우지 않고 가까운 사람이 길가로 비켜선다
-    if (this.men.root.visible = day) { this.men.keep = walk ? .9 : free ? 1.2 : 5; for (const m of this.men.list) { m.hide = this.season === '겨울' && m.kind === 'dress'; if (!m.path) continue; const near = walk && m.walk && Math.hypot(m.at[0] - eye.x, m.at[2] - eye.z) < 16; m.off += ((near ? m.e : m.off0) - m.off) * (1 - Math.exp(-dt * 1.5)); } this.men.update(dt, eye); }
-    for (let i = 0; i < this.nFly; i++) { const b = this.fly[i], L = (b.rx + b.ry) / 2, w = 11 / L * t + b.ph, u = w - b.back / L, x0 = Math.cos(u), y0 = Math.sin(u), dx = -b.rx * Math.sin(u), dy = b.ry * Math.cos(u), l = Math.hypot(dx, dy), a = Math.atan2(dy, dx), fl = Math.sin(t * 5.2 - b.back * .5 + b.f * .25), z = b.z + 5 * Math.sin(w * 1.7 + b.ph) + .05 * fl, x = b.cx + b.rx * x0 - dy / l * b.side, y = b.cy + b.ry * y0 + dx / l * b.side; this.put(this.body, i, x, y, z, a, 1.12); for (const s of [1, -1]) this.put(this.wing, i * 2 + (s > 0 ? 0 : 1), x, y, z + .05, a, 1.12, 0, -s * (.10 + .50 * fl), -s); }
+    if (this.men.root.visible = day) { giveWay(this.men.list, bird); this.men.keep = bird ? .35 : walk ? .9 : free ? 1.2 : 5; for (const m of this.men.list) { m.hide = this.season === '겨울' && m.kind === 'dress'; if (!m.path) continue; const near = walk && m.walk && Math.hypot(m.at[0] - eye.x, m.at[2] - eye.z) < 16; m.off += ((near ? m.e : m.off0) - m.off) * (1 - Math.exp(-dt * 1.5)); } this.men.update(dt, eye); }
+    for (let i = 0; i < this.nFly; i++) { const b = this.fly[i], L = (b.rx + b.ry) / 2, w = 11 / L * t + b.ph, u = w - b.back / L, x0 = Math.cos(u), y0 = Math.sin(u), dx = -b.rx * Math.sin(u), dy = b.ry * Math.cos(u), l = Math.hypot(dx, dy), a = Math.atan2(dy, dx), fl = Math.sin(t * 5.2 - b.back * .5 + b.f * .25), z0 = b.z + 5 * Math.sin(w * 1.7 + b.ph) + .05 * fl, p = this.part(b, dt, b.cx + b.rx * x0 - dy / l * b.side, b.cy + b.ry * y0 + dx / l * b.side, z0, bird), [x, y, z] = p; this.put(this.body, i, x, y, z, a, 1.12); for (const s of [1, -1]) this.put(this.wing, i * 2 + (s > 0 ? 0 : 1), x, y, z + .05, a, 1.12, 0, -s * (.10 + .50 * fl), -s); }
     if (this.nFly) { this.body.count = this.nFly; this.wing.count = this.nFly * 2; this.body.instanceMatrix.needsUpdate = this.wing.instanceMatrix.needsUpdate = true; }
-    for (const b of this.egrets) b.hide = !b.air && tide > height(b.at[0], -b.at[2]) + .22; for (const b of this.ducks) { b.y0 = tide; b.hide = this.season === '여름' || !b.air && !b.keep(b.at[0], b.at[2]); } this.birds.update(dt, eye);
+    for (const b of this.egrets) b.hide = !b.air && tide > height(b.at[0], -b.at[2]) + .22; for (const b of this.ducks) { b.y0 = tide; b.hide = this.season === '여름' || !b.air && !b.keep(b.at[0], b.at[2]); } this.birds.update(dt, bird ?? eye);
     const close = this.gb.visible && Math.hypot(cx - MUD[0], cy - MUD[1]) < 60; if (this.season !== '겨울') this.gb.visible = this.cb.visible = true;
     if (close || !this.once) { this.once = true;
       this.gobies.forEach((g, i) => { g.t -= dt; if (g.t < 0) { g.t = g.w * (.6 + R()); if (Math.hypot(g.x - MUD[0], g.y - MUD[1]) > 6.5) g.a = Math.atan2(MUD[1] - g.y, MUD[0] - g.x); else g.a += (R() - .5) * 1.8; g.j = R() < .3 ? 1 : .35; g.u = 0; } let z = height(g.x, g.y) - .002, pitch = 0; if (g.j > 0) { g.u += dt / (g.j > .5 ? .38 : .3); const u = Math.min(1, g.u), v = g.j > .5 ? .75 : .14; g.x += Math.cos(g.a) * v * dt; g.y += Math.sin(g.a) * v * dt; if (g.j > .5) { z += .13 * 4 * u * (1 - u); pitch = (.5 - u) * 1.1; } if (u >= 1) g.j = 0; } this.put(this.gb, i, g.x, g.y, z, g.a + .10 * Math.sin(t * 9 + i) * (g.j > 0), tide > z + .01 || Math.hypot(g.x - cx, g.y - cy) < .8 ? 0 : g.k * 1.25, pitch); }); this.gb.instanceMatrix.needsUpdate = true;
