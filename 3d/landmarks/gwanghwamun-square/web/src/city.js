@@ -15,7 +15,7 @@ const rows = (n, k) => pack.rows(n, k), F32 = (a, k) => new THREE.Float32BufferA
 export class City {
   constructor(scene, sun) {
     const root = this.root = new THREE.Group(); scene.add(root); const bed = (x, z) => land(x, z) - .185;
-    this.streets = new Streets(root, roadStd, ROADS, { ground: bed, light, haze: 7200, lamps: { kind: 'road', step: 34 } });
+    this.streets = new Streets(root, roadStd, ROADS, { ground: bed, light, haze: 7200, lamps: { kind: 'road', step: 34 } }); this.streets.road.material.name = 'Road'; this.streets.walkway.material.name = 'Walk';
     { const [x, , z] = sq(18, -61.5); this.main = this.streets.zebra.reduce((a, b) => { const d = q => Math.hypot((q.a[0] + q.b[0]) / 2 - x, (q.a[2] + q.b[2]) / 2 - z); return d(b) < d(a) ? b : a; }); }      // 사거리 북쪽의 횡단보도
     this.cars = new Cars(root, std, traffic(ROADS, { gap: 40, mix: { sedan: 5, hatch: 1.6, suv: 4, taxi: 2, van: 1, minitruck: .8, bus: 1.6, coach: .3, truck: .1, bike: .8 } }), { ground: (x, z) => bed(x, z) + .03, sun, haze: 7200 });
     const bn = pack.A('bn'), bv = pack.A('bv'), bh = pack.A('bh'), L = []; let o = 0; bn.forEach((n, i) => { const poly = []; for (let k = 0; k < n; k++) poly.push([bv[(o + k) * 2] / 10, -bv[(o + k) * 2 + 1] / 10]); o += n; const c = poly[0]; L.push({ poly, y: Math.min(...poly.map(p => hill(...p))) > 2 ? hill(...c) - .5 : 0, h: bh[i] / 10 }); });

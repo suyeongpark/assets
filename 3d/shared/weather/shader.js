@@ -50,7 +50,11 @@ export const POOL = 'if(uWxB.x>.01){ float wxd=distance(vW,cameraPosition)*uWxC.
 //   how   skin: 털과 살갗(조금 짙어지기만 한다)   move: 움직이는 것과 나무(눈은 제 모듈이 맡는다)   reflect: 둘레가 비칠 바닥인지   snow: 쌓임에 곱할 식   slush: 눈이 올 때도 젖는 정도(치운 길)
 //   winter: 잎과 풀을 겨울 빛깔로 옮긴다. 나무인 정도(0 풀, 1 나무)를 나타낸 식   flip: 뒤집힌 길을 바로 세울지   wide: 몇 km를 한눈에 보는 페이지
 //   60m부터 웅덩이의 가장자리를 풀어 130m에서는 고르게 젖은 빛이 된다. 먼 곳은 무늬를 하나만 읽는다
-export const parsOf = how => 'uniform float uWxK; float wxWet=0., wxPud=0., wxSnow=0.;\n' + (how.reflect ? `uniform sampler2D uWxP; uniform mat4 uWxPM;
+// 치운 찻길에 남는 눈. wxN: 되풀이가 눈에 띄지 않는 얼룩(평균 .64, 표준편차 .10)
+// wxStreet: 바퀴 자국은 비고 차로 사이와 길가에 남는다. d 첫 차로의 안쪽 끝에서 잰 거리, lw 차로의 너비, n 차로의 수, q wxN
+const STREETS = `float wxN(vec2 p){ vec2 r=vec2(.8*p.x-.6*p.y,.6*p.x+.8*p.y); return texture2D(uN,r*.083).r*.40+texture2D(uN,p.yx*.0171+vec2(.3,0.)).g*.33+texture2D(uN,r.yx*.47+vec2(0.,.2)).b*.27; }
+float wxStreet(float d,float lw,float n,float q){ float l=abs(fract(d/lw)-.5)*lw, t=.94-.17*(1.-smoothstep(.15,.55,l))-.30*smoothstep(.95,1.5,l)*step(-.3,d); return .8*max(smoothstep(t,t+.12,q),smoothstep(-.8,.1,d-lw*n+(q-.64)*4.)); }\n`;
+export const parsOf = how => 'uniform float uWxK; float wxWet=0., wxPud=0., wxSnow=0.;\n' + (how.snow?.includes('wxN(') ? STREETS : '') + (how.reflect ? `uniform sampler2D uWxP; uniform mat4 uWxPM;
 // 앞 장의 화면에서 비칠 것을 찾는다. rgb와 찾았는지(a)
 vec4 wxTrace(vec3 o, vec3 d, float cd, float lod){ float k=uWxC.w, t=max(.16,cd*.026)*(.75+.5*wxh(gl_FragCoord.xy))/k, g=pow(110./(k*t),1./float(uWxN.y)), z0=-1., st=t; bool hit=false;      // 걸음 수가 줄어도 110m까지는 본다
   for(int i=0;i<15;i++){ if(i>uWxN.y) break; vec4 c=uWxPM*vec4(o+d*t,1.); vec2 u=c.xy/c.w*.5+.5; if(c.w<=0.||max(abs(u.x-.5),abs(u.y-.5))>.5) break; float z=c.w-textureLod(uWxP,u,0.).a;
@@ -93,6 +97,7 @@ export const surface = how => how.skin || how.move ? `${how.winter ? WINTER(how.
 // 푸른 밤빛을 발광으로 넣은 재질(기와)이 흰 눈을 만나 파랗게 뜨지 않게 누른다. 등불의 따뜻한 빛은 그대로 둔다
 export const GLOWFIX = 'if(wxSnow>.01){ float b=max(totalEmissiveRadiance.b-totalEmissiveRadiance.r,0.); totalEmissiveRadiance-=vec3(0.,.35,.80)*b*wxSnow; }\n';
 // 젖은 바닥에 비친 둘레의 모습. 하늘은 재질의 간접광이 이미 비추므로, 화면에서 찾은 것만 갈아 끼운다. 낮은 쪽의 하늘은 대개 담과 숲에 가려 있으므로 어둡게 한다
+// 웅덩이가 거의 없는 재질(잔디처럼 puddle이 .06 이하)에서는 비침을 찾지 않는다. 고르지 않은 풀 위에 가로등이 흰 점으로 흩어져 보인다
 export const REFLECT = how => !how.reflect ? 'reflectedLight.indirectSpecular*=mix(1.,uWxD.x*.7,wxWet);\n' : `if(wxWet>.03){ vec3 wn=normalize((vec4(normal,0.)*viewMatrix).xyz), v=normalize(vW-cameraPosition), r=reflect(v,wn); r.y=abs(r.y)+.004; reflectedLight.indirectSpecular*=mix(1.,uWxD.x*(.34+.66*smoothstep(.03,.42,r.y)),wxWet);
-  float cd=distance(vW,cameraPosition)*uWxC.w, far=smoothstep(100.,60.,cd)*max(smoothstep(.02,.2,wxPud),uWxD.z*smoothstep(60.,35.,cd)); if(wn.y>.8&&far>.01){ float f=.025+.975*pow(1.-max(dot(-v,wn),0.),5.); vec4 q=wxTrace(vW,normalize(r),cd,mix(2.6,.3,wxPud)); reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,q.rgb*f*mix(.60,.92,wxPud),q.a*wxWet*far); } }
+  float cd=distance(vW,cameraPosition)*uWxC.w, far=smoothstep(100.,60.,cd)*max(smoothstep(.02,.2,wxPud),uWxD.z*smoothstep(60.,35.,cd)); if(uWxK>.06&&wn.y>.8&&far>.01){ float f=.025+.975*pow(1.-max(dot(-v,wn),0.),5.); vec4 q=wxTrace(vW,normalize(r),cd,mix(2.6,.3,wxPud)); reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,q.rgb*f*mix(.60,.92,wxPud),q.a*wxWet*far); } }
 `;

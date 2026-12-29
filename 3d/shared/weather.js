@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
-import { btn, mark, q } from './ui.js';
+import { btn, mark, q, cutTo } from './ui.js';
 import { AIR, GLOWFIX, HASH, OPEN, POOL, REFLECT, RINGS, SKY, parsOf, shared, surface } from './weather/shader.js';
 import { Drops } from './weather/drops.js';
 // 날씨: 맑음, 흐림, 비, 눈, 무지개, 안개. 페이지의 재질과 하늘에 날씨를 덧입히고 비와 눈을 내린다
@@ -27,6 +27,9 @@ import { Drops } from './weather/drops.js';
 //   mist(): 안개의 짙기에 곱할 값(기본 1). 시점마다 다르게 할 때 쓴다   crowns(): 잎이 무성한 채로 그림자를 드리우는 단순한 나무들. 눈이 올 때는 깊이 맵에서 빼어 나무 밑에도 쌓이게 한다
 //   mirror(): 물에 비친 모습(mirror.js의 Mirror)을 그리는 페이지는 그것을 돌려준다. 그 판에 처음 그릴 때의 준비도 미리 치러, 날씨를 처음 고를 때 덜 멈칫한다
 //   look(): 무지개를 골랐을 때 카메라를 그쪽으로 돌려도 되면 자동 회전을 멈추고 각도 제한을 풀어 true를 돌려주는 함수. 없으면 돌리지 않는다. 무지개가 이미 화면에 들어올 때도 돌리지 않는다
+//   bow: () => ({ eye: [x, y, z], to: [x, y, z], hour }) 무지개를 볼 자리(화면의 좌표). 무지개를 고르면 그곳의 주인공이 무지개와 한 화면에 들어오게 카메라와 시각을 그대로 옮긴다. look()이 true일 때만 옮기므로 look도 함께 준다. 주지 않거나 아무것도 돌려주지 않으면 제자리에서 고개만 돌린다
+//     hour를 빼면 eye에서 to를 볼 때 무지개의 한가운데가 바라보는 쪽에 가장 가깝게 서는 때를 스스로 찾는다(계절마다 다르다). 옮기는 순간에 부르므로 화각이나 시점을 함께 바꾸려면 그 안에서 한다
+//     동물이 되어 있을 때(look이 false), 주소에 v나 ch를 붙여 무지개로 열 때는 옮기지 않는다
 //   own: { '해무': { haze: .0002 }, '비 온 뒤': {} } 그곳만의 날씨. 여섯 가지 뒤에 단추를 붙이고 weather.set('해무'), 주소의 ?wx=해무 로도 고른다. 값은 KEYS의 목표값이며, 비워 두면 이 모듈은 맑음처럼 아무 일도 하지 않는다. 그 모습은 페이지가 weather.name을 보고 스스로 그린다
 //   start: 처음의 날씨(기본은 주소의 wx). 페이지가 전부터 쓰던 주소도 열리게 할 때 준다
 //   picked(이름): 단추로 날씨를 고르기 바로 앞에 부른다. 명장면이 있는 페이지는 여기서 still.leave('weather')를 부른다
@@ -45,13 +48,17 @@ const SOLO = 31, V = (...a) => new THREE.Vector3(...a), P = V(), D = V(), C1 = V
 const TOP = .00080, RAD = Math.PI / 180, MAIN = /void main\s*\(\s*\)\s*\{/, before = (f, code) => f.replace(MAIN, m => code + '\n' + m), atEnd = (f, code) => { const i = f.lastIndexOf('}'); return f.slice(0, i) + code + '\n' + f.slice(i); };
 export const RAINY = p => `(uWxB.x>.01?wxRings(${p})*uWxB.x:vec2(0.))`;
 
-// 거리(street.js의 Streets)의 재질에 줄 성질. 차도는 치워서 길가에만 남고 젖어 있으며, 보도는 사람이 다녀 옅다. 페이지에서 S.road.material과 S.walkway.material에 이름을 붙여 두고 surface에서 이것을 돌려준다
-export const STREET = { puddle: .5, snow: 'mix(.03,.75,smoothstep(-.9,.35,(vSs.w>.5?abs(vSr.x):vSr.x)-vSs.x-vSs.y*vSs.z+(z2.r-.5)*1.5))', slush: '.75', flip: false }, WALKWAY = { puddle: .35, snow: 'vSr.w>1.5?1.:.42+.35*smoothstep(.35,.0,vSr.x)', slush: '.35', flip: false };
+// 치운 찻길의 눈. 차로가 어디인지 모르는 길과 뒷길에 쓴다
+export const PLOWED = '.8*smoothstep(.71,.84,wxN(vW.xz*uWxC.w))';
+// 거리(street.js의 Streets)의 재질에 줄 성질. 차도는 바퀴가 지나간 자리는 비고 차로 사이와 길가에만 남으며 젖어 있다. 교차로는 PLOWED와 같다. 보도는 사람이 다녀 옅다. 페이지에서 S.road.material과 S.walkway.material에 이름을 붙여 두고 surface에서 이것을 돌려준다
+export const STREET = { puddle: .5, snow: 'vSr.w<.5?wxStreet((vSs.w>.5?abs(vSr.x):vSr.x)-vSs.x,vSs.y,vSs.z,wxN(vW.xz*uWxC.w)):' + PLOWED, slush: '.75', flip: false }, WALKWAY = { puddle: .35, snow: 'vSr.w>1.5?1.:.42+.35*smoothstep(.35,.0,vSr.x)', slush: '.35', flip: false };
 
 // 장면을 그린 바로 뒤의 일. 먼저 화면과 깊이를 반으로 줄여 다음 장에서 젖은 바닥이 비칠 모습을 찾게 하고, 깊이를 보아 먼 곳을 하늘빛에 묻은 다음, 비와 눈을 그린다
 // 먼 곳을 재질마다 묻으면 겹쳐 그린 화소까지 모두 셈하게 되어 느리다. 여러 겹(samples)인 판에 덧그리면 판을 다시 읽고 푸느라 2~3ms가 더 들므로, 한 겹인 다른 판(flat_)으로 옮기면서 그린다. 뒤의 단계도 한 겹에 그리게 되어 그만큼 빨라진다
 // 먼 산과 하늘의 경계: 여러 겹을 하나로 푼 화소는 깊이가 하늘이어도 빛깔에 산이 섞여, 그대로 두면 검은 줄로 남는다. 둘레의 가까운 깊이로 묻는다
 const EDGE = 'if(z>.9999999){ vec2 e=1./vec2(textureSize(tDepth,0)); z=min(min(texture2D(tDepth,vU+vec2(e.x,0.)).r,texture2D(tDepth,vU-vec2(e.x,0.)).r),min(texture2D(tDepth,vU+vec2(0.,e.y)).r,texture2D(tDepth,vU-vec2(0.,e.y)).r)); } ';
+// 간접광을 구울 때처럼 하늘만 있는 장면에서 그릴 하늘
+const alone = ([e, o]) => { const m = new THREE.Mesh(o.geometry, o.material), s = new THREE.Scene(); m.frustumCulled = false; s.add(m); return [e, m, s]; };
 class Keep extends Pass {
   constructor(camera, W, U, drops, depth, wide) {
     super(); this.camera = camera; this.W = W; this.over = new THREE.Scene(); this.flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -63,15 +70,19 @@ class Keep extends Pass {
       fragmentShader: shared('') + AIR(wide) + 'uniform sampler2D tSrc; uniform highp sampler2D tDepth; uniform mat4 uPI,uVI; varying vec2 vU; void main(){ gl_FragColor=texture2D(tSrc,vU); float z=texture2D(tDepth,vU).r; ' + (wide ? EDGE : '') + 'if(z<.9999999&&uWxC.y+uWxC.z>0.){ vec4 p=uPI*vec4(vU*2.-1.,z*2.-1.,1.), k=wxVeil((uVI*vec4(p.xyz/p.w,1.)).xyz); gl_FragColor.rgb=mix(gl_FragColor.rgb,k.rgb,k.a); } }' })); this.veil.frustumCulled = false; this.veil.renderOrder = -1; this.veil.userData.wx = true; this.veil.layers.enableAll(); this.veil.layers.disable(SOLO); this.over.add(this.veil, drops);
   }
   setSize(w, h) { this.rt.setSize(Math.max(4, w >> 1), Math.max(4, h >> 1)); }
+  // 줄인 판을 그리는 셰이더도 미리 만들어 한 번 그려 본다
+  async warm(R) {
+    const put = f => { const to = R.getRenderTarget(), c = R.autoClear; R.autoClear = false; R.setRenderTarget(this.rt); try { f(); } finally { R.setRenderTarget(to); R.autoClear = c; } }; put(() => R.compile(this.tri, this.flat)); const ok = () => [...(R.properties.get(this.m).programs?.values() ?? [])].every(p => p.isReady()); while (!ok()) await nextFrame(); put(() => R.render(this.tri, this.flat));
+  }
   render(renderer, write, read) { if (!read.depthTexture) return; const u = this.m.uniforms; u.tSrc.value = read.texture; u.tDepth.value = read.depthTexture; const wet = this.W.uWxA.value.z > 0 || this.W.uWxA.value.w > 0, clear = renderer.autoClear; renderer.autoClear = false; if (wet) { renderer.setRenderTarget(this.rt); renderer.render(this.tri, this.flat); this.W.uWxP.value = this.rt.texture; }
     renderer.setRenderTarget(write); renderer.render(this.over, this.camera); renderer.autoClear = clear;
     this.W.uWxPM.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse); }
 }
 
 export class Weather {
-  constructor({ scene, camera, renderer, comp, ctl, U, sky, unit = 1, layer, buttons = true, glow, lamps, lampColor = [1, .74, .42], water, trees, leaf = '여름', season, day, surface, city = [0, 0], look, picked, tune, own = {}, wide = false, skies = [], mist, base, crowns, mirror, start = q.get('wx') }) {
-    Object.assign(this, { scene, camera, renderer, comp, ctl, U, sky, unit, layer, glow, lamps, water, trees, leaf, season, day, bed: surface, look, picked, tune, own, wide, skies, mist, base, crowns, mirror }); this.known = new Set(); this.leafed = new WeakMap(); this.town = city; this.v = Object.fromEntries(KEYS.map(k => [k, 0])); this.name = 'clear'; this.live = this.early = false; this.air = this.through = 1; this.t = 0; this.tint = V(...lampColor); this.wind = V(.9, 0, .35); this.first = true;
-    this.raw = renderer.renderBufferDirect; this.seen = new Map(); this.baked = -1; this.rate = 1; this.pace = { avg: 0, slow: 0, fast: 0, wait: 10, since: 99 }; this.name = this.find(start) ?? 'clear'; if (buttons) this.buttons();
+  constructor({ scene, camera, renderer, comp, ctl, U, sky, unit = 1, layer, buttons = true, glow, lamps, lampColor = [1, .74, .42], water, trees, leaf = '여름', season, day, surface, city = [0, 0], look, bow, picked, tune, own = {}, wide = false, skies = [], mist, base, crowns, mirror, start = q.get('wx') }) {
+    Object.assign(this, { scene, camera, renderer, comp, ctl, U, sky, unit, layer, glow, lamps, water, trees, leaf, season, day, bed: surface, look, bow, picked, tune, own, wide, skies, mist, base, crowns, mirror }); this.known = new Set(); this.leafed = new WeakMap(); this.town = city; this.v = Object.fromEntries(KEYS.map(k => [k, 0])); this.name = 'clear'; this.live = this.early = false; this.air = this.through = 1; this.t = 0; this.tint = V(...lampColor); this.wind = V(.9, 0, .35); this.first = true;
+    this.raw = renderer.renderBufferDirect; this.seen = new Map(); this.born = []; this.baked = -1; this.rate = 1; this.pace = { avg: 0, slow: 0, fast: 0, wait: 10, since: 99 }; this.name = this.find(start) ?? 'clear'; if (buttons) this.buttons();
   }
   find(n) { return n in SKIES || n in this.own ? n : Object.keys(NAMES).find(k => NAMES[k] === n); }
   // 그 날씨의 목표값   calm: 이 모듈이 할 일이 없는 날씨인지(맑음, 페이지가 스스로 그리는 날씨)
@@ -80,24 +91,35 @@ export class Weather {
   set(n) {
     const to = this.find(n) ?? 'clear', was = this.name; if (to === was) return; this.name = to; this.show();
     if (this.season) { if (to === 'snow') { this.back = this.season.get(); this.season.set('겨울'); } else if (was === 'snow' && this.back) { this.season.set(this.back); this.back = null; } }
-    this.aim = null; if (to === 'rainbow') { this.toBow(); this.aim = { u: -1 }; } if (!this.calm && !this.live) this.open();
+    this.aim = null; if (to === 'rainbow' && !this.stand(cutTo)) { this.toBow(); this.aim = { u: -1 }; } if (!this.calm && !this.live) this.open();
   }
-  // 페이지의 다른 단추(계절)가 이 날씨와 맞지 않을 때 맑음으로 돌린다. 계절은 되돌리지 않는다
-  leave(n) { if (this.name === n) { this.back = null; this.set('clear'); } }
+  // 페이지의 다른 단추(계절)가 이 날씨와 맞지 않을 때 맑음으로 돌린다. 계절은 되돌리지 않는다. 페이지를 여는 동안에는 주소의 날씨가 앞선다
+  leave(n) { if (!this.first && this.name === n) { this.back = null; this.set('clear'); } }
   // 명장면처럼 맑은 날에 맞춘 화면으로 들어갈 때 맑음으로 걷고, 되돌리는 함수를 준다. 그 안에서 서서히 바뀌는 값을 끝까지 바꾸려면 jump()
   aside() { const n = this.name; this.set('clear'); return () => { if (this.name === 'clear') this.set(n); this.aim = null; }; }
+  // 페이지가 정한 자리(bow)로 옮긴다. 옮겼으면 true
+  stand(cut) {
+    if (!this.bow || !this.look?.()) return false; const go = this.bow(); if (!go) return false; const { eye, to, hour } = go, { ctl, camera, day } = this;
+    cut(() => { const h = hour ?? this.bowHour(eye, to); if (h !== null) day?.set(h); camera.position.set(...eye); ctl.target.set(...to); const d = camera.position.distanceTo(ctl.target); ctl.minDistance = Math.min(ctl.minDistance, d); ctl.maxDistance = Math.max(ctl.maxDistance, d); ctl.update?.(); }); return true;
+  }
+  // 해의 반대쪽이 바라보는 쪽과 가장 가까운 때. 해가 8~34도로 떠 있을 때만 찾고, 20도에서 멀수록 덜 고른다
+  bowHour(eye, to) {
+    const d = this.day, sun = this.U.uSun.value; if (!d) return null; const h = d.get(), A = Math.atan2(to[0] - eye[0], to[2] - eye[2]); let best = null; for (let t = 0; t < 24; t += .1) { const e = d.elevation(t); if (e < 8 || e > 34) continue; const a = Math.atan2(-sun.x, -sun.z) - A, m = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) / RAD + Math.abs(e - 20) * .5; if (!best || m < best[0]) best = [m, t]; } d.elevation(h); return best && best[1];
+  }
   // 무지개는 해의 고도가 0~42도일 때만 땅에서 보인다. 해가 알맞은 높이(약 20도)인 아침과 저녁 가운데 지금에 가까운 쪽으로 옮긴다
   toBow() { const d = this.day; if (!d) return; const h = d.get(), e = d.elevation(h); if (e > 6 && e < 34) return; let best = null; for (let t = 0; t < 24; t += .05) if (Math.abs(d.elevation(t) - 20) < 1.2) { const far = Math.min(Math.abs(t - h), 24 - Math.abs(t - h)); if (!best || far < best[0]) best = [far, t]; } d.elevation(h); if (best) d.set(best[1]); }
 
   // ── 재질. 날씨 셰이더는 본디 셰이더를 고친 것이고, on을 켜고 끄는 것으로 둘을 오간다
-  edit(s, m, { how, k }) {
-    let f = s.fragmentShader; const W = this.W;
+  edit(s, m, { how }) {
+    let f = s.fragmentShader;
     if (how.sky) f = before(f, shared(f) + AIR(this.wide) + SKY(this.wide)).replace(MAIN, 'void wxOwn(){') + '\nvoid main(){ gl_FragColor=vec4(0.,0.,0.,1.); if(uWxA.x<.999||uWxB.w>.001) wxOwn(); gl_FragColor.rgb=wxSky(gl_FragColor.rgb,normalize(vD)); }';      // 다 덮인 하늘은 뒤의 별과 구름을 셈하지 않는다
     else if (how.water) f = atEnd(before(this.water(f), shared(f) + HASH + AIR(this.wide) + RINGS), '{ vec4 k=wxVeil(vW); gl_FragColor.rgb=mix(gl_FragColor.rgb,k.rgb,k.a); }');      // 물에 비친 먼 곳은 한 번 더 묻힌다
     else if (how.pool) f = before(f, shared(f) + HASH + RINGS).replace('#include <emissivemap_fragment>', () => POOL + '#include <emissivemap_fragment>');
     else { const still = !how.move; f = before(f, shared(f) + HASH + OPEN + (still ? (how.reflect ? RINGS : '') + parsOf(how) : '')); f = f.replace('#include <emissivemap_fragment>', () => surface(how) + '\n#include <emissivemap_fragment>'); if (still) f = f.replace('#include <lights_physical_fragment>', () => GLOWFIX + '#include <lights_physical_fragment>').replace('vec3 totalDiffuse =', () => REFLECT(how) + 'vec3 totalDiffuse ='); }
-    s.fragmentShader = this.tune?.(f) ?? f; Object.assign(s.uniforms, W, { uWxK: k }); for (const k of ['uN', 'uSun', 'uHor', 'uZen', 'uGlow']) s.uniforms[k] ??= this.U[k];
+    s.fragmentShader = this.tune?.(f) ?? f;
   }
+  // three는 재질마다 마지막으로 만든 셰이더의 값 묶음 하나만 쓴다. 본디 셰이더를 나중에 만들어도(spare) 날씨 셰이더의 값이 남게 둘 다에 넣는다
+  give(s, { k }) { Object.assign(s.uniforms, this.W, { uWxK: k }); for (const k of ['uN', 'uSun', 'uHor', 'uZen', 'uGlow']) s.uniforms[k] ??= this.U[k]; }
   // 새로 보이는 재질을 찾아 바꿔 끼울 준비를 한다. 돌려주는 것: 셰이더를 만들어야 할 [재질, 물체]의 목록
   scan(roots = [this.scene, ...this.skies]) {
     const L = [], see = o => {
@@ -105,8 +127,8 @@ export class Weather {
         const kinds = [!!o.isInstancedMesh, !!o.instanceColor, !!o.isBatchedMesh, !!o.isSkinnedMesh, !!o.receiveShadow, Object.keys(o.geometry.attributes)].join(); let e = this.seen.get(m); if (e === null) continue;
         if (!e) { const bed = this.bed ? this.bed(m) : {}, how = !bed ? null : m.isMeshStandardMaterial ? bed.water ? { pool: true } : bed.move ?? (o.isSkinnedMesh || o.isInstancedMesh && o.instanceMatrix.usage === THREE.DynamicDrawUsage) ? { move: true, winter: bed.winter, ever: bed.ever, snow: bed.snow } : { reflect: bed.reflect ?? true, snow: bed.snow, slush: bed.slush, flip: bed.flip ?? !!bed.slush, winter: bed.winter, ...this.wide && { wide: true } } : m.isShaderMaterial && /varying vec3 vD;/.test(m.fragmentShader) && m.side === THREE.BackSide ? { sky: true } : this.water && m.isShaderMaterial && /varying vec3 vW;/.test(m.fragmentShader) && this.water(m.fragmentShader) !== m.fragmentShader ? { water: true } : null; if (!how) { this.seen.set(m, null); continue; }
           e = { m, how, k: { value: bed.puddle ?? .5 }, on: false, kinds: new Set() }; this.seen.set(m, e); const old = m.onBeforeCompile, own = m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey && m.customProgramCacheKey, key = own ? () => own.call(m) : () => old.toString(), tag = 'wx' + JSON.stringify(how);
-          m.onBeforeCompile = (s, r) => { old.call(m, s, r); if (e.on) this.edit(s, m, e); }; m.customProgramCacheKey = () => (e.on ? tag : '') + key(); }
-        if (!e.kinds.has(kinds)) { e.kinds.add(kinds); L.push([e, o]); } } }; for (const r of roots) r?.traverse(see); return L;
+          m.onBeforeCompile = (s, r) => { old.call(m, s, r); if (e.on) this.edit(s, m, e); if (this.W) this.give(s, e); }; m.customProgramCacheKey = () => (e.on ? tag : '') + key(); }
+        if (!e.kinds.has(kinds)) { e.kinds.add(kinds); L.push([e, o]); if (this.first) this.born.push([e, o]); } } }; for (const r of roots) r?.traverse(see); return L;
   }
   // most: 한 번에 바꿀 재질의 수. 남은 것이 있으면 true
   flip(on, most = Infinity) { for (const e of this.seen.values()) if (e && e.on !== on && (!on || e.ready)) { if (!most--) return true; e.on = on; e.m.needsUpdate = true; } return false; }
@@ -124,10 +146,12 @@ export class Weather {
   // 나중에 지은 것을 보이기 전에 준비한다
   async join(roots) { if (!this.live) return; const L = this.scan(roots); await this.ready(L); for (const [e] of L) e.ready = true; if (this.live) this.flip(true); }
   // 셰이더를 하나씩 맡기고, 되는 대로 그려 본다. 같은 셰이더를 쓰는 재질이 여럿이면 하나만 해 본다. 그동안에는 본디 셰이더로 그리므로 화면이 멈추지 않는다
-  // most: 한꺼번에 맡길 셰이더의 수
-  async ready(L, most = 4) {
-    const R = this.renderer, issue = ([e, o, scene = this.scene]) => { const kids = o.children, to = R.getRenderTarget(); o.children = []; if (e) { e.on = true; e.m.needsUpdate = true; } R.setRenderTarget(this.comp.readBuffer); try { R.compile(o, this.camera, scene); } finally { o.children = kids; R.setRenderTarget(to); if (e) { e.on = false; e.m.needsUpdate = true; } } }, m = j => j[0]?.m ?? j[1].material, ok = j => [...(R.properties.get(m(j)).programs?.values() ?? [])].every(p => p.isReady()); const wait = [], sig = ([e, o, a]) => { if (!e) return true; const on = e.on; e.on = true; const s = [e.m.customProgramCacheKey(), e.m.side, e.m.transparent, o.castShadow, [!!o.isInstancedMesh, !!o.instanceColor, !!o.isBatchedMesh, !!o.receiveShadow, Object.keys(o.geometry.attributes)], !!a].join(); e.on = on; return !this.known.has(s) && !!this.known.add(s); }; L = L.filter(sig);
-    while (L.length || wait.length) { while (L.length && wait.length < most) { const j = L.shift(); issue(j); wait.push(j); await nextFrame(); } const i = wait.findIndex(ok); if (i < 0) { await tick(15); continue; } const [j] = wait.splice(i, 1), [e, o, apart] = j; await nextFrame(); const paint = (...a) => { if (e) { e.on = true; e.m.needsUpdate = true; } try { this.solo(o, ...a); } finally { if (e) { e.on = false; e.m.needsUpdate = true; } } }, back = e && !apart && this.mirror?.();
+  // most: 한꺼번에 맡길 셰이더의 수   to: 날씨의 셰이더(true)를 만들지, 본디 셰이더(false)를 만들지
+  async ready(L, most = 4, to = true) {
+    const R = this.renderer, issue = ([e, o, scene = this.scene]) => { const kids = o.children, at = R.getRenderTarget(), was = e?.on; o.children = []; if (e) { e.on = to; e.m.needsUpdate = true; } R.setRenderTarget(this.comp.readBuffer); try { R.compile(o, this.camera, scene); } finally { o.children = kids; R.setRenderTarget(at); if (e) { e.on = was; e.m.needsUpdate = true; } } }, m = j => j[0]?.m ?? j[1].material, ok = j => [...(R.properties.get(m(j)).programs?.values() ?? [])].every(p => p.isReady()); const wait = [];
+    // 셰이더의 글이 같아도 정점의 꼴이나 섞는 법이 다르면 처음 그릴 때 따로 준비하느라 멈춘다. 이것까지 같은 것만 한 번으로 친다
+    const sig = ([e, o, a]) => { if (!e) return true; const on = e.on; e.on = to; const s = [e.m.customProgramCacheKey(), e.m.side, e.m.transparent, e.m.vertexColors, e.m.flatShading, e.m.alphaTest > 0, e.m.alphaToCoverage, e.m.blending, !!e.m.map, o.castShadow, [!!o.isInstancedMesh, !!o.instanceColor, !!o.isBatchedMesh, !!o.receiveShadow, Object.entries(o.geometry.attributes).map(([k, v]) => k + v.itemSize + v.normalized + v.array?.constructor.name)], !!a].join(); e.on = on; return !this.known.has(s) && !!this.known.add(s); }; L = L.filter(sig);
+    while (L.length || wait.length) { while (L.length && wait.length < most) { const j = L.shift(); issue(j); wait.push(j); await nextFrame(); } const i = wait.findIndex(ok); if (i < 0) { await tick(15); continue; } const [j] = wait.splice(i, 1), [e, o, apart] = j; await nextFrame(); const paint = (...a) => { const was = e?.on; if (e) { e.on = to; e.m.needsUpdate = true; } try { this.solo(o, ...a); } finally { if (e) { e.on = was; e.m.needsUpdate = true; } } }, back = e && !apart && this.mirror?.();
       paint(apart); await this.idle(); if (back && o.layers.mask & 1 && !back.hidden.includes(o) && back.mesh !== o) { paint(null, false, back.rt); await this.idle(); } }
   }
 
@@ -141,11 +165,16 @@ export class Weather {
   // 하늘부터 바꿔 끼워 곧바로 흐려지게 하고(early), 그동안 나머지를 준비한다. 다 되면 비와 눈, 젖은 바닥을 켠다
   async open() {
     if (this.opening) return; this.opening = true; if (!this.W) this.make(); const L = this.scan(), done = L => { for (const [e] of L) if (e) e.ready = true; };
-    if (this.first) done(L);
-    else { this.opener?.classList.add('busy'); try { const sky = L.filter(([e]) => e.how.sky); await this.ready([...sky, ...sky.map(([e, o]) => { const m = new THREE.Mesh(o.geometry, o.material), s = new THREE.Scene(); m.frustumCulled = false; s.add(m); return [e, m, s]; })], 1); done(sky); for (const e of this.seen.values()) if (e?.how.sky && e.ready && !e.on) { e.on = true; e.m.needsUpdate = true; } this.early = true;
+    if (this.first) { done(L); this.spare(); }
+    else { this.opener?.classList.add('busy'); try { const sky = L.filter(([e]) => e.how.sky); await this.ready([...sky, ...sky.map(alone)], 1); done(sky); for (const e of this.seen.values()) if (e?.how.sky && e.ready && !e.on) { e.on = true; e.m.needsUpdate = true; } this.early = true; await this.keep.warm(this.renderer); await this.idle();
       const rest = L.filter(([e]) => !e.how.sky); await this.ready([...this.drops.done ? [] : [this.keep.veil, this.drops.rain, this.drops.snow, this.drops.halo].map(m => [null, m]), ...rest]); done(rest); this.drops.done = true; } finally { this.opener?.classList.remove('busy'); } }
     if (!this.first) while (!this.calm && this.flip(true, 8)) await nextFrame();      // 아직 비도 눈도 0이라 화면은 그대로다. 몇 개씩 나눠 바꾼다
     this.opening = this.early = false; if (this.calm && KEYS.every(k => this.v[k] === 0)) { this.flip(false); this.sky?.reset(); this.baked = -1; return; } this.live = true; this.flip(true); this.hook();
+  }
+  // 날씨를 켠 채로 열면(주소, start) 본디 셰이더가 아직 없다. 맑음을 고를 때 한꺼번에 만드느라 멈추지 않게, 화면이 뜬 뒤에 뒤에서 하나씩 만들어 둔다. 그 전에 맑음을 고르면 다 될 때까지 값만 0으로 두고 기다린다(close를 미룬다)
+  async spare() {
+    this.owing = true; const msg = document.getElementById('msg'); while (msg && !msg.classList.contains('done')) await tick(300); await tick(this.calm ? 100 : 1500);
+    try { const L = this.born; await this.ready([...L, ...L.filter(([e]) => e.how.sky).map(alone)], 4, false); } finally { this.owing = false; this.born = []; }
   }
   // 앞 장을 남기는 단계와 깊이 맵을 굽는 일을 잇는다
   hook() {
@@ -163,12 +192,12 @@ export class Weather {
 
   // ── 화면마다. S(시각의 하늘빛)를 날씨에 맞게 고친다
   update(dt, S) {
-    if (this.first) { this.first = false; if (!this.calm) { this.first = true; if (!this.W) this.make(); this.open(); if (this.name === 'snow' && this.season) { this.back = this.season.get(); this.season.set('겨울'); } this.jump(); this.first = false; if (this.name === 'rainbow') { this.toBow(); if (!q.has('ch')) this.aim = { u: -1, now: true }; } } }      // 주소로 연 무지개는 처음부터 그쪽을 본다
+    if (this.first) { this.first = false; if (!this.calm) { this.first = true; if (!this.W) this.make(); this.open(); if (this.name === 'snow' && this.season) { this.back = this.season.get(); this.season.set('겨울'); } this.jump(); this.first = false; if (this.name === 'rainbow' && (q.has('v') || q.has('ch') || !this.stand(f => f()))) { this.toBow(); if (!q.has('ch')) this.aim = { u: -1, now: true }; } } }      // 주소로 연 무지개는 처음부터 그쪽을 본다
     else if (this.aim?.now) this.turn(dt, S);
     if (!this.live && !this.early) return; const v = this.v, to = this.goal(this.name); this.t += dt;
     KEYS.forEach((k, i) => { let w = to[i] ?? 0; if (!this.live && k !== 'cloud' && k !== 'dark' || (k === 'rain' || k === 'snow') && v.cloud < .6) w = 0; if (k === 'cloud' && v.rain + v.snow > .15) w = Math.max(w, v.cloud); const top = k === 'haze' ? TOP : 1, d = dt * top / (w > v[k] ? UP : DOWN)[k]; v[k] = v[k] < w ? Math.min(w, v[k] + d) : Math.max(w, v[k] - d); });      // 구름이 덮인 뒤에 내리고, 그친 뒤에 걷힌다
     if (this.live) {
-      if (this.calm && KEYS.every(k => v[k] === 0)) return this.close();
+      if (this.calm && !this.owing && KEYS.every(k => v[k] === 0)) return this.close();
       if ((this.scanAt = (this.scanAt ?? 0) + dt) > 1.5 && !this.late) { this.scanAt = 0; const L = this.scan(); if (L.length) { this.late = true; this.ready(L).then(() => { this.late = false; for (const [e] of L) e.ready = true; if (this.live) this.flip(true); }); } }      // 나중에 생긴 것(고양이 등)
       this.deep(); this.ease(dt); if (this.aim && !this.aim.now && v.bow > .05) this.turn(dt, S);
     }

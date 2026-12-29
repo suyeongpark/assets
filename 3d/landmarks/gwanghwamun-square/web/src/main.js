@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { S, setHour, phase } from './day.js';
-import { U, HEAD, fur } from './look.js';
+import { S, setHour, phase, elevation } from './day.js';
+import { U, HEAD, fur, light } from './look.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, ready, cutTo } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
@@ -15,6 +15,7 @@ import { City } from './city.js';
 import { Life } from './life.js';
 import { Water } from './water.js';
 import { Garden } from './garden.js';
+import { makeWeather } from './weather.js';
 import { AREA, RIM, CELL, chunks, roofs, hall, ban, off, climb, paths, rounds } from './solid.js';
 
 skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다
@@ -43,10 +44,14 @@ garden.visit = i => { const go2 = () => { hero?.leave(); view = '감사의 정�
 { let x0, y0; const el = renderer.domElement; el.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; }); el.addEventListener('pointerup', e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 5 || hero.on) return; const i = garden.pick(camera, e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); if (i >= 0) { garden.show(i); garden.shut = null; } }); }
 let hour = q.has('t') ? +q.get('t') : 10.6, playing; timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 const evening = () => { if (S.lamp < .5) hour = 20.4; };
+// 날씨. 지하의 프리덤 홀에는 안개가 들지 않는다. 거기서 무지개를 고르면 광장으로 올라온다. 눈을 고르면 단추와 잔디는 겨울이 되고, 나무는 날씨 모듈이 지금 계절(leaf)에서 겨울로 조금씩 옮긴다
+const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, lamps: () => light.heads.map(h => [h.x, h.y, h.z, 1]), trees: () => [life.trees], season: { get: () => season, set: n => dress(n) }, day: { get: () => hour, set: h => { hour = h; }, elevation: h => h > 12 ? 90 : elevation(h) }, mist: () => garden.inside ? 0 : 1,
+  picked: k => { if (k === 'rainbow' && garden.inside) go('전체', true); }, look: () => { if (hero.on || fly || garden.inside) return false; ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); keys.stop(); return true; },
+  bow: () => { go('전체', true); return { eye: sq(24, -30, 9), to: sq(-14, 22, 17), hour: 7.6 }; } });      // 무지개는 아침에 이순신 장군상 뒤의 서쪽 하늘에 선다
 const beam = toggle('#beam', '켜기', q.get('b') !== '0', () => { garden.on = !garden.on; if (garden.on && !garden.lit(hour, season === '겨울')) hour = 20.4; return garden.on; }); garden.on = q.get('b') !== '0';
 // 밤 영상: 세종문화회관 벽, KT 건물, 역사박물관 화면, 해치마당 벽에 함께 비친다
 const SHOW = ['끄기', '물결', '단청', '별자리', '한글']; let show = Math.max(0, SHOW.indexOf(q.get('m') ?? '물결')); const pickShow = (i, user) => { if (i !== show) { U.uShowA.value = show; U.uShow.value = i; U.uMixS.value = 0; } show = i; mark('#media button', b => b.textContent === SHOW[i]); if (user && i) evening(); }; SHOW.forEach((n, i) => btn('#media', n, () => pickShow(i, true))); U.uShow.value = U.uShowA.value = show; pickShow(show);
-const dry = new THREE.Vector3(); const SEAS = ['봄', '여름', '가을', '겨울']; let season = SEAS.includes(q.get('s')) ? q.get('s') : '여름'; const pickS = n => { season = n; mark('#season button', b => b.textContent === n); life.season = n; dry.set(...{ 봄: [.15, 0, 0], 여름: [0, 0, 0], 가을: [.3, 1, 0], 겨울: [.9, 0, 1] }[n]); }; for (const n of SEAS) btn('#season', n, () => pickS(n)); pickS(season);
+const dry = new THREE.Vector3(); const SEAS = ['봄', '여름', '가을', '겨울']; let season = SEAS.includes(q.get('s')) ? q.get('s') : '여름'; const dress = n => { season = n; mark('#season button', b => b.textContent === n); dry.set(...{ 봄: [.15, 0, 0], 여름: [0, 0, 0], 가을: [.3, 1, 0], 겨울: [.9, 0, 1] }[n]); }, pickS = n => { dress(n); weather.leaf = n; if (!weather.leafed.get(life.trees)) life.season = n; }; for (const n of SEAS) btn('#season', n, () => { if (n !== '겨울') weather.leave('snow'); pickS(n); }); pickS(season);
 const REAL = [[.25, .62, 1], [.90, .40, 1]], COL = { 파랑: [[.06, .30, 1], [.10, .85, 1]], 분홍: [[1, .18, .52], [.62, .22, 1]], 노랑: [[1, .62, .12], [1, .30, .08]], 초록: [[.08, 1, .42], [.35, .85, 1]] }, tw = [U.uTw.value, U.uTw2.value], want = new THREE.Vector3(); let color = COL[q.get('c')] ? q.get('c') : null; (COL[color] ?? REAL).forEach((c, i) => tw[i].set(...c));
 colorChips(Object.fromEntries(Object.entries(COL).map(([k, v]) => [k, v[0]])), n => { color = n; markColor(n); if (n) evening(); }, { auto: '실제', autoTitle: '파랑과 보라가 섞인 조명' }); markColor(color);
 
@@ -57,10 +62,10 @@ function shadow(force) {
   if (!force && x === box.x && z === box.z && R === box.r && Math.abs(hour - box.h) < .03) return; Object.assign(box, { x, z, r: R, h: hour }); sun.target.position.set(x, 0, z); sun.position.copy(S.sun).multiplyScalar(620).add(sun.target.position); const c = sun.shadow.camera; Object.assign(c, { left: -R, right: R, top: R, bottom: -R, near: 60, far: 1250 }); c.updateProjectionMatrix(); sun.shadow.normalBias = R / 900; renderer.shadowMap.needsUpdate = true;
 }
 function apply(dt) {
-  setHour(hour); follow(U, S, sun); const n = S.night; sun.intensity = S.power * .98; moon.intensity = .16 * n; glowSky.intensity = .8 * S.lamp; shadow();
+  setHour(hour); weather.update(dt, S); follow(U, S, sun); const n = S.night; sun.intensity = S.power * .98; moon.intensity = .16 * n * weather.through; glowSky.intensity = .8 * S.lamp; shadow();
   U.uSunC.value.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(S.power * .95); U.uAir.value.copy(S.zen).multiplyScalar(.6).addScaledVector(S.hor, .4); const inn = garden.inside; renderer.toneMappingExposure = inn ? 1.02 : .82 + .36 * n; bloom.strength = inn ? .16 : .24 * S.lamp; bloom.enabled = S.lamp > .02 || inn;      // 낮에는 번짐을 끄고 빠르게 그린다
-   envLight(hour, .88);
-  const k = 1 - Math.exp(-dt * 3); (COL[color] ?? REAL).forEach((c, i) => tw[i].lerp(want.set(...c), k)); U.uDry.value.lerp(dry, dt > 1 ? 1 : k * .5); U.uMixS.value = Math.min(1, U.uMixS.value + dt * .7); const on = hour > 8 && hour < 22.4 && season !== '겨울'; U.uJet.value += ((on ? 1 : 0) - U.uJet.value) * (dt > 1 ? 1 : 1 - Math.exp(-dt * 1.4)); water.root.visible = U.uJet.value > .02;
+  envLight(hour, .88 * weather.air);
+  const k = 1 - Math.exp(-dt * 3); (COL[color] ?? REAL).forEach((c, i) => tw[i].lerp(want.set(...c), k)); U.uDry.value.lerp(dry, dt > 1 ? 1 : k * .5); U.uMixS.value = Math.min(1, U.uMixS.value + dt * .7); const on = hour > 8 && hour < 22.4 && season !== '겨울' && weather.name !== 'rain'; U.uJet.value += ((on ? 1 : 0) - U.uJet.value) * (dt > 1 ? 1 : 1 - Math.exp(-dt * 1.4)); water.root.visible = U.uJet.value > .02;
   city.lamp = [S.lamp, S.city]; life.lamp = S.lamp; showTime(hour, phase(hour));
 }
 const EYE = 1.62, footing = (x, z) => { const y = -z; return EYE + (x > -900 && x < 900 && y > -1290 && y < 900 ? floorY(x, z, camera.position.y - .6) : Math.max(0, hill(x, z))); };
@@ -89,4 +94,4 @@ function frame(now) {
 }
 go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); apply(9); shadow(true); city.update(.01, hour, camera); life.update(.01, hour, camera, true); model.near(camera.position); garden.update(9, hour, season === '겨울', camera, false); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
 ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
-if (import.meta.env.VITE_TEST) window.__scene = window.__na = { hero, style, go, set hour(h) { hour = h; }, sq, uv, scene, renderer, camera, ctl, model, city, life, water, garden, comp, bloom, px, VIEWS, keys, U, solid, floorY, spec: ([a, b, c, d, e, f, v]) => { fly = null; keys.stop(); ctl.autoRotate = false; camera.position.set(...sq(a, b, c)); ctl.target.set(...sq(d, e, f)); camera.fov = v ?? 45; camera.updateProjectionMatrix(); ctl.minDistance = .1; VIEWS['전체'][2] = .1; view = '전체'; } };
+if (import.meta.env.VITE_TEST) window.__scene = window.__na = { hero, style, weather, go, set hour(h) { hour = h; }, sq, uv, scene, renderer, camera, ctl, model, city, life, water, garden, comp, bloom, px, VIEWS, keys, U, solid, floorY, spec: ([a, b, c, d, e, f, v]) => { fly = null; keys.stop(); ctl.autoRotate = false; camera.position.set(...sq(a, b, c)); ctl.target.set(...sq(d, e, f)); camera.fov = v ?? 45; camera.updateProjectionMatrix(); ctl.minDistance = .1; VIEWS['전체'][2] = .1; view = '전체'; } };
