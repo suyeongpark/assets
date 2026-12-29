@@ -48,7 +48,7 @@ let POLES; const poles = () => { if (POLES) return POLES; POLES = new Map(); for
 function* lampsNear(x, z, r) { const by = poles(), c = v => Math.floor(v / 60); for (let i = c(x - r); i <= c(x + r); i++) for (let j = c(z - r); j <= c(z + r); j++) for (const o of by.get(i * 8192 + j) ?? []) if (Math.hypot(o.x - x, o.z - z) < r) yield o; }
 const BUS = [[-13.5, 1, 9, 7], [-4.5, 1, 9, 7], [4.5, 1, 9, 7], [13, 1, 8, 6]], YACHT = [[-3, .5, 3.6, 3], [2.5, .5, 3.6, 3], [-2, 7, 4.4, 9.5]];
 // 섬의 가로등
-let POSTS; const posts = () => POSTS ??= parkLamps().map(([x, y, z, h]) => ({ x: x * M, y: z * M, z: -y * M, h }));
+let POSTS; const posts = () => POSTS ??= parkLamps(true).map(([x, y, z, h]) => ({ x: x * M, y: z * M, z: -y * M, h }));
 export const rounds = boats => (x, z, r) => {
   const L = []; for (const o of posts()) if (Math.hypot(o.x - x, o.z - z) < r) L.push([o.x, o.y - o.h / 2, o.z, .2, o.h / 2 + .05]); for (const o of lampsNear(x, z, r)) L.push([o.x, o.y + 4.6, o.z, .22, 4.9]);
   const add = (q, S) => { const X = q.position.x * M, Z = q.position.z * M; if (Math.hypot(X - x, Z - z) > r + 24) return; const c = Math.cos(q.rotation.y), s = -Math.sin(q.rotation.y); for (const [a, y, h, v] of S) L.push([X + c * a, y, Z + s * a, h, v, 0, 1]); }; boats.bus.forEach(b => add(b.q, BUS)); boats.y.forEach((b, i) => add(b.q, i % 3 ? YACHT : BUS)); return L;

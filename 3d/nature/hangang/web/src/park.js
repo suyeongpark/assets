@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { U, std } from './look.js';
+import { U, HEAD, std } from './look.js';
 import { Trees } from '../../../../shared/trees.js';
 import { People } from '../../../../shared/people.js';
 import { Props } from '../../../../shared/props.js';
 import { weld } from '../../../../shared/batch.js';
 import { rng } from '../../../../shared/noise.js';
+import { glow as points } from '../../../../shared/glow.js';
 // 섬과 강변 공원을 짓는 도구. 자리는 공원마다 정한 뿌리(root) 안의 m이다: x 가로, y 세로(북쪽), z 수면에서의 높이. 도형에는 (x, z, -y)로 적고, 뿌리를 M배로 줄여 장면(1 = 100m)에 놓는다
 export const M = .01, ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 export const NIGHT = 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(.5,.55,.8)*.12*uNight+vec3(1.,.72,.42)*uLamp*.12);', lit = (o, p) => std(o, { ...p, emit: NIGHT + (p?.emit ?? '') });
@@ -45,17 +46,20 @@ export class Paper {
 // 밤에 불빛이 비추는 자리. L: [x, y, 반지름, 세기]
 export function glowPaper(box, width, L) { const G = new Paper(box, width), h = G.g; h.fillStyle = '#000'; h.fillRect(box[0], box[2], box[1] - box[0], box[3] - box[2]); h.globalCompositeOperation = 'lighter'; for (const [x, y, s, a] of L) { const q = h.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, `rgba(255,255,255,${a})`); q.addColorStop(.35, `rgba(255,255,255,${a * .42})`); q.addColorStop(1, 'rgba(255,255,255,0)'); h.fillStyle = q; h.fillRect(x - s, y - s, s * 2, s * 2); } return G; }
 // 땅의 재질. 셰이더는 모든 섬이 함께 쓰고, 그림과 그 자리만 섬마다 다르다. map: 빛깔 그림, light: 밤에 가로등이 비추는 자리(빨강). 초록이면 풀, 아니면 포장으로 보고 가까이에서 잔무늬를 더한다
-export function groundMat(paper, glow) {
-  const [x0, x1, y0, y1] = paper.box, own = { uPark: { value: paper.tex(true) }, uGlowP: { value: glow.tex(false) }, uBoxP: { value: new THREE.Vector4(x0, y0, x1 - x0, y1 - y0) } };
-  const m = std({ roughness: .95, envMapIntensity: .75 }, { vpars: 'varying vec2 vG;', vert: 'vG=vec2(position.x,-position.z);', pars: `varying vec2 vG; uniform sampler2D uPark,uGlowP; uniform vec4 uBoxP;
-      vec2 leaf(vec2 p,float w){ float a=0.; for(int i=0;i<3;i++){ p=mat2(.76,.65,-.65,.76)*p*1.13+7.3; vec2 c=floor(p), f=p-c-.5; float h=h21(c), k=h21(c+19.), t=(h-.5)*2.4; f-=vec2(k-.5,h-.5)*.4; f=vec2(f.x*cos(t)+f.y*sin(t),f.y*cos(t)-f.x*sin(t)); float s=smoothstep(.12+w,.12,abs(f.x)*(1.+max(f.y,0.)*1.6))*smoothstep(.56,.40,abs(f.y)); a=mix(a,.45+.75*k+f.y*.5,s); } return vec2(a,0.); }`,
-    albedo: `float cd=distance(vW,cameraPosition), k1=smoothstep(6.,1.2,cd), k2=smoothstep(1.6,.25,cd), k3=smoothstep(.4,.06,cd); vec2 q=mat2(.82,.57,-.57,.82)*vG; float a=texture2D(uN,q*.011).r, b=texture2D(uN,vG*.047).g, c=texture2D(uN,q.yx*.21).b, e=texture2D(uN,vG*1.3).r;
+const LEAF = `vec2 leaf(vec2 p,float w){ float a=0.; for(int i=0;i<3;i++){ p=mat2(.76,.65,-.65,.76)*p*1.13+7.3; vec2 c=floor(p), f=p-c-.5; float h=h21(c), k=h21(c+19.), t=(h-.5)*2.4; f-=vec2(k-.5,h-.5)*.4; f=vec2(f.x*cos(t)+f.y*sin(t),f.y*cos(t)-f.x*sin(t)); float s=smoothstep(.12+w,.12,abs(f.x)*(1.+max(f.y,0.)*1.6))*smoothstep(.56,.40,abs(f.y)); a=mix(a,.45+.75*k+f.y*.5,s); } return vec2(a,0.); }`;
+const SOIL = `float k1=smoothstep(6.,1.2,cd), k2=smoothstep(1.6,.25,cd), k3=smoothstep(.4,.06,cd); vec2 q=mat2(.82,.57,-.57,.82)*vG; float a=texture2D(uN,q*.011).r, b=texture2D(uN,vG*.047).g, c=texture2D(uN,q.yx*.21+vec2(a,b)*.9).b, e=texture2D(uN,vG*1.3+vec2(b,a)*4.).r;
       vec2 uv=(vG+(vec2(b,c)-.5)*.5*k2-uBoxP.xy)/uBoxP.zw; vec3 g=texture2D(uPark,uv).rgb; float gr=smoothstep(.02,.07,g.g-max(g.r,g.b)*1.02), fw=max(fwidth(q.x),fwidth(q.y))*15.;
-      float l=fw<.5&&gr>.05?leaf(q*15.,fw).x:.45; g*=1.+gr*((a-.5)*.55+(b-.5)*.45+(c-.5)*.75*k1+(e-.5)*.55*k2+(l-.45)*.95*smoothstep(.5,.12,fw)); g=mix(g,g*vec3(1.24,1.08,.78),gr*smoothstep(.52,.72,a*.5+b*.5)*.6);
+      float l=fw<.5&&gr>.05?leaf(q*15.,fw).x:.45; g*=1.+gr*((a-.5)*.55+(b-.5)*.45+(c-.5)*.75*k1+(e-.5)*.55*k2+(l-.45)*.95*smoothstep(.36,.10,fw)); g=mix(g,g*vec3(1.24,1.08,.78),gr*smoothstep(.52,.72,a*.5+b*.5)*.6);
       // 포장: 얼룩, 이음매, 잔돌
-      float pv=1.-gr; g*=1.+pv*((a-.5)*.25+(b-.5)*.28+(c-.5)*.22*k1+(e-.5)*.30*k2+(texture2D(uN,vG*7.).g-.5)*.3*k3); vec2 j=abs(fract(vG/vec2(1.2,.6)+vec2(.5*step(.5,fract(vG.y/1.2)),0.))-.5)*vec2(1.2,.6); float jw=max(fwidth(vG.x),fwidth(vG.y)); g*=1.-pv*.28*k2*smoothstep(.13,.10,g.r-g.b)*smoothstep(.012+jw,.012,min(j.x,j.y))*smoothstep(.18,.26,g.r); diffuseColor.rgb=g; float pool=texture2D(uGlowP,uv).r;`,
-    emit: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.70,.38)*uLamp*(pool*1.9+.05)+vec3(.55,.62,.9)*uNight*.13);' }), was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was.call(m, s, r); Object.assign(s.uniforms, own); }; return m;
+      float pv=1.-gr; g*=1.+pv*((a-.5)*.25+(b-.5)*.28+(c-.5)*.22*k1+(e-.5)*.30*k2+(texture2D(uN,vG*7.).g-.5)*.3*k3); vec2 j=abs(fract(vG/vec2(1.2,.6)+vec2(.5*step(.5,fract(vG.y/1.2)),0.))-.5)*vec2(1.2,.6); float jw=max(fwidth(vG.x),fwidth(vG.y)); g*=1.-pv*.28*k2*smoothstep(.13,.10,g.r-g.b)*smoothstep(.012+jw,.012,min(j.x,j.y))*smoothstep(.18,.26,g.r);`;
+const POOL = 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.70,.38)*uLamp*(pool*1.9+.05)+vec3(.55,.62,.9)*uNight*.13);';
+// land: 둘레의 땅과 이어지는 강변 공원. 불빛 그림의 초록만큼만 이 그림을 쓰고(파랑은 물이 담긴 자리: 잔물결이 일고 하늘이 비친다), 나머지는 둘레의 땅과 같은 무늬(land.js의 LAND)를 그린다
+export function groundMat(paper, glow, land) {
+  const [x0, x1, y0, y1] = paper.box, own = { uPark: { value: paper.tex(true) }, uGlowP: { value: glow.tex(false) }, uBoxP: { value: new THREE.Vector4(x0, y0, x1 - x0, y1 - y0) } }, pars = `varying vec2 vG; uniform sampler2D uPark,uGlowP; uniform vec4 uBoxP; ${LEAF}`, at = { vpars: 'varying vec2 vG;', vert: 'vG=vec2(position.x,-position.z);' };
+  const m = std({ roughness: .95, envMapIntensity: .75, polygonOffset: !!land, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }, land ? { ...at, pars: pars + land.pars, bump: land.bump + ' if(kW.z>.01) normal=normalize(mix(normal,(viewMatrix*vec4(normalize(vec3(kW.x*.16,1.,kW.y*.16)),0.)).xyz,kW.z));', rough: 'roughnessFactor=mix(roughnessFactor,.10,wt);', albedo: `vec4 kB=vec4(0.); ${land.albedo} float am, pool, wt; vec3 kW=vec3(0.); { vec3 same=mix(vec3(.075,.135,.030),vec3(.135,.180,.050),n1)*(.85+.3*n2)/vec3(.105,.157,.040); ${SOIL} g*=mix(vec3(1.),same,gr*.8); vec4 lp=texture2D(uGlowP,uv); am=lp.g; pool=lp.r; wt=lp.b*smoothstep(.03,.09,g.b-g.r)*am; if(wt>.01){ float r1=texture2D(uN,vG*.09+uT*vec2(.021,.013)).r, r2=texture2D(uN,vG.yx*.31-uT*vec2(.017,.026)).g; g=mix(g,texture2D(uPark,uv).rgb*(.42+.5*r1+.35*smoothstep(.07,.0,abs(r1+r2-1.))*k2),wt); kW=vec3(r1-.5,r2-.5,wt); } diffuseColor.rgb=mix(diffuseColor.rgb,g,am); } town01*=1.-am; kB.x*=1.-am;`, emit: `if(am<.99){ ${land.emit} } ${POOL.replace('+vec3(.55,.62,.9)*uNight*.13', '')}` } : { ...at, pars, albedo: `float cd=distance(vW,cameraPosition); ${SOIL} diffuseColor.rgb=g; float pool=texture2D(uGlowP,uv).r;`, emit: POOL }), was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was.call(m, s, r); Object.assign(s.uniforms, own); }; m.userData.own = own; return m;
 }
+// 가로등의 빛점. 멀어도 최소 크기를 지키고 대신 어두워진다
+export const dots = n => points(n, { uniforms: U, head: HEAD, wide: false, size: '.055', min: '1.5', max: '60.', dim: '.30', ramp: '.8', fade: ['(uHz*1.2)', '1.4'], more: '*rim(position.xz)', core: ['a*a*a', '.8', '.40', '1.5'], order: 8 });
 
 // ── 짓기: 판과 상자를 한 도형에 모은다. aC 빛깔(선형 RGB), aF 면 위의 자리[m], aK 감: 0 콘크리트, 1 유리벽, 2 나무 널, 3 골 진 금속판, 4 등, 5 영상, 6 칠한 것, 7 밤에 조명을 받는 것, 8 밤에 빛깔이 바뀌는 유리벽, 9 물
 export const K = { stone: 0, glass: 1, wood: 2, metal: 3, lamp: 4, media: 5, paint: 6, flood: 7, led: 8, pond: 9 };
@@ -123,20 +127,20 @@ export class Eye {      // 뿌리 안에서 본 카메라
   look(c) { const e = this.cam; e.position.setFromMatrixPosition(c.matrixWorld).applyMatrix4(this.inv); c.matrixWorld.decompose(this.s, e.quaternion, this.s); e.position.setFromMatrixPosition(c.matrixWorld).applyMatrix4(this.inv); e.quaternion.premultiply(this.q); e.fov = c.fov; e.aspect = c.aspect; e.near = c.near / M; e.far = c.far / M; e.updateProjectionMatrix(); e.updateMatrixWorld(); return e; }
 }
 // 먼 단계의 나무는 잎이 큰 덩이라 그늘이 져서 가까운 단계보다 어둡다. LIFT만큼 밝혀 단계가 바뀌는 자리가 보이지 않게 한다
-const LIFT = '1.85';
+const LIFT = k => k === 'willow' ? '1.30' : '1.85', FINER = { willow: .8 };      // 버드나무는 본디 잎빛이 밝고, 멀리서 가지가 넓은 판으로 보여 조금 더 멀리까지 자세히 그린다
 export class Grove {
   // list: { kind, x, y, z, h }. 종류마다 따로 만든다(한꺼번에 만들면 화면이 멈춘다)
   constructor(root, list) { this.root = root; this.list = list; this.sets = []; }
   *grow(far) {
     for (const k of new Set(this.list.map(t => t.kind))) {
-      const T = new Trees(this.root, lit, this.list.filter(t => t.kind === k).map(t => ({ kind: k, at: [t.x, t.z, -t.y], h: t.h, tint: t.tint })), { far, wind: .8, detail: .48, caps: [40, 260, 5000, 14000, 80000] }); T.root.visible = false; const seen = new Set();
-      T.root.traverse(o => { const m = o.material; if (!m || seen.has(m)) return; seen.add(m); const old = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { old.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('distance(p,cameraPosition)', 'distance(p*.01,cameraPosition)*100.').replace('rind(vTW)', 'rind(vTW*100.)').replace('distance(vTW,cameraPosition)<.55', 'distance(vTW,cameraPosition)<.0055'); if (!m.alphaTest) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'if(diffuseColor.g>diffuseColor.r*1.1) diffuseColor.rgb*=mix(LIFT,1.15,uNight);\n#include <roughnessmap_fragment>'.replace('LIFT', LIFT)); }; m.customProgramCacheKey = () => 'park' + !m.alphaTest + key.call(m); }); this.sets.push(T); yield;
+      const T = new Trees(this.root, lit, this.list.filter(t => t.kind === k).map(t => ({ kind: k, at: [t.x, t.z, -t.y], h: t.h, tint: t.tint })), { far, wind: .8, detail: FINER[k] ?? .48, caps: [40, 260, 5000, 14000, 80000] }); T.root.visible = false; const seen = new Set();
+      T.root.traverse(o => { const m = o.material; if (!m || seen.has(m)) return; seen.add(m); const old = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { old.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('distance(p,cameraPosition)', 'distance(p*.01,cameraPosition)*100.').replace('rind(vTW)', 'rind(vTW*100.)').replace('distance(vTW,cameraPosition)<.55', 'distance(vTW,cameraPosition)<.0055'); if (!m.alphaTest) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'if(diffuseColor.g>diffuseColor.r*1.1) diffuseColor.rgb*=mix(LIFT,1.15,uNight);\n#include <roughnessmap_fragment>'.replace('LIFT', LIFT(k))); }; m.customProgramCacheKey = () => 'park' + LIFT(k) + !m.alphaTest + key.call(m); }); this.sets.push(T); yield;
     }
   }
   update(dt, eye, sun) { for (const T of this.sets) { T.U.uToSun.value.copy(sun).multiplyScalar(.034); T.update(dt, eye); } } show(v) { for (const T of this.sets) T.root.visible = v; }
-  // 단순한 나무갓. 그림자를 드리우고 물에 비치며, 새가 부딪힐 모양이 된다. 자리는 장면의 단위다(solid.js가 그대로 읽는다)
+  // 단순한 나무갓. 그림자를 드리우고 물에 비치며, 새가 부딪힐 모양이 된다. 자리는 장면의 단위다(solid.js가 그대로 읽는다). 멀리서 앞의 몇 그루만 그려도 고르게 성기도록 차례를 섞는다
   blobs([cr, cg, cb] = [.050, .092, .026]) {
-    const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, L = this.list.filter(t => CROWN[t.kind]), O = new THREE.Object3D(), W = new THREE.Matrix4(), P = []; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i), q = .80 + .20 * Math.abs(Math.sin(a * 5 + b * 3) * Math.cos(c * 4)); P.push(a * q, .63 + b * q * .37, c * q); } for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, b = a + Math.PI / 2, A = [Math.cos(a) * .05, Math.sin(a) * .05], B = [Math.cos(b) * .05, Math.sin(b) * .05]; P.push(A[0], 0, A[1], A[0], .4, A[1], B[0], .4, B[1], A[0], 0, A[1], B[0], .4, B[1], B[0], 0, B[1]); } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.computeVertexNormals(); weld(q);
+    const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, L = this.list.filter(t => CROWN[t.kind]).map((t, i) => [Math.sin(i * 78.233) * 43758.5 % 1, t]).sort((a, b) => a[0] - b[0]).map(q => q[1]), O = new THREE.Object3D(), W = new THREE.Matrix4(), P = []; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i), q = .80 + .20 * Math.abs(Math.sin(a * 5 + b * 3) * Math.cos(c * 4)); P.push(a * q, .63 + b * q * .37, c * q); } for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, b = a + Math.PI / 2, A = [Math.cos(a) * .05, Math.sin(a) * .05], B = [Math.cos(b) * .05, Math.sin(b) * .05]; P.push(A[0], 0, A[1], A[0], .4, A[1], B[0], .4, B[1], A[0], 0, A[1], B[0], .4, B[1], B[0], 0, B[1]); } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.computeVertexNormals(); weld(q);
     const m = new THREE.InstancedMesh(q, lit({ roughness: 1, color: new THREE.Color().setRGB(cr, cg, cb) }), L.length); L.forEach((t, i) => { const w = CROWN[t.kind][0] * t.h / HIGH[t.kind] * .92; O.position.set(t.x, t.z, -t.y); O.rotation.y = i; O.scale.set(w, t.h, w); O.updateMatrix(); m.setMatrixAt(i, W.multiplyMatrices(this.root.matrixWorld, O.matrix)); }); m.computeBoundingSphere(); return m;
   }
 }
@@ -151,32 +155,39 @@ export function tufts(root, L, far) {
 
 // ── 섬이나 공원 하나. 멀리서도 보이는 것(first)은 첫 화면이 나온 뒤에, 가까이에서만 보이는 것(work)은 다가갈 때 조금씩 짓는다. 그 사이에는 모형에 들어 있던 판(plate)이 자리를 지킨다
 //   P: at, turn 뿌리의 자리와 방향   box 그림과 땅의 네모[m]   inside(x, y) 물가까지의 거리(안이 양수)   ground(x, y) 높이[m]   leaf 단순한 나무의 빛깔   reach 나무를 그리는 거리[100m]   shade [이보다 좁게 볼 때, 섬에서 이보다 가까울 때] 그림자를 자세히 그린다
+//      skin 둘레의 땅과 이어지는 강변 공원이면 둘레 땅의 무늬. 그때는 *paint(가까이)를 두 번 부른다
 //      *land() 땅의 도형(없으면 뺀다)   *paint() [빛깔, 불빛] 그림   house() 벽과 건물   plant() 나무   lamps() 가로등 [{ x, y, z, h }]      details(), weeds(), things(), folk(), busy(시각) 가까이의 것. 없으면 뺀다
 const slow = function* (v) { return v.next ? yield* v : v; };      // 오래 걸리는 것은 생성기로 적어 나누어 한다
 let STONE; const FINE = 9, FOLK = 5.5, NEW = ['fine', 'weed', 'props', 'folk'];      // 난간과 벤치, 사람을 그리는 거리[100m]
 export class Park {
   constructor(scene, P) {
     this.P = P; this.scene = scene; const root = this.root = new THREE.Group(), [x0, x1, y0, y1] = P.box; root.position.set(P.at[0], 0, -P.at[1]); root.rotation.y = P.turn; root.scale.setScalar(M); scene.add(root); root.updateMatrixWorld(true); this.inv = root.matrixWorld.clone().invert(); this.v = new THREE.Vector3(); this.plate = new THREE.Group(); scene.add(this.plate);
-    this.mid = [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) * .42, (y1 - y0) * .42]; this.d = 1e9; this.state = 0;      // state: 0 판만, 1 다 지었다, 2 가까이의 것을 짓는 중, 3 가까이의 것까지
+    this.mid = [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) * .42, (y1 - y0) * .42]; this.c = P.skin ? new THREE.Vector3(...(([x, y]) => [x, 0, -y])(frame(P).to((x0 + x1) / 2, (y0 + y1) / 2))) : root.position; this.d = 1e9; this.state = 0;      // state: 0 판만, 1 다 지었다, 2 가까이의 것을 짓는 중, 3 가까이의 것까지
   }
   mesh(g, m) { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; q.visible = false; this.root.add(q); return q; }
   *base() {
-    const P = this.P; if (P.land) { const g = yield* P.land(); yield; const [a, b] = yield* P.paint(); yield; this.land = this.mesh(g, groundMat(a, b)); } this.house = this.mesh(P.house().done(), STONE ??= masonMat()); yield; this.grove = new Grove(this.root, yield* slow(P.plant())); yield;
+    const P = this.P; if (P.land) { const g = yield* P.land(); yield; const [a, b] = yield* P.paint(); yield; this.land = this.mesh(g, groundMat(a, b, P.skin)); if (P.skin) { this.land.castShadow = false; this.wide = this.land.material.userData.own.uPark.value; } } this.house = this.mesh(P.house().done(), STONE ??= masonMat()); yield; this.grove = new Grove(this.root, yield* slow(P.plant())); yield;
     // 단순한 나무는 진짜 나무가 나올 때 화면에는 나오지 않고, 그림자 지도와 물에 비친 모습에만 그린다
-    const B = this.blob = this.grove.blobs(P.leaf); B.castShadow = true; B.visible = false; this.scene.add(B); this.n = B.count; B.onBeforeShadow = () => { B.count = this.n; }; B.onAfterShadow = () => { B.count = this.full ? 0 : this.n; };
+    const B = this.blob = this.grove.blobs(P.leaf); B.castShadow = true; B.visible = false; this.scene.add(B); this.n = this.few = B.count; B.onBeforeShadow = () => { B.count = this.few; }; B.onAfterShadow = () => { B.count = this.full ? 0 : this.few; };
+    if (P.skin) { const L = P.lamps(), g = this.dots = dots(L.length), F = frame(P), a = g.geometry.attributes; L.forEach((l, i) => { const [x, y] = F.to(l.x, l.y); a.position.setXYZ(i, x, (l.z + l.h) * M, -y); a.aC.setXYZ(i, .42, .33, .20); }); g.visible = false; this.scene.add(g); }
   }
   // 나누어 짓기. 두 곳(화면을 만드는 쪽과 부딪힐 모양을 만드는 쪽)이 함께 불러도 된다
   *first() { this.run ??= this.base(); while (!this.made) { if (this.run.next().done) this.made = true; yield; } }
-  show() { for (const o of [this.land, this.house, this.blob]) if (o) o.visible = true; this.plate.visible = false; this.state = 1; }
+  show() { for (const o of [this.land, this.house, this.blob, this.dots]) if (o) o.visible = true; this.plate.visible = false; this.state = 1; }
+  // 강변 공원은 한 토막이 1km 남짓이라, 가까이 갔을 때만 촘촘한 그림으로 바꾸고 멀어지면 버린다
+  *sharpen() { if (!this.P.skin || this.sharp) return; const [a] = yield* this.P.paint(true); this.sharp = a.tex(true); this.land.material.userData.own.uPark.value = this.sharp; yield; }
+  blur() { this.land.material.userData.own.uPark.value = this.wide; this.sharp.dispose(); this.sharp = null; }
   *work() {
-    const { P, root } = this, near = o => { o.traverse(q => q.layers.set(1)); o.visible = false; return o; }; yield* this.grove.grow((P.reach + 6) / M); if (P.details) { this.fine = near(this.mesh(P.details().done(), STONE)); yield; } if (P.weeds) { this.weed = near(tufts(root, yield* slow(P.weeds()), 2.2)); yield; }
+    yield* this.sharpen(); const { P, root } = this, near = o => { o.traverse(q => q.layers.set(1)); o.visible = false; return o; }; yield* this.grove.grow((P.reach + 6) / M); if (P.details) { this.fine = near(this.mesh(P.details().done(), STONE)); yield; } if (P.weeds) { this.weed = near(tufts(root, yield* slow(P.weeds()), 2.2)); yield; }
     if (P.things) { this.props = new Props(root, std, P.things(), { far: 1 }); near(this.props.root); yield; } if (P.folk) { this.folk = new People(root, lit, P.folk(), { cast: false, blob: .42, near: 26, far: FOLK / M, keep: 1.2 }); near(this.folk.root); yield; }
   }
   get late() { return [...this.grove.sets.map(t => t.root), ...NEW.map(k => this[k]?.root ?? this[k]).filter(Boolean)]; }
   mirror(on) { if (this.full) { this.blob.count = on ? this.n : 0; this.grove.show(!on); } }
   measure(cam) { const e = this.v.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(this.inv), [x, y, a, b] = this.mid; return this.d = M * Math.hypot(Math.max(0, Math.abs(e.x - x) - a), e.y, Math.max(0, Math.abs(-e.z - y) - b)); }
   update(dt, hour, cam, sun, lamp) {
-    const d = this.measure(cam), on = this.state > 2, full = on && d < this.P.reach; if (!this.state) return; if (full !== this.full) { this.full = full; this.blob.count = full ? 0 : this.n; } if (!on) return;
+    const d = this.measure(cam); if (this.sharp && this.state > 2 && d > this.P.reach + 14) this.blur(); const on = this.state > 2, full = on && d < this.P.reach; if (!this.state) return; this.full = full;
+    // 6km보다 멀면 나무 한 그루가 두 화소도 되지 않는다. 멀수록 덜 그리고, 9km부터는 둔치의 호안과 작은 건물도 뺀다
+    this.few = Math.ceil(this.n * Math.min(1, Math.max(.35, 60 / d))); this.blob.count = full ? 0 : this.few; if (this.P.skin) this.house.visible = d < 90; if (!on) return;
     this.grove.show(full); const see = (k, r) => { const o = this[k]; if (!o) return false; return (o.root ?? o).visible = d < r; }; see('fine', FINE); see('weed', 2.4); const props = see('props', 5), folk = see('folk', FOLK); if (!full) return;
     const q = (this.eye ??= new Eye(this.root)).look(cam); this.grove.update(dt, q, sun); if (props) { this.props.update(q); this.props.lamp = lamp; } if (folk) { this.folk.share = this.P.busy(hour); this.folk.update(dt, q.position); }
   }

@@ -5,16 +5,15 @@ import G from './geo.json';
 import { Path } from './path.js';
 import { PATH, lampSpots } from './bridge.js';
 import { parkLamps } from './parks.js';
-import { glow as points } from '../../../../shared/glow.js';
+import { dots } from './park.js';
 import { paint, PAINTED } from '../../../../shared/cars.js';
 // 움직이는 것들: 전철, 배, 분수. 그리고 가로등 빛점. 차는 traffic.js
-// 빛점. 멀어도 최소 크기를 지키고 대신 어두워진다
 export function lamps() {
   const P = [], C = [], add = (x, y, z, c, k) => { P.push(x, z, -y); C.push(c[0] * k, c[1] * k, c[2] * k); }, o = {};
   for (const l of lampSpots()) add(l.x + l.ix * .0215, l.y + l.iy * .0215, l.z + .098, l.c, .85);
   for (const [, r] of G.river) { const p = new Path(r); for (let s = .2, i = 0; s < p.L; s += .55, i++) { p.at(s, o); const w = .1 * (i % 2 ? 1 : -1); add(o.x + o.dy * w, o.y - o.dx * w, o.z + .09, [1, .58, .24], .62); } }
   for (const [x, y, z] of parkLamps()) add(x, y, z, [1, .78, .48], .42);
-  const g = points(P.length / 3, { uniforms: U, head: HEAD, wide: false, size: '.055', min: '1.5', max: '60.', dim: '.30', ramp: '.8', fade: ['(uHz*1.2)', '1.4'], more: '*rim(position.xz)', core: ['a*a*a', '.8', '.40', '1.5'], order: 8 }), a = g.geometry.attributes; a.position.array.set(P); a.aC.array.set(C); return g;
+  const g = dots(P.length / 3), a = g.geometry.attributes; a.position.array.set(P); a.aC.array.set(C); return g;
 }
 // 전철: 노선 색 띠를 두른 객차가 철교를 건넌다. 선로가 놓인 상판(dk)의 줄을 그대로 따라간다(청담대교는 아래층)
 const RAIL = [['당산철교', [.05, .55, .28], 10, .021], ['잠실철교', [.05, .55, .28], 10, .021], ['동호대교', [.95, .42, .05], 10, .021], ['동작대교', [.0, .42, .75], 10, .021], ['청담대교', [.40, .42, .08], 8, .020], ['마곡대교', [.0, .40, .70], 8, .021], ['한강철교', [.05, .20, .55], 10, .30, 1], ['한강철교', [.05, .20, .55], 10, .06, 1], ['한강철교', [.12, .15, .35], 18, -.17, 1], ['한강철교', [.62, .10, .12], 8, -.33, 1]];

@@ -65,7 +65,7 @@ street trees in gyeongbokgung/web/src/data/city.bin.gz are also derived from it 
 
 3d/nature/hangang/ uses the river, islands, weirs, bridges, roads, parks, land use, buildings, piers and ferry route
 from OpenStreetMap, downloaded 2026-12-25 through the Overpass API. The derived data files hangang_data.npz, web/src/nodeul.json and
-web/src/isles.json (the islands, downloaded 2026-12-29),
+web/src/isles.json (the islands, downloaded 2026-12-29), web/src/banks.json (the riverside parks),
 web/src/geo.json, web/src/city.bin and web/src/cover.png are also offered under the ODbL 1.0.
 
 3d/nature/seongsan-ilchulbong/ uses the coastline, paths, roads, land use, piers and building footprints from

@@ -54,7 +54,7 @@ async function build() {
     if (t === 'Bank' || /^(Bridge|Weirs)/.test(m.name)) dry(m); if (t === 'Bank') keep(m.geometry, 4); m.material = seen.get(t); lit0(m.geometry);
   }
   parks.settle(); for (const t in thin) thinMesh(thin[t], seen.get(t));
-  buildRoads(scene); bridgeRibbons(scene); const decks = buildDecks(scene, hidden), city = buildCity(scene, cb), trees = buildTrees(scene, tex, rng(4)); solid.push(...decks, ...city, ...trees); for (const g of SHAPES) keep(g, 2); for (const m of city) crowd(m, 2); for (const m of trees) crowd(m, 1.5); tufts = new Tufts(trees, trees[0].geometry.attributes.position); late(parks.L); scene.add(lamps()); batch = new Batch(scene, solid);
+  buildRoads(scene); bridgeRibbons(scene); const decks = buildDecks(scene, hidden), city = buildCity(scene, cb), trees = parks.take(buildTrees(scene, tex, rng(4))); solid.push(...decks, ...city, ...trees); for (const g of SHAPES) keep(g, 2); for (const m of city) crowd(m, 2); for (const m of trees) crowd(m, 1.5); tufts = new Tufts(trees, trees[0].geometry.attributes.position); late(parks.L); scene.add(lamps()); batch = new Batch(scene, solid);
 }
 await build(); const traffic = new Traffic(scene, hidden, sun), trains = new Trains(scene), boats = new Boats(scene), fount = fountain(scene); scene.traverse(o => o.isInstancedMesh && weld(o.geometry));
 
@@ -141,6 +141,6 @@ function frame(now) {
   px.tick(dt);
   requestAnimationFrame(frame);
 }
-T = U.uT.value = 3; go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (!VIEWS[q.get('v')] && BR.some(b => b.n === q.get('v'))) jump(q.get('v'), true); setHour(hour); move(.016); parks.ctx = { renderer, camera, comp, shown: () => { shH = -9; } }; await parks.open(hero.want); life(.01); apply(0); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
+T = U.uT.value = 3; go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (!VIEWS[q.get('v')] && BR.some(b => b.n === q.get('v'))) jump(q.get('v'), true); setHour(hour); move(.016); parks.ctx = { renderer, camera, comp, shown: () => { shH = -9; }, cars: P => traffic.park(P) }; await parks.open(hero.want); life(.01); apply(0); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
 if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, batch, water, traffic, trains, boats, fount, stroll, parks, hero, keys, style, labels, S };
 ready(); rest.then(() => parks.finish()).then(wings); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);

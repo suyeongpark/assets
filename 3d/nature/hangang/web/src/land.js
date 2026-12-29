@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { U, HEAD, LINES, std, kit } from './look.js';
 import { underDeck } from './bridge.js';
-import { parkHeight, onPark } from './parks.js';
+import { parkHeight, onPark, wards } from './parks.js';
 import G from './geo.json';
 // 땅, 도로, 건물. 자료는 hangang.py가 만든 geo.json, city.bin, cover.png에서 읽는다
 const [X0, X1, Y0, Y1] = G.box; let DEM, NX, NY, STEP;
@@ -9,11 +9,20 @@ export function height(x, y) { const park = parkHeight(x, y); if (park !== undef
 // 그려진 땅의 높이[100m]. height는 넓은 칸의 표를 읽어 물가에서는 몇 m씩 어긋난다. 다리의 끝을 땅에 맞출 때 쓴다
 const SEEN = []; export const ofLand = m => SEEN.push({ p: m.geometry.attributes.position, I: m.geometry.index.array, M: m.matrixWorld.clone() });
 export function bank(x, y) { const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(); for (const { p, I, M } of SEEN) for (let i = 0; i < I.length; i += 3) { A.fromBufferAttribute(p, I[i]).applyMatrix4(M); if (Math.abs(A.x - x) > 12 || Math.abs(A.z + y) > 12) continue; B.fromBufferAttribute(p, I[i + 1]).applyMatrix4(M); C.fromBufferAttribute(p, I[i + 2]).applyMatrix4(M); const d = (B.x - A.x) * (C.z - A.z) - (C.x - A.x) * (B.z - A.z), u = ((x - A.x) * (C.z - A.z) - (C.x - A.x) * (-y - A.z)) / d, v = ((B.x - A.x) * (-y - A.z) - (x - A.x) * (B.z - A.z)) / d; if (u >= 0 && v >= 0 && u + v <= 1) return A.y + u * (B.y - A.y) + v * (C.y - A.y); } return height(x, y); }
+// 그려진 땅의 높이[m]를 네모 칸의 표에 옮긴다. F: 자리의 틀(park.js의 frame). 한강공원(shore.js)이 이 위에 둔치를 덮는다
+export function* relief(F, x0, y0, cell, nx, ny) {
+  const R = new Float32Array(nx * ny).fill(NaN), v = new THREE.Vector3(); for (const { p, I, M } of SEEN) {
+    const Q = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M); const [x, y] = F.from(v.x, -v.z); Q[i * 3] = (x - x0) / cell; Q[i * 3 + 1] = (y - y0) / cell; Q[i * 3 + 2] = v.y * 100; if (i % 20000 === 19999) yield; }
+    for (let t = 0; t < I.length; t += 3) {
+      if (t % 60000 === 59997) yield; const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, ax = Q[a], ay = Q[a + 1], bx = Q[b], by = Q[b + 1], cx = Q[c], cy = Q[c + 1], i0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx))), i1 = Math.min(nx - 1, Math.floor(Math.max(ax, bx, cx))); if (i0 > i1) continue; const j0 = Math.max(0, Math.ceil(Math.min(ay, by, cy))), j1 = Math.min(ny - 1, Math.floor(Math.max(ay, by, cy))), d = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (j0 > j1 || !d) continue;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const u = ((i - ax) * (cy - ay) - (cx - ax) * (j - ay)) / d, w = ((bx - ax) * (j - ay) - (i - ax) * (by - ay)) / d; if (u > -1e-6 && w > -1e-6 && u + w < 1.000001) R[j * nx + i] = Q[a + 2] * (1 - u - w) + Q[b + 2] * u + Q[c + 2] * w; }
+    }
+  } return R;
+}
 export async function coverTex(url) { const im = new Image(); im.src = url; await im.decode(); const t = new THREE.Texture(im); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t; }
 // 땅 재질: 건물 밀도(r), 풀밭(g), 숲(b)을 나타낸 그림 위에 지붕 무늬, 나무, 바위를 셰이더로 그린다
-export function landMat(tex) {
-  U.uCover = { value: tex };
-  return kit('land', { roughness: .96, envMapIntensity: .75 }, {
+// 한강공원의 땅(shore.js)도 가장자리에서는 이 무늬를 그대로 그린다
+export const LAND = {
     pars: `uniform sampler2D uCover; vec4 cov(vec2 w, float b){ return texture2D(uCover,vec2((w.x-(${X0.toFixed(1)}))/${(X1 - X0).toFixed(1)},(-w.y-(${Y0.toFixed(1)}))/${(Y1 - Y0).toFixed(1)}),b); }
       // 가까운 풀밭의 짧은 풀잎. 칸마다 방향과 밝기가 다른 잎 하나씩, 세 겹. w: 한 화소의 길이[칸]
       float blades(vec2 p,float w){ float a=0.; for(int i=0;i<3;i++){ p=mat2(.76,.65,-.65,.76)*p*1.13+7.3; vec2 c=floor(p), f=p-c-.5; float h=h21(c), k=h21(c+19.), t=(h-.5)*2.4; f-=vec2(k-.5,h-.5)*.4; f=vec2(f.x*cos(t)+f.y*sin(t),f.y*cos(t)-f.x*sin(t)); float s=smoothstep(.12+w,.12,abs(f.x)*(1.+max(f.y,0.)*1.6))*smoothstep(.56,.40,abs(f.y)); a=mix(a,.45+.75*k+f.y*.5,s); } return a; }`,
@@ -32,12 +41,13 @@ export function landMat(tex) {
       if(uFly>0.&&cd<6.){ // 새의 눈높이: 땅에 그린 지붕 무늬는 옅어지고, 풀잎과 흙, 보도의 잔무늬가 나타난다
         float k=smoothstep(6.,1.2,cd), k1=smoothstep(2.4,.3,cd), k2=smoothstep(.6,.08,cd), k3=smoothstep(.16,.03,cd), gr=max(smoothstep(.25,.6,c0.g),1.-urban)*(1.-hill), tw=urban*(1.-smoothstep(.25,.6,c0.g))*(1.-hill), a=texture2D(uN,rw*2.6).r, b=texture2D(uN,vW.zx*13.).g, c=texture2D(uN,rw*61.).b, fw=max(fwidth(rw.x),fwidth(rw.y))*1500.;
         g=mix(g,mix(vec3(.205,.200,.188),vec3(.150,.152,.135),smoothstep(.42,.62,a))*(.85+.3*n2),tw*k*.82); float e=texture2D(uN,vW.zx*290.).g, l=fw<.5&&gr>.05?blades(rw*1500.,fw):.45;
-        g*=1.+gr*((a-.5)*.55*k+(b-.5)*.8*k1+(c-.5)*.9*k2+(l-.45)*.95*smoothstep(.5,.12,fw))+tw*((b-.5)*.28*k1+(c-.5)*.35*k2+(e-.5)*.25*k3)+hill*(b-.5)*.9*k1; g=mix(g,g*vec3(1.35,1.14,.78),gr*smoothstep(.56,.74,b)*k1*.6); }
+        g*=1.+gr*((a-.5)*.55*k+(b-.5)*.8*k1+(c-.5)*.9*k2+(l-.45)*.95*smoothstep(.36,.10,fw))+tw*((b-.5)*.28*k1+(c-.5)*.35*k2+(e-.5)*.25*k3)+hill*(b-.5)*.9*k1; g=mix(g,g*vec3(1.35,1.14,.78),gr*smoothstep(.56,.74,b)*k1*.6); }
       diffuseColor.rgb=g; float town01=urban*(1.-hill)*(1.-smoothstep(.25,.6,c0.g)), wd=max(hill,smoothstep(.3,.6,c0.b)); kB=vec4(wd,cd,rw);`,
     // 숲은 나무갓이 울퉁불퉁하게 보이도록 법선을 흔든다
     bump: `{ float k=kB.x*smoothstep(150.,25.,kB.y)*1.5; vec2 rw=kB.zw; vec2 b1=texture2D(uWN,rw*.55).xy-.5, b2=texture2D(uWN,rw.yx*1.9).xy-.5; vec3 wn=normalize(vN0+vec3(b1.x+b2.x*.8,0.,b1.y+b2.y*.8)*k*1.7); normal=normalize((viewMatrix*vec4(wn,0.)).xyz); }`,
-    emit: `float lit=step(.45,h21(floor(vW.xz/.13)+9.))*(.35+1.4*h21(floor(vW.xz/.13))); lit=mix(lit,.62,smoothstep(25.,110.,cd)); vec3 lc=mix(vec3(1.,.56,.24),vec3(.85,.90,1.),step(.72,h21(floor(vW.xz/.9)+3.))*.8); totalEmissiveRadiance+=lc*uCity*town01*(.05+.50*smoothstep(.08,.5,c0.r))*lit*.26*(.45+n0); totalEmissiveRadiance+=diffuseColor.rgb*vec3(.55,.62,.9)*uNight*.13;` });
-}
+    emit: `float lit=step(.45,h21(floor(vW.xz/.13)+9.))*(.35+1.4*h21(floor(vW.xz/.13))); lit=mix(lit,.62,smoothstep(25.,110.,cd)); vec3 lc=mix(vec3(1.,.56,.24),vec3(.85,.90,1.),step(.72,h21(floor(vW.xz/.9)+3.))*.8); totalEmissiveRadiance+=lc*uCity*town01*(.05+.50*smoothstep(.08,.5,c0.r))*lit*.26*(.45+n0); totalEmissiveRadiance+=diffuseColor.rgb*vec3(.55,.62,.9)*uNight*.13;`
+};
+export function landMat(tex) { U.uCover = { value: tex }; return kit('land', { roughness: .96, envMapIntensity: .75 }, LAND); }
 // ── 도로: 폭을 지키되 멀어도 한 화소보다 가늘어지지 않게 셰이더에서 넓힌다
 const strip = (paths, w) => { let n = 0; paths.forEach(p => n += p.length); const pos = new Float32Array(n * 6), nor = new Float32Array(n * 6), sd = new Float32Array(n * 8), ix = []; let k = 0;
   for (const p of paths) { let S = 0; p.forEach((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)]; let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; if (i) S += Math.hypot(q[0] - a[0], q[1] - a[1]); for (const s of [-1, 1]) { pos.set([q[0], q[2], -q[1]], k * 3); nor.set([-dy * s, 0, -dx * s], k * 3); sd.set([s, q[3] ?? w, S, p.one ?? 1], k * 4); k++; } if (i) ix.push(k - 4, k - 2, k - 3, k - 3, k - 2, k - 1); }); }
@@ -86,8 +96,11 @@ export function buildCity(scene, buf) {
 // 강변공원과 산기슭의 나무. 숲 그림에서 자리를 뽑고, 화면 밖을 빼도록 구역으로 나눈다
 export function buildTrees(scene, tex, r) {
   const im = tex.image, c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data, ax = G.axis, near = (px, py) => { let m = 1e9; for (const a of ax) m = Math.min(m, (a[0] - px) ** 2 + (a[1] - py) ** 2); return Math.sqrt(m); }, L = [];
-  for (let i = 0; i < 400000 && L.length < 24000; i++) { const px = -150 + r() * 320, py = -60 + r() * 130, k = (Math.floor((Y1 - py) / (Y1 - Y0) * c.height) * c.width + Math.floor((px - X0) / (X1 - X0) * c.width)) * 4; if (d[k] > 60 || (d[k + 1] < 140 && d[k + 2] < 140)) continue; const h = height(px, py), n = near(px, py); if (n > 34 || onPark(px, py, 38) || h < .045 || r() > (n < 14 ? .85 : .35) || underDeck(px, py)) continue; L.push([px, h - .01, py, .032 + r() * .03]); }
-  const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), e = p.getZ(i), q = .82 + .3 * Math.abs(Math.sin(a * 5 + b * 3) * Math.cos(e * 4)); p.setXYZ(i, a * q, b * q * .95 + .75, e * q); } { const u = g.attributes.normal; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i) - .75, e = p.getZ(i), l = Math.hypot(a, b, e); u.setXYZ(i, a / l, b / l, e / l); } } g.deleteAttribute('uv');   // 둥근 나무갓
-  const mat = kit('land', { roughness: 1, envMapIntensity: .8 }, { albedo: 'float t=h21(floor(vW.xz*4.)); diffuseColor.rgb=mix(vec3(.055,.105,.028),vec3(.115,.165,.045),t)*(.60+.5*clamp(vN0.y*.5+.5,0.,1.))*(.75+.5*texture2D(uN,vW.xz*3.+vW.y*4.).r);', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(.5,.55,.8)*.14*uNight+vec3(1.,.6,.3)*uLamp*.25);' }), o = new THREE.Object3D(), cells = new Map(); L.forEach(([a, h, b, s], i) => { o.position.set(a, h, -b); o.rotation.y = i; o.scale.set(s, s * (.9 + (i % 5) * .08), s); o.updateMatrix(); const k = Math.floor(a / 27) + ',' + Math.floor(b / 27); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(o.matrix.clone()); });
-  return [...cells.values()].map(L => { const m = new THREE.InstancedMesh(g, mat, L.length); L.forEach((x, i) => m.setMatrixAt(i, x)); m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; m.layers.set(1); scene.add(m); return m; });
+  // 나무의 발은 그려진 땅에 맞춘다. height의 표는 칸이 넓어 산비탈에서 나무가 뜬다
+  const nx = 1281, ny = 521, job = relief({ from: (x, y) => [x, y] }, -150, -60, .25, nx, ny); let q; while (!(q = job.next()).done); const H = q.value, foot = (x, y) => { const u = (x + 150) * 4, v = (y + 60) * 4, i = Math.min(nx - 2, Math.floor(u)), j = Math.min(ny - 2, Math.floor(v)), a = u - i, b = v - j, k = j * nx + i; return ((H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + nx] * (1 - a) + H[k + nx + 1] * a) * b) * .01; };
+  for (let i = 0; i < 400000 && L.length < 24000; i++) { const px = -150 + r() * 320, py = -60 + r() * 130, k = (Math.floor((Y1 - py) / (Y1 - Y0) * c.height) * c.width + Math.floor((px - X0) / (X1 - X0) * c.width)) * 4; if (d[k] > 60 || (d[k + 1] < 140 && d[k + 2] < 140)) continue; const h = height(px, py), n = near(px, py); if (n > 34 || onPark(px, py, 38, 16) || h < .045 || r() > (n < 14 ? .85 : .35) || underDeck(px, py)) continue; const f = foot(px, py), z = f === f ? f : h, s = .032 + r() * .03, w = wards(px, py); if (w) (w.P.old ??= []).push({ x: w.x, y: w.y, z: z * 100 - .3, h: s * 185 }); L.push([px, z - .01, py, s, w?.P]); }
+  // 울퉁불퉁한 나무갓과 짧은 줄기. 점은 (0, 0)에서 위로 1.75까지다. 강변 공원의 단순한 나무(park.js의 Grove)와 빛깔을 맞춘다
+  const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, P = [], N = []; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), e = p.getZ(i), q = .74 + .36 * Math.abs(Math.sin(a * 4.3 + b * 3.1 + 1) * Math.cos(e * 3.7 - b * 2.3)), X = a * q * 1.08, Y = b * q * .88, Z = e * q * 1.08, l = Math.hypot(a, b, e); P.push(X, Y + .92, Z); N.push(a / l * .8 + X * .2, b / l, e / l * .8 + Z * .2); } for (let i = 0; i < 3; i++) { const t = i * 2.0944, u = t + 2.0944, r = .09, A = [Math.cos(t) * r, Math.sin(t) * r], B = [Math.cos(u) * r, Math.sin(u) * r]; for (const [q, y] of [[A, -.3], [A, .5], [B, .5], [A, -.3], [B, .5], [B, -.3]]) { P.push(q[0], y, q[1]); N.push(q[0] / r, 0, q[1] / r); } } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.deleteAttribute('uv');
+  const mat = kit('land', { roughness: 1, envMapIntensity: .8 }, { albedo: 'float t=h21(floor(vW.xz*4.)); diffuseColor.rgb=mix(vec3(.070,.125,.032),vec3(.135,.190,.052),t)*(.62+.5*clamp(vN0.y*.5+.5,0.,1.))*(.72+.56*texture2D(uN,vW.xz*3.+vW.y*4.).r);', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(.5,.55,.8)*.14*uNight+vec3(1.,.6,.3)*uLamp*.25);' }), o = new THREE.Object3D(), cells = new Map(); L.forEach(([a, h, b, s, P], i) => { o.position.set(a, h, -b); o.rotation.y = i; o.scale.set(s, s * (.9 + (i % 5) * .08), s); o.updateMatrix(); const k = P ?? Math.floor(a / 27) + ',' + Math.floor(b / 27); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(o.matrix.clone()); });
+  return [...cells].map(([k, L]) => { const m = new THREE.InstancedMesh(g, mat, L.length); L.forEach((x, i) => m.setMatrixAt(i, x)); m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; m.layers.set(1); m.userData.park = k.at && k; scene.add(m); return m; });
 }

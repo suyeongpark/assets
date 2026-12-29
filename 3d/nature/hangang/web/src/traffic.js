@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { U, HEAD, std } from './look.js';
 import G from './geo.json';
 import { Cars, traffic } from '../../../../shared/cars.js';
+import { frame } from './park.js';
 // 차: 크기는 1:100 그대로다. 가까운 차는 shared/cars.js의 모형으로, 먼 차는 화소 하나보다 작아지지 않는 점으로 그린다. 오른쪽 통행이고, 앞차를 보고 달린다. 잠수교에는 차가 다니지 않는다(stroll.js)
-const M = .01, NEAR = 24, SH = 13, SKIP = 8;      // 1m, 모형으로 그리는 거리, 그림자와 노면의 전조등 빛을 그리는 거리, 먼 길은 이만큼의 화면마다 한 번 움직인다(한 화소도 안 되는 거리다)
+const M = .01, NEAR = 24, SH = 13, SKIP = 8, LOT = 14;      // 1m, 모형으로 그리는 거리, 그림자와 노면의 전조등 빛을 그리는 거리, 먼 길은 이만큼의 화면마다 한 번 움직인다(한 화소도 안 되는 거리다), 세워 둔 차를 그리는 거리
 const CITY = { sedan: 5, suv: 3.2, hatch: 1, van: 1, taxi: 1.3, minitruck: .8, truck: .6, bus: .8 }, FAST = { sedan: 5, suv: 3.4, hatch: .7, van: 1.1, taxi: .8, minitruck: .8, truck: 1.1, bus: .5, coach: .4 };
 // 길 목록. edge: 차로의 왼쪽 끝(off)에서 잰 노면의 왼쪽과 오른쪽 끝[m]. 그림자를 거기서 자른다   gap: 붐빌 때 한 차로에서 차 사이의 거리[m]
 function roads() {
@@ -28,6 +29,9 @@ export class Traffic extends Cars {
     // 그림자는 다리의 노면 끝에서 자른다(난간 밖의 허공에 떠 보이지 않게)
     this.cut = attr(this.sh.geometry, 'aCut', 2, THREE.InstancedBufferAttribute); const q = this.sh.material, old = q.onBeforeCompile; q.onBeforeCompile = s => { old(s); s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec2 aCut; varying vec2 vCut; void main() { vCut=aCut;'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec2 vCut; void main() { if(vCq.z<vCut.x||vCq.z>vCut.y) discard;'); }; q.customProgramCacheKey = () => 'carshade-cut'; this.sh.renderOrder = this.beam.renderOrder = 5; hidden.push(this.sh, this.beam);
   }
+  // 강변 공원의 주차장에 세워 둔 차. 움직이는 차와 함께 그린다
+  park(P) { const F = frame(P), L = P.cars().map(c => { const [x, y] = F.to(c.x, c.y), o = { kind: c.kind, at: [x, P.ground(c.x, c.y) * M + .0004, -y], face: c.a + P.turn, col: new THREE.Color(c.hex).toArray() }; this.enter(o, 0); return o; }); if (L.length) this.lots.push({ L, box: new THREE.Box3().setFromPoints(L.map(c => new THREE.Vector3(...c.at))) }); }
+  lots = [];
   // 길 하나의 차를 옮기고 점의 자리를 적는다. 가까운 차 가운데 화면이나 물에 비친 모습에 보이는 것만 list에 담아 모형으로 그린다
   drive(R, dt) {
     const e = this.eye2, near = R.box.distanceToPoint(e) < NEAR; R.wait += dt; if (!near && near === R.near && (this.k + R.id) % SKIP) return; super.drive(R, R.wait); R.wait = 0; R.near = near; const { pos, dir, show, ball2: b, seen: f } = this, { T, L, n, unit } = R, C = b.center;
@@ -40,7 +44,7 @@ export class Traffic extends Cars {
   }
   // 시간대에 따라 다니는 차의 비율이 바뀐다
   update(dt, hour, cam) {
-    this.k++; this.list = []; cam.updateMatrixWorld(); this.eye2.setFromMatrixPosition(cam.matrixWorld); this.seen.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.share = Math.min(1, .16 + .5 * (hour > 6 && hour < 24 ? 1 : .1) + .34 * Math.min(1, Math.exp(-((hour - 8.3) ** 2) / 3) + Math.exp(-((hour - 18.6) ** 2) / 5))); this.lamp = U.uLamp.value; super.update(dt, cam); for (const k in this.g.attributes) this.g.attributes[k].needsUpdate = true;
-    const n = this.sh.count, X = this.sh.instanceMatrix.array, E = this.sh.geometry.attributes.aCut; let i = 0; for (const c of this.list) { if (i >= n) break; if (X[i * 16 + 12] !== Math.fround(c.at[0]) || X[i * 16 + 14] !== Math.fround(c.at[2])) continue; const [l, r] = c.road.edge; E.array[i * 2] = l - c.off; E.array[i++ * 2 + 1] = r - c.off; } if (n) { E.clearUpdateRanges(); E.addUpdateRange(0, n * 2); E.needsUpdate = true; }
+    this.k++; const still = this.list = []; cam.updateMatrixWorld(); this.eye2.setFromMatrixPosition(cam.matrixWorld); this.seen.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.share = Math.min(1, .16 + .5 * (hour > 6 && hour < 24 ? 1 : .1) + .34 * Math.min(1, Math.exp(-((hour - 8.3) ** 2) / 3) + Math.exp(-((hour - 18.6) ** 2) / 5))); this.lamp = U.uLamp.value; for (const { L, box } of this.lots) if (box.distanceToPoint(this.eye2) < LOT && this.seen.intersectsBox(box)) for (const c of L) if ((c.at[0] - this.eye2.x) ** 2 + (c.at[2] - this.eye2.z) ** 2 < LOT * LOT) still.push(c); super.update(dt, cam); for (const k in this.g.attributes) this.g.attributes[k].needsUpdate = true;
+    const n = this.sh.count, X = this.sh.instanceMatrix.array, E = this.sh.geometry.attributes.aCut; let i = 0; for (const c of this.list) { if (i >= n) break; if (X[i * 16 + 12] !== Math.fround(c.at[0]) || X[i * 16 + 14] !== Math.fround(c.at[2])) continue; const [l, r] = c.road?.edge ?? [-9, 9], o = c.off ?? 0; E.array[i * 2] = l - o; E.array[i++ * 2 + 1] = r - o; } if (n) { E.clearUpdateRanges(); E.addUpdateRange(0, n * 2); E.needsUpdate = true; }
   }
 }

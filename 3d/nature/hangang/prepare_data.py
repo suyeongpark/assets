@@ -2,7 +2,8 @@
   python prepare_data.py <원자료 폴더>          모두 다시 만든다
   python prepare_data.py <원자료 폴더> 노들섬   화면에만 쓰는 섬의 자료(web/src/nodeul.json)만 다시 만든다. nodeul.json 하나만 있으면 된다
   python prepare_data.py <원자료 폴더> 섬       선유도, 밤섬, 서래섬, 세빛섬의 자료(web/src/isles.json)도 다시 만든다. isles.json이 있으면 된다
-원자료: Copernicus GLO-30 DEM 타일 두 장(N37E126, N37E127)과 OpenStreetMap Overpass 결과(water, line, bridges, roads, parks, nodeul, isles, b??.json).
+  python prepare_data.py <원자료 폴더> 공원     한강공원의 자료(web/src/banks.json)만 다시 만든다. banks.json이 있으면 된다. 물가의 선은 이 폴더의 hangang_data.npz에서 읽는다
+원자료: Copernicus GLO-30 DEM 타일 두 장(N37E126, N37E127)과 OpenStreetMap Overpass 결과(water, line, bridges, roads, parks, nodeul, isles, banks, b??.json).
 좌표: 원점 북위 37.54도, 동경 126.985도. x 동쪽, y 북쪽, 1 단위 = 100m. z=0은 잠실수중보 아래 한강 수면(해발 약 3m로 봄).
 자료: © OpenStreetMap contributors (ODbL 1.0); Copernicus DEM GLO-30 © DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018."""
 import json, sys, os, glob, math, numpy as np
@@ -53,7 +54,7 @@ def nodeul():
              path=[f(i) for i in range(989393038, 989393042)], drive=[f(i) for i in (989393034, 1370236428, 989393036, 1370236427, 989393035, 1279933073)], ramp=f(989393037), step=f(1279933079), park=[f(i) for i in (1279933074, 1279933075)],
              hall=f(813097034), south=f(813097036), east=f(813097037), bridge=[f(816969707), f(816969706)], pad=[f(i) for i in (989393031, 989393032, 989393033)])
     json.dump(G, open(OUT+'/web/src/nodeul.json', 'w'), separators=(',', ':')); print('nodeul', {k: len(v) if isinstance(v, list) else v for k, v in G.items()})
-if os.path.exists(RAW+'/nodeul.json'): nodeul()
+if os.path.exists(RAW+'/nodeul.json') and sys.argv[2:] != ['공원']: nodeul()
 if sys.argv[2:] == ['노들섬']: sys.exit()
 # ── 선유도, 밤섬, 서래섬, 세빛섬: 섬마다 가운데(at)와 방향(turn)을 정하고 그 안의 m로 적는다 ───────────────────────────
 def isles():
@@ -66,8 +67,95 @@ def isles():
     R, f = frame(4.2, -35.5, 26); R.update(shore=f(25979109, .5), path=[f(i) for i in (414267185, 414267183, 414267187, 414267188)], trail=[f(i) for i in (617417296, 617417297, 617417299, 617417300, 617417302, 617417307, 617417308, 617417309, 617417310, 617417311, 617417312)], hut=[f(617417304), f(617417306)], bridge=[f(i) for i in (320797964, 320797974, 320797973)])
     V, f = frame(9.1, -31.2, 0); V.update(raft=[f(i, .3) for i in (305677067, 270550732, 305677071, 305692221)], house=[f(i, .2) for i in (414267182, 320797228, 320797229)], link=[f(i) for i in (305677069, 305677070, 305677072, 305677073, 305677074)], quay=[f(850389024), f(850389028), f(851471280), f(848771871)], jetty=f(824132487), stand=f(1354859718))
     G = dict(seonyu=S, bam=B, seorae=R, sevit=V); json.dump(G, open(OUT+'/web/src/isles.json', 'w'), separators=(',', ':')); print('isles', os.path.getsize(OUT+'/web/src/isles.json'), 'bytes')
-if os.path.exists(RAW+'/isles.json'): isles()
+if os.path.exists(RAW+'/isles.json') and sys.argv[2:] != ['공원']: isles()
 if sys.argv[2:] == ['섬']: sys.exit()
+# ── 한강공원: 지도에 있는 길, 운동장, 주차장, 풀밭, 건물, 나무를 공원마다 정한 가운데(at)와 방향(turn) 안의 m로 적는다. 화면(web/src/shore.js)이 읽는다 ──────
+#   길 way: [너비, 갈래, 선]. 갈래 f 걷는 길, c 자전거길, r 찻길, p 흙길, s 계단      땅 area: [갈래, 선, (안쪽 고리들), 지도의 번호]      건물 house: [갈래, 높이, 선, 지도의 번호]      점 dot: [갈래, x, y]
+BANKS = {'yeouido': (['relation/7550666'], (-52., -13.), -29., lambda x, y: y > -260), 'banpo': (['way/418249072', 'way/769712608'], (6., -34.), 30., None), 'ttukseom': (['way/172203046'], (74., -11.5), -17., None), 'nanji': (['way/474183720'], (-94.5, 29.), -36., None)}
+def banks():
+    E = {f"{e['type']}/{e['id']}": e for e in load('banks')}; HAN = np.load(OUT+'/hangang_data.npz'); i = np.r_[0, np.cumsum(HAN['han_n'])]; han = [HAN['han'][a:b].astype(float) for a, b in zip(i[:-1], i[1:])]; ALL = {}
+    def inside(P, q):
+        q = np.atleast_2d(q); r = np.zeros(len(q), bool); a, b = P, np.roll(P, -1, 0)
+        for (x0, y0), (x1, y1) in zip(a, b):
+            if y0 != y1: r ^= ((y1 > q[:, 1]) != (y0 > q[:, 1])) & (q[:, 0] < (x0-x1)*(q[:, 1]-y1)/(y0-y1)+x1)
+        return r
+    def clip(P, box):   # 네모로 자른다(물의 윤곽)
+        for k, v, sg in ((0, box[0], 1), (0, box[1], -1), (1, box[2], 1), (1, box[3], -1)):
+            Q = []
+            for a, b in zip(P, np.roll(P, -1, 0)):
+                da, db = (a[k]-v)*sg, (b[k]-v)*sg
+                if da >= 0: Q.append(a)
+                if (da >= 0) != (db >= 0): Q.append(a+(b-a)*da/(da-db))
+            P = np.array(Q)
+            if len(P) < 3: return None
+        return P
+    for name, (ids, at, deg, keep) in BANKS.items():
+        o, t = np.array(at), math.radians(deg); u = np.array([[math.cos(t), -math.sin(t)], [math.sin(t), math.cos(t)]]); loc = lambda g: (xy(g)-o)@u*100; r1 = lambda P: np.round(P, 1).tolist(); f = lambda g, tol=.35: r1(simp(loc(g), tol))
+        def ring(e):
+            if e['type'] == 'way': return [loc(e['geometry'])], []
+            m = e.get('members', []); k = lambda r: [(q-o)@u*100 for q in rings([xy(w['geometry']) for w in m if w.get('role') == r and w.get('geometry')])]; return k('outer'), k('inner')
+        R, H = [], []
+        for i in ids: a, b = ring(E[i]); R += a; H += b
+        zone = lambda q: np.any([inside(P, q) for P in R], 0) & ~np.any([inside(P, q) for P in H]+[np.zeros(len(np.atleast_2d(q)), bool)], 0) & (keep(np.atleast_2d(q)[:, 0], np.atleast_2d(q)[:, 1]) if keep else True)
+        A = np.concatenate(R); A = A[keep(A[:, 0], A[:, 1])] if keep else A; bx = [A[:, 0].min(), A[:, 0].max(), A[:, 1].min(), A[:, 1].max()]
+        W, S, B, D, T = [], [], [], [], []
+        for e in E.values():
+            t = e.get('tags') or {}; hw = t.get('highway')
+            if not t or t.get('boundary') or t.get('type') == 'route': continue
+            if e['type'] == 'node':
+                q = loc([e])[0]
+                if q[0] < bx[0] or q[0] > bx[1] or not zone(q)[0]: continue
+                k = {'street_lamp': 'l'}.get(hw) or {'toilets': 't', 'bench': 'b', 'shelter': 's', 'drinking_water': 'w', 'bicycle_rental': 'c', 'bicycle_parking': 'c'}.get(t.get('amenity')) or {'picnic_table': 'p', 'playground': 'g', 'fitness_station': 'f'}.get(t.get('leisure')) or {'tree': 'a'}.get(t.get('natural')) or {'convenience': 'm'}.get(t.get('shop'))
+                if k: D.append([k, *np.round(q, 1).tolist()])
+                continue
+            O, I = ring(e) if e['type'] == 'relation' or 'geometry' in e else ([], [])
+            if not O: continue
+            if hw and t.get('area') != 'yes' and e['type'] == 'way':
+                if t.get('tunnel') in ('yes', 'covered') or hw in ('motorway', 'trunk', 'primary', 'secondary', 'tertiary') or t.get('indoor') or (t.get('bridge') and hw not in ('footway', 'cycleway', 'path', 'service')): continue
+                k = {'cycleway': 'c', 'path': 'p', 'track': 'p', 'steps': 's', 'footway': 'f', 'pedestrian': 'f', 'corridor': ''}.get(hw, 'r'); w = {'c': 3, 'p': 1.8, 's': 3, 'f': 2.6, 'r': 5.5}.get(k)
+                if not k or t.get('service') == 'parking_aisle': continue
+                if t.get('footway') == 'crossing': k = 'x'; w = 3
+                elif hw == 'pedestrian': w = 4
+                if '_link' in hw: w = 6.5
+                try: w = float(t['width'])
+                except (KeyError, ValueError): pass
+                q = O[0]; n = [np.linspace(a, b, max(2, int(np.hypot(*(b-a))/8)+1))[:-1] for a, b in zip(q[:-1], q[1:])]; d = np.concatenate(n+[q[-1:]]); m = zone(d); run = []
+                for p, ok in zip(d, m):   # 공원 밖으로 나간 토막은 버린다
+                    if ok: run.append(p)
+                    if (not ok or p is d[-1]) and len(run) > 1: W.append([w, k+('b' if t.get('bridge') else ''), r1(simp(np.array(run), .3))]); run = []
+                    elif not ok: run = []
+                if len(run) > 1 and (not W or W[-1][2][-1] != r1(np.array(run)[-1:])[0]): W.append([w, k+('b' if t.get('bridge') else ''), r1(simp(np.array(run), .3))])
+                continue
+            P = O[0]; c = P.mean(0)
+            if t.get('natural') == 'tree_row':
+                if zone(P).mean() > .5: T.append(r1(P))
+                continue
+            if len(P) < 4 or not np.allclose(P[0], P[-1], atol=.01) or zone(P[:-1]).mean() < .6: continue
+            P = P[:-1]; q = r1(simp(np.concatenate([P, P[:1]]), .3))[:-1]
+            if len(q) < 3: continue
+            if t.get('amenity') == 'bench': B.append(['e', .5, q, e['id'] % 100000]); continue
+            if t.get('building') or (t.get('amenity') in ('toilets', 'shower', 'shelter') and area(P) > 8):
+                h = t.get('height') or (float(t['building:levels'])*3.6+.6 if t.get('building:levels') else None); k = 't' if t.get('amenity') in ('toilets', 'shower') else 's' if t.get('amenity') == 'shelter' or t.get('building') == 'roof' else 'm' if t.get('shop') else 'b'; B.append([k, round(float(h or {'t': 3.4, 's': 3.2, 'm': 4.6}.get(k, 5)), 1), q, e['id'] % 100000]); continue
+            le, na, sp = t.get('leisure'), t.get('natural'), t.get('sport', ''); k = None
+            if le == 'pitch' or le == 'track': k = {'soccer': 'soccer', 'basketball': 'basket', 'tennis': 'tennis', 'baseball': 'baseball', 'skateboard': 'skate', 'roller_skating': 'roller', 'climbing': 'climb', 'cycling': 'velo'}.get(sp.split(';')[0], 'field')
+            elif le == 'playground': k = 'play'
+            elif le == 'swimming_pool' or t.get('water') == 'pool' or t.get('amenity') == 'fountain': k = 'pool'
+            elif na == 'water' or t.get('landuse') == 'reservoir': k = 'pond'
+            elif na == 'wetland': k = 'marsh'
+            elif t.get('amenity') == 'parking': k = 'park'
+            elif t.get('landuse') == 'forest' or na in ('wood', 'scrub'): k = 'wood'
+            elif le == 'garden' or t.get('landuse') == 'flowerbed': k = 'garden'
+            elif t.get('surface') == 'sand' or na in ('sand', 'beach'): k = 'sand'
+            elif t.get('landuse') in ('grass', 'recreation_ground', 'meadow') or na in ('grassland', 'heath') or t.get('surface') == 'grass': k = 'grass'
+            elif t.get('area') == 'yes' or hw == 'pedestrian' or t.get('place') == 'square' or le == 'bandstand' or (le == 'sports_centre' and sp == 'swimming'): k = 'plaza'
+            elif t.get('tourism') == 'camp_site': k = 'camp'
+            if not k: continue
+            S.append([k, q]+([[r1(simp(i, .3))[:-1] for i in I]] if I else [])+([e['id'] % 100000] if not I else []))
+        pad = 260; rect = [bx[0]-pad, bx[1]+pad, bx[2]-pad, bx[3]+pad]; water = [r1(simp(clip((h[:-1]-o)@u*100, rect), .3)) for h in han if clip((h[:-1]-o)@u*100, rect) is not None]; big = {'plaza': 0, 'camp': 0, 'grass': 1}; S.sort(key=lambda s: (big.get(s[0], 2), -area(np.array(s[1]))))
+        ALL[name] = dict(at=list(at), turn=round(math.radians(deg), 5), box=[round(float(v)) for v in bx], ring=[r1(simp(P, 1))[:-1] for P in R], hole=[r1(simp(P, 1))[:-1] for P in H], water=water, way=W, area=S, house=B, dot=D, row=T); import collections; print(name, bx, collections.Counter(w[1] for w in W), collections.Counter(s[0] for s in S), len(B), collections.Counter(d[0] for d in D), len(T))
+    json.dump(ALL, open(OUT+'/web/src/banks.json', 'w'), separators=(',', ':')); print('banks', os.path.getsize(OUT+'/web/src/banks.json'), 'bytes')
+if os.path.exists(RAW+'/banks.json'): banks()
+if sys.argv[2:] == ['공원']: sys.exit()
 D = {}
 def put(name, L, dt=np.float32): D[name] = np.concatenate(L).astype(dt) if L else np.zeros((0, 2), dt); D[name+'_n'] = np.array([len(p) for p in L], np.int32)
 
