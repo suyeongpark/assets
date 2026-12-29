@@ -17,7 +17,7 @@ import { smooth } from '../../../../shared/noise.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Character } from '../../../../shared/character.js';
 import { Mackerel } from '../../../../shared/hero.js';
-import { AREA, RIM, CELL, shapes, pieces as parts, ban as keepOut, paths, rounds } from './solid.js';
+import { climb, AREA, RIM, CELL, shapes, pieces as parts, ban as keepOut, paths, rounds } from './solid.js';
 
 // 시점: [카메라, 바라볼 곳, 거리 범위, 좌우로 도는 폭(도), 화각, 집 안(0 본관 홀, 1 영빈관 연회장)]
 const VIEWS = {
@@ -81,11 +81,13 @@ const setPlay = timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing
 
 // ── 카메라가 땅과 건물 속으로 들어가지 않게 한다
 const lowest = (x, z) => floorAt(x, -z, camera.position.y - .5) + 1.1;
-// 고양이 모드. 부딪힐 것과 다닐 곳은 solid.js에 있다. 건물과 담은 타지 않는다
+// 고양이 모드. 부딪힐 것과 다닐 곳은 solid.js에 있다. 관람 건물의 벽과 지붕은 타고, 담과 문은 타지 않는다
 let hard; const forms = () => hard ??= shapes(land);
+// 본관을 멀리서 보다가 켜면 대정원의 잔디에서 본관과 북악산을 바라보며 시작한다
+const LAWN = { at: [8, 10.15, 140], yaw: 1.61, op: -.2 };
 hero = new Character({ Hero: Mackerel, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: folkStd, comp, dim: () => inside >= 0,
-  solid: { meshes: forms, chunks: () => parts(pieces), cell: CELL, area: RIM, round: rounds(wood, folk) }, limit: [AREA[0] + 2, AREA[1] - 2, AREA[2] + 2, AREA[3] - 2], ban: keepOut, climb: () => false, tops: false, fall: -30,
-  start: () => ({ at: [26.8, 9.6, 159.3], yaw: 1.7 }), paths, onStart: () => { stopRide(); if (fly) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } keys.stop(); } });
+  solid: { meshes: () => forms().walls, roofs: () => forms().tiles, chunks: () => parts(pieces), cell: CELL, area: RIM, round: rounds(wood, folk) }, limit: [AREA[0] + 2, AREA[1] - 2, AREA[2] + 2, AREA[3] - 2], ban: keepOut, low: .7, climb, fall: -30,
+  home: was => was.position.y > 150 || Math.abs(was.position.x - 8) < 60 && was.position.z > 125 && was.position.z < 320 ? LAWN : null, start: () => LAWN, paths, onStart: () => { stopRide(); if (fly) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } keys.stop(); } });
 keys = moveKeys({ camera, ctl, ground: lowest, box: [-1100, 1300, -720, 1700, 460], look: [-700, 900, -520, 1300], walk: 1.6, max: 46, reach: 30, can: () => !fly && !ride, onStart: () => { stopRide(); ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }, solid: v => blocked(v) || inside < 0 && ban.hit(v) });
 let zoom = 1; const snap = () => { inside = roomAt(camera.position); camera.fov = fovOf(); camera.updateProjectionMatrix(); pxUp(); zoom = Math.tan(18 * D2) / Math.tan(camera.fov * D2 / 2); cull(true); };
 function cull(force) {

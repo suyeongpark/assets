@@ -202,10 +202,12 @@ function life(dt, calm) {
 }
 // 고양이 모드. 나무줄기와 사람은 둥근 기둥으로 부딪힌다
 const trunks = TREES.map(([, x, y, z, h]) => [x, z + 1, -y, .10 + h * .016, 2.2]);
+// 석단을 멀리서 보다가 켜면 앞마당에서 청운교와 백운교를 올려다보며 시작한다
+const YARD = { at: [7, .1, 40], yaw: 1.74, op: -.42 };
 hero = new Character({ Hero: Cat, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std, comp, dim: () => within >= 0, solid: { meshes: () => [...walls, ...[...ROOMS.map(o => o.solid[o.solid.length - 2]), [-2.36, -1.94, -10.55, -6.7, -1, 3.75], [1.94, 2.36, -10.55, -6.7, -1, 3.75], ...[[-19.4, -7.35, -8.28, -8], [7.35, 29, -8.28, -8], [-28.9, -19.4, -9.58, -9.3], [-29.18, -28.9, -9.3, -2.4], [-19.4, -19.12, -9.3, -8], [29, 29.28, -8, 14]].map(b => [...b, -.2, 1.62])].map(([a, b, c, d, e, f]) => [new THREE.BoxGeometry(b - a, f - e, d - c).translate((a + b) / 2, (e + f) / 2, -(c + d) / 2), new THREE.Matrix4(), Infinity, null])],      // 불단에는 오르지 못하고, 백운교 옆벽 속의 좁은 틈과 아래 석단의 바위 틈은 메운다
    roofs: () => tiles, cell: 8, area: [-90, 60, -104, 62], round: (x, z, r) => [...trunks.filter(t => Math.hypot(t[0] - x, t[2] - z) < r), ...folk.filter(o => !o.hide && Math.hypot(o.at[0] - x, o.at[2] - z) < 6).map(o => [o.at[0], o.at[1] + .8, o.at[2], .22, 1.1])] },
   climb: (x, y, z, n) => { const p = new THREE.Vector3(x, y, z), q = p.clone().addScaledVector(n, .3), r = roomAt(q); return (r < 0 || r === 1 && q.z > -20.4) && !holy.some(b => b.containsPoint(p)); },      // 집 안의 벽과 불단, 석탑과 석등은 타지 않는다. 극락전 앞의 툇간은 바깥으로 본다
-  off: (x, y, z) => holy.some(b => b.containsPoint(new THREE.Vector3(x, y - .05, z))), start: () => ({ at: [1.3, ZC + .3, -10.6], yaw: 1.72 }), limit: [-84, 54, -98, 56], fall: -30, onStart: () => { still.leave('hero'); fly = null; keys.stop(); } });
+  off: (x, y, z) => holy.some(b => b.containsPoint(new THREE.Vector3(x, y - .05, z))), home: was => was.position.z > 34 || was.position.y > 40 ? YARD : null, start: () => YARD, limit: [-84, 54, -98, 56], low: .7, fall: -30, onStart: () => { still.leave('hero'); fly = null; keys.stop(); } });
 const keys = moveKeys({ camera, ctl, ground: (x, z) => ground(x, -z), box: [-120, 70, -120, 120, 90], walk: 1.3, max: 30, reach: 25, can: () => !fly, onStart: () => { still.leave('camera'); turn(false); }, solid: blocked });
 size(); let last = 0, reach = 1; const keep = new THREE.Vector3(), v = new THREE.Vector3();
 function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shadowH = -9; } comp.render(); }      // 해가 진 뒤에는 나무가 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다

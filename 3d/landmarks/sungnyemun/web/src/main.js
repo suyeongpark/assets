@@ -83,9 +83,9 @@ const solid = p => { const x = Math.abs(p.x), z = Math.abs(p.z), y = p.y, m = .3
 const floor = (x, z) => (inPoly(PLAZA, x, -z) ? 0 : GY(x, z)), steps = walker({ camera, ctl, out: floor }), keys = moveKeys({ camera, ctl, ground: steps.ground, solid, box: [-430, 430, -430, 430, 330], walk: 3, max: 90, reach: 90, can: () => !fly, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
 // 고양이 모드. 부딪힐 것과 다닐 곳은 solid.js에 있다. 멀리서 켜면 어두운 홍예 안에서 시작하지 않는다(off). 밤에는 문을 비추는 등줄의 빛이, 문루 안에서는 창으로 드는 빛과 등이 몸에 비친다
 const furry = (o, p) => night(o, { ...p, pars: RINGF + ROOM + (p.pars ?? ''), emit: (p.emit ?? '') + 'vec3 nn=normalize(vN0)*(gl_FrontFacing?1.:-1.); totalEmissiveRadiance+=diffuseColor.rgb*uTw*(upl(vW,nn)*1.6+.10)*uLamp;' + RIN, occ: (p.occ ?? '') + ROCC });
-let sill;
+let sill; const FRONT = { at: [3, .1, 52], yaw: 1.63, op: -.45 };      // 멀리서 켜면 앞마당 뒤쪽에서 문과 문루를 올려다본다
 hero = new Character({ Hero: Cat, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: furry, comp, dim: () => inUpper(hero.pos) && leaf < .5, solid: { meshes: () => walls, roofs: () => tiles, chunks: () => chunks({ props: things, lamps: lights, doors: gate.doors }), cell: 8, area: AREA, ground: floor, round: rounds({ forest, walkers, guards: () => guards }) }, climb, vault: 1,
-  start: () => ({ at: [-5, .1, 26], yaw: 1.4 }), limit: [AREA[0] + 1, AREA[1] - 1, AREA[2] + 1, AREA[3] - 1], ban, off: (x, y, z) => y < 3 && Math.abs(x) < 3 && Math.abs(z) < 7 && camera.position.length() > 16, fall: -6, onStart: () => { if (fly) { fly.end(); fly = null; } keys.stop(); sill.visible = true; }, onStop: () => { sill.visible = false; } });
+  home: was => was.position.y > 15 && was.position.length() > 50 ? FRONT : null, start: () => FRONT, limit: [AREA[0] + 1, AREA[1] - 1, AREA[2] + 1, AREA[3] - 1], ban, off: (x, y, z) => y < 3 && Math.abs(x) < 3 && Math.abs(z) < 7 && camera.position.length() > 16, fall: -6, onStart: () => { if (fly) { fly.end(); fly = null; } keys.stop(); sill.visible = true; }, onStop: () => { sill.visible = false; } });
 let idle = 0;
 function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shadowH = -9; } comp.render(); }      // 해가 진 뒤에는 나무와 판문이 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
 function frame(now) {

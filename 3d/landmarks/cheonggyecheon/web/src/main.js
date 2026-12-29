@@ -16,7 +16,7 @@ import { glow, setGlow } from '../../../../shared/glow.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Character } from '../../../../shared/character.js';
 import { Cat } from '../../../../shared/hero.js';
-import { AREA, RIM, CELL, steps, chunks, ban, paths, rounds } from './solid.js';
+import { climb, AREA, RIM, CELL, steps, chunks, ban, paths, rounds } from './solid.js';
 
 skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .1, 9000);
@@ -58,7 +58,7 @@ let playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h
 
 function apply(dt) {
   setHour(hour); follow(U, S, sun); const n = S.night; sun.intensity = S.power * 1.0; moon.intensity = .20 * n; U.uSunC.value.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(S.power); U.uSkyC.value.copy(S.zen).multiplyScalar(.6).addScaledVector(S.hor, .55).addScaledVector(U.uSunC.value, .05 * Math.max(0, S.sun.y));
-  renderer.toneMappingExposure = 1.02 + .26 * n; bloom.strength = .04 + .20 * S.lamp; envLight(hour, .92 + .85 * S.lamp); light.uLmK.value = S.lamp; life.low.keep = life.up.keep = hero.on ? .5 : keys.free ? 1.3 : 4.2; for (const m of [city.S, city.O, city.park, life.cars]) m.lamp = S.lamp; city.B.lamp = S.lamp * .72;
+  renderer.toneMappingExposure = 1.02 + .26 * n; bloom.strength = .04 + .20 * S.lamp; envLight(hour, .92 + .85 * S.lamp); light.uLmK.value = S.lamp; life.low.keep = life.up.keep = hero.on ? .92 : keys.free ? 1.3 : 4.2; for (const m of [city.S, city.O, city.park, life.cars]) m.lamp = S.lamp; city.B.lamp = S.lamp * .72;
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const r = hero.on ? 45 : VIEWS[view].r, c = shC.w ??= new THREE.Vector3(); c.copy(ctl.target); if (keys.free || hero.on) c.copy(camera.position); else c.lerp(camera.position, .35); if (S.power > .02 && (Math.abs(hour - shH) > .055 || Math.hypot(c.x - shC.x, c.z - shC.z) > r * .25 || sun.shadow.camera.right !== r)) { shC.set(c.x, 0, c.z); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 1500 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = Math.max(.02, r * .0006); sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(700).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   const e = dt > 1 ? 1 : 1 - Math.exp(-dt * 2.2), k = (T / 9) % 4, i = Math.floor(k), a = AUTO[i], b = AUTO[(i + 1) % 4], f = Math.max(0, (k - i - .6) / .4); color ? want.set(...COL[color]) : want.set(...a.map((v, j) => v + (b[j] - v) * f)); U.uTw.value.lerp(want, e); U.uFes.value += ((fes ? 1 : 0) - U.uFes.value) * e; grass.uSea.value += (SEAS[season] - grass.uSea.value) * e;
@@ -95,9 +95,11 @@ function move(dt) {
   ctl.autoRotate = auto && !fly && !still && !keys.free; ctl.autoRotateSpeed = v.sway * 12 * Math.cos(T * .16); ctl.enabled = !fly; ctl.minDistance = v.r > 200 ? 60 : 1; if (!keys.free) { const g = ground(camera.position.x, camera.position.z), t = ctl.target; ctl.maxPolarAngle = fly ? Math.PI : Math.acos(Math.max(-.6, Math.min(.98, (Math.max(g - 1.2, at(WATER, 0) - 1) - t.y) / camera.position.distanceTo(t)))); }
   walkDown(dt); ctl.update(dt); const near = camera.position.y < 40 ? .12 : 1; if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
 }
-// 고양이 모드. 부딪힐 것과 다닐 곳은 solid.js에 있다. 석축과 난간은 타지 않는다
-hero = new Character({ Hero: Cat, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, solid: { meshes: () => steps, chunks: () => chunks(stream, city), cell: CELL, area: RIM, round: rounds(city.trees, life) }, limit: [AREA[0] + 1, AREA[1] - 1, AREA[2] + 1, AREA[3] - 1], ban, climb: () => false, tops: false, paths, fall: -9,
-  start: () => ({ at: [-10, .1, 2], yaw: 0 }), onStart: () => { fly = null; keys.stop(); } });
+// 고양이 모드. 부딪힐 것과 다닐 곳은 solid.js에 있다. 석축과 난간은 타고, 다리와 조형물은 타지 않는다
+// 거리 위에서 켜면 산책로에서 폭포를 바라보며 시작한다
+const FALL = { at: [115.8, -4.1, -4.6], yaw: -3.06, op: -.1 };
+hero = new Character({ Hero: Cat, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, solid: { meshes: () => steps, chunks: () => chunks(stream, city), cell: CELL, area: RIM, round: rounds(city.trees, life) }, limit: [AREA[0] + 1, AREA[1] - 1, AREA[2] + 1, AREA[3] - 1], ban, low: .7, climb, paths, fall: -9,
+  home: was => was.position.y > 3.5 ? FALL : null, start: () => FALL, onStart: () => { fly = null; keys.stop(); queueMicrotask(() => { const t = hero.tip; t.innerHTML = t.innerHTML.replace('벽 앞에서 계속 밀면 지붕까지', '석축 앞에서 계속 밀면 거리까지'); }); } });      // 안내 글은 켠 바로 뒤에 만들어진다
 // ── 그리기. 물에 비친 모습은 세 장에 한 번만(turn이 2이면 이번에) 다시 그린다
 const reach = stream.all.filter(o => o.parent.name !== 'x'), eyeS = () => ST(camera.position.x, camera.position.z);
 function draw(dt) {

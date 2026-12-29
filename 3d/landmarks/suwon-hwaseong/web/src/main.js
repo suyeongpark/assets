@@ -5,7 +5,7 @@ import { U, sky, std, envMat } from './look.js';
 import { parts, roofs, buildLamps, buildFar, buildCity, buildTrees } from './land.js';
 import { buildModel, solids, showPond, drawPond } from './model.js';
 import { Life } from './life.js';
-import { shapes, rounds, floorAt, ban, house, LIMIT } from './solid.js';
+import { shapes, rounds, floorAt, ban, LIMIT } from './solid.js';
 import { walkAt, flyAt, ahead, nearest, buildMap } from './tour.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
@@ -55,11 +55,13 @@ let wasY = 0; const ground = (x, z) => { const r = roofAt(x, -z) + .5; return Ma
 const solid = p => { const x = p.x, y = -p.z; if (roofAt(x, y) > p.y - .3) return true; for (const f of HARD) { const dx = x - f.p[0], dy = y - f.p[1]; if (Math.abs(dx) + Math.abs(dy) < 40 && Math.abs(dx * f.c + dy * f.s) < f.h[0] && Math.abs(dy * f.c - dx * f.s) < f.h[1] && p.y < f.p[2] + f.z[1]) return true; } return false; };
 const keys = moveKeys({ camera, ctl, ground, solid, box: [X0 + 60, X0 + ML - 60, -(Y0 + ML - 60), -(Y0 + 60), 1200], walk: 5, max: 170, reach: 260, can: () => !fly, onStart: () => { tour = null; ctl.enabled = true; noAuto(); } });
 // 고양이 모드. 시점마다 가까운 곳에서 나선다 [x, 높이, z, 방향]. 밤에는 성곽등과 가로등, 올려비추는 등의 빛을 함께 받는다
-const START = { '전체': [351, 61, -289, 2.4], '팔달문': [226, 53, 838, .4] }, furry = (o, p) => std(o, { ...p, emit: (p.emit ?? '') + 'vec2 lm=lamps(vW); totalEmissiveRadiance+=diffuseColor.rgb*uLamp*(wl(0.)*lm.r*1.2+vec3(1.,.74,.46)*lm.g*1.2+vec3(.10,.10,.13));' });
+const START = { '전체': [20, 58.7, -394, 1.72], '팔달문': [226, 53, 838, .4] }, furry = (o, p) => std(o, { ...p, emit: (p.emit ?? '') + 'vec2 lm=lamps(vW); totalEmissiveRadiance+=diffuseColor.rgb*uLamp*(wl(0.)*lm.r*1.2+vec3(1.,.74,.46)*lm.g*1.2+vec3(.10,.10,.13));' });
 const work = shapes(); let shape = null; const some = () => { const r = work.next(); if (r.done) shape = r.value; }, hard = () => { while (!shape) some(); return shape; };
 hero = new Character({ Hero: Calico, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: furry, comp,
-  solid: { meshes: () => hard().walls, roofs: () => hard().tiles, cell: 10, ground: floorAt, round: rounds(life.people) }, limit: LIMIT, ban, climb: (x, y, z, n) => !house(x + n.x * -.3, z + n.z * -.3),
-  start: () => { const [x, y, z, yaw] = START[view] ?? START['전체']; return { at: [x, y, z], yaw }; }, onStart: () => { fly = null; tour = null; keys.stop(); markView(''); } }); life.people.floor = floorAt;
+  solid: { meshes: () => hard().walls, roofs: () => hard().tiles, cell: 10, ground: floorAt, round: rounds(life.people) }, limit: LIMIT, ban, low: .7, climb: () => true,
+  start: () => { const [x, y, z, yaw] = START[view] ?? START['전체']; return { at: [x, y, z], yaw }; },
+  home: was => { const [x, y, z, yaw] = START['전체']; return was.position.y > 200 ? { at: [x, y, z], yaw, op: -.25 } : null; },      // 멀리서 켜면 성 안쪽에서 장안문을 바라보며 시작한다
+  onStart: () => { fly = null; tour = null; keys.stop(); markView(''); } }); life.people.floor = floorAt;
 function move(dt) {
   if (hero.on) return hero.update(dt);
   if (tour) {
@@ -85,7 +87,7 @@ function apply(dt) {
   sun.intensity = S.power * (.98 + .12 * S.day); moon.intensity = .30 * n; renderer.toneMappingExposure = .95 + n * (.16 + .35 * smooth(120, 500, camera.position.y)); bloom.strength = .04 + .22 * S.lamp; envLight(hour, .92 + .10 * S.day);
   U.uShow.value.lerp(want, 1 - Math.exp(-dt * 2.5)); camera.getWorldDirection(w2); map(camera.position.x, -camera.position.z, Math.atan2(w2.x, -w2.z), camera.position.y > 330); showTime(hour, phase(hour));
 }
-if (import.meta.env.VITE_TEST) window.__scene = { hero, ban, floorAt, house, shapes, style, keys, walkAt, wallAt, FACS, THREE, renderer, scene, camera, comp, ctl, sun, U, px, parts, life, solids, height, tick, get batch() { return batch; } }; if (import.meta.env.VITE_TEST) window.__hs = { THREE, parts, scene, camera, ctl, life, walkAt, flyAt, renderer, px, at: v => { u = v; ctl.target.copy(camera.position); }, get u() { return u; }, get tour() { return tour; } };
+if (import.meta.env.VITE_TEST) window.__scene = { hero, ban, floorAt, shapes, style, keys, walkAt, wallAt, FACS, THREE, renderer, scene, camera, comp, ctl, sun, U, px, parts, life, solids, height, tick, get batch() { return batch; } }; if (import.meta.env.VITE_TEST) window.__hs = { THREE, parts, scene, camera, ctl, life, walkAt, flyAt, renderer, px, at: v => { u = v; ctl.target.copy(camera.position); }, get u() { return u; }, get tour() { return tour; } };
 size(); let last = 0;
 function tick(dt) { T += dt; U.uT.value += dt; life.fly(dt, T, 1 - S.night, hold); move(dt); apply(dt); U.uCat.value = hero.on ? 1 : 0; life.update(dt, hour, camera, S.lamp, tour === 'walk', hero.on ? hero.pos : null); }
 function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shH = -9; } comp.render(); }      // 해가 진 뒤에는 나무가 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다

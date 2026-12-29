@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { slab, pack, herd, split, gather, stock } from '../../../../shared/character.js';
-import { D, P, ST, at, HN, HS, EN, ES, TN, TS, PATH, WATER, lowY, inCanyon, inPlaza, onDeck, YC } from './geo.js';
+import { D, P, ST, at, HN, HS, FN, FS, EN, ES, TN, TS, PATH, WATER, lowY, inCanyon, inPlaza, onDeck, YC } from './geo.js';
 import { near } from './city.js';
 // 고양이가 부딪힐 것과 다닐 곳. 광장과 다리, 물길 쪽 보도, 계단, 산책로를 다니고 물은 징검다리와 나무다리로만 건넌다. 물과 찻길에는 들어가지 않는다
 const END = 940, CELL = 8, I = new THREE.Matrix4(), E = []; for (let s = -44; s <= END; s += 8) for (const t of [-16, 16]) E.push(P(s, t)); E.push([-46, -42], [-46, 14]); const X = E.map(q => q[0]), Z = E.map(q => q[1]); export const AREA = [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)], RIM = AREA.map((v, i) => v + (i % 2 ? 20 : -20)); export { CELL };
@@ -21,6 +21,8 @@ export const ban = (x, z, h) => {
   const [s, t] = ST(x, z); if (s > END) return true; if (inCanyon(s, t) && !(onDeck(s) && h > -1.6)) return s < 5.4 && t < 8.3 || lowY(s, t, h) === null || t < at(TN, s) + .2 && t > at(TS, s) - .2 && slip(s, t);
   if (inPlaza(x, z)) return basin(x, -z) || mini(x, -z); return s < -.5 || Math.abs(t) > (t > 0 ? at(HN, s) : at(HS, s)) + 1.8 || near(x, z, .1);
 };
+// 타는 벽: 물길 양쪽의 석축과 그 위의 난간. 다리와 조형물, 건물은 타지 않는다
+export const climb = (x, y, z) => { const [s, t] = ST(x, z), a = Math.abs(t), H = t > 0 ? at(HN, s) : at(HS, s); return s > 13 && s < END && a > (t > 0 ? at(FN, s) : at(FS, s)) - .5 && a < H + .7 && !(a < H - 1.6 && [-1.2, 0, 1.2].some(d => onDeck(s + d))); };
 export const paths = () => [1, -1].map(sd => { const r = []; for (let s = 16; s < END - 10; s += 3) { const [x, z] = P(s, sd * ((sd > 0 ? at(EN, s) : -at(ES, s)) + 1.2)); r.push([x, at(PATH, s), z]); } return r; }).concat([[[-30, 0, 4], [-12, 0, 2], [10, 0, .6], [40, 0, 2]]]);
 // 둥근 것 [x, y, z, 옆 반지름, 위아래 반지름]: 나무 줄기와 떨기나무, 가까이 있는 사람. 앉은 사람은 무릎까지 넣는다
 export function rounds(trees, life) {
