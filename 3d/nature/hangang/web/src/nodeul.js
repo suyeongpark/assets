@@ -33,8 +33,11 @@ const PLAY = [-163, -66], DECKS = [], GRASS = [[-108, -70], [-69, -70], [-68, -7
 // 마당: 두 건물 사이 다리 높이의 넓은 바닥. 네모난 뜰 둘이 아래층까지 뚫려 있다
 const PLAZA = [-106, -24, 17], YARDS = [[-92, -72, -17, 3], [-60, -40, -15, 5]], FLOOR = 15, HALL = N.hall.slice(0, -1), SOUTH = N.south.slice(0, -1);
 
+const band = (P, L, w, c, off) => P.line(off ? Array.from({ length: 260 }, (_, i) => { const q = L.at(i / (L.loop ? 260 : 259) * L.L, off); return [q.x, q.y]; }) : L.P, w, c, L.loop && !!off), EAST = new Line(round([[214, 66], [250, 50], [268, 34], [276, 12], [292, -4], [318, -10], [338, -12]], 0, 3));
+// 눈을 치운 자리(흰빛): 찻길, 걷는 길, 자전거길. 눈이 올 때만 그린다
+function plow() { const P = new Paper(BOX, 1024), g = P.g, c = '#fff'; g.fillStyle = '#000'; g.fillRect(BOX[0], BOX[2], BOX[1] - BOX[0], BOX[3] - BOX[2]); for (const d of N.drive) P.line(round(d, 0), 5.2, c); for (const p of N.path) P.line(round(p, 0), 2.3, c); P.line(round(N.ramp, 0), 4.4, c); P.line(round(N.step, 0), 2.2, c); band(P, EAST, 2.2, c); band(P, ring, 3.7, c, -2.25); band(P, ring, 2.9, c, 2.4); return P; }
 function* paint() {
-  const P = new Paper(BOX, 4096), g = P.g, r = rng(21), rough = '#4f5f2f', lawn = '#4b652e', walk = '#a8a39a', pave = '#98938a', road = '#505152', bike = '#5f5a54', soil = '#58503c', stone = '#8f8a7d', band = (L, w, c, off) => P.line(off ? Array.from({ length: 260 }, (_, i) => { const q = L.at(i / (L.loop ? 260 : 259) * L.L, off); return [q.x, q.y]; }) : L.P, w, c, L.loop && !!off);
+  const P = new Paper(BOX, 4096), g = P.g, r = rng(21), rough = '#4f5f2f', lawn = '#4b652e', walk = '#a8a39a', pave = '#98938a', road = '#505152', bike = '#5f5a54', soil = '#58503c', stone = '#8f8a7d';
   const spot = (...a) => P.dabs(r, ...a);
   g.fillStyle = rough; g.fillRect(BOX[0], BOX[2], BOX[1] - BOX[0], BOX[3] - BOX[2]); spot(2600, BOX, 4, ['#5f6b35', '#41542a', '#69693c', '#4a5b2d'], .4);
   P.line(shore, 9, '#75715f', 1); P.line(shore, 5.4, stone, 1); P.line(shore, 2.1, '#a7a296', 1);      // 물가의 돌
@@ -43,7 +46,7 @@ function* paint() {
   for (const w of N.wood) { P.fill(w.slice(0, -1), '#414a29'); } spot(1500, [70, 262, -72, 86], 2.6, ['#38452a', '#4d5230', '#5a5236', '#33402a'], .5); P.line(N.wood[0], 3, '#4b5730', 1);
   yield;      // 동쪽 끝: 포장과 풀밭
   P.fill(N.quay.slice(0, -1), pave); P.fill(round(MEADOW, 1, 3), '#5b6a34'); spot(260, [262, 330, -26, 54], 3, ['#8a8a4c', '#5f7436', '#7c8544'], .4);
-  { const Q = new Line(round([[214, 66], [250, 50], [268, 34], [276, 12], [292, -4], [318, -10], [338, -12]], 0, 3)); band(Q, 2.2, walk); }
+  band(P, EAST, 2.2, walk);
   // 높은 땅: 찻길, 마당, 주차장
   const hi = WALL.flat(); g.save(); P.path(hi, 1); g.clip(); P.fill([[-60, 40], [-60, 78], [west(80), 80], [west(20), 20], [-38, 20]], pave); P.fill([[-60, -26], [-26, -26], [west(-20), -20], [west(-68), -72], [-60, -68]], pave); P.fill([[-130, -44], [-130, 24], [-106, 24], [-106, -26], [-86, -26], [-86, -50]], '#b2ac9e');
   P.fill([[east(84), 88], [84, 88], [84, -60], [66, -74], [east(-72), -76]], '#56663a'); P.fill([[48, 36], [80, 36], [80, -34], [46, -34]], pave); g.restore();
@@ -53,7 +56,7 @@ function* paint() {
   for (const p of N.path) P.line(round(p, 0), 2.3, walk); P.line(round(N.ramp, 0), 4.4, walk); P.line(round(N.step, 0), 2.2, '#9c7f5c');
   const south = [[-172, -64], [-172, -84], [-14, -84], [60, -84], [60, -70], [-14, -69], [-44, -66], [-110, -65], [-135, -59], [-150, -52]]; P.fill(south, '#6a7a3e'); P.fill([[-64, -66], [-42, -66], [-38, -82], [-68, -82]], pave); P.fill([[-14, -70], [50, -71], [52, -86], [-18, -86]], '#8d8a84'); P.fill(GRASS, '#aa9f88'); P.fill([[-152, -68], [-109, -69.5], [-109, -80], [-152, -80]], '#7b7356');
   { g.beginPath(); g.ellipse(...PLAY, 10.5, 6.4, -.25, 0, 7); g.fillStyle = '#c2835a'; g.fill(); g.beginPath(); g.ellipse(PLAY[0] - 2.5, PLAY[1] + .5, 6, 3.8, -.2, 0, 7); g.fillStyle = '#d3a878'; g.fill(); g.beginPath(); g.ellipse(PLAY[0] + 5, PLAY[1] - 1.4, 3, 2.3, .4, 0, 7); g.fillStyle = '#6f9a90'; g.fill(); }
-  band(ring, 9.4, '#7f7f5c'); band(ring, 3.7, walk, -2.25); band(ring, 2.9, bike, 2.4); band(ring, 1.1, '#6a7c3f', .2); g.setLineDash([1.5, 3.5]); g.lineCap = 'butt'; band(ring, .10, '#a8a396', 2.4); g.setLineDash([]); g.lineCap = 'round';
+  band(P, ring, 9.4, '#7f7f5c'); band(P, ring, 3.7, walk, -2.25); band(P, ring, 2.9, bike, 2.4); band(P, ring, 1.1, '#6a7c3f', .2); g.setLineDash([1.5, 3.5]); g.lineCap = 'butt'; band(P, ring, .10, '#a8a396', 2.4); g.setLineDash([]); g.lineCap = 'round';
   // 가로등이 비추는 자리
   const L = lampSpots().map(l => [l.x, l.y, 11, .62]); for (let x = SCREEN[0]; x <= SCREEN[1]; x += 8) L.push([x, -76, 12, .22]); for (const q of [[-150, -72], [-128, -73], [-90, -73], [-53, -73]]) L.push([...q, 12, .3]); yield; return [P, glowPaper(BOX, 1024, L)];
 }
@@ -153,4 +156,4 @@ function folk() {
 }
 
 function* land() { const low = yield* sheet(BOX, 3, (x, y) => Math.min(inShore(x, y) - .4, .35 - top(x, y)), (x, y) => { const h = lowLand(x, y), q = onRamp(x, y); return q ? mix(h, q[1], q[0]) : h; }), up = yield* sheet(BOX, 3, (x, y) => top(x, y) + .35, highLand); return joinSheets([low, up]); }
-export default { at: N.at, turn: N.turn, box: BOX, reach: 75, shade: [32, 16], inside: inShore, ground, lamps: lampSpots, land, paint, house: build, plant, details, weeds, things, folk, busy };
+export default { at: N.at, turn: N.turn, box: BOX, reach: 75, shade: [32, 16], inside: inShore, ground, lamps: lampSpots, land, paint, plow, house: build, plant, details, weeds, things, folk, busy };

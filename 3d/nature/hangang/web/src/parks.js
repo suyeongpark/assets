@@ -33,7 +33,7 @@ export class Parks {
     for (const { m, P, J } of this.cut) { const g = new THREE.BufferGeometry(), at = new Map(), I = J.map(i => { if (!at.has(i)) at.set(i, at.size); return at.get(i); }); for (const n in m.geometry.attributes) { const a = m.geometry.attributes[n], w = a.itemSize, b = new Float32Array(at.size * w); for (const [i, j] of at) for (let k = 0; k < w; k++) b[j * w + k] = a.getComponent(i, k); g.setAttribute(n, new THREE.BufferAttribute(b, w)); } g.setIndex(I); const q = new THREE.Mesh(g, m.material); q.matrixAutoUpdate = false; q.matrix.copy(m.matrixWorld); q.receiveShadow = true; q.castShadow = m.castShadow; this.L.find(o => o.P === P).plate.add(q); } this.cut = [];
   }
   // 재질의 셰이더를 뒤에서 만들어 두면 처음 그릴 때 멈추지 않는다
-  async warm(L) { const { renderer, camera, comp } = this.ctx, to = renderer.getRenderTarget(); renderer.setRenderTarget(comp.readBuffer); const p = L.filter(Boolean).map(o => { const was = o.visible; o.visible = true; const q = renderer.compileAsync(o, camera, this.scene); o.visible = was; return q; }); renderer.setRenderTarget(to); await Promise.all(p); }
+  async warm(L) { const { renderer, camera, comp } = this.ctx, to = renderer.getRenderTarget(); renderer.setRenderTarget(comp.readBuffer); const p = L.filter(Boolean).map(o => { const was = o.visible; o.visible = true; const q = renderer.compileAsync(o, camera, this.scene); o.visible = was; return q; }); renderer.setRenderTarget(to); await Promise.all(p); await this.ctx.join(L.filter(Boolean)); }
   // 한 화면에 6ms까지만 일한다
   async run(gen, now) { let t = performance.now(); for (const _ of gen) if (!now && performance.now() - t > 6) { await turn(); t = performance.now(); } }
   async build(p, now) { if (p.state) return; await this.run(p.first(), now); if (p.state) return; if (!now) await this.warm([p.land, p.house, p.blob]); p.show(); if (p.P.cars) this.ctx.cars(p.P); this.ctx.shown(); }
@@ -42,6 +42,8 @@ export class Parks {
   async open(bird) { for (const p of this.L) if (p.measure(this.ctx.camera) < (p.P.seg ? 5 : 25)) await this.build(p, true); if (bird) await this.near(this.L[0], true); }
   // 첫 화면 뒤에
   async finish() { for (const p of [...this.L].sort((a, b) => a.d - b.d)) await this.build(p); await this.near(this.L[0]); this.free = true; }
+  // 눈이 오면 치운 길의 그림을 한 화면에 한 곳씩, 가까운 곳부터 그린다
+  plow() { let n; for (const p of this.L) if (p.state && !p.plowed && p.P.plow && !(n?.d < p.d)) n = p; n?.plow(); }
   mirror(on) { for (const p of this.L) p.mirror(on); }
   // 해를 바싹 당겨 낮은 것의 그림자까지 그릴 만큼 가까이 보는지
   close(c, r) { return this.L.some(p => { const [R, d] = p.P.shade; return r < R && c.distanceTo(p.c) < d; }); }

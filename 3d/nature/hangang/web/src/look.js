@@ -33,5 +33,5 @@ export function kit(name, o, { thin = 0, px = .5, fade, ...p } = {}) {
   const decl = k => { const D = new Set(), F = new Set(); for (const q of L) { const rest = (q[k] || '').replace(WORD, (_, a, b, c) => { c.split(',').forEach(v => D.add(`${a} ${b} ${v.trim()};`)); return ''; }).trim(); if (rest) F.add(rest); } return [...D, ...F].join('\n') + '\n'; };
   const pick = k => { const C = new Map(); L.forEach((q, j) => q[k] && C.set(q[k], [...(C.get(q[k]) ?? []), j])); return C.size === 1 && L.every(q => q[k]) ? [...C.keys()][0] : [...C].map(([c, I]) => `if(${I.map(j => 'uPart==' + j).join('||')}){ ${c} }`).join('\nelse '); };
   t.onBeforeCompile = s => { const m = {}; patch(m, { thin: 'kit', fade, vpars: 'uniform int uPart; uniform vec2 uThin;\n' + decl('vpars'), vert: pick('vert'), pars: 'uniform int uPart;\n' + decl('pars'), albedo: 'vec4 kB=vec4(0.);\n' + pick('paint'), bump: pick('bump') }); m.onBeforeCompile(s); Object.assign(s.uniforms, { uPart: { value: i }, uThin: { value: new THREE.Vector2(thin, px) } }); };
-  t.customProgramCacheKey = () => 'kit ' + name; return t;
+  t.customProgramCacheKey = () => 'kit ' + name; t.userData.kit = name; return t;
 }

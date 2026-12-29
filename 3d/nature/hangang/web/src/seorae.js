@@ -10,6 +10,8 @@ const Z = 3.3, ground = (x, y) => { const d = inShore(x, y); return mix(.8, Z, s
 const free = (x, y) => { let d = ring.near(x, y).d - 1.6; for (const l of trail) d = Math.min(d, l.near(x, y).d - 1); for (const l of out) d = Math.min(d, l.near(x, y).d - 1.3); for (const f of huts) d = Math.min(d, -f(x, y)); return d; };
 // 꽃밭: 고리 길의 안쪽에서 샛길과 잔디 띠를 뺀 자리. 동쪽 끝은 잔디밭으로 남긴다
 const bloom = (x, y) => x > -250 && x < 214 && !(x > -100 && x < -56 && y > -24 && y < 16) && inRing(x, y) > 4 && free(x, y) > 1.8;
+// 눈을 치운 자리(흰빛): 고리 길과 샛길, 다리로 나가는 길. 눈이 올 때만 그린다
+function plow() { const P = new Paper(BOX, 1024), g = P.g, c = '#fff'; g.fillStyle = '#000'; g.fillRect(BOX[0], BOX[2], BOX[1] - BOX[0], BOX[3] - BOX[2]); for (const l of trail) P.line(l.P, 1.9, c); for (const l of out) P.line(l.P, 2.8, c); P.line(ringP, 3.2, c, 1); return P; }
 function* paint() {
   const P = new Paper(BOX, 3072), g = P.g, r = rng(103); g.fillStyle = '#64793a'; g.fillRect(BOX[0], BOX[2], 700, 200); P.dabs(r, 900, BOX, 3.4, ['#6f8542', '#566b31', '#7a8648', '#5f7638'], .45); yield;
   // 유채: 이랑을 따라 노랑과 풀빛이 번갈아 보인다
@@ -44,4 +46,4 @@ function folk() {
   for (const [x, y] of [[-70, 9.4], [-104, -20], [-36, -33], [77, -15], [138, 1.4]]) { const f = r() * 6; add({ act: 'photo', at: at(x, y), face: f }); add({ act: 'stand', at: at(x + 2.4 * Math.cos(f), y + 2.4 * Math.sin(f)), face: f + Math.PI }); } return L;
 }
 function* land() { return joinSheets([yield* sheet(BOX, 3, (x, y) => inShore(x, y) - .4, ground)]); }
-export default { at: N.at, turn: N.turn, box: BOX, reach: 26, shade: [14, 4.2], leaf: [.125, .190, .045], inside: inShore, ground, lamps, land, paint, house, plant, details, weeds, things, folk, busy };
+export default { at: N.at, turn: N.turn, box: BOX, reach: 26, shade: [14, 4.2], leaf: [.125, .190, .045], inside: inShore, ground, lamps, land, paint, plow, house, plant, details, weeds, things, folk, busy };

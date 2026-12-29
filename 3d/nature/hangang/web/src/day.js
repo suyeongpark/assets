@@ -3,7 +3,7 @@ import { makeDay } from '../../../../shared/day.js';
 // 이 무렵 해는 서쪽에서 북쪽으로 30도쯤 치우친 곳, 방화·행주 쪽 물길 끝으로 진다.
 const la = 37.54 * Math.PI / 180, de = 23.2 * Math.PI / 180;
 const june = (S, h) => { const H = (h - 12.53) * Math.PI / 12, up = Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(H), E = -Math.cos(de) * Math.sin(H), N = Math.cos(la) * Math.sin(de) - Math.sin(la) * Math.cos(de) * Math.cos(H); S.sun.set(E, up, -N); };
-export const { S, setHour, phase } = makeDay({ sun: june, power: [-1.2, 1.5], night: [-3, -9.5], lamp: [2, -4], city: [4, -6], names: { noon: 12.5, dark: -11 }, keys: [
+export const { S, setHour, phase, elevation } = makeDay({ sun: june, power: [-1.2, 1.5], night: [-3, -9.5], lamp: [2, -4], city: [4, -6], names: { noon: 12.5, dark: -11 }, keys: [
   [-60, [.030, .036, .066], [.004, .007, .021], [0, 0, 0], [0, 0, 0], 0], [-12.5, [.040, .046, .084], [.006, .010, .030], [.02, .01, .02], [0, 0, 0], 0], [-7, [.17, .12, .17], [.014, .027, .088], [.42, .15, .08], [0, 0, 0], 0],
   [-2, [.60, .33, .25], [.050, .085, .21], [1.5, .52, .16], [1, .30, .10], .1], [2.5, [.80, .40, .22], [.10, .16, .34], [2.0, .66, .17], [1, .43, .16], 2.2], [12, [.56, .53, .52], [.085, .20, .46], [1.2, .92, .62], [1, .76, .50], 3.6], [53, [.40, .54, .70], [.055, .165, .43], [.62, .62, .58], [1, .95, .87], 5.2]
 ] });

@@ -20,6 +20,8 @@ let END; const deck0 = s => { END ??= H(...Object.values(PATH.at(PATH.L)).slice(
 
 const DECK = cut(N.deck), PAVED = '#a08a76', WALK = '#a89f92', free0 = [...N.path.map(p => [new Line(p), 1.6]), ...N.drive.map(p => [new Line(p), 3])], blocks = [...N.house.map(cut), ...N.park.map(cut), DECK].map(area);
 const free = (x, y) => { if (pit(x, y) || x > POLES[0] - 3 && x < POLES[1] + 3 && y > POLES[2] - 3 && y < POLES[3] + 3) return -1; let d = 99; for (const [l, w] of free0) d = Math.min(d, l.near(x, y).d - w); for (const f of blocks) d = Math.min(d, -f(x, y)); if (y < -60) d = Math.min(d, PATH.near(x, y).d - 2); return underDeck(...F.to(x, y)) ? -1 : d; };
+// 눈을 치운 자리(흰빛): 찻길과 걷는 길, 물가의 길. 눈이 올 때만 그린다
+function plow() { const P = new Paper(BOX, 1024), g = P.g, c = '#fff'; g.fillStyle = '#000'; g.fillRect(BOX[0], BOX[2], BOX[1] - BOX[0], BOX[3] - BOX[2]); P.line(shore, 25, c, 1); P.line(shore, 19, '#000', 1); for (const p of N.drive) P.line(p, 5.8, c); for (const p of N.path) P.line(p, 3.1, c); return P; }
 function* paint() {
   const P = new Paper(BOX, 3072), g = P.g, r = rng(61), far = (x, y) => inShore(x, y) > 28; g.fillStyle = '#55682f'; g.fillRect(BOX[0], BOX[2], 800, 240); P.dabs(r, 1500, BOX, 4, ['#617438', '#495c2a', '#6b7540', '#50642e'], .4);
   // 물가부터 안쪽으로: 돌, 풀, 물가의 길, 비탈의 숲
@@ -94,4 +96,4 @@ function folk() {
   for (let i = 0; i < 7; i++) add({ act: r() < .5 ? 'look' : 'photo', at: at(-199.4 + i * .8, -56 + i * 12, TOP + .12), face: Math.PI + (r() - .5) * .5 }); for (let i = 0; i < 5; i++) add({ act: 'sit', seat: .45, at: at(-92 + i * 2.6, -24.6, 8.7), face: -Math.PI / 2 }); return L;
 }
 function* lay() { const inPit = (x, y) => { const o = x > -105 && x < 262 ? Math.max(...PITS.map(o => o.f(x, y))) : -99; return o; }; return joinSheets([yield* sheet(BOX, 3, (x, y) => Math.min(inShore(x, y) - .4, .3 - inPit(x, y)), land)]); }
-export default { at: N.at, turn: N.turn, box: BOX, reach: 30, shade: [18, 7], leaf: [.075, .125, .034], inside: inShore, ground, lamps, land: lay, paint, house, plant, details, weeds, things, folk, busy };
+export default { at: N.at, turn: N.turn, box: BOX, reach: 30, shade: [18, 7], leaf: [.075, .125, .034], inside: inShore, ground, lamps, land: lay, paint, plow, house, plant, details, weeds, things, folk, busy };

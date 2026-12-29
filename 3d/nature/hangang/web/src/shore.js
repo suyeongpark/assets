@@ -5,7 +5,7 @@ import { rng, noise } from '../../../../shared/noise.js';
 import { LAND, relief } from './land.js';
 import { underDeck } from './bridge.js';
 import { hills } from './hill.js';
-import { rectOf, court, gear, stalls, SOLID } from './court.js';
+import { rectOf, court, gear, stalls, rows, SOLID } from './court.js';
 import G from './geo.json';
 import DATA from './banks.json';
 // 한강공원의 공용 부품. 지도에서 읽은 길, 운동장, 주차장, 건물(banks.json)로 둔치를 짓는다. 단면은 물가에서 제방까지 호안, 산책길, 자전거길, 잔디, 나무의 차례다
@@ -81,6 +81,8 @@ export class Shore {
         // 나무 밑은 풀이 성기고 어둡다
         if (close) { g.globalAlpha = .30; for (const t of P.trees) { g.fillStyle = t.kind === 'willow' ? '#4c5a30' : '#54552f'; g.beginPath(); g.ellipse(t.x, t.y, t.h * .24, t.h * .2, t.x, 0, 7); g.fill(); } g.globalAlpha = 1; } return [A, close ? null : light()];
       },
+      // 눈을 치운 자리(흰빛): 길, 주차장의 통로. 눈이 올 때만 그린다
+      plow() { const A = new Paper(box, 1024), g = A.g; g.fillStyle = '#000'; g.fillRect(x0, y0, x1 - x0, y1 - y0); for (const s of spots) if (s.k === 'park') { A.fill(s.P, '#fff'); g.fillStyle = '#000'; for (const { x, y, a } of rows(s)) { g.save(); g.translate(x, y); g.rotate(a); g.fillRect(-2.7, -1.35, 5.4, 2.7); g.restore(); } } for (const w of ways) if (!w.over && w.k !== 'w') A.line(w.P, w.w, '#fff'); return A; },
       house() { const B = new Mason(); quay(B, S, seg, D); for (const h of huts) hut(B, h, S, h.c, h.P); for (const [k, w, d, h] of [['t', 9, 4.6, 3.3], ['m', 12, 7.5, 3.9]]) for (const [x, y] of dot(k)) { const a = facing(ways, x, y), c = Math.cos(a), s = Math.sin(a), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + u * w / 2 * c - v * d / 2 * s, y + u * w / 2 * s + v * d / 2 * c]); hut(B, { k, h, P: q, id: 0 }, S, [x, y], q); } for (const w of ways) if (w.over && w.k !== 'r') span(B, w, S, seg); piers(B, S, seg); more.build?.(B, seg); return B; },
       *plant() {
         const r = rng(seed + 17), T = planter(r, { free: () => 9, inside: (x, y) => inside(x, y) - 1, ground, lip: 5 }), { L, pick } = T, near = new Map(), ok = (x, y, d) => { const i = Math.floor(x / 8), j = Math.floor(y / 8); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const q of near.get((i + a) * 4096 + j + b) ?? []) if (Math.hypot(q[0] - x, q[1] - y) < d) return false; return true; };

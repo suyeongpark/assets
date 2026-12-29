@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { S, setHour, phase } from './day.js';
+import { S, setHour, phase, elevation } from './day.js';
 import { U, kit, std } from './look.js';
 import { sky, skyMat } from './sky.js';
 import { Water, dry } from './water.js';
@@ -12,6 +12,7 @@ import { PATH, SHAPES, buildDecks, deckLOD, inDeck } from './bridge.js';
 import { Labels } from './labels.js';
 import { Tufts } from './tuft.js';
 import { Parks } from './parks.js';
+import { makeWeather } from './weather.js';
 import { LIMIT, keep, crowd, late, chunks, water as level, rounds, perch } from './solid.js';
 import { rng } from '../../../../shared/noise.js';
 import G from './geo.json';
@@ -40,7 +41,7 @@ const LIT = 'totalEmissiveRadiance+=lightOf(vL)*(.55*diffuseColor.rgb+.26)*uLamp
 // 반투명한 가는 부재(케이블, 검은 철물)는 재질마다 한 덩이로 그린다. 자리는 정점에 새겨 넣고, 화면 밖의 것을 빼고 먼 것부터 그리는 일은 three의 BatchedMesh가 한다
 const lit0 = g => { if (!g.attributes._light) g.setAttribute('_light', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3)); return g; };
 function thinMesh(L, mat) { const G = L.map(m => lit0(m.geometry.clone().applyMatrix4(m.matrixWorld))), n = f => G.reduce((a, g) => a + f(g), 0), b = new THREE.BatchedMesh(G.length, n(g => g.attributes.position.count), n(g => g.index.count), mat); for (const g of G) b.addInstance(b.addGeometry(g)); for (const m of L) m.removeFromParent(); b.castShadow = b.receiveShadow = true; scene.add(b); }
-let water, batch, tufts, parks; camera.layers.enable(1);      // 1번 층은 물에 비치지 않는 것
+let water, batch, tufts, parks, lights; camera.layers.enable(1);      // 1번 층은 물에 비치지 않는 것
 async function build() {
   const [gltf, cb, tex] = await Promise.all([loadGlb(glb, true), gunzip(bytes(cityBin)), coverTex(coverPng)]), g = gltf.scene, seen = new Map(), L = []; g.updateMatrixWorld(true); g.traverse(m => m.isMesh && L.push(m)); water = new Water(scene, hidden); parks = new Parks(scene);
   const land = landMat(tex), solid = [], thin = {};
@@ -54,7 +55,7 @@ async function build() {
     if (t === 'Bank' || /^(Bridge|Weirs)/.test(m.name)) dry(m); if (t === 'Bank') keep(m.geometry, 4); m.material = seen.get(t); lit0(m.geometry);
   }
   parks.settle(); for (const t in thin) thinMesh(thin[t], seen.get(t));
-  buildRoads(scene); bridgeRibbons(scene); const decks = buildDecks(scene, hidden), city = buildCity(scene, cb), trees = parks.take(buildTrees(scene, tex, rng(4))); solid.push(...decks, ...city, ...trees); for (const g of SHAPES) keep(g, 2); for (const m of city) crowd(m, 2); for (const m of trees) crowd(m, 1.5); tufts = new Tufts(trees, trees[0].geometry.attributes.position); late(parks.L); scene.add(lamps()); batch = new Batch(scene, solid);
+  buildRoads(scene); bridgeRibbons(scene); const decks = buildDecks(scene, hidden), city = buildCity(scene, cb), trees = parks.take(buildTrees(scene, tex, rng(4))); solid.push(...decks, ...city, ...trees); for (const g of SHAPES) keep(g, 2); for (const m of city) crowd(m, 2); for (const m of trees) crowd(m, 1.5); tufts = new Tufts(trees, trees[0].geometry.attributes.position); late(parks.L); scene.add(lights = lamps()); batch = new Batch(scene, solid);
 }
 await build(); const traffic = new Traffic(scene, hidden, sun), trains = new Trains(scene), boats = new Boats(scene), fount = fountain(scene); scene.traverse(o => o.isInstancedMesh && weld(o.geometry));
 
@@ -66,7 +67,7 @@ const stroll = new Stroll(scene, renderer, comp); let hero, H = 800;
 const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => hero?.on ? hero.fov : tall ? 54 : 36, lift: .38, draw, after: (w, h, r) => { H = h * r; water.size(w * r, h * r); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
 // 시점: 카메라 [x, y, 높이], 바라볼 곳, 그림자 반경. fly는 물길을 따라 동쪽에서 서쪽으로 난다
 const VIEWS = {
-  '전체': { p: [6, -232, 178], t: [3, -4, 0], sway: .10, r: 200 }, '여의도': { p: [-20, -43, 11], t: [-46, -14.5, .8], sway: .22, r: 46 }, '반포대교': { p: [3.5, -25.6, 1.75], t: [10.5, -27.7, .15], sway: .2, r: 26 },
+  '전체': { p: [6, -232, 178], t: [3, -4, 0], sway: .10, r: 200 }, '여의도': { p: [-20, -43, 11], t: [-46, -14.5, .8], sway: .22, r: 46, mist: .7 }, '반포대교': { p: [3.5, -25.6, 1.75], t: [10.5, -27.7, .15], sway: .2, r: 26, mist: .7 },      // mist: 낮 안개의 짙기
   '잠실': { p: [86.5, -4, 8.2], t: [100, -24, 1.5], sway: .25, r: 44 }, '방화 노을': { p: [-112.6, 36.2, 1.55], t: [-141, 56.5, .75], sway: .05, r: 50, hour: 19.64 }, '강 따라 비행': { fly: 1, r: 55 }
 };
 const v3 = a => new THREE.Vector3(a[0], a[2], -a[1]); let fly = null, view = '전체', V = VIEWS[view], auto = true, ride = 0, yaw = 0, pitch = 0, T = 0, shadowR = 200, shH = -9, info = null; const shC = new THREE.Vector3(1e9, 0, 0);
@@ -74,7 +75,7 @@ const v3 = a => new THREE.Vector3(a[0], a[2], -a[1]); let fly = null, view = '�
 const route = (() => { let p = G.axis.map(a => [...a]); if (p[0][0] < p.at(-1)[0]) p.reverse(); p = p.filter(a => a[0] < 186 && a[0] > -176); const f = new Path(p.map(a => [...a, 0]), 1.5), o = {}, k = Array.from({ length: f.n }, (_, i) => { f.at(i * f.st, o); return [o.x, o.y, 0]; }); for (let r = 0; r < 26; r++) for (let i = 1; i < k.length - 1; i++) for (let c = 0; c < 2; c++) k[i][c] = (k[i - 1][c] + k[i][c] * 2 + k[i + 1][c]) / 4; return new Path(k, .5); })();
 const BR = G.bridges.filter(b => b.n !== '잠수교').map(b => { const p = PATH[b.n], o = p.at((b.a + b.b) / 2 - b.s0, {}); return { ...b, path: p, x: o.x, y: o.y, z: o.z, dx: o.dx, dy: o.dy }; });
 const goTo = (nv, instant) => {
-  const was = V.fly; if (hero.on) { hero.leave(); rest_(); } V = nv; keys.stop(); shadowR = V.r; yaw = pitch = 0; if (V.hour !== undefined && !(instant && q.has('t'))) hour = V.hour;
+  const was = V.fly; if (hero.on) { hero.leave(); rest_(); } V = nv; keys.stop(); gaze = 0; shadowR = V.r; yaw = pitch = 0; if (V.hour !== undefined && !(instant && q.has('t'))) hour = V.hour;
   if (V.fly) { ctl.enabled = false; fly = null; const f = () => { ride = q.has('s') && instant ? +q.get('s') : 6; }; instant ? f() : cutTo(f); return; }
   const p1 = v3(V.p), t1 = v3(V.t); if (camera.aspect < 1) p1.sub(t1).multiplyScalar(V.r > 100 ? 1.25 : 1.2).add(t1); const far = p1.distanceTo(camera.position) > 150 && V.r < 100;
   if (instant || was || far) { const f = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; instant ? f() : cutTo(f); return; }
@@ -93,12 +94,18 @@ const COL = { 하양: [1, .93, .82], 파랑: [.16, .42, 1], 보라: [.62, .22, 1
 timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 let drag = null; renderer.domElement.addEventListener('pointerdown', e => drag = [e.clientX, e.clientY]); addEventListener('pointerup', () => drag = null); addEventListener('pointercancel', () => drag = null); addEventListener('pointermove', e => { if (!drag || !V.fly) return; yaw += (e.clientX - drag[0]) * .003; pitch = clamp(pitch + (e.clientY - drag[1]) * .002, -.5, .6); drag = [e.clientX, e.clientY]; });
 
+// 날씨. 등의 자리는 멀리서 보이는 빛점(lamps, 공원의 dots)에서 읽고, 공원이 새로 지어지면 다시 모은다
+let spots = [], built = -1, gaze = 0, haze = 1; const lampsNow = () => { const D = parks.L.filter(p => p.dots && p.state); if (D.length !== built) { built = D.length; spots = [lights, ...D.map(p => p.dots)].flatMap(({ geometry: { attributes: { position: p } } }) => Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i), p.getZ(i), 1])); } return spots; };
+const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, skies: [new THREE.Mesh(sky.geometry, envMat)], lamps: lampsNow, trees: () => parks.L.flatMap(p => p.grove?.sets ?? []), day: { get: () => hour, set: h => { hour = h; }, elevation },
+  mirror: () => water, mist: () => haze += ((hero.on ? 1 : THREE.MathUtils.lerp(V.mist ?? 1, 1, S.night)) - haze) * .06, crowns: () => { const L = []; scene.traverse(o => { if (o.material?.name === 'Tree Far') L.push(o); }); return L; },
+  // 무지개 쪽으로 올려다본다. 하늘이 보이지 않는 높은 시점에서는 여의도로 옮긴다
+  look: () => { if (hero.on || V.fly) return false; if (V.r > 100) { go('여의도', true); } auto = false; spin.setAttribute('aria-pressed', false); keys.stop(); gaze = 1; return true; } });
 const w1 = new THREE.Vector3(), w2 = new THREE.Vector3(), o1 = {}, o2 = {}; let foK = 0;
 function apply(dt) {
-  setHour(hour); follow(U, S, sun); const n = S.night; U.uSunC.value.copy(S.col).multiplyScalar(S.power);
-  sun.intensity = S.power; moon.intensity = .22 * n; renderer.toneMappingExposure = 1.08 + .22 * n; bloom.strength = .03 + .27 * S.lamp;
+  setHour(hour); weather.update(dt, S); if (weather.name === 'snow') parks.plow(); follow(U, S, sun); const n = S.night; U.uSunC.value.copy(S.col).multiplyScalar(S.power);
+  sun.intensity = S.power; moon.intensity = .22 * n * weather.through; renderer.toneMappingExposure = 1.08 + .22 * n; bloom.strength = .03 + .27 * S.lamp;
   U.uHz.value = 250 + clamp(camera.position.y - 6, 0, 200) * 6.5; { const c = COL[color], t = U.uTint.value; if (c) { t.x = c[0]; t.y = c[1]; t.z = c[2]; } t.w += ((c ? .92 : 0) - t.w) * (dt ? 1 - Math.exp(-dt * 3) : 1); }
-  envLight(hour, .80 - .22 * S.night);
+  envLight(hour, (.80 - .22 * S.night) * weather.air);
   // 분수는 실제 저녁 공연 시간(19:30~21:50 무렵)에 저절로 켜진다
   const show = fo || (hour > 19.5 && hour < 21.84) || (hour > 12 && hour < 12.34); foK += ((show ? 1 : 0) - foK) * (dt ? 1 - Math.exp(-dt * 1.2) : 1); U.uFo.value = foK; fount.visible = foK > .01;
   // 섬을 가까이 볼 때는 해를 바싹 당겨 나무와 낮은 건물의 그림자도 나오게 한다(low). 깊이의 범위가 넓으면 낮은 것의 그림자가 묻힌다. 다른 곳은 전과 같다
@@ -126,7 +133,7 @@ function move(dt) {
   } else {
     if (fly) { glide(fly, dt, 2.8, camera, ctl.target, d => Math.min(40, d * .16)); if (fly.u >= 1) fly = null; }
     // 땅속으로 들어가지 않게 내려다보는 각도를 제한하고, 바라보는 곳은 모형 안에 둔다
-    const t = ctl.target, p = camera.position; if (!keys.free) { t.x = clamp(t.x, -185, 190); t.z = clamp(t.z, -130, 100); t.y = clamp(t.y, 0, 12); } const r = p.distanceTo(t), g = Math.max(.35, height(p.x, -p.z) + .45); ctl.maxPolarAngle = fly ? Math.PI : Math.min(1.54, polarAbove(camera, t, g));
+    const t = ctl.target, p = camera.position; if (!keys.free) { t.x = clamp(t.x, -185, 190); t.z = clamp(t.z, -130, 100); t.y = clamp(t.y, 0, gaze ? 90 : 12); } const r = p.distanceTo(t), g = Math.max(.35, height(p.x, -p.z) + .45); ctl.maxPolarAngle = fly ? Math.PI : Math.min(gaze ? Math.PI : 1.54, polarAbove(camera, t, g)); if (gaze && !weather.aim && t.y < 12 && p.y > t.y + r * .035) gaze = 0;
     ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = V.sway * Math.cos(T * .16); ctl.enabled = !fly; keys.move(dt); ctl.update(dt); camera.near = clamp(Math.min(p.y, r) * .05, keys.free && p.y < 1.2 ? .03 : .06, 4);
   }
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
@@ -141,6 +148,6 @@ function frame(now) {
   px.tick(dt);
   requestAnimationFrame(frame);
 }
-T = U.uT.value = 3; go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (!VIEWS[q.get('v')] && BR.some(b => b.n === q.get('v'))) jump(q.get('v'), true); setHour(hour); move(.016); parks.ctx = { renderer, camera, comp, shown: () => { shH = -9; }, cars: P => traffic.park(P) }; await parks.open(hero.want); life(.01); apply(0); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
-if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, batch, water, traffic, trains, boats, fount, stroll, parks, hero, keys, style, labels, S };
+T = U.uT.value = 3; go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (!VIEWS[q.get('v')] && BR.some(b => b.n === q.get('v'))) jump(q.get('v'), true); setHour(hour); move(.016); parks.ctx = { renderer, camera, comp, shown: () => { shH = -9; }, cars: P => traffic.park(P), join: L => weather.join(L) }; await parks.open(hero.want); life(.01); apply(0); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
+if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, batch, water, traffic, trains, boats, fount, stroll, parks, hero, keys, style, labels, S, weather, setHour: h => { hour = h; }, go, jump };
 ready(); rest.then(() => parks.finish()).then(wings); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
