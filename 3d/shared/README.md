@@ -23,6 +23,7 @@
 | [`ui.js`](ui.js), [`page.css`](page.css) | 조작판, 시계, 단추와 그 모양 |
 | [`move-keys.js`](move-keys.js) | 키보드로 카메라 옮기기 |
 | [`mold.js`](mold.js) | 도형을 이어 붙여 모양을 만드는 도구, 페이지의 재질에 셰이더 코드를 더하는 함수 |
+| [`capture.js`](capture.js) | 지금 보는 화면을 PNG 파일로 저장하는 단추와 `P` 키. `style.js`가 화풍 단추 옆에 붙인다 |
 | [`style.js`](style.js), [`style/`](style/) | 다 그린 화면을 그림처럼 다시 칠하는 열다섯 화풍과 명장면 |
 | [`character.js`](character.js), [`hero.js`](hero.js) | 고양이나 새가 되어 돌아다니기. 움직임과 부딪힘, 동물의 모양과 몸짓 |
 | [`noise.js`](noise.js) | 난수, 노이즈, 물결 텍스처 |

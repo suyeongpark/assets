@@ -31,7 +31,7 @@ export async function warm(renderer, scene, camera, comp, { draw = () => comp.re
   // 두 번째부터는 지금 상태의 셰이더를 맡기고 기다리기만 한다
   if (begun.has(renderer)) { const to = renderer.getRenderTarget(); renderer.setRenderTarget(main); renderer.compile(scene, camera); renderer.setRenderTarget(to); while (performance.now() - t0 < 6e4 && !all()) await tick(30); return { rest: Promise.resolve(), rush() {} }; }
   begun.add(renderer); const real = renderer.render, sm = renderer.shadowMap, small = new Map(), done = new Set(), F = new THREE.Frustum(), M = new THREE.Matrix4(), idle = new THREE.Group(), late = () => performance.now() - t0 > 6e4; let shaded = false, gap = 60, L = [];
-  const kind = rt => rt ? `${rt.samples},${rt.texture.type},${rt.texture.format},${rt.depthBuffer}` : 'screen', key = (o, rt, st = 0) => [[o.material].flat().map(m => m.uuid), Object.keys(o.geometry.attributes), !!o.instanceColor, kind(rt), st].join(), drawn = o => (o.isMesh || o.isLine || o.isPoints || o.isSprite) && o.material && o.geometry;
+  const kind = rt => rt ? `${rt.samples},${rt.texture.type},${rt.texture.format},${rt.depthBuffer}` : 'screen', key = (o, rt, st = 0) => [[o.material].flat().map(m => m.uuid), Object.keys(o.geometry.attributes), !!o.instanceColor, !!o.isInstancedMesh, !!o.isBatchedMesh, !!o.isSkinnedMesh, !!o.receiveShadow, kind(rt), st].join(), drawn = o => (o.isMesh || o.isLine || o.isPoints || o.isSprite) && o.material && o.geometry;
   const ok = ({ m }) => [m].flat().every(m => [...(renderer.properties.get(m).programs?.values() ?? [])].every(p => p.isReady()));
   const lights = s => { const L = []; s.traverseVisible(o => { if (o.isLight) L.push(o); }); return L; };
   const own = o => Object.hasOwn(o, 'onAfterRender');      // 뒤따르는 일에서 스스로 그리는 물체(batch.js)
@@ -58,11 +58,11 @@ export async function warm(renderer, scene, camera, comp, { draw = () => comp.re
     try { reveal(list, () => sm.render(S.map(l => l[0]), scene, camera)); } finally { for (const [o, k, f] of hooks) o[k] = f; renderer.renderBufferDirect = renderBufferDirect; renderer.clear = clear; sm.needsUpdate = need; for (const [l, n] of S) l.shadow.needsUpdate = n; }
   };
   const one = ({ o, c, s }) => { const { children } = o; o.children = []; try { renderer.compile(o, c, s); } finally { o.children = children; } };
-  // 그리는 대신 셰이더만 맡기고, 무엇이 어디에 그려질지 적어 둔다. any: 화면 밖에 있는 것도 적는다
+  // 그리는 대신 셰이더만 맡기고, 무엇이 어디에 그려질지 적어 둔다. any: 화면 밖에 있는 것도 적는다. 화면 안에 있는지 보기 전에 물체의 자리를 계산한다. 그러지 않으면 화면 밖의 것을 그린 줄 알고 지나친다
   const record = (f, any) => {
     const jobs = [], need = sm.needsUpdate; REAL = real; renderer.render = (s, c) => {
       const rt = renderer.getRenderTarget(); if (!s.isScene) { if (!drawn(s)) return; const k = key(s, rt); if (done.has(k)) return; done.add(k); renderer.compile(s, c); jobs.push({ s, c, rt, m: s.material }); return; }
-      if (!any) renderer.compile(s, c); if (s === scene && !shaded) { shaded = true; shade(0); } if (c.parent === null) c.updateMatrixWorld(); F.setFromProjectionMatrix(M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); const cam = c.clone(false);
+      if (!any) renderer.compile(s, c); if (s === scene && !shaded) { shaded = true; shade(0); } s.updateMatrixWorld(); if (c.parent === null) c.updateMatrixWorld(); F.setFromProjectionMatrix(M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); const cam = c.clone(false);
       s.traverseVisible(o => { if (!drawn(o) || !o.layers.test(c.layers)) return; const k = key(o, rt); if (done.has(k) || !any && o.frustumCulled && !(o.isSprite ? F.intersectsSprite(o) : F.intersectsObject(o))) return; done.add(k); jobs.push({ s, c: cam, rt, o, m: o.material }); });
     }; try { f(); } finally { renderer.render = real; REAL = null; sm.needsUpdate = need; } return jobs;      // 거울(mirror.js)은 그림자 지도를 구운 줄 알고 needsUpdate를 끈다. 되돌리지 않으면 멈춘 채 연 첫 화면에 그림자가 없다
   };

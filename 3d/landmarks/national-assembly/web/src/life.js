@@ -2,12 +2,16 @@ import * as THREE from 'three';
 import { rng } from '../../../../shared/noise.js';
 import { People, crowd } from '../../../../shared/people.js';
 import { std } from './look.js';
+import { giveWay } from '../../../../shared/character.js';
 import { LIGHT, F3, Z0, stairY, OX } from './hall.js';
 // 사람(공용 모듈 shared/people.js): 앞마당과 기단을 걷는 방문객, 로텐더홀을 둘러보는 사람, 본회의장에 앉은 사람. 모습은 모두 지어낸 것이다
 const PI = Math.PI;
 // 실내에서는 방의 빛으로 그린다
 const lit = (o, p) => std(o, { ...p, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uLamp*.42;' });      // 밤에는 가로등 빛을 받는다
 const roomStd = (o, p) => std(o, { ...p, pars: LIGHT, edit: f => f.replace('#include <opaque_fragment>', () => '{ vec3 N=normalize(vN0); outgoingLight=diffuseColor.rgb*roomLight(vW+N*.01,N); }\n#include <opaque_fragment>').replace('hazed(clamp(gl_FragColor.rgb,0.,8.),vW)', 'clamp(gl_FragColor.rgb,0.,8.)') });
+
+// 고양이의 털: 밖에서는 가로등 빛을 받고, 본관 안에서는 사람처럼 방의 빛으로 그린다
+export const fur = (o, p) => std(o, { ...p, pars: (p?.pars ?? '') + LIGHT, emit: (p?.emit ?? '') + 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uLamp*.30;', edit: f => (p?.edit ? p.edit(f) : f).replace('#include <opaque_fragment>', () => 'if(uIn>.5){ vec3 N0=normalize(vN0); outgoingLight=diffuseColor.rgb*roomLight(vW+N0*.01,N0); }\n#include <opaque_fragment>') });
 
 // ── 바깥 바닥의 높이: 앞뒤 계단과 옆 계단, 기단
 export function outY(x, z) {
@@ -35,7 +39,9 @@ export class Life {
     this.seated = new People(rooms.chamber, roomStd, [...L, { kind: 'man', act: 'talk', at: [-54.12, Z0 + .18, 0], face: 0, top: SUIT[1], bottom: SUIT[1] }], { near: 7, keep: .9, cast: false, blob: 0 });
   }
   // 멀리서 보는 시점에서는 가까이 갈 때까지 앉은 사람을 움직이지 않는다
-  update(dt, hour, eye, zone, meet) {
+  // cat: 돌아다니는 고양이의 자리나 null. 걷던 사람이 앞에서 멈춘다
+  update(dt, hour, eye, zone, meet, cat = null) {
+    this.out.keep = cat ? .92 : 3.4; this.hall.keep = cat ? .92 : 1.7; for (const P of [this.out, this.hall]) giveWay(P.list, cat, 1.3, dt);
     const crowd = hour < 5.5 ? .04 : hour < 8 ? .35 : hour < 19 ? 1 : hour < 22 ? .45 : .12; this.out.share = this.hall.share = crowd; this.seated.root.visible = meet; if (zone !== 'chamber') this.out.update(dt, eye); if (zone !== 'chamber' && Math.hypot(eye.x, eye.z) < 180) this.hall.update(dt, eye); if (zone === 'chamber' && meet) this.seated.update(dt, eye);
   }
 }

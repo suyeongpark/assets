@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
+import { captureButton } from './capture.js';
 import { SKY } from './day.js';
 import { noiseNow, noiseSoon, rng } from './noise.js';
 import { newLoad } from './stage.js';
@@ -24,7 +25,7 @@ import PLAN from './style/blueprint.js';
 //   new Style({ comp, camera })      comp에 단계를 모두 넣은 뒤, fitWindow의 size()와 warm보다 먼저 만든다. 이것으로 끝이고 화면마다 부를 것은 없다
 //   comp: makeComposer가 돌려준 것(EffectComposer면 된다)   camera: 장면을 그리는 원근 카메라
 //   unit: 장면의 길이 1을 몇 미터로 볼지(기본 1). 먼 숲, 등고선, 구름 띠는 미터로 정한 거리를 본다
-//   buttons: 조작판에 '화풍' 단추를 붙일지(기본 true)   start: 처음 화풍(기본은 주소의 ?st=유화). 모르는 이름이면 원래대로
+//   buttons: 조작판에 '화풍'과 캡처 단추를 붙일지(기본 true)   start: 처음 화풍(기본은 주소의 ?st=유화). 모르는 이름이면 원래대로
 //   style.set('유화')로 바꾼다. 셰이더가 준비되면 바뀌고, 그때 끝나는 약속을 돌려준다. 지금 화풍은 style.name, 이름은 모두 STYLES에 있다
 // 원래대로일 때는 comp에 들어가지 않아 화면도 속도도 이 모듈이 없을 때와 같다. 켤 때 comp의 끝에 단계를 넣고, 장면의 깊이 텍스처를 붙이고 마지막 단계의 그림을 이 모듈의 판으로 돌린다.
 // 셰이더는 화풍을 고르거나 목록을 펼칠 때 만든다. 만드는 동안에는 앞의 화풍을 계속 그려 화면이 멈추지 않는다
@@ -92,16 +93,16 @@ export class Style extends Pass {
     // 화면에 그리던 마지막 단계는 이 화풍이 읽을 판에 그린다
     swap(last, draw => (r, w, ...a) => { last.renderToScreen = false; draw(r, this.src, ...a); });
   }
-  // 조작판의 첫 줄(class="styles"인 줄이 있으면 그 줄) 끝에 단추 하나를 두고, 누르면 조작판 위로 목록을 편다. 목록은 조작판에 붙어 있어 옆으로 미는 줄(overflow)에서도 잘리지 않는다. 화풍이 늘어도 조작판의 높이가 그대로여서 화면의 구도도 그대로다
+  // 조작판의 첫 줄(class="styles"인 줄이 있으면 그 줄) 끝에 단추를 두고(그 옆에 캡처 단추도 붙는다), 누르면 조작판 위로 목록을 편다. 목록은 조작판에 붙어 있어 옆으로 미는 줄(overflow)에서도 잘리지 않는다. 화풍이 늘어도 조작판의 높이가 그대로여서 화면의 구도도 그대로다
   // 고른 뒤에도 펴 두어 견주어 볼 수 있고, 다른 곳을 누르거나 Esc를 누르면 접는다. 목록 안에서는 화살표로 옮긴다. 목록은 GROUPS의 묶음마다 한 줄이고, 화면이 낮아 넘치면 목록 안에서만 밀리며 더 있는 쪽 끝에 밝은 줄이 보인다
   // 종이와 비단에 그리는 화풍(LIGHT)은 화면이 밝으므로 시계와 출처의 글자를 먹빛으로 바꾸고, 짙은 먹 위에서도 읽히게 뒤에 종이빛을 옅게 깐다. CSS의 filter와 번지는 box-shadow는 처음 그릴 때 화면이 0.2~0.4초 멈추어 쓰지 않는다
   buttons() {
-    const row = document.querySelector('#panel .styles') ?? document.querySelector('#panel .row') ?? document.getElementById('panel'), box = document.createElement('div'), css = document.createElement('style'), light = `body:is(${LIGHT.map(n => `[data-look="${n}"]`)})`; box.id = 'styles'; box.innerHTML = '<button id="style-open" aria-haspopup="true" aria-controls="style-list"></button><div id="style-list" role="group" aria-label="화풍"></div>'; row.append(box);
-    css.textContent = `@layer page{#styles{flex:none}#style-open{width:92px;padding:0}#style-open::after{content:'';display:inline-block;margin:0 0 3px 7px;border:4px solid transparent;border-bottom-color:currentColor;border-top:0}#style-open.busy{animation:style-busy .8s infinite alternate}@keyframes style-busy{to{opacity:.45}}
+    const row = document.querySelector('#panel .styles') ?? document.querySelector('#panel .row') ?? document.getElementById('panel'), box = document.createElement('div'), css = document.createElement('style'), light = `body:is(${LIGHT.map(n => `[data-look="${n}"]`)})`; box.id = 'styles'; box.innerHTML = '<button id="style-open" aria-haspopup="true" aria-controls="style-list"></button><div id="style-list" role="group" aria-label="화풍"></div>'; row.append(box); captureButton(this.comp, box);
+    css.textContent = `@layer page{#styles{flex:none;display:flex;gap:6px}#snap{width:34px;padding:0;display:grid;place-items:center}#snap.on{background:var(--ink);color:#12151c}#style-open{width:92px;padding:0}#style-open::after{content:'';display:inline-block;margin:0 0 3px 7px;border:4px solid transparent;border-bottom-color:currentColor;border-top:0}#style-open.busy{animation:style-busy .8s infinite alternate}@keyframes style-busy{to{opacity:.45}}
       #style-list{--fade:#0000,#8b909a 45% 55%,#0000;display:none;position:absolute;bottom:calc(100% + 10px);gap:6px;padding:10px;overflow:auto;overscroll-behavior:contain;background:linear-gradient(#12151c 40%,#12151c00) 0 0/100% 24px local,linear-gradient(#12151c00,#12151c 60%) 0 100%/100% 24px local,linear-gradient(90deg,var(--fade)) 0 0/100% 2px,linear-gradient(90deg,var(--fade)) 0 100%/100% 2px,#12151c;background-repeat:no-repeat;border:1px solid var(--line);border-radius:12px;z-index:5}.open>#style-list{display:grid}
       #style-list div{display:grid;grid-template-columns:66px repeat(4,92px);gap:6px;align-items:center}#style-list span{font-size:11px;color:var(--dim)}#style-list button{padding:0}#style-list>button{width:92px;margin-left:72px}
       @media(max-height:440px){#style-list,#style-list div{gap:4px 6px}#style-list{padding:6px 10px}#style-list button{height:25px;font-size:12px}#style-list.wide{grid-template-columns:auto auto;column-gap:16px}#style-list.wide>button{grid-column:1/-1;width:76px;margin-left:64px}#style-list.wide div{grid-template-columns:58px repeat(4,76px)}}
-      @media(max-width:640px){#style-list div{grid-template-columns:repeat(4,76px);gap:4px 5px}#style-list span{grid-column:1/-1;margin-top:2px}#style-list button{font-size:12px}#style-list>button{width:76px;margin:0}#style-open{width:78px}#panel .row:has(>#track):has(>:nth-child(4)):has(>#styles){flex-wrap:wrap}#panel .row:has(>:nth-child(4)):has(>#styles)>#track{flex-basis:calc(100% - 90px)}#track~#styles{margin-left:auto}}}
+      @media(max-width:640px){#style-list div{grid-template-columns:repeat(4,76px);gap:4px 5px}#style-list span{grid-column:1/-1;margin-top:2px}#style-list button{font-size:12px}#style-list>button{width:76px;margin:0}#style-open{width:78px}#panel .row:has(>#track):has(>:nth-child(4)):has(>#styles){flex-wrap:wrap}#panel .row:has(>:nth-child(4)):has(>#styles)>#track{flex-basis:calc(100% - 130px)}#track~#styles{margin-left:auto}}}
       ${light} :is(#clock,#credit,#view-name):not(:empty){background:#f7f0e052;box-shadow:0 0 0 7px #f7f0e052;border-radius:4px} ${light} :is(#clock,#keys,#credit,#view-name),${light} :is(#clock,#credit,#view-name) *{color:#1d1a17;text-shadow:0 0 6px #f7f0e0,0 0 6px #f7f0e0} ${light} #clock em{background:none} ${light} #clock:has(em:not(:empty),#card:not(:empty)){background:#f7f0e099;box-shadow:0 0 0 7px #f7f0e099} #panel:has(.open){z-index:6} body:is([data-look=애니],[data-look=카툰],[data-look=인상파],[data-look=픽셀],[data-look=그림책]) :is(#clock,#keys,#credit,#view-name){text-shadow:0 0 3px #000c,0 1px 8px #000a} body[data-look=수채화] :is(#clock,#credit,#view-name):not(:empty){background:#f7f0e0a8;box-shadow:0 0 0 7px #f7f0e0a8} body[data-look=목판화] :is(#clock,#credit,#view-name):not(:empty){background:#f1e7d0d9;box-shadow:0 0 0 7px #f1e7d0d9}`; document.head.append(css);
     const [opener, list] = box.children, open = on => { if (on === box.classList.contains('open')) return; box.classList.toggle('open', on); opener.setAttribute('aria-expanded', on); if (!on) return; const p = list.offsetParent, { left, top } = p.getBoundingClientRect(); list.style.maxHeight = `${top - 18}px`; list.classList.remove('wide'); list.classList.toggle('wide', innerWidth >= 830 && list.scrollHeight > list.clientHeight + 1);      // wide: 낮고 넓은 화면에서 다 들어가지 않으면 묶음을 두 줄로 나란히
       list.style.left = `${Math.max(8, Math.min(innerWidth - 8, opener.getBoundingClientRect().right + 6) - list.offsetWidth) - left - p.clientLeft}px`; this.ahead(); };

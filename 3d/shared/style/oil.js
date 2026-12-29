@@ -6,21 +6,23 @@ const SMALL = 'void main(){ vec3 s=vec3(0.); for(int i=0;i<4;i++) s+=texture2D(t
 const LEVEL = 'void main(){ float g=0., l=0., n=0.; for(int j=0;j<4;j++) for(int i=0;i<5;i++){ vec4 s=textureLod(tSmall,(vec2(i,j)+.5)/vec2(5.,4.),4.); float v=lum(s.rgb); g+=v; l+=v*s.a; n+=s.a; } g/=20.; gl_FragColor=vec4(g,n>1.?mix(g,l/n,.7):g,smoothstep(.14,.48,g),1.); }';
 const GRADE = `${FOCUS}
 void main(){ vec3 c=texture2D(tSrc,vU).rgb, M=texture2D(tLevel,vec2(.5)).rgb; float w=inv(vU), sky=step(w,0.), z=1./max(w,1e-7), gl=clamp(M.y,.03,.8), day=M.z, spark=0.;
+  // 노을에 물 위로 뻗는 해의 빛길. 원본에서 거의 흰색이라 그대로 두면 둘레의 주황빛 물보다 푸르게 보인다. 가까이 있는 흰 물건은 빼고 먼 것만 본다
+  vec3 H=textureLod(tSmall,vec2(vU.x,.6),4.).rgb; float v0=lum(c), h0=max(c.r,max(c.g,c.b)), path=(1.-sky)*smoothstep(.04,.20,H.r-H.b)*smoothstep(.82,.94,v0)*(1.-smoothstep(.10,.25,(h0-min(c.r,min(c.g,c.b)))/max(h0,.02)))*smoothstep(15.,60.,z);
   // 밤의 작은 불빛과 별은 여기서 덜어 내고(a에 적는다) 다 칠한 뒤 또렷한 점으로 찍는다. 그대로 칠하면 붓질에 뭉개져 어수선하다
   if(M.y<.45){ float L=lum(textureLod(tSmall,vU,1.).rgb), l=lum(c); spark=(1.-smoothstep(.30,.45,M.y))*smoothstep(.06,.22,l-L*1.1)*(1.-smoothstep(.35,.60,L)); c*=mix(1.,min(1.,L*.75/max(l,.01)),spark); }
   // 화면의 평균 밝기에 맞추어, 어디까지를 빛으로 보고 어디부터 그늘로 볼지 정한다
-  float P=clamp(log(mix(.20,.42,day))/log(gl),mix(.72,.78,day),1.25); c=pow(max(c,0.),vec3(P)); float m=pow(gl,P), l=lum(c), f=sky>.5?0.:focus(z,.2), key=smoothstep(m*.55,m*1.55,l), sat=(max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))/max(max(c.r,max(c.g,c.b)),.02), white=smoothstep(.52,.80,l)*(1.-smoothstep(.12,.28,sat))*(1.-sky)*mix(.45,1.,day), black=1.-smoothstep(.04,.20,l),
+  float P=clamp(log(mix(.20,.42,day))/log(gl),mix(.72,.78,day),1.25); c=pow(max(c,0.),vec3(P)); float m=pow(gl,P), l=lum(c), f=sky>.5?0.:focus(z,.2), key=smoothstep(m*.55,m*1.55,l), sat=(max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))/max(max(c.r,max(c.g,c.b)),.02), white=smoothstep(.52,.80,l)*(1.-smoothstep(.12,.28,sat))*(1.-sky)*(1.-path)*mix(.45,1.,day), black=1.-smoothstep(.04,.20,l),
     keep=max(max(smoothstep(0.,.06,(c.b-c.r)/max(l,.1)),white*.85),.65*smoothstep(.40,.75,sat)); keep=mix(1.,keep,mix(.55,1.,day));
   // 그늘은 푸른 보랏빛, 빛은 꿀빛. 본디 푸른 것(청자, 물), 짙은 것(금, 단청), 흰 것(백자)은 덜 데우고(keep), 옻칠과 쇠처럼 검은 것은 푸르게 물들이지 않는다
   vec3 cool=c*vec3(.84,.95,1.10)+mix(vec3(.010,.020,.048)*mix(.6,1.,day),vec3(.012,.010,.012),black), warm=c*mix(vec3(1.13,1.02,.82),vec3(1.02,1.01,1.),keep)+vec3(.030,.016,.0)*(1.-keep); c=mix(cool,warm,sky>.5?mix(.5,key,.5):key);
   float dusk=sky*smoothstep(.04,.20,c.r-c.b);      // 노을에 물든 하늘은 물든 채로 둔다
-  l=lum(c); sat=(max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))/max(max(c.r,max(c.g,c.b)),.02); c=max(mix(vec3(l),c,mix(1.10,1.24,f)*mix(1.,.80,smoothstep(.45,.10,sat)*smoothstep(.35,.7,l))),0.); c=mix(c,vec3(l)*mix(vec3(1.04,1.,.90),vec3(1.01,1.,.965),white),smoothstep(.66,1.,l)*.55*(1.-dusk)); c=clamp(c*(1.-.09*white*smoothstep(.7,1.,l)),0.,1.); c=mix(c,c*c*(3.-2.*c),mix(.40,.62,f)*mix(.6,1.,day)*mix(.35,1.,smoothstep(m*.15,m*.8,l))); c+=(mix(vec3(.030,.040,.062),vec3(.022,.022,.026),black)+c*.35)*(1.-smoothstep(0.,m*.55,l))*day;
+  l=lum(c); sat=(max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))/max(max(c.r,max(c.g,c.b)),.02); c=max(mix(vec3(l),c,mix(1.10,1.24,f)*mix(1.,.80,smoothstep(.45,.10,sat)*smoothstep(.35,.7,l))),0.); c=mix(c,vec3(l)*mix(vec3(1.04,1.,.90),vec3(1.01,1.,.965),white),smoothstep(.66,1.,l)*.55*(1.-max(dusk,path))); c=clamp(c*(1.-.09*white*smoothstep(.7,1.,l)),0.,1.); c=mix(c,c*c*(3.-2.*c),mix(.40,.62,f)*mix(.6,1.,day)*mix(.35,1.,smoothstep(m*.15,m*.8,l))); c+=(mix(vec3(.030,.040,.062),vec3(.022,.022,.026),black)+c*.35)*(1.-smoothstep(0.,m*.55,l))*day;
   // 공기: 바라보는 곳보다 훨씬 먼 것은 하늘빛에 잠긴다
   if(sky<.5){ vec3 S=textureLod(tSmall,vec2(vU.x,.93),5.).rgb; float a=max(1.6*uF.z*uF.w,500.); c=mix(c,mix(vec3(lum(S)),S,1.2)*vec3(1.03,1.,.98),smoothstep(a,a*5.,z)*.30*day); }
   // 노을의 해: 둘레의 하늘을 조금 눌러 흰 원이 드러나게 한다
   if(sky>.5){ float v=lum(texture2D(tSrc,vU).rgb), disc=smoothstep(.90,.97,v)*smoothstep(.02,.07,v-lum(textureLod(tSmall,vU,3.).rgb)); c=mix(c*mix(vec3(1.),vec3(.98,.90,.84),dusk*smoothstep(.6,.9,lum(c))),vec3(1.,.985,.93),disc); }
   // 시선: 바라보는 곳은 밝히고 둘레와 코앞은 누른다. 밤의 등불은 누르지 않는다
-  c*=sky>.5?1.:mix(mix(.90,.76,day),1.05,f); c=mix(c,c*vec3(.68,.75,.92),sky>.5?0.:smoothstep(.62,.35,z/uF.z)*.5*uF.w*(1.-smoothstep(.45,.8,l)*(1.-day))); gl_FragColor=vec4(clamp(c,0.,1.),spark); }`;
+  c*=sky>.5?1.:mix(mix(.90,.76,day),1.05,f); c=mix(c,c*vec3(.68,.75,.92),sky>.5?0.:smoothstep(.62,.35,z/uF.z)*.5*uF.w*(1.-smoothstep(.45,.8,l)*(1.-day))*(1.-path)); c=mix(c,v0*vec3(1.,.86,.55),path*.7); gl_FragColor=vec4(clamp(c,0.,1.),spark); }`;
 // 붓이 움직일 방향(xy)과 둘레에서 가장 자세한 정도(w). 둘레의 흐름을 모아 이웃한 붓질의 방향이 나란하게 한다. z: 붓의 크기가 바뀌는 경계를 들쭉날쭉하게 할 물체의 얼룩
 const LEAD = `precision highp sampler3D; uniform sampler3D uV; ${PLACE}
 void main(){ vec2 s=vec2(0.); float m=texture2D(tFlow,vU).w; for(int i=0;i<6;i++){ float a=float(i)*2.4; vec4 f=texture2D(tFlow,vU+vec2(cos(a),sin(a))*(3.+float(i)*2.8)*uR); s+=vec2(f.x*f.x-f.y*f.y,2.*f.x*f.y)*(.03+f.z); m=max(m,f.w); } float a=.5*atan(s.y,s.x+1e-5);
