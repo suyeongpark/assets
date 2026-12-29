@@ -27,6 +27,6 @@ export function buildGround(scene) {
     vec3 road=vec3(.085,.087,.092)*(.76+.3*c+.22*e); col=mix(col,road,smoothstep(.3,.7,mk.b)); col=mix(col,grass,smoothstep(.35,.65,mk.g+(e-.5)*.3)); col=mix(col,wood,smoothstep(.35,.65,mk.r+(c-.5)*.5));
     if(uCat>0.){ float dd=distance(vW,cameraPosition), nr=smoothstep(12.,3.,dd); if(nr>0.){ float tf=mix(1.,turf(vW.xz,dd),nr); grass*=tf; wood*=mix(1.,tf,.7); } }
     float gr=smoothstep(.38,.62,ms.r+(e2-.5)*.25); col=mix(col,stone,smoothstep(.3,.7,ms.g)); col=mix(col,road,smoothstep(.3,.7,ms.b)); col=mix(col,grass,gr);
-    float sn=uDry.z*smoothstep(.30,.62,b*.35+c*.45+e*.3+gr*.32+mk.r*.2-.08*smoothstep(.3,.7,ms.g)); diffuseColor.rgb=mix(col,vec3(.78,.81,.86),sn); }`, emit: 'totalEmissiveRadiance+=(diffuseColor.rgb+.01)*vec3(1.,.76,.50)*uLamp*(.13+.07*(1.-ins))*(1.-mk.r);' });
-  const o = new THREE.Mesh(g, m); o.receiveShadow = true; o.name = 'Ground'; scene.add(o); return o;
+    float sn=uSnow*smoothstep(.30,.62,b*.35+c*.45+e*.3+gr*.32+mk.r*.2-.08*smoothstep(.3,.7,ms.g)); diffuseColor.rgb=mix(col,vec3(.78,.81,.86),sn); }`, emit: 'totalEmissiveRadiance+=(diffuseColor.rgb+.01)*vec3(1.,.76,.50)*uLamp*(.13+.07*(1.-ins))*(1.-mk.r);' });
+  const o = new THREE.Mesh(g, m); o.receiveShadow = true; o.name = m.name = 'Ground'; scene.add(o); return o;
 }

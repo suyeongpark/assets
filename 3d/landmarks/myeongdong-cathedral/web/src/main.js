@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { S, setHour, phase } from './day.js';
+import { S, setHour, phase, elevation } from './day.js';
 import { U, HEAD, light, fur } from './look.js';
 import { W, floorAt, wallHit, mass, inside, hill, nav, ss } from './geo.js';
 import { loadModel } from './model.js';
@@ -8,6 +8,7 @@ import { City } from './city.js';
 import { Life } from './life.js';
 import { Extra } from './extra.js';
 import { BeamPass } from './beam.js';
+import { makeWeather } from './weather.js';
 import { sound, strike, on as soundOn } from './sound.js';
 import { makeRenderer, orbit, makeComposer, cleanPass, fitWindow, skyLight, flight, glide, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
@@ -43,7 +44,12 @@ function put(v, name, instant) {
 }
 async function go(n, instant) { hero?.leave(); if (VIEWS[n].in && !inReady && warmed) { warmed.rush(); await warmed.rest; } if (n !== view || cutOn || rise >= 0) { section(false); build(false); } put(VIEWS[n], n, instant); }
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n; const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
-const SEAS = { 봄: [0, 0, 0], 여름: [0, 0, 0], 가을: [.35, 1, 0], 겨울: [.9, 0, 1] }, dry = new THREE.Vector3(); let season = q.get('s') in SEAS ? q.get('s') : '가을'; const pickS = n => { season = n; city.trees.setSeason(n); dry.set(...SEAS[n]); mark('#season button', b => b.textContent === n); renderer.shadowMap.needsUpdate = true; }; for (const n in SEAS) btn('#season', n, () => { pickS(n); if (n !== '겨울') christmas(false); }); pickS(season);
+const SEAS = { 봄: [0, 0, 0], 여름: [0, 0, 0], 가을: [.35, 1, 0], 겨울: [.9, 0, 1] }, dry = new THREE.Vector3(); let season = q.get('s') in SEAS ? q.get('s') : '가을'; const dress = n => { season = n; dry.set(...SEAS[n]); mark('#season button', b => b.textContent === n); renderer.shadowMap.needsUpdate = true; };
+// 날씨. 눈을 고르면 겨울이 되고 겨울의 눈은 날씨의 눈으로 바뀐다. 나무는 날씨 모듈이 지금 계절(leaf)에서 겨울로 조금씩 옮긴다. 성당 안에서 무지개를 고르면 앞마당으로 나온다
+const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, dome: [sky.geometry, envMat], lamps: () => light.heads.map(h => [h.x, h.y, h.z, 1]), trees: () => [city.trees], season: { get: () => season, set: n => { if (n !== season) dress(n); } }, day: { get: () => hour, set: setClock, elevation }, mist: () => indoor(camera.position) ? 0 : 1,
+  picked: k => { if (k === 'rainbow' && !hero.on && (indoor(camera.position) || cutOn || rise >= 0)) go('앞마당', true); }, look: () => { if (hero.on || fly || cutOn || rise >= 0 || indoor(camera.position)) return false; auto = false; press(spin, false); keys.stop(); return true; },
+  bow: () => { go('전체', true); return { eye: [-73.6, 10, 42.3], to: [17, 26, 0], hour: 18 }; } });      // 무지개는 해 질 무렵 종탑 뒤의 동쪽 하늘에 선다
+const pickS = n => { dress(n); weather.leaf = n; if (weather.name === 'snow') weather.back = n; if (!weather.leafed.get(city.trees)) city.trees.setSeason(n); }; for (const n in SEAS) btn('#season', n, () => { if (n !== '겨울') weather.leave('snow'); pickS(n); if (n !== '겨울') christmas(false); }); pickS(season);
 
 // ── 볼거리: 종 울리기, 짓는 과정, 단면, 성탄 밤, 소리
 let ring = -1, last3 = -1; const swing = () => { if (ring < 0) { ring = 0; for (const b of model.bells) { b.v = 0; b.hit = 0; } } };
@@ -56,7 +62,7 @@ let cutOn = false, rise = -1, sunMap = false; const say = (a, b) => { const e = 
 function section(v) { if (v === cutOn) return; if (v) { build(false); put(CUT, '단면'); say('가운데를 세로로 자른 모습', '왼쪽이 종탑, 오른쪽이 제단. 빗금은 벽돌벽의 속'); U.uCut.value = -15; } else { say(''); U.uCut.value = 99; } cutOn = v; press(cutBtn, v); shape(); }
 const STAGE = [[0, '터를 닦고 돌을 놓는다', '1892년 첫 삽'], [.6, '벽돌로 벽과 기둥을 쌓는다', '붉은 벽돌과 회색 벽돌 스무 가지쯤'], [3.2, '갈비뼈처럼 휜 뼈대를 건다', '기둥에서 갈라진 갈비가 가운데서 만난다'], [4.3, '갈비 사이를 볼트로 메운다', '천장의 무게가 기둥으로 모인다'], [5.1, '지붕을 씌우고 종탑을 올린다', '첨탑 끝까지 약 46.7m'], [8, '색유리와 문을 단다', ''], [8.9, '제단과 의자를 들인다', '1898년 5월 29일 축성']];
 function build(v) { if (v === rise >= 0) return; if (v) { section(false); put(RISE, '짓기'); if (S.power < 1) setClock(10); rise = 0; U.uBuild.value = 0; } else { rise = -1; U.uBuild.value = 99; say(''); } press(riseBtn, v); extra.scaf.visible = v; life.up.root.visible = !v; shape(); }
-function shape() { model.slice(cutOn || rise >= 0); renderer.shadowMap.needsUpdate = sunMap = true; }
+function shape() { model.slice(cutOn || rise >= 0); renderer.shadowMap.needsUpdate = sunMap = true; weather.lidR = 0; }
 function shows(dt) {
   if (cutOn && U.uCut.value < 0) { U.uCut.value = Math.min(0, U.uCut.value + dt * 9); renderer.shadowMap.needsUpdate = sunMap = true; } if (rise >= 0) { rise += dt * .42; U.uBuild.value = Math.min(10, rise); let k = 0; while (k < STAGE.length - 1 && rise > STAGE[k + 1][0]) k++; say(STAGE[k][1], STAGE[k][2]); const w = Math.max(0, Math.min(1, (rise - .5) / 6.5)); extra.raise(w * 46.8, rise > 7.4 ? Math.max(0, 33 - (rise - 7.4) * 26) : w * 46.8); extra.scaf.visible = rise < 8.7; renderer.shadowMap.needsUpdate = sunMap = true; if (rise > 12) build(false); }
   // 삼종: 6시, 12시, 18시에 울린다
@@ -69,15 +75,15 @@ let playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h
 const sh = { x: 1e9, z: 0, r: 0, h: -9, y: 0 }, want = new THREE.Vector3(), sky3 = new THREE.Vector3(); let eyeK = 0;
 const now = () => view === '단면' ? CUT : view === '짓기' ? RISE : VIEWS[view];
 function apply(dt) {
-  setHour(hour); follow(U, S, sun); const n = S.night, p = camera.position, room = indoor(p); sun.intensity = S.power; moon.intensity = .13 * n; U.uSunC.value.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(S.power);
+  setHour(hour); weather.update(dt, S); follow(U, S, sun); const n = S.night, p = camera.position, room = indoor(p); sun.intensity = S.power; moon.intensity = .13 * n * weather.through; U.uSunC.value.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(S.power);
   eyeK += ((room ? 1 : 0) - eyeK) * (dt > 1 ? 1 : 1 - Math.exp(-dt * 2.6)); U.uIn.value = room ? 1 : 0;
   // 창의 네 갈래: 그쪽 하늘의 밝기에 그쪽 창에 닿는 햇빛을 더하고 색유리의 빛깔을 입힌다
   sky3.copy(S.hor).multiplyScalar(.75).addScaledVector(S.zen, .5); const s = S.sun, k = cutOn ? 1.7 : rise >= 0 && rise < 5.5 ? 6 : 1, side = (t, d, g) => t.value.set(1, .84, .76).multiply(want.copy(sky3).addScaledVector(U.uSunC.value, Math.max(0, d) * .62)).multiplyScalar(g * k); side(U.uWa, -s.z, 5); side(U.uWb, s.z, 5); side(U.uWc, Math.abs(s.x) * .8, 4.2); U.uWd.value.set(1, .69, .40).multiplyScalar((.10 + .62 * S.lamp) * (room ? 1 : cutOn ? 1.5 : 2.4));
-  renderer.toneMappingExposure = (.92 + .30 * n) * (1 - eyeK) + (2.7 - 1.0 * S.lamp) * eyeK; bloom.strength = (.03 + .20 * S.lamp) * (1 - eyeK) + (.16 + .06 * S.lamp) * eyeK; envLight(hour, .92 + .8 * S.lamp); city.lamp = [S.lamp, S.city]; for (const P of life.all) P.keep = hero.on ? .92 : keys.free ? 1.0 : 2.4;
+  renderer.toneMappingExposure = (.92 + .30 * n) * (1 - eyeK) + (2.7 - 1.0 * S.lamp) * eyeK; bloom.strength = (.03 + .20 * S.lamp) * (1 - eyeK) + (.16 + .06 * S.lamp) * eyeK; envLight(hour, (.92 + .8 * S.lamp) * weather.air); city.lamp = [S.lamp, S.city]; for (const P of life.all) P.keep = hero.on ? .92 : keys.free ? 1.0 : 2.4;
   // 그림자와 색유리 그림은 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   let r, x, z, y = 0; if (room || cutOn || rise >= 0) { r = 46; x = 33; z = 0; y = 8; } else { r = hero.on ? 60 : keys.free ? p.y > 60 ? 260 : p.y > 24 ? 140 : 75 : now().r; x = ctl.target.x; z = ctl.target.z; if (keys.free) { camera.getWorldDirection(want); const l = Math.hypot(want.x, want.z) || 1; x = p.x + want.x / l * r * .6; z = p.z + want.z / l * r * .6; } else if (!hero.on) { x += (p.x - x) * .3; z += (p.z - z) * .3; } }
   if (S.power > .02 && (Math.abs(hour - sh.h) > (room ? .016 : .055) || Math.hypot(x - sh.x, z - sh.z) > r * .22 || sh.r !== r)) { Object.assign(sh, { x, z, r, h: hour }); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 40, far: 1700 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = Math.max(.02, r * .0006); sun.shadow.radius = room ? 2.2 : 1; sun.target.position.set(x, y, z); sun.position.copy(S.sun).multiplyScalar(800).add(sun.target.position); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; sunMap = true; }
-  U.uDry.value.lerp(dry, dt > 1 ? 1 : (1 - Math.exp(-dt * 2.2)) * .5); city.trees.snow = U.uDry.value.z * .9; beam.enabled = room && S.power > .05 && inReady; showTime(hour, phase(hour)); return room;
+  U.uDry.value.lerp(dry, dt > 1 ? 1 : (1 - Math.exp(-dt * 2.2)) * .5); const wx = weather.v; U.uSnow.value = U.uDry.value.z * (1 - Math.max(wx.wet, wx.cover)) * (weather.name === 'snow' && weather.back !== '겨울' ? 0 : 1); city.trees.snow = Math.max(U.uSnow.value, wx.cover) * .9; beam.enabled = room && S.power > .05 && inReady; showTime(hour, phase(hour)); return room;
 }
 // ── 걸어 다니기. 앞마당에서 계단을 올라 문을 지나 성당 안까지 이어진다
 const EYE = 1.62, feet = () => camera.position.y - EYE, foot = (x, z) => floorAt(x, -z, feet()), ground = (x, z) => foot(x, z) + EYE;
@@ -102,7 +108,7 @@ const zone = [1, 1]; let shown = null;
 function cull(room) {
   const p = camera.position, open = cutOn || rise >= 0, y = -p.z, door = p.y < 9 && (p.x < 1 && p.x > -60 && Math.abs(y) < 14 - p.x * .5 || p.x > -6 && p.x < 17 && Math.abs(y) < 32), see = inReady && (room || open || door); if (G.In.visible !== see) { G.In.visible = see; renderer.shadowMap.needsUpdate = true; } G.InOrgan.visible = see; zone[1] = see && (room || door); life.room.root.visible = zone[1] && !open;
   zone[0] = !(room && p.x > 16); city.B.root && (city.B.root.visible = !(room && p.x > 30)); G.Belfry.visible = G.Bell1.visible = G.Bell2.visible = G.Bell3.visible = !room; if (shown !== room) { shown = room; }
-  for (const n of ['Hall', 'Bishop']) G[n].visible = !cutOn; extra.snow.visible = U.uDry.value.z > .02 && !room; extra.snow.material.uniforms.uK.value = U.uDry.value.z; extra.fl.mesh.visible = true;
+  for (const n of ['Hall', 'Bishop']) G[n].visible = !cutOn; extra.snow.visible = U.uSnow.value > .02 && !room; extra.snow.material.uniforms.uK.value = U.uSnow.value; extra.fl.mesh.visible = true;
 }
 let last = 0; function frame(t) {
   const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; T += dt; U.uT.value += dt; U.uCat.value = +hero.on; if (playing) { tmin = (tmin + dt / 2) % 1440; hour = fast ? (hour + dt * .28) % 24 : tmin / 60; if (fast) tmin = hour * 60; } step(dt); draw(dt); px.tick(dt); requestAnimationFrame(frame);
@@ -115,4 +121,4 @@ const v0 = VIEWS[q.get('v')] ? q.get('v') : '전체'; put(VIEWS[v0], v0, true); 
 U.uT.value = 5; for (let i = 0; i < 40; i++) { city.S.update(.2, camera); city.cars.update(.2, camera); } inReady = !!VIEWS[v0].in; step(.016); apply(9); if (S.power > .02) model.stainMap(renderer, sun);
 const later = inReady ? [] : [G.In, G.InOrgan]; warmed = await warm(renderer, scene, camera, comp, { draw: () => draw(.016), later }); const cuts = warmed.rest.then(() => { inReady = true; hero.prepare(); model.slice(true); const w = warm(renderer, scene, camera, comp); model.slice(cutOn || rise >= 0); return w; });      // 자르는 재질은 안이 준비된 뒤에 뒤에서 만든다 step(.016); draw(.016); renderer.getContext().finish(); T = 0;
 ready(); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
-if (import.meta.env.VITE_TEST) window.__scene = window.__ss = { hero, style, land, set hour(h) { setClock(h); }, get view() { return view; }, scene, renderer, camera, ctl, model, city, life, extra, comp, beam, px, VIEWS, keys, U, S, solid, foot, spec, go, light, step, draw, section, build, christmas, pickS, swing, sun, clock: setClock, get inReady() { return inReady; }, get T() { return T; }, set T(v) { T = v; }, set hold(v) { playing = !v; }, hill, nav, ss, inside, mass, wallHit, floorAt };
+if (import.meta.env.VITE_TEST) window.__scene = window.__ss = { hero, style, weather, land, set hour(h) { setClock(h); }, get view() { return view; }, scene, renderer, camera, ctl, model, city, life, extra, comp, beam, px, VIEWS, keys, U, S, solid, foot, spec, go, light, step, draw, section, build, christmas, pickS, swing, sun, clock: setClock, get inReady() { return inReady; }, get T() { return T; }, set T(v) { T = v; }, set hold(v) { playing = !v; }, hill, nav, ss, inside, mass, wallHit, floorAt };

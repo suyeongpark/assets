@@ -10,8 +10,8 @@ async function probes() {
   const buf = await gunzip(bytes(raw)), n0 = new Uint32Array(buf, 0, 1)[0], D = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n0))), [, o, c] = D.e, [nx, ny, nz] = D.n, t = new THREE.Data3DTexture(new Uint8Array(buf, 4 + n0 + o, c), nx, ny, nz * 6); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return { t, D };
 }
 export const { t: probe, D: PD } = await probes();
-// 모든 재질이 함께 쓰는 값. uSunC 햇빛, uGM 색유리를 해 쪽에서 본 그림, uSM 그 그림의 자리, uW 간접광 네 갈래의 세기, uSeas (마름, 단풍, 눈), uIn 카메라가 성당 안에 있는지, uCat 고양이가 되어 걷는 동안 1, uCut 단면을 자르는 자리, uBuild 짓는 정도, uXmas 성탄
-export const U = { ...baseUniforms(S), uCat: { value: 0 }, uSunC: { value: V3() }, uPx: { value: .001 }, uDry: { value: V3() }, uGM: { value: null }, uSM: { value: new THREE.Matrix4() }, uPr: { value: probe }, uWa: { value: V3() }, uWb: { value: V3() }, uWc: { value: V3() }, uWd: { value: V3() }, uIn: { value: 0 }, uCut: { value: 99 }, uBuild: { value: 99 }, uXmas: { value: 0 }, uGlass: { value: null }, uHour: { value: 12 } };
+// 모든 재질이 함께 쓰는 값. uSunC 햇빛, uSnow 겨울에 쌓인 눈, uGM 색유리를 해 쪽에서 본 그림, uSM 그 그림의 자리, uW 간접광 네 갈래의 세기, uDry (마름, 단풍, 겨울), uIn 카메라가 성당 안에 있는지, uCat 고양이가 되어 걷는 동안 1, uCut 단면을 자르는 자리, uBuild 짓는 정도, uXmas 성탄
+export const U = { ...baseUniforms(S), uCat: { value: 0 }, uSunC: { value: V3() }, uPx: { value: .001 }, uDry: { value: V3() }, uSnow: { value: 0 }, uGM: { value: null }, uSM: { value: new THREE.Matrix4() }, uPr: { value: probe }, uWa: { value: V3() }, uWb: { value: V3() }, uWc: { value: V3() }, uWd: { value: V3() }, uIn: { value: 0 }, uCut: { value: 99 }, uBuild: { value: 99 }, uXmas: { value: 0 }, uGlass: { value: null }, uHour: { value: 12 } };
 const mx = PD.mx.map(v => v.toFixed(3)), [nx, ny, nz] = PD.n;
 // 점 p에서 방향 n으로 받는 간접광
 export const AMB = `uniform highp sampler3D uPr; uniform vec3 uWa,uWb,uWc,uWd;
@@ -21,7 +21,7 @@ vec3 amb(vec3 p, vec3 n){ vec3 m=vec3(p.x,-p.z,p.y), q=(m-vec3(${PD.o.join('.,')
 uniform sampler2D uGM; uniform mat4 uSM;
 vec3 stain(vec3 w, float l){ vec4 c=uSM*vec4(w,1.); if(c.x<0.||c.y<0.||c.x>1.||c.y>1.) return vec3(1.); return textureLod(uGM,c.xy,l).rgb; }
 `;
-export const HEAD = `uniform sampler2D uN; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uSunC,uDry; uniform float uNight,uLamp,uCity,uT,uPx,uIn,uXmas;
+export const HEAD = `uniform sampler2D uN; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uSunC,uDry; uniform float uSnow,uNight,uLamp,uCity,uT,uPx,uIn,uXmas;
 ${H21}${haze('5200.', '1.3')}`;
 // 그늘진 곳이 남색으로 가라앉지 않게 둘레에서 되비친 햇빛을 조금 더한다. 밤에는 언덕의 등불이 은은하게 든다
 const LIGHT = '{ float up=normalize(vN0).y; totalEmissiveRadiance+=diffuseColor.rgb*(uSunC*vec3(1.1,.98,.76)*(.055+.03*max(up,0.))+vec3(1.,.72,.44)*uLamp*.05+uGlow*max(dot(normalize(vN0),normalize(vec3(uSun.x,.15,uSun.z))),0.)*.16*(1.-uNight)*smoothstep(.45,.05,uSun.y)); }';

@@ -12,7 +12,7 @@ import { greenAt, siteAt } from './ground.js';
 const R = rng(23), PI = Math.PI;
 export class City {
   constructor(scene, sun) {
-    const root = this.root = new THREE.Group(); scene.add(root); const S = this.S = new Streets(root, road, ROADS, { ground: bed, light, lamps: { kind: 'road', step: 32 }, haze: 5200 });
+    const root = this.root = new THREE.Group(); scene.add(root); const S = this.S = new Streets(root, road, ROADS, { ground: bed, light, lamps: { kind: 'road', step: 32 }, haze: 5200 }); S.road.material.name = 'Road'; S.walkway.material.name = 'Walk';
     this.cars = new Cars(root, std, traffic(S.roads, { gap: 38, mix: { sedan: 6, hatch: 1.6, suv: 5, taxi: 2.6, van: 1.2, minitruck: 1, truck: .1, bus: 1.0, coach: .3, bike: .8 } }), { ground: (x, z) => bed(x, z) + .03, sun, haze: 5200 });
     const L = []; for (const [t, h, p] of C.b) {
       if (t > 6) continue; const poly = []; let cx = 0, cy = 0; for (let i = 0; i < p.length; i += 2) { poly.push([p[i] / 10, -p[i + 1] / 10]); cx += p[i] / 10; cy += p[i + 1] / 10; } cx /= poly.length; cy /= poly.length; const bad = poly.filter(([x, z]) => roadAt(x, -z) < 1.2).length; if (roadAt(cx, cy) < 1 || bad > poly.length * .34) continue;
