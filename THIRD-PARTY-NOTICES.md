@@ -64,7 +64,7 @@ OpenStreetMap (in bulguksa.py and palace.py, and the models and pages built from
 street trees in gyeongbokgung/web/src/data/city.bin.gz are also derived from it and offered under the ODbL 1.0.
 
 3d/nature/hangang/ uses the river, islands, weirs, bridges, roads, parks, land use, buildings, piers and ferry route
-from OpenStreetMap, downloaded 2026-12-25 through the Overpass API. The derived data files hangang_data.npz,
+from OpenStreetMap, downloaded 2026-12-25 through the Overpass API. The derived data files hangang_data.npz, web/src/nodeul.json (Nodeul Island, downloaded 2026-12-29),
 web/src/geo.json, web/src/city.bin and web/src/cover.png are also offered under the ODbL 1.0.
 
 3d/nature/seongsan-ilchulbong/ uses the coastline, paths, roads, land use, piers and building footprints from

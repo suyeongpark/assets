@@ -1,6 +1,7 @@
 """내려받은 원자료를 모델에 쓰는 작은 자료 파일(hangang_data.npz)로 줄인다. 모델을 다시 만들 때는 필요 없고, 자료를 새로 받을 때만 쓴다.
-  python prepare_data.py <원자료 폴더>
-원자료: Copernicus GLO-30 DEM 타일 두 장(N37E126, N37E127)과 OpenStreetMap Overpass 결과(water, line, bridges, roads, parks, b??.json).
+  python prepare_data.py <원자료 폴더>          모두 다시 만든다
+  python prepare_data.py <원자료 폴더> 노들섬   화면에만 쓰는 섬의 자료(web/src/nodeul.json)만 다시 만든다. nodeul.json 하나만 있으면 된다
+원자료: Copernicus GLO-30 DEM 타일 두 장(N37E126, N37E127)과 OpenStreetMap Overpass 결과(water, line, bridges, roads, parks, nodeul, b??.json).
 좌표: 원점 북위 37.54도, 동경 126.985도. x 동쪽, y 북쪽, 1 단위 = 100m. z=0은 잠실수중보 아래 한강 수면(해발 약 3m로 봄).
 자료: © OpenStreetMap contributors (ODbL 1.0); Copernicus DEM GLO-30 © DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018."""
 import json, sys, os, glob, math, numpy as np
@@ -43,6 +44,16 @@ def poly(e):
     m = e.get('members', []); f = lambda r: rings([xy(k['geometry']) for k in m if k.get('role') == r and k.get('geometry')]); return f('outer'), f('inner')
 area = lambda P: abs(np.dot(P[:, 0], np.roll(P[:, 1], 1))-np.dot(P[:, 1], np.roll(P[:, 0], 1)))/2
 inbox = lambda P, m=0: P[:, 0].max() > X0-m and P[:, 0].min() < X1+m and P[:, 1].max() > Y0-m and P[:, 1].min() < Y1+m
+# ── 노들섬: 화면(web/src/nodeul.js)이 짓는 길, 숲, 잔디, 건물의 윤곽. 가운데(NO)에서 잰 m이고, 가로축을 건물의 방향에 맞춰 돌렸다 ─────
+def nodeul():
+    NO, A = np.array([-23.30, -24.90]), math.radians(-25.5); u = np.array([[math.cos(A), -math.sin(A)], [math.sin(A), math.cos(A)]]); E = {e['id']: e for e in load('nodeul') if e['type'] == 'way'}
+    f = lambda i, tol=.4: np.round((simp(xy(E[i]['geometry']), tol/100)-NO)@u*100, 1).tolist()
+    G = dict(at=NO.tolist(), turn=round(A, 5), shore=f(270343281, .2), ring=f(989393042), quay=f(989393048), wood=[f(i) for i in (989393020, 1279933076, 1279933077, 1279933078)], lawn=[f(i) for i in range(989393021, 989393031) if i != 989393023],
+             path=[f(i) for i in range(989393038, 989393042)], drive=[f(i) for i in (989393034, 1370236428, 989393036, 1370236427, 989393035, 1279933073)], ramp=f(989393037), step=f(1279933079), park=[f(i) for i in (1279933074, 1279933075)],
+             hall=f(813097034), south=f(813097036), east=f(813097037), bridge=[f(816969707), f(816969706)], pad=[f(i) for i in (989393031, 989393032, 989393033)])
+    json.dump(G, open(OUT+'/web/src/nodeul.json', 'w'), separators=(',', ':')); print('nodeul', {k: len(v) if isinstance(v, list) else v for k, v in G.items()})
+if os.path.exists(RAW+'/nodeul.json'): nodeul()
+if sys.argv[2:] == ['노들섬']: sys.exit()
 D = {}
 def put(name, L, dt=np.float32): D[name] = np.concatenate(L).astype(dt) if L else np.zeros((0, 2), dt); D[name+'_n'] = np.array([len(p) for p in L], np.int32)
 

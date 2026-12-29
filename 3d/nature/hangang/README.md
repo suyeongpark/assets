@@ -13,7 +13,7 @@
 | `hangang.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `hangang.blend` | Blender 4.5 이상에서 편집 (건물 전체, 조명, 카메라 포함) (Releases) |
 | `hangang.py` | 모델을 만드는 스크립트 |
-| `hangang_data.npz`, `prepare_data.py` | 줄인 지도·지형 자료와, 원자료에서 이 파일을 만드는 스크립트 |
+| `hangang_data.npz`, `prepare_data.py` | 줄인 지도·지형 자료와, 원자료에서 이 파일과 `web/src/nodeul.json`을 만드는 스크립트 |
 | `preview_*.jpg` | 전체(낮), 여의도(밤), 반포대교 분수, 잠실 미리보기 |
 
 `(Releases)`로 표시한 파일은 용량이 커서 저장소에 없습니다. [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.2)에서 내려받거나 `hangang.py`를 실행해 만듭니다.
@@ -38,7 +38,19 @@
 - 주소 끝에 `?t=21&play=0&v=반포대교`처럼 붙이면 그 시각과 시점으로 열립니다. `v`에는 시점이나 다리 이름을 씁니다. `s`(비행 위치), `label=0`(이름표 끄기), `fo=1`(분수 켜기), `c`(하양·파랑·보라·금빛)도 쓸 수 있습니다. `st=유화`처럼 화풍도 정할 수 있습니다. `ch=1`을 붙이면 갈매기가 된 채로, `ch=2`면 갈매기의 눈으로 열립니다.
 - 소스는 `web/`에 있습니다. 하늘과 빛, 조작판, 키보드 이동처럼 다른 페이지와 같은 부분은 [`3d/shared/`](../../shared/)에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `hangang.html`이 갱신됩니다. 이때 `hangang.glb`가 없으면 Releases에서 자동으로 받습니다.
 - 건물, 나무, 다리와 노면의 조각 411개는 [`3d/shared/batch.js`](../../shared/batch.js)로 재질마다 묶어 그립니다.
+- 노들섬은 `web/src/nodeul.js`와 `park.js`가 짓습니다. 자리는 `nodeul.json`에 있습니다.
 - 갈매기의 움직임과 모양은 [`3d/shared/character.js`와 `hero.js`](../../../docs/implementations/character.md)에 있습니다. 부딪힐 모양과 앉을 자리는 `web/src/solid.js`, 날 때만 그리는 나무의 잎은 `web/src/tuft.js`입니다.
+
+## 노들섬
+
+노들섬은 화면에만 있는 모습입니다. `.glb`, `.usdz`, `.blend`에는 예전처럼 초록 땅과 상자 건물만 있고, 화면은 그 자리를 걷어 낸 뒤 `web/src/nodeul.js`가 새로 짓습니다. 다리 상판과 높이를 맞춰야 해서 이 섬만은 땅의 높이를 1.5배로 키우지 않았습니다.
+
+- **때**: 2026년 9월 18일에 물가를 새로 연 뒤의 모습입니다. 2025년 10월에 시작한 예술섬 공사 가운데 아직 짓지 않은 공중 보행로와 물 위의 정원은 만들지 않았습니다.
+- **낮은 땅**: 물가의 돌 턱과 비탈, 섬을 한 바퀴 도는 길(걷는 길, 풀이 난 띠, 자전거길), 서쪽 잔디밭과 휘어지는 길, 남쪽 물가의 놀이정원, 생태정원, 그라스정원, 틈새정원, 다리 밑의 영상 벽, 동쪽 끝의 풀밭
+- **높은 땅**: 홍수를 막는 벽 위의 공연장, 세 층짜리 남쪽 건물, 두 건물 사이의 마당과 뜰, 잔디마당으로 내려가는 넓은 계단, 찻길을 건너는 구름다리, 동쪽 건물, 동쪽 숲
+- 나무 750여 그루, 난간, 벤치, 풀포기, 사람은 가까이 가야 보입니다. 사람은 저녁에 가장 많고 새벽에는 드뭅니다.
+- 갈매기는 잔디밭, 길, 마당, 옥상, 벽 위, 가로등에 내려앉을 수 있습니다.
+- 땅, 건물, 나무, 풀을 짓는 도구는 `web/src/park.js`에 있습니다. 나무, 사람, 벤치는 공용 모듈의 모양이고 크기는 1:100입니다.
 
 ## 다리와 자동차
 
@@ -54,6 +66,7 @@
 지도와 지형 자료
 
 - 물길, 지천 어귀, 섬(여의도, 밤섬, 선유도, 노들섬, 서래섬 등), 수중보, 공원, 도로, 선착장, 한강버스 항로, 다리의 위치와 방향: OpenStreetMap(2026년 12월 25일 내려받음). 물가 선은 단순화했습니다.
+- 노들섬의 물가, 길, 잔디, 숲, 주차장, 건물의 윤곽과 구름다리의 자리: OpenStreetMap(2026년 12월 29일 내려받음)
 - 땅의 높이: Copernicus DEM GLO-30(해상도 약 30m, 2011~2015년 관측). 건물과 숲의 높이가 섞인 표면 자료라 부드럽게 다듬었습니다.
 - 건물: OpenStreetMap의 170,714동 가운데 크거나 높거나 강에 가까운 67,781동을 골라 네모난 상자로 바꾸었습니다. 높이가 적힌 것이 20,861동, 층수로 셈한 것이 6,731동입니다.
 
@@ -73,6 +86,7 @@
 
 - 한강대교 아치의 수(노들섬 남쪽 여섯), 트러스와 아치의 윤곽, 원효대교 V자 교각, 다리의 색
 - 동호·가양·반포·원효·성수·방화·구리암사대교의 밤 조명 빛깔
+- 노들섬의 낮은 땅과 높은 땅, 홍수벽이 두른 자리, 건물의 층수와 놓인 모양, 숲과 나무가 모인 곳(2020년과 2022년의 하늘 사진)
 
 추정
 
@@ -87,25 +101,34 @@
 - 건물 40,189동의 높이(자료에 높이도 층수도 없음), 건물의 색과 창문
 - 수면은 전 구간을 같은 높이로 두었습니다. 실제로는 잠실수중보 위쪽이 더 높습니다.
 - 갈매기가 되었을 때의 빠르기와 날갯짓, 걷고 헤엄치는 모습은 어림한 것입니다. 높은 곳에서 `Shift`를 누를 때의 초속 50m는 넓은 곳을 둘러보게 하려고 실제 갈매기보다 빠르게 했습니다. 모델의 날짜인 6월은 괭이갈매기가 한강에 가장 많은 때가 아닙니다. 다리 난간과 가로등, 옥상 가운데 어디에 실제로 앉는지는 확인하지 못했습니다.
+- 노들섬: 땅과 벽의 높이(물가 길 4.6m, 서쪽 높은 땅 10.5m, 다리 옆 14.9m), 건물의 높이와 창의 크기, 물가 정원들의 크기와 자리(기사에는 이름과 생김새, 돌아보는 차례만 나옵니다), 길의 폭, 나무의 종류와 수, 벤치와 가로등의 자리, 밤 조명, 자동차와 사람의 수
 - 날 때 가까이에서 보이는 풀잎, 잔물결, 바닥과 옥상의 결, 나무의 잎은 자료 없이 그린 무늬입니다.
 - 자동차, 전철, 배의 수와 속도, 차종의 비율, 분수의 물줄기 모양은 분위기를 위한 것입니다. 나무는 알아보기 쉽게 크게 그렸고, 멀리서는 도로와 다리를 실제보다 굵게 그립니다.
 
 경복궁, 국회의사당, N서울타워는 자리를 알리는 작은 표지입니다. 자세한 모델은 `3d/landmarks/`에 있습니다.
 
+저작권과 상표 때문에 바꾸거나 뺀 것
+
+- 노들섬의 건물은 지도의 윤곽과 층수만 맞추고 겉모습은 단순하게 새로 그렸습니다. 가게 이름과 간판은 없습니다.
+- 다리 밑 영상 벽의 무늬는 새로 만들었습니다. 실제로 상영한 영상을 따르지 않았습니다.
+- 노들섬 앞 물 위의 달 모양 작품과 공사 중인 예술섬의 설계는 만들지 않았습니다.
+
 ## 다시 만들기
 
     python hangang.py
 
-`bpy==4.5.18`, `numpy`, `Pillow`가 있는 Python 3.11이면 됩니다. `web/src/`의 `geo.json`, `city.bin`, `cover.png`도 함께 만들어지므로 그 뒤에 `web/`을 다시 빌드합니다. 원자료를 새로 받을 때만 `prepare_data.py`를 씁니다.
+`bpy==4.5.18`, `numpy`, `Pillow`가 있는 Python 3.11이면 됩니다. `web/src/`의 `geo.json`, `city.bin`, `cover.png`도 함께 만들어지므로 그 뒤에 `web/`을 다시 빌드합니다. 원자료를 새로 받을 때만 `prepare_data.py`를 씁니다. 노들섬의 자료(`web/src/nodeul.json`)만 다시 만들 때는 `python prepare_data.py <원자료 폴더> 노들섬`을 실행하고 `web/`을 빌드하면 됩니다.
 
 ## 참고 자료
 
-- 물길, 섬, 다리, 도로, 공원, 토지 이용, 건물, 선착장, 항로: © OpenStreetMap 기여자, ODbL 1.0 (https://www.openstreetmap.org/copyright). 여기서 만든 `hangang_data.npz`, `web/src/geo.json`, `city.bin`, `cover.png`도 ODbL 1.0을 따릅니다.
+- 물길, 섬, 다리, 도로, 공원, 토지 이용, 건물, 선착장, 항로: © OpenStreetMap 기여자, ODbL 1.0 (https://www.openstreetmap.org/copyright). 여기서 만든 `hangang_data.npz`, `web/src/geo.json`, `nodeul.json`, `city.bin`, `cover.png`도 ODbL 1.0을 따릅니다.
 - 지형: Copernicus DEM GLO-30, 타일 N37E126·N37E127 (https://doi.org/10.5270/ESA-c5d3d65). 출처를 밝히면 고치고 다시 나눌 수 있습니다. © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - 다리: https://ko.wikipedia.org/wiki/한강의_교량 과 다리별 문서, 한국민족문화대백과사전 (https://encykorea.aks.ac.kr), https://structurae.net
 - 잠수교의 차로와 통제: https://mediahub.seoul.go.kr/archives/2019683 , https://mediahub.seoul.go.kr/archives/160653
 - 다리 조명: https://news.seoul.go.kr/safe/archives/852 , https://mediahub.seoul.go.kr/archives/174409
 - 분수: https://hangang.seoul.go.kr
+- 노들섬: 내 손안에 서울의 수변문화공간 개방 기사 https://mediahub.seoul.go.kr/archives/2019435 , https://mediahub.seoul.go.kr/archives/2019441 , 산책길과 이용 안내 https://mediahub.seoul.go.kr/archives/2019844 , 예술섬 착공 https://mediahub.seoul.go.kr/archives/2015924 , 2019년 개장 https://mediahub.seoul.go.kr/archives/1252589
+- 노들섬의 모양을 확인한 하늘 사진: Wikimedia Commons의 "노들섬, 한강대교, 한강철교 06U01202Ba42000"(서울특별시, 2020년, CC BY 4.0), "Seoul Aerial Shot 14"(2022년, CC BY-SA 2.0)
 - 한강의 괭이갈매기: 서울시 미래한강본부, 밤섬 https://hangang.seoul.go.kr/www/contents/874.do?mid=868 , 내 손안에 서울, 2006년 2월 27일 https://mediahub.seoul.go.kr/archives/150844 , 이우신·박찬열·임신재, "한강지역 조류군집의 특성", 한국생태학회지 23(3), 273~279쪽, 2000년 https://koreascience.or.kr/article/JAKO200011921336251.page
 - 괭이갈매기의 몸길이와 날개 너비: https://en.wikipedia.org/wiki/Black-tailed_gull
 - 모양과 빛깔을 확인한 사진은 Wikimedia Commons에서 보았고, 모델에는 들어 있지 않습니다.

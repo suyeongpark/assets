@@ -4,6 +4,7 @@ import { U, HEAD, std } from './look.js';
 import G from './geo.json';
 import { Path } from './path.js';
 import { PATH, lampSpots } from './bridge.js';
+import { isleLamps } from './nodeul.js';
 import { glow as points } from '../../../../shared/glow.js';
 import { paint, PAINTED } from '../../../../shared/cars.js';
 // 움직이는 것들: 전철, 배, 분수. 그리고 가로등 빛점. 차는 traffic.js
@@ -12,6 +13,7 @@ export function lamps() {
   const P = [], C = [], add = (x, y, z, c, k) => { P.push(x, z, -y); C.push(c[0] * k, c[1] * k, c[2] * k); }, o = {};
   for (const l of lampSpots()) add(l.x + l.ix * .0215, l.y + l.iy * .0215, l.z + .098, l.c, .85);
   for (const [, r] of G.river) { const p = new Path(r); for (let s = .2, i = 0; s < p.L; s += .55, i++) { p.at(s, o); const w = .1 * (i % 2 ? 1 : -1); add(o.x + o.dy * w, o.y - o.dx * w, o.z + .09, [1, .58, .24], .62); } }
+  for (const [x, y, z] of isleLamps()) add(x, y, z, [1, .78, .48], .42);
   const g = points(P.length / 3, { uniforms: U, head: HEAD, wide: false, size: '.055', min: '1.5', max: '60.', dim: '.30', ramp: '.8', fade: ['(uHz*1.2)', '1.4'], more: '*rim(position.xz)', core: ['a*a*a', '.8', '.40', '1.5'], order: 8 }), a = g.geometry.attributes; a.position.array.set(P); a.aC.array.set(C); return g;
 }
 // 전철: 노선 색 띠를 두른 객차가 철교를 건넌다. 선로가 놓인 상판(dk)의 줄을 그대로 따라간다(청담대교는 아래층)

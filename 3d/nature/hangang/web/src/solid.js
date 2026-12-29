@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import G from './geo.json';
 import { PATH, lampSpots } from './bridge.js';
+import { isleLamps } from './nodeul.js';
 // 갈매기가 되어 날 때 부딪힐 것. 장면은 길이 1이 100m지만 여기서 내보내는 자리는 모두 미터다(x 동쪽, y 위, z 남쪽)
 // 도시가 넓어 모두 칸으로 나누고, 도형은 새가 가까이 갔을 때 한 칸씩 만든다(character.js의 solid.chunks). 그리는 도형의 점을 그대로 읽으므로 보이는 것과 부딪히는 것이 같다
 const M = 100, P9 = [G.marks['국회의사당'][0], -G.marks['국회의사당'][1]];
@@ -44,8 +45,10 @@ export const water = t => (x, z) => .012 * Math.sin(t.value * 1.3 + x * .8 + z *
 let POLES; const poles = () => { if (POLES) return POLES; POLES = new Map(); for (const l of lampSpots()) { const o = { x: l.x * M, y: l.z * M, z: -l.y * M, ix: l.ix, iz: -l.iy }, k = Math.floor(o.x / 60) * 8192 + Math.floor(o.z / 60); POLES.has(k) || POLES.set(k, []); POLES.get(k).push(o); } return POLES; };
 function* lampsNear(x, z, r) { const by = poles(), c = v => Math.floor(v / 60); for (let i = c(x - r); i <= c(x + r); i++) for (let j = c(z - r); j <= c(z + r); j++) for (const o of by.get(i * 8192 + j) ?? []) if (Math.hypot(o.x - x, o.z - z) < r) yield o; }
 const BUS = [[-13.5, 1, 9, 7], [-4.5, 1, 9, 7], [4.5, 1, 9, 7], [13, 1, 8, 6]], YACHT = [[-3, .5, 3.6, 3], [2.5, .5, 3.6, 3], [-2, 7, 4.4, 9.5]];
+// 노들섬의 가로등
+let POSTS; const posts = () => POSTS ??= isleLamps().map(([x, y, z, h]) => ({ x: x * M, y: z * M, z: -y * M, h }));
 export const rounds = boats => (x, z, r) => {
-  const L = []; for (const o of lampsNear(x, z, r)) L.push([o.x, o.y + 4.6, o.z, .22, 4.9]);
+  const L = []; for (const o of posts()) if (Math.hypot(o.x - x, o.z - z) < r) L.push([o.x, o.y - o.h / 2, o.z, .2, o.h / 2 + .05]); for (const o of lampsNear(x, z, r)) L.push([o.x, o.y + 4.6, o.z, .22, 4.9]);
   const add = (q, S) => { const X = q.position.x * M, Z = q.position.z * M; if (Math.hypot(X - x, Z - z) > r + 24) return; const c = Math.cos(q.rotation.y), s = -Math.sin(q.rotation.y); for (const [a, y, h, v] of S) L.push([X + c * a, y, Z + s * a, h, v, 0, 1]); }; boats.bus.forEach(b => add(b.q, BUS)); boats.y.forEach((b, i) => add(b.q, i % 3 ? YACHT : BUS)); return L;
 };
 // ── 앉을 자리: 가로등의 머리와 다리 난간. 난간은 폭이 한 뼘이라 바닥처럼 고를 수 없어 3m마다 자리를 둔다
@@ -53,7 +56,7 @@ const BB = G.bridges.map(b => { const x = b.p.map(q => q[0] * M), z = b.p.map(q 
 export const perch = {
   cost: -5,      // 다리 위에서는 강물보다 난간과 가로등을 먼저 고른다
   near(x, z, r) {
-    const L = [], o = {}; for (const l of lampsNear(x, z, r)) L.push({ x: l.x + l.ix * 2.1, y: l.y + 9.96, z: l.z + l.iz * 2.1 });
+    const L = [], o = {}; for (const l of lampsNear(x, z, r)) L.push({ x: l.x + l.ix * 2.1, y: l.y + 9.96, z: l.z + l.iz * 2.1 }); for (const o of posts()) if (Math.hypot(o.x - x, o.z - z) < r) L.push({ x: o.x, y: o.y + .06, z: o.z });
     BB.forEach((B, k) => { const m = r + 30; if (x < B[0] - m || x > B[1] + m || z < B[2] - m || z > B[3] + m) return; const b = G.bridges[k], p = PATH[b.n], X = x / M, Y = -z / M; let j = 0, d0 = 1e9; for (let i = 0; i < p.n; i++) { const d = (p.q[i * 3] - X) ** 2 + (p.q[i * 3 + 1] - Y) ** 2; if (d < d0) { d0 = d; j = i; } }
       const s0 = p.S[j] * M, w = r + b.w * M / 2; if (Math.sqrt(d0) * M > w + 60) return; for (let s = Math.ceil((s0 - w) / 3) * 3; s < s0 + w; s += 3) { if (s < 2 || s > p.L * M - 2) continue; p.at(s / M, o); for (const d of b.dk) if (!d.z) d.y.forEach((y, e) => { const c = (y + (e ? -1 : 1) * .0013) * M, h = d.hi[e] > .006 ? d.hi[e] : .0125, q = { x: o.x * M + o.dy * c, y: (o.z + h) * M, z: -(o.y * M - o.dx * c) }; if (Math.hypot(q.x - x, q.z - z) < r) L.push(q); }); } }); return L;
   },

@@ -26,7 +26,8 @@ export class Water extends Mirror {
         gl_FragColor=vec4(hazed(clamp(col,0.,8.),vW),1.); }` });
   }
   add(m) { m.material = this.material; m.receiveShadow = m.castShadow = false; this.meshes.push(m); }
-  render(renderer, cam) {
-    const px = U.uPx.value; this.aim(cam, 0, -.004); U.uPx.value = px * 1.7; U.uM.value = null; this.draw(renderer, { hide: [...this.hidden, ...this.meshes], shadow: 'keep' }); U.uPx.value = px; U.uM.value = this.rt.texture;
+  // 물에 비칠 때만 단순한 모습으로 바꾸는 것(섬의 나무): around(true)와 around(false) 사이에 그린다
+  render(renderer, cam, around) {
+    around?.(true); const px = U.uPx.value; this.aim(cam, 0, -.004); U.uPx.value = px * 1.7; U.uM.value = null; this.draw(renderer, { hide: [...this.hidden, ...this.meshes], shadow: 'keep' }); U.uPx.value = px; U.uM.value = this.rt.texture; around?.(false);
   }
 }
