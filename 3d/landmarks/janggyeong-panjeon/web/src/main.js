@@ -96,10 +96,9 @@ const pb = toggle('#shows', '찍어 보기', false, () => { const on = !printOn;
 function setPrint(on) { printOn = on; pb.setAttribute('aria-pressed', on); if (on) { paper.visible = true; if (curl < .02) curl = 0; const w = narrow() ? 2.1 : 1.32, y = BY - .32; fly = { ...flight(camera, ctl.target, P(BX - w, y, BZ + .04), P(BX, y, BZ)), a: .35, b: 2.2 }; note.textContent = '먹을 묻힌 판에 종이를 대고 문지른 뒤 넘기면 바르게 읽힌다. 새긴 글은 반야심경이고, 실제 경판의 글씨를 옮긴 것이 아니다.'; } }
 function setWind(on) { windOn = on; }
 let hour = q.has('t') ? +q.get('t') : 15.6, playing; const setPlay = timeBar({ playing: q.get('play') !== '0', onPlay: x => { playing = x; }, onHour: h => { hour = h; } });
-// 고양이 모드. 부딪힐 것과 다닐 곳은 cat.js에 있다. 판전 안을 보고 있었으면 그 판전의 문 앞에서 들여다보며 시작하고, 끝내면 보던 자리로 돌아온다
+// 고양이 모드. 부딪힐 것과 다닐 곳은 cat.js에 있다. 판전 안을 보고 있었으면 그 통로에서 시작하고, 끝내면 보던 자리로 돌아온다
 let kept = null; const toDoor = () => {
-  const p = camera.position, k = inside(p.x, -p.z, p.y); kept = { p: p.clone(), t: ctl.target.clone(), wind: windOn, print: printOn, note: note.textContent }; if (k < 0) return;
-  const s = k ? 1 : -1; p.set(.6, ZF + 1.5, -s * (YH - HY - 4.4)); ctl.target.set(0, ZF + .3, -s * (YH - HY)); camera.lookAt(ctl.target); camera.updateMatrixWorld(); return true;
+  const p = camera.position; kept = { p: p.clone(), t: ctl.target.clone(), wind: windOn, print: printOn, note: note.textContent };
 }, home = () => { const k = kept; kept = null; if (!k) return; camera.position.copy(k.p); ctl.target.copy(k.t); setWind(k.wind); if (k.print) setPrint(true); note.textContent = k.note; reach = 1; };
 let hard; const forms = () => hard ??= shapes(PARTS, land);
 // 멀리서 켜면 대적광전 뒤의 마당에서 수다라장과 보안문을 올려다보며 시작한다
@@ -108,7 +107,7 @@ hero = new Character({ Hero: Calico, label: '고양이 모드', box: '#views', f
   home: was => was.position.y > 11 ? YARD : null, start: () => YARD, before: toDoor, onStart: () => { if (fly) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } endWalk(); keys.stop(); setWind(false); setPrint(false); note.textContent = ''; pave.visible = true; }, onStop: home });
 const keys = moveKeys({ camera, ctl, ground: (x, z) => floor(x, -z) + 1.35, box: [-150, 150, -90, 185, 110], walk: 1.5, max: 30, reach: 12, can: () => !fly, onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); endWalk(); }, solid: p => blocked(p.x, -p.z, p.y) });
 
-let inn = 0, exposure = 1; function adapt(k) { const p = camera.position, i = !hero?.on && inside(p.x, -p.z, p.y) >= 0 ? 1 : 0; inn += (i - inn) * k; U.uIn.value = inn; }
+let inn = 0, exposure = 1; function adapt(k) { const p = camera.position, h = hero?.on ? hero.pos : p, i = inside(h.x, -h.z, h.y + .1) >= 0 ? 1 : 0; inn += (i - inn) * k; U.uIn.value = inn; }
 const SHAD = { r: 0 };
 function shadows() {                                             // 실내에서는 둘레만 촘촘하게, 바람길은 단면 둘레, 밖에서는 절 전체
   const p = camera.position, i = inn > .5, r = i ? 11 : view === '바람길' && !keys.free && !hero.on ? 34 : p.y > 45 ? 104 : 74; v.subVectors(ctl.target, p).normalize();

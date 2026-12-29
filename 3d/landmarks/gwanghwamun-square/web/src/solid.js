@@ -23,7 +23,8 @@ export const ban = (x, z, h) => {
   const [u, v] = uv(x, z); if (h < -.3) return !hall(u, v, h) && !box(u, v, G.ramp[1] + .1, G.ramp[0][0] - 1, G.ramp[2] - .1, G.ramp[0][1] + .2);
   if (h > 2.6 && GATEWAY([x, z])) return false;      // 담과 문루의 위
   if (z < 74) return !inside(GATE, x, z) || h > G.gate + .3 && Math.abs(x) > 14.2 && z > 6 && z < 56;      // 월대의 난간 위
-  if (!inside(PLAZA, x, z) && !box(u, v, -93, 112, -50, 142) && !box(u, v, -61, 143, -48, 217)) return true;
+  if (!inside(PLAZA, x, z) && !box(u, v, -93, 109.4, -50, 143.4) && !box(u, v, -98.2, 143, -48, 217.2)) return true;      // 세종문화회관의 큰 계단과 대극장의 회랑
+  if (box(u, v, -99, 150.6, -61.5, 209.6)) return true;      // 대극장의 안은 만들지 않았고 문은 닫혀 있다
   if (strip(x, z) || Math.hypot(u - cu, v - cv) < cr + .1) return true;      // 바닥 분수
   if (h > .2 && (box(u, v, -3.9, -6, 3.9, 5) || box(u, v, -5.9, KING[1] - 6.4, 5.9, KING[1] + 6.4))) return true;      // 두 동상의 받침
   return h > -.5 && Math.abs(u - pu) < 7.9 && Math.abs(v - pv) < 7.9 && !(Math.abs(u - pu) < 1.3 && v < pv - 3.4);      // 육조거리 유구
