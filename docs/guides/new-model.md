@@ -1,12 +1,14 @@
 # 새 모델 만들기
 
+[안내서로 돌아가기](../README.md)
+
 ## 순서
 
-1. **무엇을 만들지 고릅니다.** [요구사항](requirements/README.md)에서 그 모델에 필요한 것을 고릅니다.
+1. **무엇을 만들지 고릅니다.** [요구사항](../requirements/README.md)에서 그 모델에 필요한 것을 고릅니다.
 2. **조사합니다.** 치수, 개수, 놓인 방향과 둘레를 공개 자료에서 찾고, 근거를 적어 둡니다. 권리가 걸리는 부분도 이때 가려냅니다. → [자료 조사와 저작권](research-and-rights.md)
-3. **모델을 만듭니다.** 파이썬 스크립트 하나로 `.glb`, `.usdz`, `.blend`가 나오게 합니다. → [모델 스크립트](implementations/model-script.md)
-4. **웹페이지를 만듭니다.** [견본](implementations/sample/web/)을 복사해 [웹페이지](implementations/web-page.md)의 흐름대로 만들고, 둘레는 [공용 모듈](implementations/shared-modules.md)로 채웁니다. [화풍](implementations/style.md)을 붙이고, 장소라면 [고양이와 새 가운데 맞는 동물](requirements/character/pc.md)도 붙입니다.
-5. **빠르게 만듭니다.** 처음 여는 시간과 초당 화면 수를 잽니다. → [성능](implementations/performance.md)
+3. **모델을 만듭니다.** 파이썬 스크립트 하나로 `.glb`, `.usdz`, `.blend`가 나오게 합니다. → [모델 스크립트](../implementations/model-script.md)
+4. **웹페이지를 만듭니다.** [견본](../implementations/sample/web/)을 복사해 [웹페이지](../implementations/web-page.md)의 흐름대로 만들고, 둘레는 [공용 모듈](../implementations/shared-modules.md)로 채웁니다. [화풍](../implementations/style.md)을 붙이고, 장소라면 [고양이와 새 가운데 맞는 동물](../requirements/character/pc.md)도 붙입니다.
+5. **빠르게 만듭니다.** 처음 여는 시간과 초당 화면 수를 잽니다. → [성능](../implementations/performance.md)
 6. **README와 미리보기를 만듭니다.** 미리보기는 완성된 웹페이지를 찍은 것입니다.
 7. **[검수 목록](checklist.md)을 확인하고 [올립니다](publishing.md).**
 
@@ -44,7 +46,7 @@
 
 깊이를 지켜 주세요. 페이지는 공용 모듈을 `../../../../shared/`로 부르고, 이 경로는 폴더가 `3d/<묶음>/<모델>/web/src/`일 때 맞습니다.
 
-`.gitignore` 두 개를 꼭 둡니다. `web/`의 것을 빠뜨리면 `node_modules`가 저장소에 들어갑니다. [견본](implementations/sample/)에 들어 있습니다.
+`.gitignore` 두 개를 꼭 둡니다. `web/`의 것을 빠뜨리면 `node_modules`가 저장소에 들어갑니다. [견본](../implementations/sample/)에 들어 있습니다.
 
 ## 필요한 프로그램
 
@@ -62,7 +64,7 @@ npm run build                           # ../sample.html 갱신
 
 ## 모델의 README에 적을 것
 
-있는 README 하나(예: [구인사](../3d/landmarks/guinsa/README.md), [달항아리](../3d/objects/moon-jar/README.md))를 본떠 다음 순서로 적습니다.
+있는 README 하나(예: [구인사](../../3d/landmarks/guinsa/README.md), [달항아리](../../3d/objects/moon-jar/README.md))를 본떠 다음 순서로 적습니다.
 
 1. 미리보기 그림과 한 문단 소개
 2. 파일 표. 저장소에 없는 파일에는 `(Releases)`를 붙입니다.

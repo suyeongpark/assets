@@ -1,5 +1,7 @@
 # 자료 조사와 저작권
 
+[안내서로 돌아가기](../README.md)
+
 ## 치수의 근거
 
 찾은 값을 세 가지로 나눠 README에 적습니다.
@@ -46,7 +48,7 @@
 
 | 자료 | 쓰임 | 할 일 |
 |---|---|---|
-| OpenStreetMap | 도로, 건물 윤곽, 물길, 해안선 | ODbL 1.0. 화면의 `#credit`과 README에 출처를 적고, 자료에서 나온 파일을 [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)에 적습니다 |
+| OpenStreetMap | 도로, 건물 윤곽, 물길, 해안선 | ODbL 1.0. 화면의 `#credit`과 README에 출처를 적고, 자료에서 나온 파일을 [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)에 적습니다 |
 | Copernicus DEM | 땅의 높이 | 정해진 출처 문구를 화면과 THIRD-PARTY-NOTICES.md에 적습니다 |
 | 공공누리 | 사진, 수치 | 유형을 확인합니다. 제1유형은 출처만 적으면 됩니다 |
 

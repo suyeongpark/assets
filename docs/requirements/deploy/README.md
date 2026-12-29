@@ -1,6 +1,6 @@
 # 배포
 
-[요구사항 목록](../README.md) · 올리는 차례는 [올리기](../../publishing.md) · 사이트를 만드는 방법은 [갤러리 사이트](../../../site/README.md)
+[요구사항 목록](../README.md) · 올리는 차례는 [올리기](../../guides/publishing.md) · 사이트를 만드는 방법은 [갤러리 사이트](../../../site/README.md)
 
 **완성된 결과물은 모두 [suyeongpark.github.io/assets](https://suyeongpark.github.io/assets/)에서 웹으로 볼 수 있어야 합니다.** 링크를 누르면 바로 열리고, 내려받거나 설치할 것이 없어야 합니다.
 
