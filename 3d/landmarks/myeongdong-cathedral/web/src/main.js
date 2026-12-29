@@ -91,9 +91,9 @@ function move(dt) {
   walkDown(dt); if (v.in && !keys.free && !fly) { was.copy(p); ctl.update(dt); if (!indoor(p) || solid(p)) { p.copy(was); camera.lookAt(ctl.target); } } else ctl.update(dt); const near = p.y < 40 ? .12 : .8; if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
 }
 const was = new THREE.Vector3();
-// 고양이가 되어 걷기. 부딪힐 것과 다닐 곳은 solid.js에 있다. 종탑 안을 보고 있었으면 마당에서 시작하고, 끝내면 종탑으로 돌아온다
+// 고양이 모드. 부딪힐 것과 다닐 곳은 solid.js에 있다. 종탑 안을 보고 있었으면 마당에서 시작하고, 끝내면 종탑으로 돌아온다
 let kept = null; const toYard = () => { const p = camera.position; if (p.y < 20 || Math.hypot(p.x - 5.45, p.z) > 4) return; kept = [p.clone(), ctl.target.clone()]; p.copy(VIEWS['앞마당'].p); ctl.target.set(-14, .4, 3); camera.lookAt(ctl.target); camera.updateMatrixWorld(); return true; };
-hero = new Character({ Hero: Calico, label: '고양이가 되어 걷기', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, dim: () => inside(hero.pos.x, -hero.pos.z, hero.pos.y + .3), solid: { meshes: () => walls(land), roofs: () => roofs(G), chunks: () => chunks(G, city), cell: CELL, area: AREA.map((v, i) => v + (i % 2 ? 24 : -24)), round: rounds(city.trees, life) }, limit: [AREA[0] + 1, AREA[1] - 1, AREA[2] + 1, AREA[3] - 1], ban, climb, paths, off, fall: -14,
+hero = new Character({ Hero: Calico, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, dim: () => inside(hero.pos.x, -hero.pos.z, hero.pos.y + .3), solid: { meshes: () => walls(land), roofs: () => roofs(G), chunks: () => chunks(G, city), cell: CELL, area: AREA.map((v, i) => v + (i % 2 ? 24 : -24)), round: rounds(city.trees, life) }, limit: [AREA[0] + 1, AREA[1] - 1, AREA[2] + 1, AREA[3] - 1], ban, climb, paths, off, fall: -14,
   start: () => ({ at: [-22, .3, 3.6], yaw: 0 }), before: toYard, onStart: () => { section(false); build(false); fly = null; keys.stop(); }, onStop: () => { if (kept) { camera.position.copy(kept[0]); ctl.target.copy(kept[1]); kept = null; } } });
 // ── 보이지 않는 곳은 그리지 않는다. 문이 열려 있어 정문 앞에서는 안이 들여다보인다
 const zone = [1, 1]; let shown = null;

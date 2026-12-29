@@ -95,8 +95,8 @@ function move(dt) {
   ctl.autoRotate = auto && !fly && !still && !keys.free; ctl.autoRotateSpeed = v.sway * 12 * Math.cos(T * .16); ctl.enabled = !fly; ctl.minDistance = v.r > 200 ? 60 : 1; if (!keys.free) { const g = ground(camera.position.x, camera.position.z), t = ctl.target; ctl.maxPolarAngle = fly ? Math.PI : Math.acos(Math.max(-.6, Math.min(.98, (Math.max(g - 1.2, at(WATER, 0) - 1) - t.y) / camera.position.distanceTo(t)))); }
   walkDown(dt); ctl.update(dt); const near = camera.position.y < 40 ? .12 : 1; if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
 }
-// 고양이가 되어 걷기. 부딪힐 것과 다닐 곳은 solid.js에 있다. 석축과 난간은 타지 않는다
-hero = new Character({ Hero: Cat, label: '고양이가 되어 걷기', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, solid: { meshes: () => steps, chunks: () => chunks(stream, city), cell: CELL, area: RIM, round: rounds(city.trees, life) }, limit: [AREA[0] + 1, AREA[1] - 1, AREA[2] + 1, AREA[3] - 1], ban, climb: () => false, tops: false, paths, fall: -9,
+// 고양이 모드. 부딪힐 것과 다닐 곳은 solid.js에 있다. 석축과 난간은 타지 않는다
+hero = new Character({ Hero: Cat, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, solid: { meshes: () => steps, chunks: () => chunks(stream, city), cell: CELL, area: RIM, round: rounds(city.trees, life) }, limit: [AREA[0] + 1, AREA[1] - 1, AREA[2] + 1, AREA[3] - 1], ban, climb: () => false, tops: false, paths, fall: -9,
   start: () => ({ at: [-10, .1, 2], yaw: 0 }), onStart: () => { fly = null; keys.stop(); } });
 // ── 그리기. 물에 비친 모습은 세 장에 한 번만(turn이 2이면 이번에) 다시 그린다
 const reach = stream.all.filter(o => o.parent.name !== 'x'), eyeS = () => ST(camera.position.x, camera.position.z);

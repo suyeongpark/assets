@@ -78,10 +78,10 @@ show('빛축제', () => { if (festOn) { festOn = false; mark('#shows button', ()
 show('한 잔', () => { festOn = false; begin('한 잔'); setSeason('봄'); if (hour < 8 || hour > 16.5) hour = 10.5; setPlay(false); tea = { t: 0 }; }, '새순 가까이');
 
 const keys = moveKeys({ camera, ctl, ground: (x, z) => floor(x, -z) + 1.35, box: [-1500, 1500, -1100, 1700, 520], look: [-9e9, 9e9, -9e9, 9e9], walk: 1.8, max: 60, reach: 60, can: () => !fly, onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); if (walk || tea) stopShow(); }, solid: blocked });
-// 황조롱이가 되어 날기. 땅은 셈한 높이로, 이랑과 건물과 전망대는 그리는 도형으로, 나무와 사람은 둥근 모양으로 부딪힘을 본다
+// 황조롱이 모드. 땅은 셈한 높이로, 이랑과 건물과 전망대는 그리는 도형으로, 나무와 사람은 둥근 모양으로 부딪힘을 본다
 const GLOW = '{ vec2 w=vec2(vW.x,-vW.z); float e=festAt(w); vec3 c=vec3(.05,.065,.10)*uNight; if(e>.001) c+=fest(w)*e*.40; totalEmissiveRadiance+=diffuseColor.rgb*c; }';      // 밤하늘과 빛축제의 전구가 몸에 비친다
 const SPAN = [58, 120, 265], top = (x, z) => height(x, -z), land = () => { if (hero?.on) { hero.leave(); snapH = -9; grain(); } }, seats = perches(wood);
-hero = new Character({ Hero: Kestrel, label: '새가 되어 날기', box: '#shows', scene, camera, renderer, ctl, sun, std, comp, emit: GLOW, clip: 1, top: 420, solid: { chunks: () => chunks(rows, seats), ground: top, water, gap: .3, round: rounds(wood, people) }, perch: seats, ban: tight,
+hero = new Character({ Hero: Kestrel, label: '황조롱이 모드', box: '#shows', scene, camera, renderer, ctl, sun, std, comp, emit: GLOW, clip: 1, top: 420, solid: { chunks: () => chunks(rows, seats), ground: top, water, gap: .3, round: rounds(wood, people) }, perch: seats, ban: tight,
   start: () => ({ at: [30, 52, 120], yaw: 2.5 }), limit: LIMIT, onStart: () => { fly = null; keys.stop(); if (walk || tea) stopShow(); snapH = -9; U.uFly.value = 1; }, onStop: () => { snapH = -9; U.uVeil.value = U.uFly.value = 0; grain(); } });
 
 // ── 시각에 따른 빛, 그림자, 안개

@@ -67,9 +67,9 @@ function apply(dt) {
   showTime(hour, `${season}, ${phase(hour)}`, 1);
 }
 const keys = moveKeys({ camera, ctl, ground: (x, z) => Math.max(U.uTide.value + 2, height(x, -z) + 2.2), box: [-2350, 1500, -1150, 1150, 900], walk: 11, max: 160, reach: 400, can: () => !fly, onStart: () => { still.leave('camera'); spinning(false); } });
-// 괭이갈매기가 되어 날기. 땅과 바위, 건물은 그리는 도형으로, 나무와 덤불, 사람, 배는 둥근 모양으로 부딪힘을 본다
+// 괭이갈매기 모드. 땅과 바위, 건물은 그리는 도형으로, 나무와 덤불, 사람, 배는 둥근 모양으로 부딪힘을 본다
 const SPAN = [330, 520, 760], top = (x, z) => Math.max(0, height(x, -z)), thick = lush(solid);
-hero = new Character({ Hero: Gull, label: '갈매기가 되어 날기', box: '#lights', scene, camera, renderer, ctl, sun, std, comp, solid: { meshes: () => meshes(solid), water, round: rounds(solid, life) }, shun: (x, z) => thick(x, z) * 5,
+hero = new Character({ Hero: Gull, label: '갈매기 모드', box: '#lights', scene, camera, renderer, ctl, sun, std, comp, solid: { meshes: () => meshes(solid), water, round: rounds(solid, life) }, shun: (x, z) => thick(x, z) * 5,
   start: () => ({ at: [520, 150, 420], yaw: 2.4 }), limit: LIMIT, onStart: () => { lens ||= still.on; still.leave('hero'); fly = null; keys.stop(); shH = -99; U.uFly.value = 1; }, onStop: () => { shH = -99; grain(); } });
 function move(dt) {
   if (hero.on) { hero.update(dt); U.uVeil.value = hero.veil; return grain(); } U.uVeil.value = U.uFly.value = 0;

@@ -75,9 +75,9 @@ const setPlay = timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing
 // ── 카메라가 땅과 건물 속으로 들어가지 않게 한다
 const lowest = (x, z) => floorAt(x, -z, camera.position.y - .5) + 1.1;
 const blocked = v => solid(v.x, -v.z, v.y) || v.y < soil(v.x, -v.z) + .5;
-// 고양이가 되어 걷기. 부딪힐 것과 다닐 곳은 solid.js에 있다
+// 고양이 모드. 부딪힐 것과 다닐 곳은 solid.js에 있다
 let hard; const forms = () => hard ??= shapes(land);
-hero = new Character({ Hero: Calico, label: '고양이가 되어 걷기', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: (a, b) => std(a, { ...b, snow: false }), comp, dim: () => inside >= 0,
+hero = new Character({ Hero: Calico, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: (a, b) => std(a, { ...b, snow: false }), comp, dim: () => inside >= 0,
   solid: { meshes: () => forms().walls, roofs: () => forms().tiles, chunks: () => parts(pieces), cell: CELL, area: RIM, round: rounds(wood, folk) }, limit: [AREA[0] + 2, AREA[1] - 2, AREA[2] + 2, AREA[3] - 2], ban, climb: climber(pieces), off: (x, y, z) => holy(x, z), fall: -90,
   start: () => ({ at: [150, -20.4, -375], yaw: 1 }), paths: () => [WALK.filter(([x, y, h]) => roomAt(a3.set(x, h + 1, -y)) < 0).map(([x, y, h]) => [x, h, -y])], onStart: () => { stopRide(); if (fly) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } keys.stop(); } });
 keys = moveKeys({ camera, ctl, ground: lowest, box: [-700, 760, -900, 760, 420], look: [-300, 380, -700, 420], walk: 1.6, max: 46, reach: 30, can: () => !fly && !ride, onStart: () => { stopRide(); ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }, solid: blocked });

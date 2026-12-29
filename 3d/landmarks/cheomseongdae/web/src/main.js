@@ -221,12 +221,12 @@ function apply(dt) {
 let last = 0, drag = false; renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
 const keepOut = p => { const h = Math.hypot(p.x, p.z), m = p.y > 9.6 ? 0 : p.y > 8.2 ? 2.9 : 3.4; if (h < m) { const k = m / Math.max(h, .01); p.x *= k; p.z *= k; } };       // 돌 속으로 들어가지 않게
 const keys = moveKeys({ camera, ctl, ground: (x, z) => GY(x, z) + .9, box: [-70, 70, -70, 70, 50], walk: 1.2, max: 14, reach: 14, can: () => !fly && view !== STAR, onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }, solid: p => Math.hypot(p.x, p.z) < (p.y > 9.6 ? 0 : p.y > 8.2 ? 2.85 : 3.35) });
-// 고양이가 되어 걷기. 부딪힐 것과 다닐 곳은 solid.js에 있다. 울타리 안이나 바로 앞에서 보고 있었으면 같은 쪽 울타리 밖에서 첨성대를 보고 선다
+// 고양이 모드. 부딪힐 것과 다닐 곳은 solid.js에 있다. 울타리 안이나 바로 앞에서 보고 있었으면 같은 쪽 울타리 밖에서 첨성대를 보고 선다
 const fur = (a, b = {}) => std(a, { ...b, vpars: (b.vpars ?? '') + POOLV.replace('float vP;', 'float vLamp;'), vert: (b.vert ?? '') + 'vLamp=pools(vW);', pars: (b.pars ?? '') + 'varying float vLamp;', emit: (b.emit ?? '') + 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.66,.34)*vLamp*.9+vec3(.10,.085,.07))*uLamp*uDim;' });
 // '전체'에서 켜면 남쪽 산책로에서 창이 난 쪽을 보고 시작한다
 const HOME = { at: [0, .3, 32], yaw: Math.PI / 2, op: -.17 }, whole = () => view === '전체' && !keys.free;
 const outside = () => { if (whole()) return; const p = camera.position, r = Math.hypot(p.x, p.z); if (r > FENCE + (p.x * (ctl.target.x - p.x) + p.z * (ctl.target.z - p.z) < 0 ? 15 : 1.4)) return; kept = [p.clone(), ctl.target.clone()]; const a = r > .5 ? Math.atan2(p.z, p.x) : 1.06; p.set(Math.cos(a) * (FENCE + 15), 1.5, Math.sin(a) * (FENCE + 15)); ctl.target.set(0, 1.2, 0); camera.lookAt(ctl.target); camera.updateMatrixWorld(); return true; };
-hero = new Character({ Hero: Cat, label: '고양이가 되어 걷기', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, solid: { chunks: () => chunks(land, hard), roofs: () => roofs(tile), cell: CELL, area: RIM, round: rounds() }, limit: AREA, ban, paths: () => paths(camera.position), climb, low: .7, fall: -3, rise: .17,
+hero = new Character({ Hero: Cat, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, solid: { chunks: () => chunks(land, hard), roofs: () => roofs(tile), cell: CELL, area: RIM, round: rounds() }, limit: AREA, ban, paths: () => paths(camera.position), climb, low: .7, fall: -3, rise: .17,
   start: () => HOME, home: () => whole() ? HOME : null, before: outside, onStart: () => { fly = null; keys.stop(); }, onStop: () => { if (kept) { camera.position.copy(kept[0]); ctl.target.copy(kept[1]); kept = null; } if (view === STAR) lens(); } });
 function move(dt) {
   if (fly) { const k = glide(fly, dt, 2.2, camera, ctl.target); fovNow = fly.f0 + (fly.f1 - fly.f0) * k; lens(); if (k < 1) keepOut(camera.position); if (fly.u >= 1) fly = null; }

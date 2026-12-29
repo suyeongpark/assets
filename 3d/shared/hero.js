@@ -291,7 +291,7 @@ const KESTREL = {
       S.tube([[-.0225, -.050, z, .0036], [-.0215, -.057, z, .0036], [-.0180, -.070, z, .0028], [-.0140, -.086, z, .0027], [-.0120, -.0945, z, .0036]], T, YEL, 2, 9, 3); for (const [a, l, w] of [[0, .026, .0030], [.62, .020, .0027], [-.62, .021, .0027], [Math.PI, .013, .0028]]) { const c = Math.cos(a), k = Math.sin(a), u = (t, y, r) => [-.012 + c * l * t, y, z + k * l * t, r]; S.tube([u(0, -.0945, w), u(.35, -.0945, w * .95), u(.75, -.0960, w * .85), u(1, -.0968, w * .8)], F, YEL, 2, 8, 3).tube([u(.94, -.0958, w * .62), u(1.18, -.0950, w * .5), u(1.38, -.0980, .0002)], F, [.018, .016, .016], 1, 7, 3); } }
   }
 };
-export class Kestrel extends Bird { static FORM = KESTREL; static KIND = { mode: 'fly', name: '새', r: .40, high: .085, dist: 1.75, fov: 46, tilt: .10, look: .20, shade: .62, stoop: true }; }
+export class Kestrel extends Bird { static FORM = KESTREL; static KIND = { mode: 'fly', name: '황조롱이', r: .40, high: .085, dist: 1.75, fov: 46, tilt: .10, look: .20, shade: .62, stoop: true }; }
 
 // ── 괭이갈매기(여름 깃의 어른새). 몸길이 약 47cm, 날개를 펴면 약 1.25m. 등과 날개는 짙은 잿빛, 날개 끝과 꼬리의 넓은 띠는 검은색, 노란 부리의 끝에 검은 띠와 붉은 점
 const LEG = [.600, .420, .040], INK = [.018, .018, .020];

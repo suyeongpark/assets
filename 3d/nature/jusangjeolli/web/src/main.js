@@ -67,9 +67,9 @@ function apply(dt) {
 // 걸을 때는 가장 높은 바위 위로, 데크 위에서는 바닥 위로 다닌다. 기둥 벽에 옆으로 부딪히면 막힌다
 const deckTop = (x, y) => { const d = Math.hypot(x + 3, y + 72); return d < 11 ? D.deckz : -9; }, floor = (x, z) => Math.max(1.6 + U.uWave.value * 2.2, tallest(x, -z, .8) + .9, deckTop(x, -z) + 1.5);
 const keys = moveKeys({ camera, ctl, ground: floor, box: [-700, 800, -900, 700, 420], look: [-900, 1000, -1200, 900], walk: 5, max: 70, reach: 60, can: () => !fly && form < 0, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); }, solid: p => p.y < tallest(p.x, -p.z, .8) + .35 });
-// 괭이갈매기가 되어 날기. 바위와 땅, 데크, 건물은 그리는 도형으로, 나무와 사람, 배는 둥근 모양으로 부딪힘을 본다. 파도가 곧 덮칠 바위에는 내려앉지 않고(ban), 앉아 있다가 파도가 오면 날아오른다(flee)
+// 괭이갈매기 모드. 바위와 땅, 데크, 건물은 그리는 도형으로, 나무와 사람, 배는 둥근 모양으로 부딪힘을 본다. 파도가 곧 덮칠 바위에는 내려앉지 않고(ban), 앉아 있다가 파도가 오면 날아오른다(flee)
 const SPAN = [110, 260, 480], top = (x, z) => Math.max(0, height(x, -z)), seats = perches(land.solid, life), around = rounds(life); sea.renderer = renderer; bind(sea);
-hero = new Character({ Hero: Gull, label: '갈매기가 되어 날기', box: '#shows', scene, camera, renderer, ctl, sun, std, comp, emit: MOON, clip: .8, solid: { chunks: function* () { around.ready(); yield; seats.ready(); yield; yield* chunks(land.solid); }, ground, water, gap: 2, round: around }, perch: seats, ban: unfit, flee: (x, y, z) => breaks(x, y, z, 0, 1.1),
+hero = new Character({ Hero: Gull, label: '갈매기 모드', box: '#shows', scene, camera, renderer, ctl, sun, std, comp, emit: MOON, clip: .8, solid: { chunks: function* () { around.ready(); yield; seats.ready(); yield; yield* chunks(land.solid); }, ground, water, gap: 2, round: around }, perch: seats, ban: unfit, flee: (x, y, z) => breaks(x, y, z, 0, 1.1),
   start: () => ({ at: [-70, 26, 185], yaw: 1.27 }), limit: LIMIT, before: () => { if (form >= 0) { back = null; endLava(); } return false; }, onStart: () => { fly = null; keys.stop(); shH = -99; U.uFly.value = 1; }, onStop: () => { shH = -99; U.uLev.value = U.uVeil.value = U.uFly.value = 0; grain(); } });
 function move(dt) {
   if (hero.on) { hero.update(dt); const p = hero.pos; U.uVeil.value = hero.veil; U.uLev.value += ((hero.S.swim ? water(p.x, p.z) : 0) - U.uLev.value) * Math.min(1, dt * 5); return grain(); }

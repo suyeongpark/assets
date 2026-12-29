@@ -105,13 +105,13 @@ function apply(dt) {
   showTime(hour, phase(hour));
 }
 const keys = moveKeys({ camera, ctl, ground: (x, z) => { const h = height(x, -z); return Math.max(.075, h + .06 + .39 * clamp((h - .10) / .3, 0, 1)); }, solid: inDeck, box: [-185, 190, -130, 240, 240], look: [-185, 190, -130, 100], walk: .45, max: 45, reach: 30, can: () => !fly && !V.fly, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
-// 괭이갈매기가 되어 날기. 갈매기는 미터로 셈하고(unit), 부딪힐 것은 solid.js에 있다
+// 괭이갈매기 모드. 갈매기는 미터로 셈하고(unit), 부딪힐 것은 solid.js에 있다
 const SPAN = [400, 700, 1200, 2200], shAt = new THREE.Vector3(), top = (x, z) => Math.max(0, height(x / 100, -z / 100) * 100);
 // 6화면마다 조금 앞을 기준으로 가장 가까운 다리(700m 안)의 이름을 적는다
 const cap = () => { if (frames % 6) return; let best = null, m = 49; const x = hero.pos.x / 100 + Math.cos(hero.yaw) * 2, y = -hero.pos.z / 100 + Math.sin(hero.yaw) * 2; for (const b of BR) { const { q, n } = b.path; for (let i = 0; i < n; i += 4) { const d = (q[i * 3] - x) ** 2 + (q[i * 3 + 1] - y) ** 2; if (d < m) { m = d; best = b; } } } if (best !== info) { caption(best); hero.place(); } };
 // 도시 전체를 내려다보다가 켜면 노들섬 위에서 시작한다
 const NODEUL = { at: [-1900, 70, 2500], yaw: 3.05, op: .25 };
-let before = null; hero = new Character({ Hero: Gull, label: '갈매기가 되어 날기', box: '#opts', scene, camera, renderer, ctl, sun, std, comp, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*vec3(.30,.26,.235);', unit: 100, clip: .8, swift: 50, top: 260, solid: { chunks, water: level(U.uT), round: rounds(boats) }, perch, limit: LIMIT,
+let before = null; hero = new Character({ Hero: Gull, label: '갈매기 모드', box: '#opts', scene, camera, renderer, ctl, sun, std, comp, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*vec3(.30,.26,.235);', unit: 100, clip: .8, swift: 50, top: 260, solid: { chunks, water: level(U.uT), round: rounds(boats) }, perch, limit: LIMIT,
   start: () => NODEUL, home: was => was.position.y > 3000 ? NODEUL : null, onStart: () => { fly = null; keys.stop(); shH = -9; before = info; U.uFly.value = 1; }, onStop: () => { rest_(); caption(before); ctl.enabled = !V.fly; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / H; } });
 // 끄거나 다른 시점으로 갈 때 날기에만 쓰는 것을 거둔다
 function rest_() { shH = -9; U.uFly.value = 0; tufts.hide(); }

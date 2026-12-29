@@ -240,10 +240,10 @@ size(); let last = 0, drag = false; renderer.domElement.addEventListener('pointe
 // 땅에 붙어 걸을 때는 계단과 비탈을 따라 내려간다. 높이 키를 누르거나 높은 데서 나서면 그대로 떠 있다
 const base = (x, z) => Math.max(z > 0 ? -.97 : 0, GY(x, z)), ground = (x, z) => floorAt(x, -z, camera.position.y - EYE, base(x, z)) + EYE, solid = p => blocked(p.x, -p.z, p.y) || city.solid(p.x, p.y, p.z) || woods.some(w => w.hit(p)), walk = buildPeople({ std, scene, floor: (x, y) => floorAt(x, y, 0, base(x, -y)) });
 city.park(base);
-// 고양이가 되어 걷기. 밤에는 전각을 비추는 등줄과 방 안의 빛을 함께 받는다. 나무줄기와 사람은 둥근 기둥으로 부딪힌다
+// 고양이 모드. 밤에는 전각을 비추는 등줄과 방 안의 빛을 함께 받는다. 나무줄기와 사람은 둥근 기둥으로 부딪힌다
 const furry = (o, p) => std(o, { ...p, pars: RINGF + ROOM + (p.pars ?? ''), emit: (p.emit ?? '') + NN + 'totalEmissiveRadiance+=diffuseColor.rgb*(uTw*(ul*1.6+.10)+vec3(.05,.07,.12)*.7)*uLamp;' + ROOM_EMIT(() => 'false'), occ: ROOM_OCC }), trunks = [];
 const START = { '광화문': [-9, .5, 16, 1.9], '처마 아래': [-9, .5, 16, 1.9], '경회루': [-68.5, .5, -419.5, 3.1], '경회루 2층': [-93.7, 6.4, -418, 1.57], '근정전 안': [1.6, 3.1, -284.5, 1.57], '향원정': [-7.4, .5, -756, -1.3], '민속박물관': [158, .5, -551, 1.57] };
-hero = new Character({ Hero: Mackerel, label: '고양이가 되어 걷기', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: furry, comp, dim: () => room === 'hall',
+hero = new Character({ Hero: Mackerel, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: furry, comp, dim: () => room === 'hall',
   climb: (x, y, z, n) => !(Math.abs(x + n.x * .3) < 15.1 && Math.abs(z + n.z * .3 + 291.5) < 10.3 && y > 2 && y < 12) && !(Math.abs(z - 21) < 5 && Math.abs(Math.abs(x) - 24) < 5),      // 근정전 안의 어좌와 기둥, 해태는 타지 않는다
   solid: { meshes: () => walls, roofs: () => tiles, cell: 8, area: [-320, 270, -880, 70], ground: (x, z) => wet(x, -z, 0) ? -3 : base(x, z), round: (x, z, r) => [...trunks.filter(t => Math.abs(t[0] - x) < r && Math.abs(t[2] - z) < r), ...walk.near(x, z, 6).map(([a, y, b]) => [a, y + .8, b, .22, 1.1])] },
   start: () => { const [x, y, z, yaw] = START[view] ?? [2.6, .5, -243, 1.72]; return { at: [x, y, z], yaw }; }, limit: [-318, 262, -858, 62], ban: (x, z, y) => wet(x, -z, y) || !(inPoly(LAWN, x, -z) && z < 9 || Math.abs(x) < 34 && z > 0 && z < 62), fall: -8, onStart: () => { lens ||= still.on; still.leave('hero'); fly = null; keys.stop(); } });

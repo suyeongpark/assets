@@ -66,12 +66,12 @@ function apply(dt) {
 }
 const roof = (x, y) => { const d = Math.hypot(x + 338, y - 1195); return d < 11 ? 99 : 0; }, onDeck = (x, y) => Math.hypot(x - O[0] - 3.2, y - O[1] - 1.5) < 9 ? O[2] + 1.6 : 0;
 const keys = moveKeys({ camera, ctl, ground: (x, z) => Math.max(U.uTide.value + 1, onDeck(x, -z), height(x, -z) + (reedAt(x, -z) > -1 ? 3.0 : 1.7)), solid: p => roof(p.x, -p.z) > 0 && p.y < 25, box: [-2850, 1650, -1450, 3000, 1500], walk: 6, max: 170, reach: 300, can: () => !fly && !ride, onStart: () => { auto = false; ctl.maxDistance = 4200; spin.setAttribute('aria-pressed', false); } });
-// 괭이갈매기가 되어 날기. 탐방로와 다리, 건물은 그리는 도형으로, 나무와 사람, 배, 흑두루미는 둥근 모양으로 부딪힘을 본다. 갈대밭은 윗면 위로만 난다
+// 괭이갈매기 모드. 탐방로와 다리, 건물은 그리는 도형으로, 나무와 사람, 배, 흑두루미는 둥근 모양으로 부딪힘을 본다. 갈대밭은 윗면 위로만 난다
 const SPAN = [110, 260, 480], WINTER = '흑두루미는 겨울 철새라 겨울로 바꾸었어요'; let note = '', met = false; const top = (x, z) => height(x, -z), seats = perches(life);
-const gull = hero = new Character({ Hero: Gull, label: '갈매기가 되어 날기', box: '#seasons', scene, camera, renderer, ctl, sun, std, comp, clip: .8, solid: { chunks: function* () { seats.ready(); yield; yield* chunks(life); }, ground, water: wetTop, bar: thicket, round: rounds(life) }, perch: seats, ban: unfit, shun: crop,
+const gull = hero = new Character({ Hero: Gull, label: '갈매기 모드', box: '#seasons', scene, camera, renderer, ctl, sun, std, comp, clip: .8, solid: { chunks: function* () { seats.ready(); yield; yield* chunks(life); }, ground, water: wetTop, bar: thicket, round: rounds(life) }, perch: seats, ban: unfit, shun: crop,
   start: () => ({ at: [-250, 45, 700], yaw: -2.2 }), limit: LIMIT, onStart() { hero = this; wade.d = this.K.wade ?? 0; fly = ride = null; keys.stop(); view = '하늘에서'; auto = false; spin.setAttribute('aria-pressed', false); ctl.minDistance = 2; ctl.maxDistance = 4200; ctl.rotateSpeed = .5; shH = -99; U.uFly.value = 1; if (this === crane && season !== '겨울') { setSeason('겨울'); note = WINTER; } }, onStop: () => { shH = -99; U.uFly.value = U.uVeil.value = 0; grain(); } });
-// 흑두루미가 되어 날기. 겨울 철새라 다른 계절에 켜면 겨울로 바꾼다. 나는 무리의 빈자리에 낄 수 있고, 난간이나 나무에는 앉지 않는다
-const crane = new Character({ mate: gull, Hero: Crane, label: '흑두루미가 되어 날기', perch: undefined, ban: offField, join(p, yaw) { const r = life.tail(p, yaw); if (!met && r?.d < 3) { met = true; this.say('무리에 끼었어요. 방향을 틀면 빠져나와요', true); } return r; } });
+// 흑두루미 모드. 겨울 철새라 다른 계절에 켜면 겨울로 바꾼다. 나는 무리의 빈자리에 낄 수 있고, 난간이나 나무에는 앉지 않는다
+const crane = new Character({ mate: gull, Hero: Crane, label: '흑두루미 모드', perch: undefined, ban: offField, join(p, yaw) { const r = life.tail(p, yaw); if (!met && r?.d < 3) { met = true; this.say('무리에 끼었어요. 방향을 틀면 빠져나와요', true); } return r; } });
 function look(up) { const p = camera.position; U.uEye.value.copy(p); const e = camera.matrixWorld.elements; U.uFwd.value.set(-e[8], -e[10]); const lod = Math.max(0, Math.min(5, Math.floor(Math.log2(Math.max(1, up) / 42)))); land.update(p, lod); canopy.update(p, lod); plants.update(up, p.y, Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.max(camera.aspect, .8)) + (Math.abs(e[9]) > .3 ? .35 : 0)); }
 function move(dt) {
   if (hero.on) { hero.update(dt); if (note) { hero.say(note, true); note = ''; } U.uVeil.value = hero.veil; grain(); const p = camera.position; return look(p.y - Math.max(U.uTide.value, height(p.x, -p.z))); }

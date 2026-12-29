@@ -67,9 +67,9 @@ function apply(dt) {
 let envKey = ''; const SPAN = [330, 520, 760], top = (x, z) => Math.max(0, D.top(x, z));
 const swell = () => 1.7 + wave * 1.7, floor = (x, z) => deep ? Math.min(-1.3, -D.depth(x, z) + 1.1) : Math.max(swell(), D.top(x, z) + 2.2);
 const keys = moveKeys({ camera, ctl, ground: floor, box, walk: 9, max: 130, reach: 300, solid: p => deep && (D.depth(p.x, p.z) < 2.6 || D.sd(p.x, p.z) < 3 || Math.hypot(p.x - REEF[0], p.z - REEF[1]) > 62), can: () => !fly && !VIEWS[view].ride, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
-// 괭이갈매기가 되어 날기. 바위와 건물은 그리는 도형으로, 앉은 갈매기와 사람, 배는 둥근 모양으로 부딪힘을 본다
+// 괭이갈매기 모드. 바위와 건물은 그리는 도형으로, 앉은 갈매기와 사람, 배는 둥근 모양으로 부딪힘을 본다
 let kept; const levelOut = () => { const p = camera.position; kept = { p: p.clone(), t: ctl.target.clone() }; cutTo(() => { deep = false; box[4] = 900; }); const d = ctl.target.clone().sub(p).setY(0).normalize(); p.y = waveAt(p.x, p.z) + 3.5; camera.lookAt(p.x + d.x, p.y - .12, p.z + d.z); camera.updateMatrixWorld(); return true; };      // 물속에서 켜면 바로 위의 물 밖에서 시작한다
-hero = new Character({ Hero: Gull, label: '갈매기가 되어 날기', box: '#lights', scene, camera, renderer, ctl, sun, std, comp, solid: { meshes: () => [...isl.solid, ...isl.built], water: waveAt, round: (x, z, r) => life.near(x, z, r) }, shun: (x, z) => isl.grass.lush(x, z) * 5,
+hero = new Character({ Hero: Gull, label: '갈매기 모드', box: '#lights', scene, camera, renderer, ctl, sun, std, comp, solid: { meshes: () => [...isl.solid, ...isl.built], water: waveAt, round: (x, z, r) => life.near(x, z, r) }, shun: (x, z) => isl.grass.lush(x, z) * 5,
   start: () => ({ at: [330, 70, 400], yaw: 2.26 }), limit: [-1000, 1000, -1050, 900, 520], before: () => { kept = null; return deep && levelOut(); }, onStart: () => { fly = null; keys.stop(); shH = -99; }, onStop: () => { shH = -99; if (kept) cutTo(() => { deep = true; box[4] = -1.2; camera.position.copy(kept.p); ctl.target.copy(kept.t); }); } });
 const A = new THREE.Vector3(), B = new THREE.Vector3(), Q = new THREE.Vector3();
 function move(dt) {

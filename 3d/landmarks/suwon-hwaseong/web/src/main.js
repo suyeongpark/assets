@@ -54,10 +54,10 @@ const floor = (x, z) => { const w = wallAt(x, -z), h = height(x, -z) + 1.7; retu
 let wasY = 0; const ground = (x, z) => { const r = roofAt(x, -z) + .5; return Math.max(floor(x, z), wasY > r - .05 ? r : 0); };      // 지붕 위에서 내려오면 지붕을 딛는다
 const solid = p => { const x = p.x, y = -p.z; if (roofAt(x, y) > p.y - .3) return true; for (const f of HARD) { const dx = x - f.p[0], dy = y - f.p[1]; if (Math.abs(dx) + Math.abs(dy) < 40 && Math.abs(dx * f.c + dy * f.s) < f.h[0] && Math.abs(dy * f.c - dx * f.s) < f.h[1] && p.y < f.p[2] + f.z[1]) return true; } return false; };
 const keys = moveKeys({ camera, ctl, ground, solid, box: [X0 + 60, X0 + ML - 60, -(Y0 + ML - 60), -(Y0 + 60), 1200], walk: 5, max: 170, reach: 260, can: () => !fly, onStart: () => { tour = null; ctl.enabled = true; noAuto(); } });
-// 고양이가 되어 걷기. 시점마다 가까운 곳에서 나선다 [x, 높이, z, 방향]. 밤에는 성곽등과 가로등, 올려비추는 등의 빛을 함께 받는다
+// 고양이 모드. 시점마다 가까운 곳에서 나선다 [x, 높이, z, 방향]. 밤에는 성곽등과 가로등, 올려비추는 등의 빛을 함께 받는다
 const START = { '전체': [351, 61, -289, 2.4], '팔달문': [226, 53, 838, .4] }, furry = (o, p) => std(o, { ...p, emit: (p.emit ?? '') + 'vec2 lm=lamps(vW); totalEmissiveRadiance+=diffuseColor.rgb*uLamp*(wl(0.)*lm.r*1.2+vec3(1.,.74,.46)*lm.g*1.2+vec3(.10,.10,.13));' });
 const work = shapes(); let shape = null; const some = () => { const r = work.next(); if (r.done) shape = r.value; }, hard = () => { while (!shape) some(); return shape; };
-hero = new Character({ Hero: Calico, label: '고양이가 되어 걷기', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: furry, comp,
+hero = new Character({ Hero: Calico, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: furry, comp,
   solid: { meshes: () => hard().walls, roofs: () => hard().tiles, cell: 10, ground: floorAt, round: rounds(life.people) }, limit: LIMIT, ban, climb: (x, y, z, n) => !house(x + n.x * -.3, z + n.z * -.3),
   start: () => { const [x, y, z, yaw] = START[view] ?? START['전체']; return { at: [x, y, z], yaw }; }, onStart: () => { fly = null; tour = null; keys.stop(); markView(''); } }); life.people.floor = floorAt;
 function move(dt) {

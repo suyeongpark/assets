@@ -118,11 +118,11 @@ function solid(p) {
   if (h < 15 && Math.abs(Math.abs(x) - 400) < 15 && Math.abs(y) < 35) return true; if (h < 9 && G.dolphins.some(d => (d[0] - x) ** 2 + (d[1] - y) ** 2 < 200)) return true; return h < 320 && inside(p);
 }
 const keys = moveKeys({ camera, ctl, ground: (x, z) => Math.max(U.uTide.value, height(x, -z)) + 1.9, solid, box: [-9500, 9000, -7000, 7600, 1600], walk: 12, max: 320, reach: 400, can: () => !fly && !VIEWS[view].ride, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
-// 괭이갈매기가 되어 날기. 부딪힐 것과 앉을 자리는 solid.js에 있다. SPAN: 날 때 그림자 지도를 만들 반경[m]
+// 괭이갈매기 모드. 부딪힐 것과 앉을 자리는 solid.js에 있다. SPAN: 날 때 그림자 지도를 만들 반경[m]
 const SPAN = [220, 400, 700, 1200], top = (x, z) => Math.max(U.uTide.value, height(x, -z));
 // 차에 타고 있었다면 새는 찻길 밖, 다리 옆 하늘에서 가던 쪽을 보며 시작한다
 const outside = () => { if (VIEWS[view].ride !== 'car') return; const p = traffic.spot(0, 0, new THREE.Vector3()), t = traffic.spot(70, 0, new THREE.Vector3()), n = new THREE.Vector3(p.z - t.z, 0, t.x - p.x).setLength(36); n.y = 24; camera.position.copy(p).add(n); n.multiplyScalar(.6); ctl.target.copy(t).add(n); camera.lookAt(ctl.target); camera.updateMatrixWorld(); return true; };
-hero = new Character({ Hero: Gull, label: '갈매기가 되어 날기', box: '#weather', scene, camera, renderer, ctl, sun, std, comp, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*vec3(.30,.26,.235);', clip: .8, swift: 50, top: 260, solid: { chunks, ground, water, round: rounds(ships), wires }, perch, limit: LIMIT, roof,
+hero = new Character({ Hero: Gull, label: '갈매기 모드', box: '#weather', scene, camera, renderer, ctl, sun, std, comp, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*vec3(.30,.26,.235);', clip: .8, swift: 50, top: 260, solid: { chunks, ground, water, round: rounds(ships), wires }, perch, limit: LIMIT, roof,
   start: () => ({ at: [640, 118, 190], yaw: 2.5 }), before: outside, onStart: () => { fly = null; keys.stop(); shH = -9; U.uFly.value = 1; }, onStop: () => { low(); ctl.enabled = !VIEWS[view].ride; } });
 function low() { shH = -9; U.uFly.value = 0; zoomPx(); }      // 끄거나 다른 시점으로 갈 때 날기에만 쓰는 것을 거둔다
 function lookAhead(back) { w2.copy(w1).sub(camera.position); w2.applyAxisAngle(camera.up, yaw); w2.y += pitch * w2.length(); if (!drag) { yaw *= Math.exp(-dtNow * .5); pitch *= Math.exp(-dtNow * .5); } camera.lookAt(w1.copy(camera.position).add(w2)); ctl.target.copy(w1); camera.near = back; }
