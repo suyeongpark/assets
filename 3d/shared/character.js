@@ -13,6 +13,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 //     solid.ground(x, z): 땅의 높이. 도형만으로 충분하면 뺀다   solid.gap: 그린 땅이 이만큼[m]까지 낮으면 셈한 높이 대신 그린 땅에 앉힌다. 자리마다 다르면 함수 (x, z)로 준다(그린 땅이 없는 얼음 위는 0)   solid.bar(x, z): 셈한 땅이 우거진 갈대밭의 윗면이나 숲처럼 그 위로 날기만 할 곳이면 true. 새가 내려앉거나 걸어 들어가지 않고, 내려가기를 누르고 있으면 560m 안의 빈터 쪽으로 돌아간다   solid.round(x, z, r): 둘레의 둥근 것(나무, 바위덩이) [x, y, z, 옆 반지름, 위아래 반지름] 목록
 //     solid.water(x, z): 물의 높이(물결까지). 물이 아닌 곳은 -Infinity. 새가 물속으로 들어가지 않고, KIND.float가 있는 새는 물에 내려앉아 헤엄친다   solid.round의 일곱째 값이 1이면 움직이는 것(배)이라, 헤엄치던 새가 다가오기 전에 날아오른다
 //     start(): 처음 자리 { at: [x, y, z], yaw }. yaw는 0이 +x, 양수가 -z 쪽   limit: [x0, x1, z0, z1, 천장]. 가까워지면 부드럽게 돌려세운다   roof(x, z): 자리마다 다른 천장이 있으면 준다(비행기가 내려오는 길 밑)   zone(x, z): limit 안에도 새가 들어가지 못하는 넓은 곳이 있으면 준다(활주로와 유도로). 날아도 되면 null, 안 되면 가장 가까운 날아도 되는 데까지의 [dx, dz]. 1.7초 앞의 길을 미리 보고 부드럽게 돌아선다. 그 안의 땅과 나무에 앉지 않게 하는 것은 페이지의 ban과 perch가 한다
+//     home(was): 보던 화면(카메라 was) 대신 정해 둔 데서 시작할 때 그 자리 { at, yaw, op }를 돌려준다. op는 카메라가 더 내려다보는 각(음수면 올려다본다). 그 밖에는 null. 걷는 동물은 그 자리의 바닥에 맞춘다
 //     unit: 장면의 길이 1이 몇 미터인지(기본 1). 1이 아니면 몸을 축척에 맞춘 그룹(hero.base)에 넣고, 카메라와 조작기는 미터로 셈하는 대역(hero.camera, hero.ctl)으로 움직인 뒤 페이지의 것에 옮겨 적는다. 여기에 넘기는 자리와 함수는 모두 미터다
 //     clip: 카메라의 가장 가까운 거리(near)를 둘레가 트였을 때 이만큼[m]까지 늘린다. 아주 먼 데까지 그리는 장면에서 깊이의 자릿수를 아낀다   swift: 높이 떠서 빠르게를 누를 때의 빠르기[m/s]. 넓은 곳에서만 준다   top: 나는 범위 밖의 높은 곳에서 보다가 켤 때 시작할 높이[m]
 //     shun(x, z): 내려앉을 때 되도록 피할 곳(우거진 풀)의 벌점 [m]. 그만큼 먼 자리와 견준다
@@ -222,6 +223,7 @@ export class Character {
   }
   // 지금 보는 화면에서 시작한다. was: 켜기 전의 카메라. 새는 카메라 바로 앞의 빈 공중, 걷는 동물은 화면 가운데가 가리키는 바닥에 둔다. 마땅한 데가 없으면 null
   here(was) {
+    const far = this.home?.(was); if (far) { const p = this.pos.set(...far.at), g = this.mode === 'walk' ? this.stand(p.x, p.y, p.z) : null; if (g !== null) p.y = g; this.solid.near(p, 60); return { yaw: far.yaw ?? 0, op: far.op ?? 0 }; }
     const dir = was.getWorldDirection(V()), p = this.pos, up = V(0, 1, 0).applyQuaternion(was.quaternion), yaw = Math.hypot(dir.x, dir.z) > .05 ? Math.atan2(-dir.z, dir.x) : Math.atan2(-up.z, up.x); if (this.mode === 'walk') { const far = this.pick(was, 0, 0), y = !(far && far.p.distanceTo(was.position) < FAR) ? this.lane(was, yaw) : null; if (y === null && !this.spotFrom(was, dir)) return null; this.solid.near(p, 60); return { yaw: y ?? this.clearest(yaw), op: 0 }; } if (!this.spotFrom(was, dir)) return null;
     this.solid.near(p, 60); return { yaw, op: this.mode === 'fly' ? clamp(-Math.asin(clamp(dir.y, -1, 1)) - this.K.tilt, -1, 1.35) : 0, under: this.mode === 'fly' && !!this.solid.round && !open(this, p) };
   }
