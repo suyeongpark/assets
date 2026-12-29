@@ -49,6 +49,9 @@
 | 20 | [청와대](../3d/landmarks/cheongwadae/) | 고양이(고등어 무늬) |
 | 21 | [명동성당](../3d/landmarks/myeongdong-cathedral/) | 고양이(삼색 무늬) |
 | 22 | [청계천](../3d/landmarks/cheonggyecheon/) | 고양이(치즈 무늬) |
+| 23 | [광화문 광장](../3d/landmarks/gwanghwamun-square/) | 고양이(삼색 무늬) |
+| 24 | [동대문디자인플라자](../3d/landmarks/ddp/) | 고양이(고등어 무늬) |
+| 25 | [첨성대](../3d/landmarks/cheomseongdae/) | 고양이(치즈 무늬) |
 
 | 동물 모습 | 한 일 |
 |---|---|
