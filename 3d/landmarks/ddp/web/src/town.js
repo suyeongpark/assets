@@ -7,6 +7,7 @@ import { People, crowd } from '../../../../shared/people.js';
 import { Animals, around } from '../../../../shared/animals.js';
 import { Props, furnish } from '../../../../shared/props.js';
 import { rng } from '../../../../shared/noise.js';
+import { giveWay } from '../../../../shared/character.js';
 import { G, D, inside, edgeD, landY } from './site.js';
 import { std } from './look.js';
 import { BLOCKS } from './city.js';
@@ -75,6 +76,6 @@ export class Town {
   pets() { const ok = (x, z) => inside(G.plaza, x, -z) && edgeD(G.plaza, x, -z) > 1.5 && !inside(G.bed, x, -z), w = this.people.list.filter(p => p.path && p.at[1] < -7); this.animals = new Animals(this.root, warm('.22'), [...around('pigeon', 11, [-52, -8, 27], 4, { keep: ok }), ...around('pigeon', 7, [-73, -8, 46], 3, { keep: ok }), { kind: 'dog', with: w[3], breed: 'small' }, { kind: 'dog', with: w[17], breed: 'jindo' }]); }
   set lamp([lamp, city]) { this.streets.lamp = this.cars.lamp = this.props.lamp = this.lampsPark.lamp = lamp; light.uLmK.value = lamp * 1.7; this.buildings.lamp = city * 1.45; }
   hit(p) { return this.buildings.hit(p.x, p.y, p.z, .6) || this.props.hit(p.x, p.y, p.z, .3) || this.trees.hit(p) || this.cars.hit(p); }
-  // 그림자를 드리울 나무가 바뀌면 true
-  update(dt, hour, camera) { const rush = hour < 5 ? .12 : hour < 7 ? .5 : hour < 22 ? .9 : .5; this.streets.update(dt, camera); this.cars.share = rush; this.cars.update(dt, camera); this.buildings.update(camera); this.props.update(camera); this.lampsPark.update(camera); this.people.share = hour > 9 && hour < 22.5 ? 1 : hour > 7 || hour < .5 ? .5 : .1; this.people.update(dt, camera.position); this.animals.update(dt, camera.position, this.people.list); return this.trees.update(dt, camera); }
+  // 그림자를 드리울 나무가 바뀌면 true. cat: 돌아다니는 고양이의 자리나 null. 사람은 앞에서 멈추고, 비둘기는 다가가면 날아간다
+  update(dt, hour, camera, cat = null) { const rush = hour < 5 ? .12 : hour < 7 ? .5 : hour < 22 ? .9 : .5; this.streets.update(dt, camera); this.cars.share = rush; this.cars.update(dt, camera); this.buildings.update(camera); this.props.update(camera); this.lampsPark.update(camera); this.people.share = hour > 9 && hour < 22.5 ? 1 : hour > 7 || hour < .5 ? .5 : .1; this.people.update(dt, camera.position); giveWay(this.people.list, cat, 1.3, dt); this.animals.update(dt, camera.position, cat ? [...this.people.list, { at: [cat.x, cat.y, cat.z] }] : this.people.list); return this.trees.update(dt, camera); }
 }

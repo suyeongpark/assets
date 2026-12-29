@@ -6,12 +6,15 @@ import { loadBuilding } from './building.js';
 import { buildCity, buildGround, buildGate, buildGlows } from './city.js';
 import { Town, near } from './town.js';
 import { Roses } from './life.js';
-import { Inside, EYE, light, floorAt, indoors, doorway, past } from './inside.js';
+import { Inside, EYE, light, floorAt, indoors, doorway, past, fur } from './inside.js';
+import { AREA, RIM, CELL, chunks, ban, paths, rounds } from './solid.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
+import { Character } from '../../../../shared/character.js';
+import { Mackerel } from '../../../../shared/hero.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, 1, 16000);
 const skyMat = skyMaterial(U, HEAD, { moon: '-.42,.52,.48', stars: '3.' }), sky = skyMesh(skyMat, 9); scene.add(sky);
@@ -26,7 +29,7 @@ const town = new Town(scene, sun), bed = scene.add(new THREE.Group()).children.a
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .5, .95);
-const style = new Style({ comp, camera });
+const style = new Style({ comp, camera }); let hero;
 const ctl = orbit(camera, renderer, { minDistance: 6, maxDistance: 900, rotateSpeed: .5 });
 // 시점: 카메라 [x 동쪽, 높이, y 북쪽], 바라볼 곳, 자동 회전의 폭, 그림자 반경. room: 실내
 const along = (a, b, d, e) => { const [p, t] = [rooms.at(a, d), rooms.at(b, e)]; return { p: [p[0], p[1] + EYE + .05, -p[2]], t: [t[0], t[1] + 1.5, -t[2]] }; };
@@ -35,13 +38,13 @@ const VIEWS = {
   '잔디 지붕': { p: [77, 11.2, -39], t: [-22, 17, -44], sway: .10, r: 150 }, '이간수문': { p: [94, 1.2, 176], t: [76, -2.6, 172], sway: .35, r: 90 }, '장미정원': { p: [103.5, -.75, 128.5], t: [91, -2.7, 143], sway: .14, r: 100 }, '거리': { p: [-1, 1.75, 150], t: [-32, 8, 72], sway: .10, r: 190 },
   '로비': { p: [-14.8, -6.35, -10.8], t: [-24, -5.35, -14.9], sway: .25, r: 130, room: true, fov: 66 }, '조형 계단': { p: [-23.6, -6.3, -12.7], t: [-17.4, -4.75, -18.0], tall: [-16.6, -4.6, -16.0], sway: .22, r: 130, room: true, fov: 72 }, '둘레길': { ...along(1.152, 1.292, 2.6, 2.2), sway: .2, r: 130, room: true, fov: 66 }
 };
-let view = '전체'; const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => (VIEWS[view]?.fov ?? 38) + (tall ? VIEWS[view]?.room ? 14 : 22 : 0), lift: .4, after: (w, h, r) => { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
+let view = '전체'; const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => hero?.on ? hero.fov : (VIEWS[view]?.fov ?? 38) + (tall ? VIEWS[view]?.room ? 14 : 22 : 0), lift: .4, after: (w, h, r) => { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); } });
 const v3 = a => new THREE.Vector3(a[0], a[1], -a[2]); let fly = null, auto = true, T = 0, shadowR = 260, shH = -9; const shC = new THREE.Vector3(1e9, 0, 0);
 // 실내는 첫 화면이 나온 뒤에 준비한다. 그 전에(open이 거짓) 들어가려고 하면 서둘러 마치고 간다(goal)
 let open = false, goal = null, w = null; const early = () => { open = true; if (goal) go(goal); };
 const inView = () => VIEWS[view].room && !keys.free;
 function go(n, instant) {
-  goal = null; if (VIEWS[n].room && !open && !instant) { goal = n; markView(n); w?.rush(); return; }
+  hero?.leave(); goal = null; if (VIEWS[n].room && !open && !instant) { goal = n; markView(n); w?.rush(); return; }
   const V = VIEWS[n], cut = !instant && (V.room || indoors(camera.position)), start = () => {
     view = n; keys.stop(); size(); shadowR = V.r; const p1 = v3(V.p), t1 = v3(camera.aspect < 1 && V.tall || V.t); if (camera.aspect < 1 && V.r > 200) p1.sub(t1).multiplyScalar(1.22).add(t1); if (V.room) t1.sub(p1).normalize().multiplyScalar(.4).add(p1);
     if (instant || cut) { camera.position.copy(p1); ctl.target.copy(t1); fly = null; } else fly = flight(camera, ctl.target, p1, t1); }; cut ? cutTo(start) : start(); markView(n);
@@ -56,8 +59,8 @@ let drag = false; renderer.domElement.addEventListener('pointerdown', () => drag
 
 const w1 = new THREE.Vector3(); let init = true, room = false;
 function apply(dt) {
-  setHour(hour); follow(U, S, sun); light(); town.lamp = [S.lamp, S.city ?? S.lamp]; const n = S.night; sun.intensity = S.power * 1.0; moon.intensity = .14 * n; renderer.toneMappingExposure = room ? 1.0 : 1.0 + .10 * n; bloom.strength = room ? .10 : .03 + .20 * S.lamp; envLight(hour, .80 + .2 * S.lamp);
-  const c = ctl.target, r = Math.max(shadowR, Math.min(420, camera.position.distanceTo(c) * .8)); if (Math.abs(hour - shH) > .02 || c.distanceTo(shC) > r * .25 || Math.abs(sun.shadow.camera.right - r) > r * .2) { shC.copy(c); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 2200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0011; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(1000).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
+  setHour(hour); follow(U, S, sun); light(hero.on && room ? 1 : 0, dt); town.lamp = [S.lamp, S.city ?? S.lamp]; const n = S.night; sun.intensity = S.power * 1.0; moon.intensity = .14 * n; renderer.toneMappingExposure = room ? 1.0 : 1.0 + .10 * n; bloom.strength = room ? .10 : .03 + .20 * S.lamp; envLight(hour, .80 + .2 * S.lamp);
+  const c = hero.on ? hero.pos : ctl.target, r = hero.on ? 60 : Math.max(shadowR, Math.min(420, camera.position.distanceTo(c) * .8)); if (Math.abs(hour - shH) > .02 || c.distanceTo(shC) > r * .25 || Math.abs(sun.shadow.camera.right - r) > r * .2) { shC.copy(c); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 2200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0011; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(1000).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   const k = (hour + 6) % 24, ci = COL[color ?? names[Math.floor(k / 1.1) % 6]], pi = pat ?? [1, 3, 4, 2, 5, 6, 0][Math.floor(k / .85) % 7], e = init ? 1 : 1 - Math.exp(-dt * 2); U.uC1.value.lerp(w1.set(...ci[0]), e); U.uC2.value.lerp(w1.set(...ci[1]), e); U.uC3.value.lerp(w1.set(...ci[2]), e);
   if (pi !== curP && U.uPatMix.value >= 1 || init) { U.uPatA.value = init ? pi : curP; U.uPatB.value = curP = pi; U.uPatMix.value = init ? 1 : 0; } U.uPatMix.value = Math.min(1, U.uPatMix.value + dt / 1.6); const sh = curP ? 1 : 0; U.uShow.value += (sh - U.uShow.value) * (init ? 1 : 1 - Math.exp(-dt * 1.6)); if (U.uShow.value < .002) U.uShow.value = 0; init = false; showTime(hour, phase(hour));
 }
@@ -70,8 +73,10 @@ const keys = moveKeys({ camera, ctl, ground, solid, box: [-420, 420, -460, 420, 
 let foot = false; function walk(dt) { const y = camera.position.y; keys.move(dt); if (!keys.free) { foot = false; return; } const p = camera.position, gap = p.y - ground(p.x, p.z); if (p.y > y + .001 && gap > .02) foot = false; else if (gap < .05) foot = true; if (!foot || gap < .002) return; if (gap > 1.6) { foot = false; return; } const d = Math.min(gap, dt * Math.max(1.2, gap * 9)); p.y -= d; if (solid(p)) p.y += d; else ctl.target.y -= d; }
 function move(dt) {
   if (fly) { glide(fly, dt, 2.6, camera, ctl.target, d => Math.min(70, d * .22)); if (fly.u >= 1) fly = null; }
-  const V = VIEWS[view], p = camera.position, inn = inView(); if (!inn) { const g = ground(p.x, p.z); ctl.maxPolarAngle = fly ? Math.PI : polarAbove(camera, ctl.target, Math.min(g, p.y + .02)); } else ctl.maxPolarAngle = Math.PI - .5; ctl.minDistance = inn ? .1 : V.r < 200 ? 4 : 40; ctl.maxDistance = inn ? .4 : 900; ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = V.sway * (V.r > 200 ? 1 : Math.cos(T * .16)); ctl.enabled = !fly; walk(room ? dt * .7 : dt); ctl.update(dt);
-  room = indoors(p); camera.near = room || doorway(p.x, -p.z, p.y) >= 0 ? .12 : Math.max(.25, Math.min(6, (p.y - landY(p.x, -p.z)) * .06)); if (roofY(p.x, -p.z) > p.y - 12) camera.near = Math.min(camera.near, .4); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); if (!room) roses.update(camera);
+  const V = VIEWS[view], p = camera.position, inn = inView(); if (!inn) { const g = ground(p.x, p.z); ctl.maxPolarAngle = fly ? Math.PI : polarAbove(camera, ctl.target, Math.min(g, p.y + .02)); } else ctl.maxPolarAngle = Math.PI - .5; ctl.minDistance = inn ? .1 : V.r < 200 ? 4 : 40; ctl.maxDistance = inn ? .4 : 900; ctl.autoRotate = auto && !fly && !drag && !still; ctl.autoRotateSpeed = V.sway * (V.r > 200 ? 1 : Math.cos(T * .16)); ctl.enabled = !fly; walk(room ? dt * .7 : dt); ctl.update(dt); after();
+}
+function after() {
+  const p = camera.position; room = indoors(p); camera.near = room || doorway(p.x, -p.z, p.y) >= 0 ? .12 : Math.max(.25, Math.min(6, (p.y - landY(p.x, -p.z)) * .06)); if (roofY(p.x, -p.z) > p.y - 12) camera.near = Math.min(camera.near, .4); if (hero.on) camera.near = .12; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); if (!room) roses.update(camera);
 }
 // 안에서는 문이 보일 때만 바깥을, 밖에서는 문 앞에 왔을 때만 안을 그린다
 const dir = new THREE.Vector3(), to = new THREE.Vector3(), DOORS = [G.doors[7], G.doors[5]];
@@ -82,11 +87,16 @@ function look() {
 }
 // 해가 진 뒤에는 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
 function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shH = -9; } comp.render(); }
+// 고양이가 되어 걷기. 부딪힐 것과 다닐 곳은 solid.js에 있다. 휘어진 외피는 타지 않는다
+// 건물을 내려다보다가 켜면 남쪽 보도에서 햇빛을 받는 외피를 보고 시작한다. 앞으로 가면 어울림광장으로 이어진다
+const HOME = { at: [-6, .5, -140], yaw: -1.9, op: -.25 };
+hero = new Character({ Hero: Mackerel, label: '고양이가 되어 걷기', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, solid: { chunks: () => chunks(scene, rooms, town, bed), cell: CELL, area: RIM, round: rounds(town.trees, [town.people, rooms.people]) }, limit: AREA, ban, paths, climb: () => false, tops: false, fall: -14, low: .7, sunless: () => room,
+  start: () => HOME, home: was => was.position.y > 60 ? HOME : null, onStart: () => { fly = goal = null; keys.stop(); } });
 size(); let last = 0;
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .30) % 24; move(dt); const v = look(); if (v.out && town.update(dt, hour, camera)) renderer.shadowMap.needsUpdate = true; if (v.inn) rooms.update(dt, hour, camera.position); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .30) % 24; if (hero.on) { hero.update(dt); after(); } else move(dt); town.people.keep = hero.on ? .92 : 2.6; rooms.people.keep = hero.on ? .92 : 1.9; const v = look(), cat = hero.on ? hero.pos : null; if (v.out && town.update(dt, hour, camera, cat)) renderer.shadowMap.needsUpdate = true; if (v.inn) rooms.update(dt, hour, camera.position, cat); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
 }
-go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); T = U.uT.value = 6; if (import.meta.env.VITE_TEST) { window.__scene = scene; window.__r = renderer; if (q.has('cam')) { const a = q.get('cam').split(',').map(Number); camera.position.copy(v3(a)); ctl.target.copy(v3(a.slice(3))); } }
+go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); T = U.uT.value = 6; if (import.meta.env.VITE_TEST) { window.__scene = { hero, style, keys, U, go, set hour(h) { hour = h; }, scene, renderer, camera, ctl, town, rooms, life: town }; if (q.has('cam')) { const a = q.get('cam').split(',').map(Number); camera.position.copy(v3(a)); ctl.target.copy(v3(a.slice(3))); } }
 move(.016); town.update(.016, hour, camera); rooms.update(.016, hour, camera.position); apply(.016); open = room; look();
-w = await warm(renderer, scene, camera, comp, { later: open ? [] : [rooms.root] }); w.rest.then(early); look(); draw(); renderer.getContext().finish();
-ready(); requestAnimationFrame(frame);
+w = await warm(renderer, scene, camera, comp, { later: open ? [] : [rooms.root] }); w.rest.then(() => { early(); hero.prepare(); }); look(); draw(); renderer.getContext().finish();
+ready(); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);

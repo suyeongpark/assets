@@ -3,6 +3,7 @@ import navgz from './nav.bin?gz';
 import { bytes, gunzip } from '../../../../shared/stage.js';
 import { People, crowd } from '../../../../shared/people.js';
 import { rng } from '../../../../shared/noise.js';
+import { giveWay } from '../../../../shared/character.js';
 import { G } from './site.js';
 import { S } from './day.js';
 import { U, HEAD, std } from './look.js';
@@ -24,8 +25,9 @@ export const doorway = (x, y, z) => OPEN.findIndex(d => Math.hypot(x - d[0], y -
 export function indoors(p) { const x = p.x, y = -p.z, k = doorway(x, y, p.y); if (k >= 0 && past(x, y, k) > -.3) return false; for (const [a, b] of [[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5]]) if (floorAt(x + a, y + b, p.y - 1.6, 2.6) !== null) return true; return false; }
 
 // ── 재질
-const V3 = (...a) => new THREE.Vector3(...a), L = { uDayC: { value: V3() }, uLmpC: { value: V3() } };
-export function light() {                                      // 창빛은 하늘을 따라가고, 등은 낮에도 켜져 있다
+const V3 = (...a) => new THREE.Vector3(...a), L = { uDayC: { value: V3() }, uLmpC: { value: V3() }, uIn: { value: 0 } };
+export function light(cat = 0, dt = 9) {      // cat: 고양이가 방 안에 있으면 1
+  L.uIn.value += (cat - L.uIn.value) * (1 - Math.exp(-dt * 6));                                      // 창빛은 하늘을 따라가고, 등은 낮에도 켜져 있다
   L.uDayC.value.copy(S.zen).multiplyScalar(.35).addScaledVector(S.hor, .65).multiplyScalar(1.55).addScalar(.012 + .02 * S.lamp); const k = 2.9 + .5 * S.lamp; L.uLmpC.value.set(k, k * .915, k * .79);
 }
 // glb는 UV의 세로를 뒤집어 담으므로 되돌린다
@@ -59,6 +61,8 @@ const LOOK = {
 };
 // 실내의 사람: 하늘빛 대신 방의 빛으로 그린다
 const roomStd = (o, p) => { const m = std(o, { ...p, pars: (p?.pars ?? '') + 'uniform vec3 uDayC,uLmpC;\n', edit: f => (p?.edit ? p.edit(f) : f).replace('#include <opaque_fragment>', () => '{ vec3 N=normalize(vN0); float up=.5+.5*N.y; outgoingLight=diffuseColor.rgb*(uLmpC*mix(.10,.30,up)+uDayC*mix(.05,.12,up))+totalEmissiveRadiance; }\n#include <opaque_fragment>').replace('hazed(clamp(gl_FragColor.rgb,0.,8.),vW)', 'clamp(gl_FragColor.rgb,0.,8.)') }), c = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { c.call(m, s, r); Object.assign(s.uniforms, L); }; const k = m.customProgramCacheKey; m.customProgramCacheKey = () => 'room' + k.call(m); return m; };
+// 고양이의 털: 밖에서는 바닥과 외피에서 되비친 빛을 조금 더 받고, 방 안에서는 사람처럼 방의 빛으로 바꿔 그린다
+export const fur = (o, p) => { const m = std(o, { ...p, pars: (p?.pars ?? '') + 'uniform vec3 uDayC,uLmpC; uniform float uIn;\n', emit: (p?.emit ?? '') + 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*vec3(.15,.125,.10);', edit: f => (p?.edit ? p.edit(f) : f).replace('#include <opaque_fragment>', () => 'if(uIn>.001){ float up=.5+.5*normalize(vN0).y; outgoingLight=mix(outgoingLight,diffuseColor.rgb*(uLmpC*mix(.10,.30,up)+uDayC*mix(.05,.12,up)),uIn); }\n#include <opaque_fragment>') }), c = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { c.call(m, s, r); Object.assign(s.uniforms, L); }; const k = m.customProgramCacheKey; m.customProgramCacheKey = () => 'fur' + k.call(m); return m; };
 
 export class Inside {
   constructor(scene, meshes) {
@@ -83,5 +87,5 @@ export class Inside {
     put('woman', 'photo', -22.0, -20.9, -Math.PI / 2 - .3); put('man', 'look', -19.6, -21.6, -Math.PI / 2 + .1); put('man', 'stand', -18.35, -10.45, Math.PI / 2 + .25);
     this.people = new People(this.root, roomStd, P, { near: 10, far: 120, keep: 1.9, cast: false });
   }
-  update(dt, hour, eye) { this.people.share = hour < 7 ? .06 : hour < 10 ? .4 : hour < 20 ? 1 : .5; this.people.update(dt, eye); }
+  update(dt, hour, eye, cat = null) { this.people.share = hour < 7 ? .06 : hour < 10 ? .4 : hour < 20 ? 1 : .5; this.people.update(dt, eye); giveWay(this.people.list, cat, 1.3, dt); }
 }
