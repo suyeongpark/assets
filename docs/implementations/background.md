@@ -1,6 +1,6 @@
 # 배경
 
-[구현 문서 목록](README.md) · 움직임은 [애니메이션](animation.md) · 자료의 권리는 [자료 조사와 저작권](../research-and-rights.md)
+[구현 문서 목록](README.md) · 움직임은 [애니메이션](animation.md) · 갖출 것은 [요구사항](../requirements/world/README.md) · 자료의 권리는 [자료 조사와 저작권](../research-and-rights.md)
 
 배경은 셋으로 나뉩니다. 실제 자료로 모델마다 만드는 **땅과 지형**, 셰이더로 그리는 **하늘과 물**, 공용 모듈이 목록을 받아 세우는 **숲과 거리**입니다.
 

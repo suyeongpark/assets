@@ -1,6 +1,6 @@
 # 캐릭터
 
-[구현 문서 목록](README.md) · 어디에 어떤 동물을 두고 무엇을 막을지는 [돌아다니는 캐릭터의 기준](../world-character.md) · 걸음과 날갯짓은 [애니메이션](animation.md)
+[구현 문서 목록](README.md) · 무엇을 할 수 있어야 하고 어디를 막을지는 [요구사항](../requirements/character/README.md) · 걸음과 날갯짓은 [애니메이션](animation.md)
 
 캐릭터는 세 가지입니다. 모두 외부 모델이나 사진 없이 코드로 만듭니다.
 
@@ -104,7 +104,7 @@
 
 ### 새 동물 더하기
 
-새는 `Bird`를 이어받아 `FORM`과 `KIND`만 적습니다. 고양이는 `Cat`을 이어받아 `COAT`만 적습니다. 다른 동물은 `build`, `root`, `pose`, `eye`, `KIND`를 갖춘 클래스를 만듭니다. 생김새의 기준은 [여기](../world-character.md#생김새)에 있습니다.
+새는 `Bird`를 이어받아 `FORM`과 `KIND`만 적습니다. 고양이는 `Cat`을 이어받아 `COAT`만 적습니다. 다른 동물은 `build`, `root`, `pose`, `eye`, `KIND`를 갖춘 클래스를 만듭니다. 생김새의 기준은 [여기](../requirements/character/pc.md#생김새)에 있습니다.
 
 ## 사람
 

@@ -4,15 +4,25 @@
 
 처음이라면 [새 모델 만들기](new-model.md)를 먼저 읽고, 나머지는 그 단계에 이르렀을 때 찾아보면 됩니다.
 
-## 방향과 기준
+## 방향
 
 | 문서 | 내용 |
 |---|---|
 | [새 모델 만들기](new-model.md) | 전체 순서, 폴더의 짜임, README에 적을 것 |
 | [자료 조사와 저작권](research-and-rights.md) | 치수의 근거, 쓰면 안 되는 자료, 현대 작품을 다루는 규칙 |
-| [돌아다니는 캐릭터의 기준](world-character.md) | 어디에 고양이나 새를 두는지, 갈 수 있는 곳과 막는 곳, 단순하게 해도 되는 것 |
 | [검수 목록](checklist.md) | 올리기 전에 확인할 것 |
 | [올리기](publishing.md) | 커밋, 갤러리, 릴리스, 라이선스 표시 |
+
+## 요구사항
+
+무엇이 있어야 하고 어떻게 움직여야 하는지는 [`requirements/`](requirements/README.md)에 있습니다.
+
+| 문서 | 내용 |
+|---|---|
+| [월드](requirements/world/README.md) | [자연](requirements/world/nature.md), [도시와 건물](requirements/world/city.md), 우주 |
+| [캐릭터](requirements/character/README.md) | [PC](requirements/character/pc.md)(고양이, 새), [NPC](requirements/character/npc.md)(사람, 배경의 동물) |
+| [오브젝트](requirements/object/README.md) | [유물](requirements/object/relic.md), [탈것](requirements/object/vehicle.md), [소품](requirements/object/prop.md) |
+| [화면과 조작](requirements/screen/README.md) | 시점, 조작, 화풍, 속도 |
 
 ## 구현
 
@@ -38,14 +48,15 @@
 
 ## 문서를 고칠 때
 
-문서에는 **방향, 기준, 데이터, 흐름**을 적습니다. 코드를 열지 않아도 왜 이렇게 하는지, 무엇이 어디로 흘러가는지 알 수 있으면 충분합니다.
+문서에는 **방향, 요구사항, 데이터, 흐름**을 적습니다. 코드를 열지 않아도 왜 이렇게 하는지, 무엇이 어디로 흘러가는지 알 수 있으면 충분합니다.
 
 | 적을 것 | 적는 곳 |
 |---|---|
-| 방향과 까닭, 지킬 기준 | `docs/` |
+| 일하는 차례와 방향, 그 까닭 | `docs/` |
+| 무엇이 있어야 하고 어떻게 움직여야 하는지, 허용하는 범위 | `docs/requirements/` |
 | 쓰는 데이터와 주요 함수, 만들어지는 차례 | `docs/implementations/` |
 | 옵션 하나하나의 뜻, 값을 그렇게 정한 까닭 | 그 코드의 주석. 모듈의 옵션은 맨 위에 모은다 |
 | 모델 하나에만 해당하는 이야기, 치수의 근거 | 그 모델의 README |
 | 시험하며 잰 수치 | 적지 않는다. 기준이 되는 값만 남긴다 |
 
-문서와 코드가 다르면 코드가 맞습니다. 방향이나 기준, 흐름이 바뀌면 같은 커밋에서 문서도 고칩니다.
+구현 문서와 코드가 다르면 코드가 맞습니다. 요구사항과 코드가 다르면 [남은 작업](tasks.md)에 적고 코드를 고칩니다. 방향이나 요구사항, 흐름이 바뀌면 같은 커밋에서 문서도 고칩니다.
