@@ -13,6 +13,7 @@ for (const x of [-26, -20, -14, -8, 8, 14, 20, 26]) light([x - 1, -YH - HY - .8,
 light([-.9, -23.4, 2.6], [.9, -23.4, 2.6], W2, 1.1, 2.6); light([-1, -20, 2.4], [1, -20, 2.4], W2, .7, 2); light([0, -26, -1.6], [0, -30.5, -4.6], W1, .55, 2.6); light([-1, -YH - HY - 1, 3.2], [1, -YH - HY - 1, 3.2], W2, .9, 2.2); light([-1, -YH + HY + 1, 3.1], [1, -YH + HY + 1, 3.1], W2, .8, 2.4); light([-1, YH - HY - 1, 3.1], [1, YH - HY - 1, 3.1], W2, .9, 2.4);
 for (const x of [-26, -14, 14, 26]) light([x - 3, -23.2, -1.9], [x + 3, -23.2, -1.9], W1, 1.0, 2.2);
 for (const [x, y, z] of [[-1.6, -84.5, -9.4], [-8.5, -34, -5.6], [16.5, -58.5, -5.6], [-8.6, -58.5, -5.6]]) light([x, y, z + 2], [x, y, z + 2], W1, 1.0, 2.4);
+export const LANTERNS = L.slice(-4).map(([a]) => [...a, .5]);      // 석등과 마당의 등. 비와 눈이 올 때 둘레가 뿌옇게 빛난다
 light([5.6, -83.2, -9.1], [5.6, -83.2, -9.1], W2, .9, 3); light([-9, -58.6, -4], [16, -58.6, -4], W1, .55, 2.6); light([-8, -56.4, .2], [15, -56.4, .2], W2, .95, 2.6); light([3.8, -64, -8], [3.8, -67, -9], W1, .5, 2.6); light([-10, -96.5, -6.6], [22, -96.5, -6.6], W2, .55, 2.8); light([-11, -98, -6.4], [-11, -72, -6.4], W2, .5, 2.6); light([22.8, -96, -6.4], [22.8, -68, -6.4], W2, .5, 2.6); light([-36, -51, -2.4], [-26, -51, -2.4], W2, .5, 2.4); light([-24.6, -3, 2.4], [-24.6, 3, 2.4], W2, .5, 1.8); light([25.8, -3, 2.4], [25.8, 3, 2.4], W2, .5, 1.8);
 // 화소마다 등을 다 더하면 느리다. 공간 격자에 빛의 양과 방향을 미리 담아 두고 한 번에 읽는다.
 const G0 = new THREE.Vector3(-48, -11, -26), GS = new THREE.Vector3(96, 18, 132), GN = [128, 28, 176]; let gridE, gridD;
@@ -29,8 +30,8 @@ const G0 = new THREE.Vector3(-48, -11, -26), GS = new THREE.Vector3(96, 18, 132)
   const tex = (d, t) => { const x = new THREE.Data3DTexture(d, nx, ny, nz); x.type = t; x.format = THREE.RGBAFormat; x.minFilter = x.magFilter = THREE.LinearFilter; x.needsUpdate = true; return x; }; gridE = tex(E, THREE.HalfFloatType); gridD = tex(D, THREE.UnsignedByteType);
 }
 
-// uIn: 카메라가 판전 안에 있는 정도, uSM: 해의 그림자 좌표, uCut: 이보다 +x쪽은 잘라 낸다, uSnow: 쌓인 눈, uSea: 계절(봄, 여름, 가을, 겨울)
-export const U = { ...baseUniforms(S), uSunCol: { value: new THREE.Vector3() }, uE: { value: gridE }, uD: { value: gridD }, uIn: { value: 0 }, uSM: { value: new THREE.Matrix4() }, uCut: { value: 99 }, uSnow: { value: 0 }, uSea: { value: new THREE.Vector4(0, 0, 1, 0) }, uEq: { value: S.eq } };
+// uIn: 카메라가 판전 안에 있는 정도, uSM: 해의 그림자 좌표, uCut: 이보다 +x쪽은 잘라 낸다, uSnow: 쌓인 눈, uPowder: 나무에 얹힌 눈, uSea: 계절(봄, 여름, 가을, 겨울)
+export const U = { ...baseUniforms(S), uSunCol: { value: new THREE.Vector3() }, uE: { value: gridE }, uD: { value: gridD }, uIn: { value: 0 }, uSM: { value: new THREE.Matrix4() }, uCut: { value: 99 }, uSnow: { value: 0 }, uPowder: { value: 0 }, uSea: { value: new THREE.Vector4(0, 0, 1, 0) }, uEq: { value: S.eq } };
 export const HEAD = `uniform sampler2D uN; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uSunCol; uniform float uNight,uLamp,uT,uIn,uCut,uSnow; uniform vec4 uSea; uniform mat4 uSM; uniform mat3 uEq; uniform mediump sampler3D uE,uD;
 ${H21}${haze('9000.', '1.15', '.86')}
 vec3 hallp(vec3 w){ return vec3(w.x, w.y-${ZF}, abs(w.z)-${YH}); }                                                          // 두 판전을 한 자리에 겹친 좌표

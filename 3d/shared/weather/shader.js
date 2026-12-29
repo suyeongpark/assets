@@ -1,6 +1,6 @@
 // 날씨의 GLSL. weather.js가 날씨를 고른 동안에만 재질에 끼워 넣는다. 이름은 모두 wx로 시작해 페이지의 것과 겹치지 않는다
 //   uWxA: 구름, 어두움, 젖음, 쌓임   uWxB: 비, 눈, 안개, 무지개   uWxC: 흐른 시간[초], 안개의 짙기[1/m], 먼 곳이 뿌연 정도[1/m], 1단위의 미터
-//   되풀이의 횟수는 숫자로 적는다. 유니폼으로 횟수를 정하면 매 장 1~4ms가 더 들었다   uWxN.y: 비칠 것을 찾는 걸음 수   uWxD: 젖은 면에 비친 하늘에 곱할 값, 깊이 맵이 덮는 거리[m], 등불의 정도, 안개의 두께[m]   uWxE: 지평선에 남은 노을빛   uWxT: 시가지 쪽(x, z)과 그 불빛의 세기
+//   되풀이의 횟수는 숫자로 적는다. 유니폼으로 횟수를 정하면 매 장 1~4ms가 더 들었다   uWxN.y: 비칠 것을 찾는 걸음 수   uWxD: 젖은 면에 비친 하늘에 곱할 값, 깊이 맵이 덮는 거리[m], 등불의 정도, 안개의 두께[m]   uWxE: 지평선에 남은 노을빛   uWxT: 시가지 쪽(x, z)과 그 불빛의 세기, 안개가 깔리는 바닥의 높이[m]
 //   uWxS, uWxSM: 위에서 내려다본 깊이 맵과 그 자리   uWxP, uWxPM: 앞 장의 화면(rgb)과 깊이[단위](a), 앞 장의 카메라   uWxK: 재질마다의 웅덩이의 양
 const need = (f, kind, n) => new RegExp(`uniform[^;]*\\b${n}\\b`).test(f) ? '' : `uniform ${kind} ${n}; `;
 export const shared = f => need(f, 'sampler2D', 'uN') + ['uSun', 'uHor', 'uZen', 'uGlow'].map(n => need(f, 'vec3', n)).join('') + 'uniform vec4 uWxA,uWxB,uWxC,uWxD,uWxT; uniform vec3 uWxE; uniform ivec2 uWxN;\n';
@@ -13,15 +13,15 @@ const H = 'uWxD.w', WIDE = 'if(d>400.) n=mix(n,texture2D(uN,w.xz*k*.00041+uWxC.x
 const SHOWER = ' if(uWxB.w>.001) t+=uWxB.w*wxBack(v)*2.8*smoothstep(4500.,19000.,d);', GREY = '\n  if(uWxB.w>.001) c=mix(c,dot(uHor,vec3(.25,.6,.15))*vec3(.27,.32,.41)*1.02,uWxB.w*wxBack(v)*.92);';
 export const AIR = wide => `float wxBack(vec3 v){ return smoothstep(.30,-.55,dot(normalize(v.xz+1e-5),normalize(uSun.xz+1e-5))); }      // 해의 반대쪽인 정도
 vec3 wxLow(vec3 v){ vec2 h=normalize(v.xz+1e-5); return uWxE*(.42+.58*pow(max(dot(h,normalize(uSun.xz+1e-5)),0.),2.))+vec3(.085,.062,.044)*uWxT.z*(.12+.88*smoothstep(-.5,.9,dot(h,uWxT.xy))); }      // 지평선에 깔린 노을빛과 시가지의 불빛
-vec3 wxCol(vec3 v){ float s=max(dot(v,uSun),0.); vec3 c=(uHor*.92+uGlow*(.05*pow(s,3.)+.16*pow(s,24.))*uWxB.z)*(1.-${wide ? '0.' : '.46'}*uWxB.w*wxBack(v));${wide ? GREY : ''} return c+wxLow(v)*.8; }
+vec3 wxCol(vec3 v){ float s=max(dot(v,uSun),0.); vec3 c=(uHor*.92+uGlow*(.05*pow(s,3.)+.16*pow(s,24.))*uWxB.z)*(1.-${wide ? '0.' : '.46'}*uWxB.w*wxBack(v));${wide ? GREY : ''} return c+wxLow(v)*${wide ? '.8*exp(-12.*max(v.y,0.))' : '.8'}; }
 vec4 wxVeil(vec3 w){ vec3 v=w-cameraPosition; float l=length(v), k=uWxC.w, d=l*k, t=${wide ? '1.5*d*d*uWxC.z*uWxC.z' : 'd*uWxC.z'}; v/=max(l,1e-5);${wide ? SHOWER : ''}
-  if(uWxC.y>0.){ float y0=max(cameraPosition.y*k,0.), y1=max(w.y*k,0.), a=exp(-y0/${H}), b=exp(-y1/${H}), m=abs(y1-y0)<.05?a:${H}*(a-b)/(y1-y0); vec2 q=(cameraPosition.xz+v.xz*min(l,90./k))*k; float n=texture2D(uN,q*.0052+uWxC.x*vec2(.0016,.0007)).r*.65+texture2D(uN,q*.017-uWxC.x*vec2(.0011,.0023)).g*.35; ${wide ? WIDE : ''}t+=d*m*uWxC.y*(.45+1.1*n); }
+  if(uWxC.y>0.){ float y0=max(cameraPosition.y*k-uWxT.w,0.), y1=max(w.y*k-uWxT.w,0.), a=exp(-y0/${H}), b=exp(-y1/${H}), m=abs(y1-y0)<.05?a:${H}*(a-b)/(y1-y0); vec2 q=(cameraPosition.xz+v.xz*min(l,90./k))*k; float n=texture2D(uN,q*.0052+uWxC.x*vec2(.0016,.0007)).r*.65+texture2D(uN,q*.017-uWxC.x*vec2(.0011,.0023)).g*.35; ${wide ? WIDE : ''}t+=d*m*uWxC.y*(.45+1.1*n); }
   return vec4(wxCol(v),1.-exp(-t)); }      // 가리는 빛깔과 그 정도
 `;
 // 하늘: 낮게 깔린 구름의 덩어리, 무지개, 지평선의 뿌연 띠
 const G = (m, s) => `exp(-pow((s-${m})/${s},2.))`;
 //   wide: 구름의 결이 지평선 가까이까지 보이고, 지평선 아래는 모형의 끝(페이지의 hazed가 uHor*.80에 묻는다)과 같은 빛깔에 같은 안개를 더해 이어 준다
-const BELOW = `if(d.y<.012){ vec3 b=mix(uHor,uGlow,pow(max(dot(d,uSun),0.),5.)*.5)*.80; vec4 k=wxVeil(cameraPosition+d*min(max(cameraPosition.y,0.)/max(-d.y,1e-4),6e4/uWxC.w)); c=mix(c,mix(b,k.rgb,k.a),smoothstep(.012,-.03,d.y)); }\n  `;
+const BELOW = `if(d.y<.012){ vec3 b=mix(uHor,uGlow,pow(max(dot(d,uSun),0.),5.)*.5)*.80; vec4 k=wxVeil(cameraPosition+d*min(max(cameraPosition.y-uWxT.w/uWxC.w,0.)/max(-d.y,1e-4),6e4/uWxC.w)); c=mix(c,mix(b,k.rgb,k.a),smoothstep(.012,-.03,d.y)); }\n  `;
 export const SKY = wide => `vec3 wxRainbow(float s){ if(s<-.5||s>1.5) return vec3(0.); vec3 b=vec3(${G('.12', '.27')}+.30*${G('1.02', '.16')},.78*${G('.45', '.25')},.95*${G('.80', '.21')}); return mix(vec3(dot(b,vec3(.3,.5,.2))),b,1.18); }      // s: 0 빨강 ~ 1 보라. 맑은 빛깔이 되게 다른 빛을 조금 덜어 낸다
 float wxMass(vec2 p){ vec2 q=p+(texture2D(uN,p*.021).rg-.5)*3.2; return texture2D(uN,q*.031).r*.50+texture2D(uN,q*.083+.3).g*.30+texture2D(uN,q*.24+.7).b*.14+texture2D(uN,q*.71+.1).r*.06; }
 vec3 wxSky(vec3 c, vec3 d){ float y=max(d.y,0.), T=uWxC.x; vec2 p=d.xz/(y+${wide ? '.075' : '.16'})*.95+T*vec2(.0085,.0034); float n=.5, e=.5; if(uWxA.x+uWxB.w>.001) for(int i=0;i<2;i++){ e=wxMass(p+(uSun.xz*.35+normalize(d.xz+1e-4)*.55)*float(i)); if(i<1) n=e; }
@@ -32,7 +32,7 @@ vec3 wxSky(vec3 c, vec3 d){ float y=max(d.y,0.), T=uWxC.x; vec2 p=d.xz/(y+${wide
     vec3 k=g*vec3(.27,.32,.41)*(.35+1.*n); c=mix(c,k,uWxB.w*back*smoothstep(1.05,.25,y+.35*(1.-n))*.94);
     float on=uWxB.w*back*smoothstep(-.03,.05,d.y); c*=1.+on*(.26*smoothstep(40.8,39.,th)-.18*smoothstep(42.6,44.,th)*smoothstep(50.6,49.4,th));
     vec3 r=vec3(0.); for(int i=0;i<2;i++) r+=wxRainbow(i<1?(42.4-th)/1.85:(th-50.4)/2.9)*(i<1?1.:.20); c=max(c+r*mix(uHor,vec3(1.),.35)*on*(.17+.30*n),0.); }
-  float t=uWxC.z*1700.*exp(-y*11.); if(uWxC.y>0.) t+=uWxC.y*${H}*exp(-max(cameraPosition.y*uWxC.w,0.)/${H})/max(y,.012);
+  float t=uWxC.z*1700.*exp(-y*11.); if(uWxC.y>0.) t+=uWxC.y*${H}*exp(-max(cameraPosition.y*uWxC.w-uWxT.w,0.)/${H})/max(y,.012);
   c=mix(c,wxCol(d),1.-exp(-t)); ${wide ? BELOW : ''}return c; }
 `;
 // 비를 맞는 곳(1)과 가려진 곳(0). 깊이 맵 밖은 트인 곳으로 본다
@@ -42,6 +42,9 @@ float wxOpen(vec3 w){ vec3 p=(uWxSM*vec4(w,1.)).xyz; if(max(abs(p.x-.5),abs(p.y-
 // 빗방울이 그리는 동그라미의 기울기. 칸마다 때를 달리해 한 방울씩 떨어진다
 export const RINGS = `vec2 wxRings(vec2 p){ vec2 s=vec2(0.); for(int i=0;i<3;i++){ float k=float(i); vec2 q=p*(2.3+k*.8)+k*vec2(5.37,2.71), c=floor(q), f=fract(q)-.5; float h=wxh(c+k*17.3), T=uWxC.x*(1.0+.35*h)+h*7., n=floor(T), a=T-n; vec2 e=f-(vec2(wxh(c+n*3.1),wxh(c.yx+n*5.7+9.))-.5)*.45; float r=length(e), w=(r-a*.40)*30.; s+=e/(r+1e-3)*sin(w)*exp(-w*w*.10)*(1.-a)*(1.-a)*smoothstep(.5,.42,max(abs(f.x),abs(f.y))); } return s; }
 `;
+
+// 기본 재질로 만든 못과 개울: 빗방울의 동그라미로 법선을 흔든다. 비친 모습은 페이지가 그 법선으로 셈한다
+export const POOL = 'if(uWxB.x>.01){ float wxd=distance(vW,cameraPosition)*uWxC.w; if(wxd<75.){ vec2 r=wxRings(vW.xz*uWxC.w*.5)*uWxB.x*.16*smoothstep(75.,10.,wxd); normal=normalize(normal+(viewMatrix*vec4(r.x,0.,r.y,0.)).xyz); } }\n';
 
 // ── 표면. 법선과 색이 정해진 뒤, 발광을 셈하기 전에 끼운다. 밤의 조명을 발광으로 넣는 재질도 눈빛과 젖은 빛을 따르게 하려는 것이다
 //   how   skin: 털과 살갗(조금 짙어지기만 한다)   move: 움직이는 것과 나무(눈은 제 모듈이 맡는다)   reflect: 둘레가 비칠 바닥인지   snow: 쌓임에 곱할 식   slush: 눈이 올 때도 젖는 정도(치운 길)
@@ -81,7 +84,7 @@ export const surface = how => how.skin || how.move ? `${how.winter ? WINTER(how.
     if(wet>.001){ float por=clamp(roughnessFactor*1.35-.25,0.,1.), dry=smoothstep(0.,.55,wet*1.7-.7*(z1.g*.6+z2.r*.4)); wxWet=dry*smoothstep(-.35,.55,up)*open;
       ${how.wide ? 'diffuseColor.rgb*=mix(vec3(1.),mix(mix(vec3(.80),vec3(.56,.565,.58),por),vec3(.68,.69,.71),max(smoothstep(50.,350.,cd),uWxD.z*.8)),dry*open*smoothstep(-.7,-.2,up));      // 멀리서는 벽과 땅이 비슷하게 젖어 보인다' : 'diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.78),vec3(.50,.505,.52),por),wxWet);'}
       roughnessFactor=mix(roughnessFactor,${how.wide ? 'mix(mix(.18,.40,por),.72,smoothstep(60.,500.,cd))' : 'mix(.18,.40,por)'},wxWet*smoothstep(.0,.7,up)*.9); ${how.reflect ? PUDDLE : ''} }
-    if(uWxA.w>.001){ float s=uWxA.w*clamp(${how.snow ?? '1.'},0.,1.), my=(vec4(normal,0.)*viewMatrix).y; float n=z1.g*.45+z2.r*.55, fill=smoothstep(.22,.72,mix(up,max(my,up-.5),.40*near*(1.-fw))+(n-.65)*.40)*open, a=fill*(.42+.9*n); wxSnow=smoothstep(1.04-s*.96,1.30-s*.96,a)*smoothstep(0.,.06,s);
+    if(${how.snow === '0.' ? 'false' : 'uWxA.w>.001'}){ float s=uWxA.w*clamp(${how.snow ?? '1.'},0.,1.), my=(vec4(normal,0.)*viewMatrix).y; float n=z1.g*.45+z2.r*.55, fill=smoothstep(.22,.72,mix(up,max(my,up-.5),.40*near*(1.-fw))+(n-.65)*.40)*open, a=fill*(.42+.9*n); wxSnow=smoothstep(1.04-s*.96,1.30-s*.96,a)*smoothstep(0.,.06,s);
       if(wxSnow>.002){ float dn=z1.b*.6+z2.b*.4, em=0.; vec3 b=vec3((z1.r-.65)*.6,0.,(z1.b-.65)*.6), col=vec3(.78,.80,.84)*mix(vec3(.80,.86,.97),vec3(1.05),smoothstep(.48,.80,dn)); 
         if(cd<60.){ float f=smoothstep(60.,25.,cd); em=clamp((texture2D(uN,(w.xz+vec2(.42,.30))*.31+w.y*.17).b-zb)*1.5+(texture2D(uN,(w.xz+vec2(.16,.11))*1.1).r-texture2D(uN,w.xz*1.1).r)*.55,-.22,.22)*f; b.xz+=(z2.rb-.65)*.55*f; }
         col*=1.+em; col*=mix(1.,clamp(rel,.55,1.15),.34*near);

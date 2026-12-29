@@ -6,7 +6,7 @@ import { U, HEAD, HX, HY, YH, ZF } from './look.js';
 const quad = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', DEPTH = 'uniform sampler2D tDepth; uniform mat4 uInv; vec3 world(vec2 q){ vec4 p=uInv*vec4(vec3(q,texture2D(tDepth,q).r)*2.-1.,1.); return p.xyz/p.w; }\n';
 export class BeamPass extends Pass {
   constructor(camera, sun, comp) {
-    super(); this.camera = camera; this.sun = sun; for (const t of [comp.renderTarget1, comp.renderTarget2]) t.depthTexture = new THREE.DepthTexture(4, 4);
+    super(); this.camera = camera; this.sun = sun; this.comp = comp; for (const t of [comp.renderTarget1, comp.renderTarget2]) t.depthTexture = new THREE.DepthTexture(4, 4);
     const own = { tDepth: { value: null }, uInv: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector3() } }; this.own = own; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
     this.march = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { ...U, ...own, uMap: { value: null } }, vertexShader: quad, fragmentShader: HEAD + DEPTH + `uniform highp sampler2DShadow uMap; uniform vec3 uEye; varying vec2 vUv;
       void main(){ vec3 ro=uEye, w=world(vUv), rd=w-ro; float D=length(rd), L=min(D,13.); rd/=D; vec3 e=(vec3(sign(rd.x)*${HX},rd.y>0.?${(ZF + 7.6).toFixed(2)}:${(ZF - .4).toFixed(2)},sign(ro.z)*${YH}+sign(rd.z)*${HY})-ro)/(rd+vec3(1e-5)); L=clamp(min(e.x,min(e.y,e.z)),.01,L);
@@ -17,7 +17,7 @@ export class BeamPass extends Pass {
   }
   setSize(w, h) { const a = Math.max(1, Math.ceil(w / 2)), b = Math.max(1, Math.ceil(h / 2)); this.rt.setSize(a, b); this.mix.material.uniforms.uPx.value.set(1 / a, 1 / b); }
   render(renderer, write, read) {
-    const c = this.camera, o = this.own; o.tDepth.value = read.depthTexture; o.uInv.value.multiplyMatrices(c.matrixWorld, c.projectionMatrixInverse); o.uEye.value.setFromMatrixPosition(c.matrixWorld); this.march.material.uniforms.uMap.value = this.sun.shadow.map?.depthTexture ?? null;
+    const c = this.camera, o = this.own; o.tDepth.value = (read.depthBuffer ? read : this.comp.renderTarget2).depthTexture; o.uInv.value.multiplyMatrices(c.matrixWorld, c.projectionMatrixInverse); o.uEye.value.setFromMatrixPosition(c.matrixWorld); this.march.material.uniforms.uMap.value = this.sun.shadow.map?.depthTexture ?? null;
     renderer.setRenderTarget(this.rt); this.march.render(renderer); this.mix.material.uniforms.tDiffuse.value = read.texture; renderer.setRenderTarget(this.renderToScreen ? null : write); this.mix.render(renderer);
   }
 }

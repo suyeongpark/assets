@@ -26,7 +26,7 @@ const GROUND = `{ float r=length(vW.xz); vec2 wp=warp(vW.xz); float a=texture2D(
   float s=uSnow*smoothstep(.45,.8,normalize(vN0).y+(b-.5)*.3)*(1.-eaves(vW)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.82,.88)*(.85+.2*c),s*mix(.93-.45*m.r,.42,smoothstep(170.,330.,r))); }`;
 export function terrain(scene) {
   const mat = std({ roughness: 1 }, { pars: 'uniform sampler2D uYard; vec3 gTree;\n' + FOREST + CROWN, snow: false, cut: false, albedo: GROUND, bump: `{ float r=length(vW.xz); float f=smoothstep(170.,330.,r); vec2 e=vec2(.06,0.), d=gTree.xy*mat2(.8,.6,-.6,.8); float h0=texture2D(uN,vW.xz*.31).r, hx=texture2D(uN,(vW.xz+e.xy)*.31).r, hz=texture2D(uN,(vW.xz+e.yx)*.31).r; normal=normalize(normal+mat3(viewMatrix)*(vec3(h0-hx,0.,h0-hz)*.7*(1.-f)-vec3(d.x,0.,d.y)*.55*f*smoothstep(4200.,1300.,r))); }` });
-  const make = (G, hole, drop) => {
+  mat.name = 'Land'; const make = (G, hole, drop) => {
     const { n, s, x0, y0, h } = G, p = new Float32Array(n * n * 3), idx = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; p.set([x0 + i * s, h[k] - drop, -(y0 + j * s)], k * 3); }
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const x = x0 + (i + .5) * s, y = y0 + (j + .5) * s; if (hole && Math.abs(x - hole[0]) < hole[2] - s && Math.abs(y - hole[1]) < hole[2] - s) continue; const k = j * n + i; idx.push(k, k + 1, k + n + 1, k, k + n + 1, k + n); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = 1000; scene.add(m); return m;
@@ -41,9 +41,9 @@ const KIND = ['Pine', 'Fir', 'Oak', 'Bush'], LEAF = {
 };
 const HUE = `vec3 season(float k){ vec3 s=k<.10?vec3(.72,.52,.52):mix(vec3(.20,.30,.060),vec3(.34,.38,.10),fract(k*7.)), m=mix(vec3(.085,.16,.032),vec3(.14,.21,.045),fract(k*7.)), f=k<.18?vec3(.52,.075,.025):k<.42?vec3(.60,.20,.035):k<.64?vec3(.58,.34,.050):k<.84?vec3(.27,.26,.055):vec3(.36,.15,.045); return s*uSea.x+m*uSea.y+f*uSea.z+vec3(.17,.135,.105)*uSea.w; }\n`;
 export async function forest(scene) {
-  const g = await loadGlb(aroundGlb, true), parts = {}, mats = {}, SNOWY = 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.76,.82),uSnow*.30*smoothstep(.35,.95,normalize(vN0).y));';
+  const g = await loadGlb(aroundGlb, true), parts = {}, mats = {}, SNOWY = 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.76,.82),uPowder*.30*smoothstep(.35,.95,normalize(vN0).y));';
   const mat = (src, kind) => { const leaf = src.name.startsWith('Leaf'), k = leaf ? kind : 'Bark'; if (mats[k]) return mats[k]; const m = src.clone(); m.side = leaf ? THREE.DoubleSide : THREE.FrontSide; m.emissive.set(0); m.transparent = false; m.depthWrite = true;
-    if (leaf) { m.alphaTest = .38; m.alphaToCoverage = true; m.envMapIntensity = .75; patch(m, { pars: HUE, vpars: 'uniform float uBare,uT;', vert: kind === 'Oak' ? 'if(uBare>.5) vMapUv.x+=vMapUv.x<.5?.5:.25;' : '', leaf: true, sway: true, albedo: LEAF[kind] + SNOWY, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uSunCol*(.09+.22*pow(max(dot(normalize(vW-cameraPosition),uSun),0.),2.));' }); }
+    if (leaf) { m.alphaTest = .38; m.alphaToCoverage = true; m.envMapIntensity = .75; patch(m, { pars: HUE + 'uniform float uPowder;\n', vpars: 'uniform float uBare,uT;', vert: kind === 'Oak' ? 'if(uBare>.5) vMapUv.x+=vMapUv.x<.5?.5:.25;' : '', leaf: true, sway: true, albedo: LEAF[kind] + SNOWY, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uSunCol*(.09+.22*pow(max(dot(normalize(vW-cameraPosition),uSun),0.),2.));' }); }
     else patch(m, { snow: false, leaf: false, albedo: 'diffuseColor.rgb*=.6+.8*texture2D(uN,vec2(vW.x+vW.z,vW.y*.35)*.9).g;' }); return mats[k] = m; };
   g.scene.updateMatrixWorld(true); g.scene.traverse(m => { if (!m.isMesh) return; let name = m.name; for (let o = m; o; o = o.parent) if (/^(Pine|Fir|Oak|Bush)/.test(o.name)) name = o.name; name = name.match(/^(Pine|Fir|Oak|Bush)[01MF]?/)[0]; (parts[name] ??= []).push([m.geometry, mat(m.material, name.match(/^[A-Z][a-z]+/)[0])]); });
   const CAP = { 0: 1400, 1: 1400, M: 6500, F: 16000, '': 300 }, set = {}; for (const n in parts) { const cap = CAP[n.replace(/^[A-Z][a-z]+/, '')], ma = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16); ma.setUsage(THREE.DynamicDrawUsage); const l = parts[n].map(([geo, m]) => { const o = new THREE.InstancedMesh(geo, m, cap); o.instanceMatrix = ma; o.frustumCulled = false; o.castShadow = !/F$/.test(n); o.receiveShadow = !/F$/.test(n); o.renderOrder = /F$/.test(n) ? 992 : /M$/.test(n) ? 991 : 990; scene.add(o); return o; }); set[n] = { l, a: ma, n: 0, cap }; }
@@ -59,6 +59,6 @@ export async function forest(scene) {
     }
     for (const n in set) { const t = set[n]; t.a.clearUpdateRanges(); t.a.addUpdateRange(0, t.n * 16); t.a.needsUpdate = true; for (const m of t.l) { m.count = t.n; m.visible = t.n > 0; } }
   }
-  return { update, trees: Array.from({ length: N }, (_, i) => ({ x: txy[i * 2] / 25, y: tz[i] / 25, z: -txy[i * 2 + 1] / 25, s: ts[i] / 100, kind: KIND[tk[i]] })), parts };
+  return { update, trees: Array.from({ length: N }, (_, i) => ({ x: txy[i * 2] / 25, y: tz[i] / 25, z: -txy[i * 2 + 1] / 25, s: ts[i] / 100, kind: KIND[tk[i]] })), parts, bare: Object.keys(set).filter(n => n.startsWith('Oak')).flatMap(n => set[n].l) };
 }
 U.uBare = { value: 0 };
