@@ -21,7 +21,7 @@
 
 | 문서 | 내용 |
 |---|---|
-| [월드](requirements/world/README.md) | [자연](requirements/world/nature.md), [도시와 건물](requirements/world/city.md), 우주 |
+| [월드](requirements/world/README.md) | [자연](requirements/world/nature.md), [도시와 건물](requirements/world/city.md), [날씨](requirements/world/weather.md), 우주 |
 | [캐릭터](requirements/character/README.md) | [PC](requirements/character/pc.md)(고양이, 새), [NPC](requirements/character/npc.md)(사람, 배경의 동물) |
 | [오브젝트](requirements/object/README.md) | [유물](requirements/object/relic.md), [탈것](requirements/object/vehicle.md), [소품](requirements/object/prop.md) |
 | [화면과 조작](requirements/screen/README.md) | 시점, 조작, 속도, [화풍](requirements/screen/style.md)(카메라 필터) |

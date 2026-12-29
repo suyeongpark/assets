@@ -9,8 +9,9 @@
 ```
 페이지 하나
 ├── 월드        돌아볼 수 있는 곳
-│   ├── 자연      땅, 물, 하늘, 계절과 날씨, 숲
-│   └── 도시      건물, 실내, 길, 조명
+│   ├── 자연      땅, 물, 하늘, 계절, 숲
+│   ├── 도시      건물, 실내, 길, 조명
+│   └── 날씨      맑음, 흐림, 비, 눈, 무지개, 안개 (만드는 중)
 ├── 캐릭터      살아서 움직이는 것
 │   ├── PC       내가 되어 움직인다: 고양이, 새
 │   └── NPC      저절로 움직인다: 사람, 배경의 동물
@@ -25,7 +26,7 @@
 
 | 묶음 | 문서 |
 |---|---|
-| 월드 | [공통](world/README.md) · [자연](world/nature.md) · [도시](world/city.md) |
+| 월드 | [공통](world/README.md) · [자연](world/nature.md) · [도시](world/city.md) · [날씨](world/weather.md) |
 | 캐릭터 | [공통](character/README.md) · [PC](character/pc.md) · [NPC](character/npc.md) |
 | 오브젝트 | [공통](object/README.md) · [유물](object/relic.md) · [탈것](object/vehicle.md) · [소품](object/prop.md) |
 | 화면 | [화면과 조작](screen/README.md) · [화풍](screen/style.md) |
