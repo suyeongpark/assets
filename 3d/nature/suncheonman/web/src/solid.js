@@ -3,7 +3,7 @@ import { U } from './look.js';
 import { D, BOARD, BRIDGE, TRAIL, height, kindAt, bundAt } from './ground.js';
 import { split } from '../../../../shared/character.js';
 import { noiseTex } from '../../../../shared/noise.js';
-// 갈매기가 되었을 때 부딪힐 것, 물, 갈대밭의 윗면, 앉을 곳. 땅은 셰이더가 텍스처에서 읽어 그리므로 같은 자료로 셈한다
+// 갈매기나 흑두루미가 되었을 때 부딪힐 것, 물, 갈대밭의 윗면, 앉을 곳. 땅은 셰이더가 텍스처에서 읽어 그리므로 같은 자료로 셈한다
 export const LIMIT = [-2660, 1470, -1270, 2860, 700];      // 나는 범위 [x0, x1, z0, z1, 천장]. 자세한 땅(2.25m 격자)이 있는 안쪽이다
 const I = new THREE.Matrix4(), [X0, Y0, CELL] = D.near_grid, N = 2048, smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, fract = v => v - Math.floor(v);
 // 텍스처의 한 채널을 셰이더처럼 네 화소 사이에서 이어 읽는다(0~255). x 동, y 북
@@ -25,7 +25,9 @@ export const reeds = (x, z) => { const s = (REED(x, -z) - 128) / 6; return s <= 
 // 물 높이. 못(kind 245)은 물때와 상관없는 물이라 바닥을 1m 낮추어 떠 있게 한다. 물이 들지 않는 땅에서는 땅보다 조금 낮은 값을 돌려준다(물가에 떠 있을 때 몸의 기울기를 셈할 수 있게)
 const pond = (x, z) => { const k = kindAt(x, -z); return k > 240 && k < 250; };
 export const ground = (x, z) => drawn(x, z) + reeds(x, z) - (pond(x, z) ? 1 : 0);
-export const water = (x, z) => pond(x, z) ? drawn(x, z) : WET(x, -z) > 63 ? U.uTide.value : drawn(x, z) - .02;
+export const water = (x, z) => { if (pond(x, z)) return drawn(x, z); const t = U.uTide.value; if (WET(x, -z) <= 63) return drawn(x, z) - .02; if (!wade.d) return t; const g = drawn(x, z); return t - g < wade.d ? g - .02 : t; };
+// 걸어서 드는 물의 깊이[m]. 이보다 얕은 물은 땅으로 보아 바닥을 딛고 선다. 갈매기는 0(물에 뜬다), 흑두루미는 KIND.wade
+export const wade = { d: 0 };
 // 갈대밭과 숲은 그 위로 날기만 하고 내려앉거나 걷지 않는다
 export const thicket = (x, z) => REED(x, -z) > 128.6 || WOOD(x, -z) > 60;
 // 벼가 선 논은 되도록 피한다
@@ -52,6 +54,8 @@ let decks; export function unfit(x, z, y) {
   if (y < drawn(x, z) + .35 && thicket(x, z)) return true; if (!decks) { decks = grid(); for (const L of [...BOARD, BRIDGE]) for (const [a, b, h] of L) decks.put(a, -b, [a, -b, h, L === BRIDGE ? 3.2 : 2.6]); }
   let no = false; decks.each(x, z, 3.2, d => { if (y < d[2] - .4 && Math.hypot(d[0] - x, d[1] - z) < d[3]) no = true; }); return no;
 }
+// 흑두루미가 내려앉지 않을 곳: 갈매기가 앉지 않는 곳에 더해 탐방로와 다리, 지붕, 배의 위. 들과 갯벌, 얕은 물에만 앉는다
+export const offField = (x, z, y) => y > drawn(x, z) + .35 || unfit(x, z, y);
 // 둥근 것: 나무의 갓과 줄기, 사람, 배, 들에 선 흑두루미. [x, y, z, 옆 반지름, 위아래 반지름, 잎인지, 움직이는지]
 const HULL = [-5.6, -3.4, -1.2, 1, 3, 5].map((x, i) => [x, i < 4 ? 1.35 : .8, i < 5 ? 2 : 1.5, i < 4 ? 1.75 : 1.3]);
 export function rounds(life) {

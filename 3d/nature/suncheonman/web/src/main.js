@@ -13,8 +13,8 @@ import { Style } from '../../../../shared/style.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Character } from '../../../../shared/character.js';
-import { Gull } from '../../../../shared/hero.js';
-import { LIMIT, chunks, ground, water as wetTop, thicket, unfit, crop, rounds, perches } from './solid.js';
+import { Gull, Crane } from '../../../../shared/hero.js';
+import { LIMIT, chunks, ground, water as wetTop, thicket, unfit, offField, wade, crop, rounds, perches } from './solid.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, 1, 1, 70000); scene.add(sky, dome);
 const envLight = skyLight(renderer, scene, sky, envMat), sun = new THREE.DirectionalLight(0xffffff, 1); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.castShadow = true; scene.add(sun, sun.target); const moon = new THREE.DirectionalLight(0x9fb8ff, 0); moon.position.set(-.35, .62, .70); scene.add(moon);
@@ -67,12 +67,14 @@ function apply(dt) {
 const roof = (x, y) => { const d = Math.hypot(x + 338, y - 1195); return d < 11 ? 99 : 0; }, onDeck = (x, y) => Math.hypot(x - O[0] - 3.2, y - O[1] - 1.5) < 9 ? O[2] + 1.6 : 0;
 const keys = moveKeys({ camera, ctl, ground: (x, z) => Math.max(U.uTide.value + 1, onDeck(x, -z), height(x, -z) + (reedAt(x, -z) > -1 ? 3.0 : 1.7)), solid: p => roof(p.x, -p.z) > 0 && p.y < 25, box: [-2850, 1650, -1450, 3000, 1500], walk: 6, max: 170, reach: 300, can: () => !fly && !ride, onStart: () => { auto = false; ctl.maxDistance = 4200; spin.setAttribute('aria-pressed', false); } });
 // 괭이갈매기가 되어 날기. 탐방로와 다리, 건물은 그리는 도형으로, 나무와 사람, 배, 흑두루미는 둥근 모양으로 부딪힘을 본다. 갈대밭은 윗면 위로만 난다
-const SPAN = [110, 260, 480], top = (x, z) => height(x, -z), seats = perches(life);
-hero = new Character({ Hero: Gull, label: '갈매기가 되어 날기', box: '#seasons', scene, camera, renderer, ctl, sun, std, comp, clip: .8, solid: { chunks: function* () { seats.ready(); yield; yield* chunks(life); }, ground, water: wetTop, bar: thicket, round: rounds(life) }, perch: seats, ban: unfit, shun: crop,
-  start: () => ({ at: [-250, 45, 700], yaw: -2.2 }), limit: LIMIT, onStart: () => { fly = ride = null; keys.stop(); view = '하늘에서'; auto = false; spin.setAttribute('aria-pressed', false); ctl.minDistance = 2; ctl.maxDistance = 4200; ctl.rotateSpeed = .5; shH = -99; U.uFly.value = 1; }, onStop: () => { shH = -99; U.uFly.value = U.uVeil.value = 0; grain(); } });
+const SPAN = [110, 260, 480], WINTER = '흑두루미는 겨울 철새라 겨울로 바꾸었어요'; let note = '', met = false; const top = (x, z) => height(x, -z), seats = perches(life);
+const gull = hero = new Character({ Hero: Gull, label: '갈매기가 되어 날기', box: '#seasons', scene, camera, renderer, ctl, sun, std, comp, clip: .8, solid: { chunks: function* () { seats.ready(); yield; yield* chunks(life); }, ground, water: wetTop, bar: thicket, round: rounds(life) }, perch: seats, ban: unfit, shun: crop,
+  start: () => ({ at: [-250, 45, 700], yaw: -2.2 }), limit: LIMIT, onStart() { hero = this; wade.d = this.K.wade ?? 0; fly = ride = null; keys.stop(); view = '하늘에서'; auto = false; spin.setAttribute('aria-pressed', false); ctl.minDistance = 2; ctl.maxDistance = 4200; ctl.rotateSpeed = .5; shH = -99; U.uFly.value = 1; if (this === crane && season !== '겨울') { setSeason('겨울'); note = WINTER; } }, onStop: () => { shH = -99; U.uFly.value = U.uVeil.value = 0; grain(); } });
+// 흑두루미가 되어 날기. 겨울 철새라 다른 계절에 켜면 겨울로 바꾼다. 나는 무리의 빈자리에 낄 수 있고, 난간이나 나무에는 앉지 않는다
+const crane = new Character({ mate: gull, Hero: Crane, label: '흑두루미가 되어 날기', perch: undefined, ban: offField, join(p, yaw) { const r = life.tail(p, yaw); if (!met && r?.d < 3) { met = true; this.say('무리에 끼었어요. 방향을 틀면 빠져나와요', true); } return r; } });
 function look(up) { const p = camera.position; U.uEye.value.copy(p); const e = camera.matrixWorld.elements; U.uFwd.value.set(-e[8], -e[10]); const lod = Math.max(0, Math.min(5, Math.floor(Math.log2(Math.max(1, up) / 42)))); land.update(p, lod); canopy.update(p, lod); plants.update(up, p.y, Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.max(camera.aspect, .8)) + (Math.abs(e[9]) > .3 ? .35 : 0)); }
 function move(dt) {
-  if (hero.on) { hero.update(dt); U.uVeil.value = hero.veil; grain(); const p = camera.position; return look(p.y - Math.max(U.uTide.value, height(p.x, -p.z))); }
+  if (hero.on) { hero.update(dt); if (note) { hero.say(note, true); note = ''; } U.uVeil.value = hero.veil; grain(); const p = camera.position; return look(p.y - Math.max(U.uTide.value, height(p.x, -p.z))); }
   const V = VIEWS[view], p = camera.position; if (fly) { glide(fly, dt, 2.8, camera, ctl.target, d => Math.min(160, d * .12)); if (fly.u >= 1) fly = null; }
   if (ride) { // 타고 있을 때는 탈것과 함께 옮기고 돌린다. 드래그하면 둘러본다
     if (ride === 'walk' && !still) { walkS += dt * 1.25; if (walkS > WALK.L - 14) cutTo(() => { walkS = 34; }); } from.copy(p); const a = seat(p), d = Math.atan2(Math.sin(a - rideA), Math.cos(a - rideA)) * (ride === 'walk' ? Math.min(1, dt * 1.5) : 1); rideA += d; ctl.target.sub(from).applyAxisAngle(UPV, d).add(p); ctl.maxPolarAngle = 2.4; from.copy(p); ctl.autoRotate = false; ctl.enabled = true; ctl.update(dt); ctl.target.sub(p).add(from); p.copy(from);
@@ -83,8 +85,8 @@ function move(dt) {
 size(); let last = 0; const draw = all => { water.now = all || keys.free || hero.on; water.render(renderer, camera); comp.render(); };
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) { const v = .035 + .16 * Math.min(1, Math.max(0, Math.abs(S.elev - 1) - 4) / 12) + .20 * S.night; hour = (hour + dt * v) % 24; if (flow) { tp += dt * (v + .12) / 12.42 * 6.2832; tide = .05 - 1.65 * Math.cos(tp); } }       // 해가 뜨고 질 때는 천천히
-  life.update(dt, T, hour, camera.position, water.wakes, ride === 'walk', keys.free, hero.on ? hero.pos : null); move(dt); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
+  life.update(dt, T, hour, camera.position, water.wakes, ride === 'walk', keys.free, hero.on ? hero.pos : null, hero === crane); move(dt); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
 }
-setSeason(season, true); hour = q.has('t') ? +q.get('t') : 14.6; life.update(.01, 3, hour, camera.position, water.wakes); go(VIEWS[q.get('v')] ? q.get('v') : '용산전망대', true, q.has('t')); T = U.uT.value = 3; life.update(.01, 3, hour, camera.position, water.wakes); move(.016); apply(.016); const { rest } = await warm(renderer, scene, camera, comp, { draw: () => draw(true) }); renderer.shadowMap.needsUpdate = true; draw(true); renderer.getContext().finish(); ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
+setSeason(season, true); hour = q.has('t') ? +q.get('t') : 14.6; life.update(.01, 3, hour, camera.position, water.wakes); go(VIEWS[q.get('v')] ? q.get('v') : '용산전망대', true, q.has('t')); T = U.uT.value = 3; life.update(.01, 3, hour, camera.position, water.wakes); move(.016); apply(.016); const { rest } = await warm(renderer, scene, camera, comp, { draw: () => draw(true) }); renderer.shadowMap.needsUpdate = true; draw(true); renderer.getContext().finish(); ready(); rest.then(() => gull.prepare()); if (gull.want) gull.want === '3' ? crane.start() : gull.start(gull.want === '2'); requestAnimationFrame(frame);
 if (import.meta.env.VITE_TEST && q.has('cam')) { const c = q.get('cam').split(',').map(Number); ride = null; ctl.minDistance = .1; ctl.maxDistance = 9000; auto = false; camera.position.copy(v3(c)); ctl.target.copy(v3(c.slice(3))); if (q.has('boat')) { const b = life.boats[0]; camera.position.add(b.m.position); ctl.target.add(b.m.position); } }
-if (import.meta.env.VITE_TEST) window.__scene = window.__dbg = { hero, keys, style, height, D, renderer, scene, camera, ctl, px, draw, comp, water, plants, canopy, land, life, sun, U, go };
+if (import.meta.env.VITE_TEST) window.__scene = window.__dbg = { get hero() { return hero; }, gull, crane, setSeason, setTide, keys, style, height, D, renderer, scene, camera, ctl, px, draw, comp, water, plants, canopy, land, life, sun, U, go };
