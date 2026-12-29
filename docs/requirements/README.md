@@ -20,7 +20,8 @@
 │   ├── 탈것      자동차, 열차, 배, 비행기
 │   └── 소품      벤치, 표지판, 가로등
 ├── 화면        보고 다루는 방법: 시점, 조작, 속도
-│   └── 화풍      화면을 그림처럼 바꾸는 카메라 필터
+│   ├── 화풍      화면을 그림처럼 바꾸는 카메라 필터
+│   └── 언어      한국어와 영어로 보기 (만드는 중)
 └── 배포        웹에서 누구나 열어 보는 방법
 ```
 
@@ -29,7 +30,7 @@
 | 월드 | [공통](world/README.md) · [자연](world/nature.md) · [도시](world/city.md) · [날씨](world/weather.md) |
 | 캐릭터 | [공통](character/README.md) · [PC](character/pc.md) · [NPC](character/npc.md) |
 | 오브젝트 | [공통](object/README.md) · [유물](object/relic.md) · [탈것](object/vehicle.md) · [소품](object/prop.md) |
-| 화면 | [화면과 조작](screen/README.md) · [화풍](screen/style.md) |
+| 화면 | [화면과 조작](screen/README.md) · [화풍](screen/style.md) · [언어](screen/language.md) |
 | 배포 | [배포](deploy/README.md) |
 
 ## 모든 것에 걸리는 요구
