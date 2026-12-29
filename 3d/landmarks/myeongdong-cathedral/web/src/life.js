@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { rng } from '../../../../shared/noise.js';
 import { People, crowd } from '../../../../shared/people.js';
 import { Animals, around } from '../../../../shared/animals.js';
+import { giveWay } from '../../../../shared/character.js';
 import { folk, folkIn } from './look.js';
 import { W, hill, floorAt } from './geo.js';
 // 사람과 비둘기. 마당과 거리(out), 성당 안(room)을 따로 묶는다. 특정한 사람이나 성직자는 만들지 않는다
@@ -33,8 +34,9 @@ export class Life {
     crowd(9, MIX, 91).forEach((p, i) => r.push({ ...p, path: I[i % 3], off: (R() - .5) * .8, s: R() * 60, speed: .6 + .2 * R() })); this.room = new People(parent, folkIn, r, { near: 11, far: 90, keep: 1.6, cast: true }); this.room.update(0, new THREE.Vector3(1e6, 0, 0));
   }
   get all() { return this.room ? [this.up, this.room] : [this.up]; }
-  update(dt, hour, e, zone) {
+  // cat: 돌아다니는 고양이의 자리나 null. 사람은 앞에서 멈추고, 새는 다가가면 날아간다
+  update(dt, hour, e, zone, cat = null) {
     const h = hour; this.up.share = h < 4.6 ? .05 : h < 6.5 ? .3 : h < 9.5 ? .8 : h < 21 ? 1 : h < 23 ? .55 : .2; if (this.room) this.room.share = h < 5.8 ? 0 : h < 8 ? .7 : h < 21 ? 1 : h < 22 ? .3 : 0;
-    this.eye = e; if (zone[0]) { this.up.update(dt, e); this.A.update(dt, e, this.up.list); } if (zone[1] && this.room) this.room.update(dt, e);
+    this.eye = e; if (zone[0]) { this.up.update(dt, e); giveWay(this.up.list, cat, 1.3, dt); this.A.update(dt, e, cat ? [...this.up.list, { at: [cat.x, cat.y, cat.z] }] : this.up.list); } if (zone[1] && this.room) { this.room.update(dt, e); giveWay(this.room.list, cat, 1.3, dt); }
   }
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { S, setHour, phase } from './day.js';
-import { U, HEAD } from './look.js';
+import { U, HEAD, fur } from './look.js';
 import { D, P, ST, L, at, HN, HS, FN, FS, EN, ES, TN, TS, PATH, WATER, lowY, stairY, streetY, inCanyon, inPlaza, onDeck, gap, BR, FAR, DECKS } from './geo.js';
 import { loadStream } from './stream.js';
 import { Water } from './water.js';
@@ -14,6 +14,9 @@ import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { glow, setGlow } from '../../../../shared/glow.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
+import { Character } from '../../../../shared/character.js';
+import { Cat } from '../../../../shared/hero.js';
+import { AREA, RIM, CELL, steps, chunks, ban, paths, rounds } from './solid.js';
 
 skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .1, 9000);
@@ -29,8 +32,8 @@ const water = new Water(scene, [city.S.root, city.O.root, life.up.root, life.car
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .5, .9); comp.insertPass(cleanPass(), 1); const ctl = orbit(camera, renderer, { minDistance: .4, maxDistance: 900, rotateSpeed: .45, autoRotate: false });
-const style = new Style({ comp, camera });
-let baseFov = 50, turn = 0; const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => (VIEWS[view]?.f ?? 50) + (tall ? 14 : 0), lift: .34, after: (w, h, r) => { water.size(w * r * .75, h * r * .75); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); turn = 2; }, draw: () => draw(0) });
+const style = new Style({ comp, camera }); let hero;
+let baseFov = 50, turn = 0; const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => hero?.on ? hero.fov : (VIEWS[view]?.f ?? 50) + (tall ? 14 : 0), lift: .34, after: (w, h, r) => { water.size(w * r * .75, h * r * .75); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); turn = 2; }, draw: () => draw(0) });
 // 시점: 카메라와 바라볼 곳을 [s, t, 높이]나 {x, y, h}로 적는다. sway: 자동 회전 때 좌우로 오가는 각도, r: 그림자를 만드는 반경
 const V = (s, t, h) => { const [x, z] = P(s, t); return new THREE.Vector3(x, h, z); }, W = (x, y, h) => new THREE.Vector3(x, h, -y), low = (s, h) => at(PATH, s) + h;
 const VIEWS = {
@@ -41,7 +44,7 @@ const VIEWS = {
 let view = '청계광장', fly = null, auto = true, T = 0, shH = -9; const shC = new THREE.Vector3(1e9, 0, 0);
 const under = p => p.y < -.4 && inCanyon(...ST(p.x, p.z)); let hour = q.has('t') ? +q.get('t') : 15.4, fes = q.get('m') === '1', nightWish = 0;
 function go(n, instant) {
-  const v = VIEWS[n]; const start = () => { view = n; keys.stop(); size(); const p1 = v.p.clone(), t1 = v.t.clone(); if (innerWidth < innerHeight && v.r > 80) p1.sub(t1).multiplyScalar(1.12).add(t1); fly = flight(camera, ctl.target, p1, t1, false); if (cut) { camera.position.copy(p1); ctl.target.copy(t1); fly = null; } };
+  hero?.leave(); const v = VIEWS[n]; const start = () => { view = n; keys.stop(); size(); const p1 = v.p.clone(), t1 = v.t.clone(); if (innerWidth < innerHeight && v.r > 80) p1.sub(t1).multiplyScalar(1.12).add(t1); fly = flight(camera, ctl.target, p1, t1, false); if (cut) { camera.position.copy(p1); ctl.target.copy(t1); fly = null; } };
   // 물길 안과 밖을 오갈 때는 벽을 뚫지 않게 화면을 바꾼다
   const cut = instant || under(camera.position) || v.p.y < -.4 || camera.position.distanceTo(v.p) > 700; if (v.fes && !instant) { setFes(true); if (S.lamp < .5) hour = 20.4; } instant ? start() : cut ? cutTo(start) : start(); markView(n);
 }
@@ -55,9 +58,9 @@ let playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h
 
 function apply(dt) {
   setHour(hour); follow(U, S, sun); const n = S.night; sun.intensity = S.power * 1.0; moon.intensity = .20 * n; U.uSunC.value.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(S.power); U.uSkyC.value.copy(S.zen).multiplyScalar(.6).addScaledVector(S.hor, .55).addScaledVector(U.uSunC.value, .05 * Math.max(0, S.sun.y));
-  renderer.toneMappingExposure = 1.02 + .26 * n; bloom.strength = .04 + .20 * S.lamp; envLight(hour, .92 + .85 * S.lamp); light.uLmK.value = S.lamp; life.low.keep = life.up.keep = keys.free ? 1.3 : 4.2; for (const m of [city.S, city.O, city.park, life.cars]) m.lamp = S.lamp; city.B.lamp = S.lamp * .72;
+  renderer.toneMappingExposure = 1.02 + .26 * n; bloom.strength = .04 + .20 * S.lamp; envLight(hour, .92 + .85 * S.lamp); light.uLmK.value = S.lamp; life.low.keep = life.up.keep = hero.on ? .5 : keys.free ? 1.3 : 4.2; for (const m of [city.S, city.O, city.park, life.cars]) m.lamp = S.lamp; city.B.lamp = S.lamp * .72;
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
-  const r = VIEWS[view].r, c = shC.w ??= new THREE.Vector3(); c.copy(ctl.target); if (keys.free) c.copy(camera.position); else c.lerp(camera.position, .35); if (S.power > .02 && (Math.abs(hour - shH) > .055 || Math.hypot(c.x - shC.x, c.z - shC.z) > r * .25 || sun.shadow.camera.right !== r)) { shC.set(c.x, 0, c.z); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 1500 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = Math.max(.02, r * .0006); sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(700).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
+  const r = hero.on ? 45 : VIEWS[view].r, c = shC.w ??= new THREE.Vector3(); c.copy(ctl.target); if (keys.free || hero.on) c.copy(camera.position); else c.lerp(camera.position, .35); if (S.power > .02 && (Math.abs(hour - shH) > .055 || Math.hypot(c.x - shC.x, c.z - shC.z) > r * .25 || sun.shadow.camera.right !== r)) { shC.set(c.x, 0, c.z); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 1500 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = Math.max(.02, r * .0006); sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(700).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   const e = dt > 1 ? 1 : 1 - Math.exp(-dt * 2.2), k = (T / 9) % 4, i = Math.floor(k), a = AUTO[i], b = AUTO[(i + 1) % 4], f = Math.max(0, (k - i - .6) / .4); color ? want.set(...COL[color]) : want.set(...a.map((v, j) => v + (b[j] - v) * f)); U.uTw.value.lerp(want, e); U.uFes.value += ((fes ? 1 : 0) - U.uFes.value) * e; grass.uSea.value += (SEAS[season] - grass.uSea.value) * e;
   showTime(hour, phase(hour));
 }
@@ -92,6 +95,9 @@ function move(dt) {
   ctl.autoRotate = auto && !fly && !still && !keys.free; ctl.autoRotateSpeed = v.sway * 12 * Math.cos(T * .16); ctl.enabled = !fly; ctl.minDistance = v.r > 200 ? 60 : 1; if (!keys.free) { const g = ground(camera.position.x, camera.position.z), t = ctl.target; ctl.maxPolarAngle = fly ? Math.PI : Math.acos(Math.max(-.6, Math.min(.98, (Math.max(g - 1.2, at(WATER, 0) - 1) - t.y) / camera.position.distanceTo(t)))); }
   walkDown(dt); ctl.update(dt); const near = camera.position.y < 40 ? .12 : 1; if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
 }
+// 고양이가 되어 걷기. 부딪힐 것과 다닐 곳은 solid.js에 있다. 석축과 난간은 타지 않는다
+hero = new Character({ Hero: Cat, label: '고양이가 되어 걷기', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, solid: { meshes: () => steps, chunks: () => chunks(stream, city), cell: CELL, area: RIM, round: rounds(city.trees, life) }, limit: [AREA[0] + 1, AREA[1] - 1, AREA[2] + 1, AREA[3] - 1], ban, climb: () => false, tops: false, paths, fall: -9,
+  start: () => ({ at: [-10, .1, 2], yaw: 0 }), onStart: () => { fly = null; keys.stop(); } });
 // ── 그리기. 물에 비친 모습은 세 장에 한 번만(turn이 2이면 이번에) 다시 그린다
 const reach = stream.all.filter(o => o.parent.name !== 'x'), eyeS = () => ST(camera.position.x, camera.position.z);
 function draw(dt) {
@@ -99,8 +105,8 @@ function draw(dt) {
   if (p.y < 90 && !(turn = (turn + 1) % 3)) { const extra = []; for (const k in stream.groups) if (/^C\d$/.test(k) && Math.abs(+k[1] * 160 + 80 - s) > 250) extra.push(stream.groups[k]); const c = grass.sets.filter(b => b.m.visible && Math.hypot(b.x - p.x, b.z - p.z) > 34).map(b => b.m); city.S.fl && 0; water.render(renderer, camera, y, [...extra, ...c]); }
   comp.render();
 }
-let last = 0; function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .28) % 24; city.S.update(dt, camera); city.O.update(camera); city.park.update(camera); city.B.update(camera); life.update(dt, hour, camera); stream.update(T, camera.position); move(dt); apply(dt); draw(dt); px.tick(dt); requestAnimationFrame(frame); }
+let last = 0; function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .28) % 24; city.S.update(dt, camera); city.O.update(camera); city.park.update(camera); city.B.update(camera); life.update(dt, hour, camera, hero.on ? hero.pos : null); stream.update(T, camera.position); if (hero.on) hero.update(dt); else move(dt); apply(dt); draw(dt); px.tick(dt); requestAnimationFrame(frame); }
 go(VIEWS[q.get('v')] ? q.get('v') : '청계광장', true); if (VIEWS[view].fes && !q.has('m')) setFes(true); if (CAM) { camera.position.set(CAM[0], CAM[1], CAM[2]); ctl.target.set(CAM[3], CAM[4], CAM[5]); auto = false; if (CAM[6]) { VIEWS[view].f = CAM[6]; size(); } }
-T = U.uT.value = 5; apply(9); for (let i = 0; i < 40; i++) { city.S.update(.2, camera); life.cars.update(.2, camera); } life.update(.016, hour, camera); city.B.update(camera); city.O.update(camera); stream.update(T, camera.position); await warm(renderer, scene, camera, comp, { draw: () => { turn = 2; draw(.016); } }); turn = 2; draw(.016); renderer.getContext().finish();
-ready(); requestAnimationFrame(frame);
-if (import.meta.env.VITE_TEST) { Object.assign(window.__keys, { ST, P, floor, go, VIEWS }); window.__cg = { scene, renderer, city, life, water, stream, falls, grass, comp, px, camera, ctl, setHour: h => hour = h }; }
+T = U.uT.value = 5; apply(9); for (let i = 0; i < 40; i++) { city.S.update(.2, camera); life.cars.update(.2, camera); } life.update(.016, hour, camera); city.B.update(camera); city.O.update(camera); stream.update(T, camera.position); const { rest } = await warm(renderer, scene, camera, comp, { draw: () => { turn = 2; draw(.016); } }); turn = 2; draw(.016); renderer.getContext().finish();
+ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
+if (import.meta.env.VITE_TEST) { Object.assign(window.__keys, { ST, P, floor, go, VIEWS }); window.__scene = window.__cg = { hero, style, keys, U, go, set hour(h) { hour = h; }, scene, renderer, city, life, water, stream, falls, grass, comp, px, camera, ctl, setHour: h => hour = h }; }

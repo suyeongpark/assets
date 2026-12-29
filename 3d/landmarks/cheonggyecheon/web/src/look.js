@@ -29,3 +29,5 @@ vec3 low(vec3 w, float up){ vec2 q=(w.xz-vec2(${X0}.,${Z0}.))/vec2(${W * Q}.,${H
 const LOW = 'totalEmissiveRadiance+=diffuseColor.rgb*low(vW,.62+.38*normalize(vN0).y);';
 export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx,uT; uniform sampler2D uN;', wrap: ({ thin = 0, px = .5, most, ...o }) => ({ ...o, emit: LOW + (o.emit || ''), pre: (o.pre || '') + thicken(thin, px, most) }) });
 export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
+// 고양이: 밤에는 산책로의 낮은 등과 거리의 등불에서 되비친 빛을 조금 더 받는다
+export const fur = (o, p = {}) => std(o, { ...p, emit: (p.emit ?? '') + 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*vec3(.15,.125,.10);' });

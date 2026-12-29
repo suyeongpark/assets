@@ -10,8 +10,8 @@ async function probes() {
   const buf = await gunzip(bytes(raw)), n0 = new Uint32Array(buf, 0, 1)[0], D = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n0))), [, o, c] = D.e, [nx, ny, nz] = D.n, t = new THREE.Data3DTexture(new Uint8Array(buf, 4 + n0 + o, c), nx, ny, nz * 6); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return { t, D };
 }
 export const { t: probe, D: PD } = await probes();
-// 모든 재질이 함께 쓰는 값. uSunC 햇빛, uGM 색유리를 해 쪽에서 본 그림, uSM 그 그림의 자리, uW 간접광 네 갈래의 세기, uSeas (마름, 단풍, 눈), uIn 카메라가 성당 안에 있는지, uCut 단면을 자르는 자리, uBuild 짓는 정도, uXmas 성탄
-export const U = { ...baseUniforms(S), uSunC: { value: V3() }, uPx: { value: .001 }, uDry: { value: V3() }, uGM: { value: null }, uSM: { value: new THREE.Matrix4() }, uPr: { value: probe }, uWa: { value: V3() }, uWb: { value: V3() }, uWc: { value: V3() }, uWd: { value: V3() }, uIn: { value: 0 }, uCut: { value: 99 }, uBuild: { value: 99 }, uXmas: { value: 0 }, uGlass: { value: null }, uHour: { value: 12 } };
+// 모든 재질이 함께 쓰는 값. uSunC 햇빛, uGM 색유리를 해 쪽에서 본 그림, uSM 그 그림의 자리, uW 간접광 네 갈래의 세기, uSeas (마름, 단풍, 눈), uIn 카메라가 성당 안에 있는지, uCat 고양이가 되어 걷는 동안 1, uCut 단면을 자르는 자리, uBuild 짓는 정도, uXmas 성탄
+export const U = { ...baseUniforms(S), uCat: { value: 0 }, uSunC: { value: V3() }, uPx: { value: .001 }, uDry: { value: V3() }, uGM: { value: null }, uSM: { value: new THREE.Matrix4() }, uPr: { value: probe }, uWa: { value: V3() }, uWb: { value: V3() }, uWc: { value: V3() }, uWd: { value: V3() }, uIn: { value: 0 }, uCut: { value: 99 }, uBuild: { value: 99 }, uXmas: { value: 0 }, uGlass: { value: null }, uHour: { value: 12 } };
 const mx = PD.mx.map(v => v.toFixed(3)), [nx, ny, nz] = PD.n;
 // 점 p에서 방향 n으로 받는 간접광
 export const AMB = `uniform highp sampler3D uPr; uniform vec3 uWa,uWb,uWc,uWd;
@@ -35,13 +35,15 @@ const TINT = 'if(uSunC.r>.001){ vec3 st=stain(vW,1.7); reflectedLight.directDiff
 export const POCHE = '#if defined(CUT)&&!defined(PANE)\n if(!gl_FrontFacing&&uCut<90.){ gl_FragColor.rgb=mix(vec3(.30,.085,.05),vec3(.36,.11,.065),step(.5,fract((gl_FragCoord.x+gl_FragCoord.y)*.09)))*(.35+.65*uNight+.9*(1.-uNight)); }\n#endif\n';
 const SLICE = '#ifdef CUT\n if(uCut<90.&&-vW.z<uCut) discard; if(uBuild<90.&&(uBuild<uStep.x||vW.y>mix(uStep.z,uStep.w,clamp((uBuild-uStep.x)/max(uStep.y-uStep.x,.001),0.,1.))+.3*h21(floor(vec2(vW.x+vW.z,vW.x-vW.z)*2.2)))) discard;\n#endif\n';
 // thin: 부재 반지름. 멀리서 한 화소보다 가늘어지면 부풀리고 그만큼 옅게 한다   room: 성당 안   raw: 빛을 더하지 않는다
-export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin; varying vec2 vM;', vhead: 'uniform float uPx,uT; uniform sampler2D uN;', wrap: ({ thin = 0, px = .5, most, room, shell, pars = '', slice, edit, ...o }) => ({
-  ...o, pars: (room || shell ? AMB : '') + (slice ? 'uniform float uCut,uBuild; uniform vec4 uStep;\n' : '') + pars, emit: (room ? ROOM : LIGHT) + (o.emit || '') + (shell ? SHELL : ''), occ: (room ? TINT : shell ? 'if(shIn){ reflectedLight.directDiffuse*=0.; reflectedLight.directSpecular*=0.; reflectedLight.indirectDiffuse*=0.; reflectedLight.indirectSpecular*=0.; }' : '') + (o.occ || ''), pre: 'vM=uv; ' + (o.pre || '') + thicken(thin, px, most),
+export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin; varying vec2 vQm;', vhead: 'uniform float uPx,uT; uniform sampler2D uN;', wrap: ({ thin = 0, px = .5, most, room, shell, pars = '', slice, edit, ...o }) => ({
+  ...o, pars: (room || shell ? AMB : '') + (slice ? 'uniform float uCut,uBuild; uniform vec4 uStep;\n' : '') + pars, emit: (room ? ROOM : LIGHT) + (o.emit || '') + (shell ? SHELL : ''), occ: (room ? TINT : shell ? 'if(shIn){ reflectedLight.directDiffuse*=0.; reflectedLight.directSpecular*=0.; reflectedLight.indirectDiffuse*=0.; reflectedLight.indirectSpecular*=0.; }' : '') + (o.occ || ''), pre: 'vQm=uv; ' + (o.pre || '') + thicken(thin, px, most),
   edit: f => { if (slice) f = f.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + SLICE).replace('#include <tonemapping_fragment>', '#include <tonemapping_fragment>\n' + POCHE); return edit ? edit(f) : f; }
 }) });
 export const plain = (o, p) => patch(new THREE.MeshStandardMaterial(o), p), light = lightField(), std = lit(plain, light);
 // 밤의 사람: 바닥에서 되비친 빛을 받아 검은 머리와 옷도 조금은 보인다
 export const folk = (o, p = {}) => std(o, { ...p, emit: (p.emit ?? '') + 'totalEmissiveRadiance+=max(diffuseColor.rgb,vec3(.10,.095,.10))*vec3(1.,.82,.62)*uLamp*(.16+.08*normalize(vN0).y);' });
 export const folkIn = (o, p = {}) => plain(o, { ...p, room: true });
+// 고양이: 밖에서는 사람과 같은 빛을, 안에서는 방의 간접광을 받는다
+export const fur = (o, p = {}) => folk(o, { ...p, shell: true });
 export const road = (o, p = {}) => std(o, { ...p, emit: (p.emit ?? '') + 'totalEmissiveRadiance+=(diffuseColor.rgb+.012)*vec3(1.,.80,.58)*uLamp*.14;' });
 export const leaf = (o, p = {}) => std(o, { ...p, emit: (p.emit ?? '') + 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.86,.66)*uLamp*.20*(.65-.25*normalize(vN0).y)*exp(-distance(vW,cameraPosition)*.002);' });

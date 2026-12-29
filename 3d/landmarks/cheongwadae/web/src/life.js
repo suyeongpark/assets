@@ -7,6 +7,7 @@ import { People } from '../../../../shared/people.js';
 import { Animals, around } from '../../../../shared/animals.js';
 import { Cars, traffic, flow } from '../../../../shared/cars.js';
 import { rng } from '../../../../shared/noise.js';
+import { giveWay } from '../../../../shared/character.js';
 // 사람과 새와 차. 관람이 열려 있던 때의 한가로운 하루를 그렸다
 const Y = p => [p[0], p[2], -p[1]], pt = M.path, cat = (...L) => { const r = []; for (const l of L) for (const p of l) if (!r.length || Math.hypot(p[0] - r.at(-1)[0], p[1] - r.at(-1)[1]) > .6) r.push(p); return r; }, rev = L => [...L].reverse();
 const at = (x, y) => [x, y, soil(x, y)];
@@ -40,8 +41,8 @@ export function life(scene, sun, city, keepOff) {
   const birds = [...around('magpie', 9, Y(at(16, -100)), 24, { keep: (x, z) => keepOff(x, z) }), ...around('magpie', 6, Y(at(214, -172)), 15, { keep: (x, z) => keepOff(x, z) }, 4), ...around('sparrow', 10, Y(at(165, -72)), 12, { keep: (x, z) => keepOff(x, z) }, 5), { kind: 'magpie', act: 'fly', at: [40, 34, 80], r: 34, speed: 6 }, { kind: 'magpie', act: 'fly', at: [60, 38, 96], r: 40, speed: 6.4 }, { kind: 'heron', act: 'stand', at: [101 + 9, M.pond.z - M.z0 - .12, 124 + 3.2], face: 2.2, shy: 5 }];
   const A = new Animals(scene, (a, b) => std(a, { ...b, snow: false, wet: 1 }), birds, { ground: (x, z) => soil(x, -z) });
   const C = new Cars(scene, (a, b) => lampStd(a, { ...b, snow: false, wet: 1 }), traffic(city.S.roads, { gap: 62, mix: { sedan: 6, suv: 4, hatch: 2, van: 1, taxi: 2, bus: .5, minitruck: .8 } }), { ground: (x, z) => soil(x, -z) + .03, sun });
-  return { people, A, cars: C, folk, update(dt, camera, inside, near, hour) {
+  return { people, A, cars: C, folk, update(dt, camera, inside, near, hour, cat = null) {      // cat: 돌아다니는 고양이의 자리나 null. 사람은 앞에서 멈추고, 까치와 참새는 다가가면 날아간다
     let i = 0; const late = S.night > .5; for (const o of folk) { i++; o.hide = o.tag === 'in0' ? near !== 0 : o.tag === 'in1' ? near !== 1 : inside === 1 ? true : late ? i % 7 !== 0 : S.lamp > .7 ? i % 3 !== 0 : false; }
-    people.update(dt, camera.position); C.lamp = S.lamp; C.share = flow(hour); if (inside < 0) { C.update(dt, camera); A.update(dt, camera.position, people.list); }
+    people.update(dt, camera.position); giveWay(people.list, cat, 1.3, dt); C.lamp = S.lamp; C.share = flow(hour); if (inside < 0) { C.update(dt, camera); A.update(dt, camera.position, cat ? [...people.list, { at: [cat.x, cat.y, cat.z] }] : people.list); }
   } };
 }

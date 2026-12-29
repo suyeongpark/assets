@@ -69,3 +69,9 @@ export const skyMaterial = (uniforms, head, { clouds = ['.47', '.76'], wind = 'u
     ${more} ${below} gl_FragColor=vec4(c,1.); }`);
 // 가까운 것부터 그리려면 order를 크게 준다: 가려질 하늘은 계산하지 않는다
 export const skyMesh = (mat, order = -1, w = 48, h = 32) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, w, h), mat); m.frustumCulled = false; m.renderOrder = order; return m; };
+// 고양이의 눈높이에서 보는 풀밭의 밝기(평균 1쯤). 칸마다 끝이 가늘어지는 잎 하나를 두고, 방향과 크기가 다른 다섯 겹을 겹친다. 4m보다 멀면 세 겹만 그린다. 잎은 뿌리가 어둡고 끝이 밝다. 재질의 pars에 넣고, 페이지의 uniforms에 uCat(고양이가 되어 걷는 동안 1)을 둔다. turf(땅의 자리 xz, 카메라와의 거리)
+export const TURF = `uniform float uCat; float turf(vec2 p, float cd){
+  float v=.46; vec3 z=texture2D(uN,p*.47).rgb; float clump=z.b; vec2 w=(z.rg-.5)*.18;
+  for(int i=0;i<5;i++){ float n=float(i); if(n>2.&&cd>4.) break; float a=n*2.4+.5, c=cos(a), s=sin(a); vec2 q=(mat2(c,-s,s,c)*(p+w)+n*vec2(3.7,1.9))*vec2(40.-n*2.6,11.5-n*.9); q.y+=h21(vec2(floor(q.x),n))*7.; vec2 k=floor(q), f=fract(q)-.5; float h=h21(k+n*17.), j=h21(k+n*31.+5.), t=f.y+.5;
+    f.x-=(h-.5)*.45+(j-.5)*.8*t*t; float wd=.17*(1.-t*t*.9), e=.05+.035*cd; v=mix(v,(.50+.85*t)*(.72+.56*j),smoothstep(wd+e,wd-e,abs(f.x))*step(.30-.25*clump,h)*smoothstep(0.,.05,t)); }
+  return v * 1.12; }`;

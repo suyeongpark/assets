@@ -57,6 +57,7 @@ const brick = std({ color: 0xa5563c, roughness: .9 }, {
 
 - `head`에는 안개 함수 `vec3 hazed(vec3 c, vec3 w)`가 꼭 있어야 합니다. `haze('9000.', '1.25')`가 만들어 주고, 직접 써도 됩니다.
 - `wrap`으로 페이지만의 옵션을 만들 수 있습니다. 예: [국회의사당의 look.js](../../3d/landmarks/national-assembly/web/src/look.js)
+- `TURF`는 고양이의 눈높이에서 보는 풀잎입니다. `pars`에 넣고 `turf(vW.xz, 카메라와의 거리)`를 빛깔에 곱합니다. `U`에 `uCat`이 있어야 합니다.
 - `thicken(반지름, 화소)`은 난간, 케이블처럼 가는 것이 멀리서 깜박이지 않게 합니다. `vary`와 `vhead`에 선언이 필요하며 위 예가 그대로 보여 줍니다.
 - `skyMaterial(U, HEAD, 옵션)`은 노을, 달, 별, 구름이 있는 도시의 하늘입니다. `skyMesh(재질, 2000)`으로 맨 나중에 그립니다.
 

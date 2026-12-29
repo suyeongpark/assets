@@ -2,6 +2,7 @@ import { rng } from '../../../../shared/noise.js';
 import { People, crowd } from '../../../../shared/people.js';
 import { Animals, around } from '../../../../shared/animals.js';
 import { Cars, traffic, flow } from '../../../../shared/cars.js';
+import { giveWay } from '../../../../shared/character.js';
 import { std } from './look.js';
 import { LS } from './city.js';
 import { D, P, at, EN, ES, TN, TS, FN, FS, HN, PATH, WATER, step, face, lowY, streetY, ST, inCanyon, inPlaza } from './geo.js';
@@ -44,8 +45,9 @@ export class Life {
       ...around('pigeon', 22, [-24, 0, -6], 6), ...around('pigeon', 9, pt(168, 8.4), 2.4), ...around('sparrow', 9, pt(498, -7.4), 1.8), { kind: 'magpie', at: pt(588, -6.4) }, { kind: 'cat', act: 'lie', at: [pt(170, 0)[0], -1.40, P(170, 12.0)[1]], face: 1 }, { kind: 'cat', act: 'sit', at: pt(424.5, 8.8), face: -1.4 }, { kind: 'cat', act: 'roam', at: pt(716, -7.6), r: 1.4 }], {});
     this.cars = new Cars(scene, LS, traffic(city.S.roads, { gap: 40, mix: { sedan: 6, hatch: 2, suv: 5, van: 1.4, taxi: 2.4, minitruck: 1.6, truck: .3, bus: 1.2, bike: 1 } }), { ground: streetY, sun });
   }
-  update(dt, hour, camera, inside) {
-    const e = camera.position, h = hour, c = h < 5.5 ? .10 : h < 8 ? .35 : h < 11 ? .7 : h < 22 ? 1 : .45; this.low.share = c; this.up.share = c; this.low.update(dt, e); this.up.update(dt, e); this.A.update(dt, e, this.low.list); this.cars.share = flow(h); this.cars.update(dt, camera);
+  // cat: 돌아다니는 고양이의 자리나 null. 사람은 앞에서 멈추고, 새는 다가가면 날아간다
+  update(dt, hour, camera, cat = null) {
+    const e = camera.position, h = hour, c = h < 5.5 ? .10 : h < 8 ? .35 : h < 11 ? .7 : h < 22 ? 1 : .45; this.low.share = c; this.up.share = c; this.low.update(dt, e); this.up.update(dt, e); giveWay(this.low.list, cat, 1.3, dt); giveWay(this.up.list, cat, 1.3, dt); this.A.update(dt, e, cat ? [...this.low.list, { at: [cat.x, cat.y, cat.z] }] : this.low.list); this.cars.share = flow(h); this.cars.update(dt, camera);
   }
 }
 import { HS } from './geo.js'; const D_ = { HS };

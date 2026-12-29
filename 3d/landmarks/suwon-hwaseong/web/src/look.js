@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { S } from './day.js';
 import { baseUniforms, H21, haze, makePatch, skyMaterial, skyMesh } from '../../../../shared/shader.js';
+export { TURF } from '../../../../shared/shader.js';
 import { glow as points, setGlow as put } from '../../../../shared/glow.js';
 // 모든 재질이 함께 쓰는 값. uLM: 땅에 떨어지는 등빛 그림(R 성곽등, G 가로등), uShow: 성곽 조명 연출(0 은은하게, 1 물결, 2 미디어아트), uCat: 고양이가 되어 걷는 동안 1. 발밑의 땅을 자세히 그린다
 export const U = { ...baseUniforms(S), uPx: { value: .001 }, uLM: { value: null }, uMap: { value: new THREE.Vector4() }, uShow: { value: new THREE.Vector2(0, 0) }, uDay: { value: 0 }, uCat: { value: 0 }, uFac: { value: null } };
@@ -18,12 +19,6 @@ export const patch = makePatch({ uniforms: U, head: HEAD, vhead: 'uniform float 
       q=instanceMatrix*q;
     #endif
     transformed+=normal*max(0.,.6*uPx*distance((modelMatrix*q).xyz,cameraPosition)-${thin.toFixed(3)}); }` : '' }) });
-// 고양이의 눈높이에서 보는 풀밭의 밝기(평균 1쯤). 칸마다 끝이 가늘어지는 잎 하나를 두고, 방향과 크기가 다른 다섯 겹을 겹친다. 4m보다 멀면 세 겹만 그린다. 잎은 뿌리가 어둡고 끝이 밝다. uCat이 있는 재질의 pars에 넣는다
-export const TURF = `uniform float uCat; float turf(vec2 p, float cd){
-  float v=.46; vec3 z=texture2D(uN,p*.47).rgb; float clump=z.b; vec2 w=(z.rg-.5)*.18;
-  for(int i=0;i<5;i++){ float n=float(i); if(n>2.&&cd>4.) break; float a=n*2.4+.5, c=cos(a), s=sin(a); vec2 q=(mat2(c,-s,s,c)*(p+w)+n*vec2(3.7,1.9))*vec2(40.-n*2.6,11.5-n*.9); q.y+=h21(vec2(floor(q.x),n))*7.; vec2 k=floor(q), f=fract(q)-.5; float h=h21(k+n*17.), j=h21(k+n*31.+5.), t=f.y+.5;
-    f.x-=(h-.5)*.45+(j-.5)*.8*t*t; float wd=.17*(1.-t*t*.9), e=.05+.035*cd; v=mix(v,(.50+.85*t)*(.72+.56*j),smoothstep(wd+e,wd-e,abs(f.x))*step(.30-.25*clump,h)*smoothstep(0.,.05,t)); }
-  return v * 1.12; }`;
 export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
 export const skyMat = skyMaterial(U, HEAD, { clouds: ['(.50+.07*uDay)', '(.80+.06*uDay)'], moon: '.45,.46,-.62', stars: '4.', more: 'c+=vec3(.30,.17,.09)*uNight*.14*exp(-y*9.);' });
 // 간접광을 굽는 하늘: 맑은 낮에는 푸른빛을 덜고 땅에서 튀는 따뜻한 빛을 넣어, 그늘진 돌과 벽돌이 제 빛깔을 지킨다

@@ -46,3 +46,6 @@
 | 17 | [숭례문](../3d/landmarks/sungnyemun/) | 고양이(치즈 무늬) |
 | 18 | [구인사](../3d/landmarks/guinsa/) | 고양이(삼색 무늬) |
 | 19 | [해인사 장경판전](../3d/landmarks/janggyeong-panjeon/) | 고양이(삼색 무늬) |
+| 20 | [청와대](../3d/landmarks/cheongwadae/) | 고양이(고등어 무늬) |
+| 21 | [명동성당](../3d/landmarks/myeongdong-cathedral/) | 고양이(삼색 무늬) |
+| 22 | [청계천](../3d/landmarks/cheonggyecheon/) | 고양이(치즈 무늬) |

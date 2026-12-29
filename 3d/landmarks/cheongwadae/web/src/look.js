@@ -24,8 +24,8 @@ const G0 = [-230, -12, -230], GS = [660, 116, 640], GN = [165, 40, 160]; let gri
   grid = new THREE.Data3DTexture(D, nx, ny, nz); grid.format = THREE.RGBAFormat; grid.minFilter = grid.magFilter = THREE.LinearFilter; grid.needsUpdate = true;
 }
 const room = id => { const [x, y, z, r] = META.chunks.find(q => q.id === id).at; return new THREE.Vector4(x, z, -y, r); };
-// uWet: 비 온 뒤의 젖은 정도, uIn: 카메라가 있는 방(0 바깥, 1 본관 홀, 2 영빈관 연회장)
-export const U = { ...baseUniforms(S), uLow: { value: 0 }, uEq: { value: S.eq }, uSnow: { value: 0 }, uWet: { value: 0 }, uSea: { value: new THREE.Vector4(0, 1, 0, 0) }, uMist: { value: 0 }, uSunCol: { value: new THREE.Vector3() }, uSunC: { value: S.col }, uPx: { value: .001 }, uG: { value: grid }, uIn: { value: 0 }, uRA: { value: room('in_main') }, uRB: { value: room('in_ybg') }, uDayIn: { value: new THREE.Vector3() } };
+// uCat: 고양이가 되어 걷는 동안 1. 발밑의 땅을 자세히 그린다   uWet: 비 온 뒤의 젖은 정도, uIn: 카메라가 있는 방(0 바깥, 1 본관 홀, 2 영빈관 연회장)
+export const U = { ...baseUniforms(S), uLow: { value: 0 }, uEq: { value: S.eq }, uSnow: { value: 0 }, uWet: { value: 0 }, uSea: { value: new THREE.Vector4(0, 1, 0, 0) }, uMist: { value: 0 }, uSunCol: { value: new THREE.Vector3() }, uSunC: { value: S.col }, uPx: { value: .001 }, uG: { value: grid }, uIn: { value: 0 }, uRA: { value: room('in_main') }, uRB: { value: room('in_ybg') }, uDayIn: { value: new THREE.Vector3() }, uCat: { value: 0 } };
 export const HEAD = `uniform sampler2D uN; uniform vec3 uSun,uHor,uZen,uGlow,uCloudCol,uSunCol,uSunC,uDayIn; uniform float uNight,uLamp,uT,uLow,uSnow,uWet,uMist,uIn,uPx; uniform mat3 uEq; uniform vec4 uSea,uRA,uRB; uniform mediump sampler3D uG;
 ${H21}${air()}
 // 안개: 먼 공기에 더해, 새벽과 비 온 뒤에는 북악산 자락과 낮은 곳에 엷게 깔린다

@@ -4,7 +4,7 @@ import { S } from './day.js';
 import { pack, M, soil } from './site.js';
 import { mountainSky, starDome } from '../../../../shared/sky.js';
 import { Trees } from '../../../../shared/trees.js';
-import { relief } from '../../../../shared/shader.js';
+import { relief, TURF } from '../../../../shared/shader.js';
 import { Mirror } from '../../../../shared/mirror.js';
 import { glow, setGlow, glowChanged } from '../../../../shared/glow.js';
 import { rng, fbm, smooth } from '../../../../shared/noise.js';
@@ -36,7 +36,7 @@ const GROUND = `{ float k=vK; vec3 n=normalize(vN0), col; vec2 w=vW.xz; float a=
     vec3 pinec=vec3(.024,.050,.026), sp=mix(vec3(.105,.150,.040),vec3(.16,.19,.075),id), su=mix(vec3(.030,.078,.020),vec3(.062,.115,.030),id), au=id<.35?vec3(.30,.13,.022):id<.62?vec3(.26,.055,.020):id<.85?vec3(.26,.19,.040):vec3(.09,.10,.025), wi=mix(vec3(.105,.085,.070),vec3(.15,.125,.105),id); vec3 cn=mix(sp*uSea.x+su*uSea.y+au*uSea.z+wi*uSea.w,pinec*(.8+.5*id),pine); cn*=dome*(.75+.5*big); if(id>.965) cn=mix(cn,vec3(.42,.32,.34),uSea.x*.8);
     col=mix(fl,cn,far); col=mix(col,rk*(.8+.3*dome),ro*(1.-t)); col=mix(col,ct,t); float sn=uSnow*far*(1.-pine*.62)*smoothstep(.30,.65,n.y+b*.3)*.70*(1.-t); col=mix(col,vec3(.62,.67,.74),sn); } } }
   else { b=texture2D(uN,w*.23).g; c=texture2D(uN,w*.9).b; e=texture2D(uN,w*3.1).r;
-  if(k<1.5){ col=mix(vec3(.150,.098,.082),vec3(.205,.135,.112),b*.6+c*.4)*(.86+.28*e); vec2 fw=fwidth(w); float px=max(fw.x,fw.y); if(px<.03) col*=.80+.45*texture2D(uN,w*11.).g; col*=1.-.20*smoothstep(.62,.78,a); wetk=.46; puddle=smoothstep(.56,.68,a*.65+b*.45); }
+  if(k<1.5){ col=mix(vec3(.150,.098,.082),vec3(.205,.135,.112),b*.6+c*.4)*(.86+.28*e); vec2 fw=fwidth(w); float px=max(fw.x,fw.y); if(px<.03) col*=.80+.45*(uCat>0.?.5:texture2D(uN,w*11.).g); col*=1.-.20*smoothstep(.62,.78,a); wetk=.46; puddle=smoothstep(.56,.68,a*.65+b*.45); }
   else if(k<2.5){ vec2 t=w/vec2(1.2,.6); t.x+=step(1.,mod(t.y,2.))*.5; vec2 f=abs(fract(t)-.5), px=fwidth(t); float j=max(smoothstep(.5-.012-px.x,.5-.004,f.x),smoothstep(.5-.022-px.y,.5-.008,f.y))*smoothstep(.6,.1,max(px.x,px.y)); col=vec3(.40,.385,.355)*(.86+.22*h21(floor(t)))*(.86+.2*b); col=mix(col,vec3(.18,.17,.15),j*.8); { vec2 pc=w-vec2(-141.5,352.5); float pr=length(pc); if(pr<36.){ float sp=abs(fract(atan(pc.y,pc.x)*2.5465)-.5), pw=fwidth(pr); float bd=max(max(1.-smoothstep(.5,.5+pw,abs(pr-20.)),1.-smoothstep(.5,.5+pw,abs(pr-29.))),step(20.,pr)*step(pr,29.)*(1.-smoothstep(.42,.42+pw,(.5-sp)*pr/2.5465))); col=mix(col*.92,vec3(.215,.175,.155)*(.8+.4*b),bd*.85); } } puddle=smoothstep(.60,.72,a*.65+b*.45)*.7; }
   else if(k<3.5){ vec2 t=vec2(w.x*.994-w.y*.113,w.x*.113+w.y*.994)/.9, f=abs(fract(t)-.5), px=fwidth(t); float j=smoothstep(.5-.02-max(px.x,px.y),.49,max(f.x,f.y))*smoothstep(.6,.1,max(px.x,px.y)); col=vec3(.42,.405,.375)*(.84+.24*h21(floor(t)))*(.85+.25*b)*(1.-.45*j); puddle=smoothstep(.60,.72,a*.65+b*.45)*.7; }
   else if(k<4.5) col=mix(vec3(.10,.095,.080),vec3(.20,.19,.165),c)*(.7+.5*e);
@@ -44,6 +44,8 @@ const GROUND = `{ float k=vK; vec3 n=normalize(vN0), col; vec2 w=vW.xz; float a=
   else if(k<6.5) col=mix(vec3(.20,.145,.085),vec3(.28,.215,.14),c)*(.75+.5*b);
   else if(k<7.5) col=vec3(.24,.235,.225)*(.82+.3*b)*(.9+.2*e);
   else col=mix(vec3(.28,.215,.165),vec3(.36,.285,.22),c)*(.80+.28*b)*(.88+.24*e); }
+  // 고양이의 눈높이에서: 잔디밭에는 짧은 잎이 엇갈려 눕고, 길에는 모래알이 보인다
+  if(uCat>0.&&dd<14.&&k>.5){ float near=smoothstep(14.,2.5,dd); if(k>7.5&&k<8.5) col*=mix(1.,turf(w,dd),smoothstep(12.,3.,dd)); else { vec3 g1=vn(w*31.,.4), g2=vn(w*83.,1.3); col*=1.+near*((g1.r-.5)*.26+(g2.g-.5)*.46*smoothstep(7.,1.5,dd)+step(.90,g1.b*.6+g2.b*.4)*.35); } }
   if(uWet>.01){ col*=mix(1.,wetk,uWet); gP=puddle*uWet*smoothstep(.9,.99,n.y); col*=1.-.5*gP; gQ*=1.-gP; }
   diffuseColor.rgb=col; }`;
 // 북악산에서 화강암이 드러난 정도 0~1. 봉우리와 가파른 등성이에 무리 지어 나타난다. 나무도 그만큼 비운다
@@ -52,7 +54,7 @@ export function buildLand(scene) {
   const p = A('land|p'), n = A('land|n'), g = new THREE.BufferGeometry(), q = new Float32Array(p.length), w = new Int8Array(p.length / 3 * 4); for (let i = 0, j = 0; i < p.length; i += 3, j += 4) { q[i] = p[i]; q[i + 1] = p[i + 2]; q[i + 2] = -p[i + 1]; w[j] = n[i]; w[j + 1] = n[i + 2]; w[j + 2] = -n[i + 1]; }
   g.setAttribute('position', new THREE.BufferAttribute(q, 3)); g.setAttribute('normal', new THREE.BufferAttribute(w, 4, true)); g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(A('land|k')), 1)); g.setAttribute('aT', new THREE.BufferAttribute(new Uint8Array(A('land|t')), 1, true)); g.setAttribute('aS', new THREE.BufferAttribute(new Uint8Array(p.length / 3), 1, true)); g.setIndex(new THREE.BufferAttribute(A('land|i'), 1));
   { const a = new Uint8Array(p.length / 3); for (let i = 0; i < a.length; i++) a[i] = 255 * bare(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); g.setAttribute('aR', new THREE.BufferAttribute(a, 1, true)); }
-  const m = new THREE.Mesh(g, std({ roughness: .95 }, { wet: 1, vpars: 'attribute float aK,aS,aT,aR; varying float vK,vS,vT,vRk;', vert: 'vK=aK; vS=aS; vT=aT; vRk=aR;', pars: `varying float vK,vS,vT,vRk; float gP=0.; vec3 gQ=vec3(0.);
+  const m = new THREE.Mesh(g, std({ roughness: .95 }, { wet: 1, vpars: 'attribute float aK,aS,aT,aR; varying float vK,vS,vT,vRk;', vert: 'vK=aK; vS=aS; vT=aT; vRk=aR;', pars: `${TURF} varying float vK,vS,vT,vRk; float gP=0.; vec3 gQ=vec3(0.);
 // 되풀이가 눈에 띄지 않게, 방향과 크기가 다른 두 무늬를 얼룩마다 바꿔 쓴다
 vec3 mixN(vec2 p){ return mix(texture2D(uN,mat2(.80,.60,-.60,.80)*p).rgb,texture2D(uN,mat2(.36,-.93,.93,.36)*p*.71+.4).gbr,smoothstep(.38,.62,texture2D(uN,p*.083+.2).b)); }
 vec3 h3(vec2 p){ vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973)); q+=dot(q,q.yxz+33.33); return fract((q.xxy+q.yzz)*q.zyx); }

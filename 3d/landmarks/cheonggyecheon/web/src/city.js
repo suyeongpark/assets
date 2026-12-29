@@ -20,7 +20,7 @@ export const ROADS = [
   ...[[181, 0], [296, 0], [549, 1], [704, 1], [1000, 1]].map(([x, k]) => { const [s] = ST(x, 0), [a, z] = P(s, at(HN, s) + 6); return { path: [[a, 0, z], [a + (k ? 3 : 1), 0, -113]], lanes: 1, lw: 5, walk: 1.4, speed: 5, signal: false }; }),
   ...[[285, -330], [590, -330], [704, -330], [807, -330], [1010, -330]].map(([x, y]) => { const [s] = ST(x, x > 500 ? 90 : 20), [a, z] = P(s, -at(HS, s) - 6); return { path: [[a, 0, z], [a - 2, 0, -y]], lanes: 1, lw: 5, walk: 1.4, speed: 5, signal: false }; })
 ];
-const near = (x, z, r) => ROADS.some(({ path, lanes, lw, two, walk }) => { const w = (two ? 1 : .5) * lanes * lw + r; for (let i = 0; i < path.length - 1; i++) { const [a, , b] = path[i], [c, , d] = path[i + 1], X = c - a, Z = d - b, u = Math.max(0, Math.min(1, ((x - a) * X + (z - b) * Z) / (X * X + Z * Z))); if (Math.hypot(a + X * u - x, b + Z * u - z) < w) return true; } return false; });
+export const near = (x, z, r) => ROADS.some(({ path, lanes, lw, two, walk }) => { const w = (two ? 1 : .5) * lanes * lw + r; for (let i = 0; i < path.length - 1; i++) { const [a, , b] = path[i], [c, , d] = path[i + 1], X = c - a, Z = d - b, u = Math.max(0, Math.min(1, ((x - a) * X + (z - b) * Z) / (X * X + Z * Z))); if (Math.hypot(a + X * u - x, b + Z * u - z) < w) return true; } return false; });
 export const light = lightField(), LS = lit(std, light), blocks = [];
 export function buildCity(scene, sun) {
   // 땅: 물길과 광장 자리를 비운다
