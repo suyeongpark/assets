@@ -1,4 +1,4 @@
-// 명장면의 값. 자리와 크기는 모델 좌표(x 동쪽, y 북쪽, z 위, 미터), sun, leaf, frame은 화면의 자리(왼쪽 아래가 0, 0). 값마다의 뜻은 docs/shared/style.md의 '명장면'
+// 명장면의 값. 자리와 크기는 모델 좌표(x 동쪽, y 북쪽, z 위, 미터), sun, leaf, frame은 화면의 자리(왼쪽 아래가 0, 0). 값마다의 뜻은 3d/shared/style/scene.js의 맨 위 주석
 export const SCENES = {
   // 왼쪽에서 든 저녁 볕이 그늘진 석축을 지나 계단과 한복 입은 두 사람으로 이어진다
   명장면: {

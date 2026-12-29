@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { btn, markView } from '../ui.js';
 import { extend } from '../style.js';
 import { B8, HF, PLACE } from './steps.js';
-// 명장면: 한 시점에 맞추어 손으로 다듬은 유화. 단추를 누르면 그 자리와 시각으로 옮겨 가 그림이 되고, 화면을 움직이면 보통 상태로 돌아온다. 쓰는 페이지에서만 불러오므로 다른 페이지에는 실리지 않는다. 큰 흐름은 docs/shared/style.md의 '명장면'
+// 명장면: 한 시점에 맞추어 손으로 다듬은 유화. 단추를 누르면 그 자리와 시각으로 옮겨 가 그림이 되고, 화면을 움직이면 보통 상태로 돌아온다. 쓰는 페이지에서만 불러오므로 다른 페이지에는 실리지 않는다. 큰 흐름은 docs/implementations/style.md의 '명장면'
 //   const still = new Scenes({ style, camera, ctl, scenes: SCENES, place: P, movers, tick, draw, go, hold })
 //   화면마다: apply에서 시각은 still.time(hour, dt), 그다음 if (still.frame(dt, 카메라가 다 옮겨 왔는지)) 이면 그 화면의 일은 끝났다
 //   still.view(이름): 그 장면의 [카메라, 바라볼 곳], 없으면 undefined   still.on, still.fov: 켜져 있는지와 그때의 화각   still.leave(까닭): 보통 상태로

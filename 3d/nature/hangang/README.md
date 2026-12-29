@@ -38,7 +38,7 @@
 - 주소 끝에 `?t=21&play=0&v=반포대교`처럼 붙이면 그 시각과 시점으로 열립니다. `v`에는 시점이나 다리 이름을 씁니다. `s`(비행 위치), `label=0`(이름표 끄기), `fo=1`(분수 켜기), `c`(하양·파랑·보라·금빛)도 쓸 수 있습니다. `st=유화`처럼 화풍도 정할 수 있습니다. `ch=1`을 붙이면 갈매기가 된 채로, `ch=2`면 갈매기의 눈으로 열립니다.
 - 소스는 `web/`에 있습니다. 하늘과 빛, 조작판, 키보드 이동처럼 다른 페이지와 같은 부분은 [`3d/shared/`](../../shared/)에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `hangang.html`이 갱신됩니다. 이때 `hangang.glb`가 없으면 Releases에서 자동으로 받습니다.
 - 건물, 나무, 다리와 노면의 조각 411개는 [`3d/shared/batch.js`](../../shared/batch.js)로 재질마다 묶어 그립니다.
-- 갈매기의 움직임과 모양은 [`3d/shared/character.js`와 `hero.js`](../../../docs/shared/character.md)에 있습니다. 부딪힐 모양과 앉을 자리는 `web/src/solid.js`, 날 때만 그리는 나무의 잎은 `web/src/tuft.js`입니다.
+- 갈매기의 움직임과 모양은 [`3d/shared/character.js`와 `hero.js`](../../../docs/implementations/character.md)에 있습니다. 부딪힐 모양과 앉을 자리는 `web/src/solid.js`, 날 때만 그리는 나무의 잎은 `web/src/tuft.js`입니다.
 
 ## 다리와 자동차
 

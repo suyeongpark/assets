@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 // 동물이 되어 돌아다니기: 움직임, 부딪힘, 따라가는 카메라, 키보드와 조이스틱, 발밑 그림자. 동물의 모양은 hero.js에 있다. 모두 미터로 셈한다
-//   Hero의 KIND.mode가 'fly'면 날고(fly) 'walk'면 걷는다(walk). 자세한 쓰는 법은 docs/shared/character.md
+//   Hero의 KIND.mode가 'fly'면 날고(fly) 'walk'면 걷는다(walk). 자세한 쓰는 법은 docs/implementations/character.md
 //   import { Kestrel, Cat } from './hero.js';      three-mesh-bvh를 페이지에 설치하고 vite.config.js의 dedupe에 더한다
 //   const hero = new Character({ Hero: Kestrel, label: '새가 되어 날기', box: '#scenes', scene, camera, renderer, ctl, sun, std, comp, solid: { meshes, ground, round }, start, limit, onStart, onStop });
 //   첫 화면 뒤에 한 번: hero.prepare()      화면마다: if (hero.on) hero.update(dt); else 원래의 카메라 움직임      시점 단추에서: hero.leave()

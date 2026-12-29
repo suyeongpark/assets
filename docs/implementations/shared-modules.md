@@ -1,6 +1,6 @@
 # 공용 모듈
 
-[안내서로 돌아가기](../README.md)
+[구현 문서 목록](README.md)
 
 [`3d/shared/`](../../3d/shared/)에 있는 코드입니다. 주인공인 건물이나 유물은 모델마다 만들고, 둘레와 배경, 조작은 여기 것을 씁니다. 이 문서는 무엇을 고르고 어떤 약속으로 이어 쓰는지만 적습니다. **옵션과 예는 각 파일의 맨 위 주석**에 있습니다.
 
@@ -29,10 +29,10 @@
 | 난수, 노이즈 | [`noise.js`](../../3d/shared/noise.js) |
 | 물체 수백 개를 빨리 그리기 | [`batch.js`](../../3d/shared/batch.js) |
 | 화면을 그림처럼 바꾸기 | `style.js` → [화풍](style.md) |
-| 고양이나 새가 되어 돌아다니기 | `character.js`, `hero.js` → [동물이 되어 보기](character.md) |
+| 고양이나 새가 되어 돌아다니기 | `character.js`, `hero.js` → [캐릭터](character.md) |
 | HTML 하나로 묶기, 모델 내려받기 | [`vite.js`](../../3d/shared/vite.js), [`get-model.js`](../../3d/shared/get-model.js) |
 
-모두 함께 쓰는 예는 [견본 페이지](../sample/web/src/main.js)에 있습니다.
+모두 함께 쓰는 예는 [견본 페이지](sample/web/src/main.js)에 있습니다.
 
 ## 공통 약속
 
