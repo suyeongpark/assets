@@ -4,6 +4,7 @@ import { People, crowd } from '../../../../shared/people.js';
 import { Animals, around } from '../../../../shared/animals.js';
 import { Props, furnish } from '../../../../shared/props.js';
 import { rng } from '../../../../shared/noise.js';
+import { giveWay } from '../../../../shared/character.js';
 import { std, plain, V3, leafStd, folkStd } from './look.js';
 import { G, P, sq, uv, turn, floorY, land, hill, inside, edge, PAL, RAMP, KING, pack } from './geo.js';
 // 나무, 사람, 비둘기와 개, 벤치. 자리는 거의 모두 광장 좌표 (u, v)로 적는다
@@ -85,7 +86,8 @@ export class Life {
   set lamp(l) { this.props.lamp = l; }
   set season(s) { this.trees.setSeason(s); }
   hit(p) { return this.trees.hit(p) || this.props.hit(p.x, p.y, p.z, .3); }
-  update(dt, hour, camera, wet) {
-    this.walkers(dt); const day = hour > 9.5 && hour < 21.8; this.people.share = hour > 8.5 && hour < 22.5 ? 1 : hour > 6.5 || hour < .5 ? .5 : .12; this.people.far = camera.position.y > 30 ? 620 : 330; for (const k of this.kids) k.hide = !(day && wet); this.people.update(dt, camera.position); this.animals.update(dt, camera.position, this.people.list); this.props.update(camera); return this.trees.update(dt, camera);
+  // cat: 돌아다니는 고양이의 자리나 null. 사람은 앞에서 멈추고, 비둘기는 다가가면 날아간다
+  update(dt, hour, camera, wet, cat = null) {
+    this.walkers(dt); const day = hour > 9.5 && hour < 21.8; this.people.share = hour > 8.5 && hour < 22.5 ? 1 : hour > 6.5 || hour < .5 ? .5 : .12; this.people.far = camera.position.y > 30 ? 620 : 330; for (const k of this.kids) k.hide = !(day && wet); this.people.update(dt, camera.position); giveWay(this.people.list, cat, 1.3, dt); this.animals.update(dt, camera.position, cat ? [...this.people.list, { at: [cat.x, cat.y, cat.z] }] : this.people.list); this.props.update(camera); return this.trees.update(dt, camera);
   }
 }

@@ -36,6 +36,8 @@ export const leafStd = (o, p = {}) => std(o, { ...p, vpars: (p.vpars ?? '') + 'u
 // 밤의 사람: 바닥에서 되비친 빛을 고루 받는다. 검은 머리와 옷도 조금은 보이게 한다
 export const DOWN = {};      // 지하의 사람(garden.js가 채운다)
 export const folkStd = (o, p = {}) => std(o, { ...p, albedo: (p.albedo ?? '') + (DOWN.albedo ?? ''), emit: (p.emit ?? '') + (DOWN.emit ?? '') + 'totalEmissiveRadiance+=max(diffuseColor.rgb,vec3(.10,.095,.10))*vec3(1.,.80,.58)*uLamp*(.20+.08*normalize(vN0).y);' });
+// 고양이: 밤에는 광장의 등과 바닥에서 되비친 빛을 조금 더 받고, 지하에서는 사람과 같은 등을 받는다
+export const fur = (o, p = {}) => std(o, { ...p, albedo: (p.albedo ?? '') + (DOWN.albedo ?? ''), emit: (p.emit ?? '') + (DOWN.emit ?? '') + 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*vec3(.15,.125,.10);' });
 // 찻길과 보도: 하늘빛만 받는 그늘에서 남색으로 가라앉지 않게 둘레 건물과 바닥에서 되비친 햇빛을 더한다
 export const BOUNCE = 'totalEmissiveRadiance+=diffuseColor.rgb*uSunC*vec3(1.12,.98,.74)*.16;';
 export const roadStd = (o, p = {}) => std(o, o.roughness === .93 ? { ...p, emit: (p.emit ?? '') + BOUNCE } : p);

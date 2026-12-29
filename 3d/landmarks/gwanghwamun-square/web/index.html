@@ -6,7 +6,8 @@
 :root{--panel-w:1080px}
 #stone{position:fixed;right:20px;top:40px;width:290px;padding:16px 18px 14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}#stone[hidden]{display:none}
 #stone b{display:block;font-size:21px;font-weight:600;line-height:1.25;padding-right:28px}#stone span{display:block;color:var(--dim);margin-top:2px}#stone p{margin:10px 0 8px;line-height:1.6;word-break:keep-all}#stone small{display:block;font-size:12px;line-height:1.55;color:var(--dim);word-break:keep-all}#stone div{display:flex;gap:6px;margin-top:12px}#stone .x{position:absolute;right:10px;top:10px;width:28px;height:28px;padding:0;border:0;font-size:18px}
-@media(max-width:640px){#stone{left:12px;right:12px;top:84px;width:auto;padding:12px 14px}#stone p{margin:6px 0}button{height:30px}.row+.row{gap:7px 10px}.chip{padding:0;width:26px;height:26px}}
+@media(max-width:640px){#stone{left:12px;right:12px;top:84px;width:auto;padding:12px 14px}#stone p{margin:6px 0}#panel button{height:30px}.row+.row{gap:7px 10px}.chip{padding:0;width:26px;height:26px}}
+@media(max-height:500px){#stone{top:8px;right:152px;max-height:124px;overflow:auto}}
 </style></head><body>
 <div id="clock" aria-live="off"><b>11:00</b><span>낮</span></div>
 <div id="panel">
