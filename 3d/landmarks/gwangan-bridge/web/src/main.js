@@ -129,7 +129,7 @@ const SPAN = [220, 400, 700, 1200], top = (x, z) => height(x, -z);
 // 차에 타고 있었다면 새는 찻길 밖, 다리 옆 하늘에서 가던 쪽을 보며 시작한다
 const outside = () => { const k = VIEWS[view].ride; if (!k) return; const p = [], t = []; town.spot(k, 0, 0, p); town.spot(k, 60, 0, t); const o = k < 0 ? 26 : 10; camera.position.set(p[0], p[1] + o, 34); ctl.target.set(t[0], p[1] + o - 12, 22); camera.lookAt(ctl.target); camera.updateMatrixWorld(); return true; };
 hero = new Character({ Hero: Gull, label: '갈매기가 되어 날기', box: '#views', scene, camera, renderer, ctl, sun, std: (o, p) => std(o, { ...p, parts: p?.pre }), comp, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*vec3(.30,.26,.235);', clip: .8, swift: 50, top: 260, solid: { chunks: chunks({ shore, town, folk, roads: ROADS.map(r => [r.path, half(r)]) }), ground, water, round: rounds({ town, woods, folk, boats, fire }), wires }, perch, limit: LIMIT,
-  start: () => ({ at: [-150, 66, -150], yaw: -.35 }), before: outside, onStart: () => { fly = null; keys.stop(); shH = -9; U.uFly.value = 1; folk.tight = true; fire.shy = folk.shy = () => hero.pos; }, onStop: () => { low(); ctl.enabled = !VIEWS[view].ride; } });
+  start: () => ({ at: [-150, 66, -150], yaw: -.35 }), home: was => was.position.z < -900 ? { at: [-130, 48, -520], yaw: -1.3, op: .02 } : null, before: outside, onStart: () => { fly = null; keys.stop(); shH = -9; U.uFly.value = 1; folk.tight = true; fire.shy = folk.shy = () => hero.pos; }, onStop: () => { low(); ctl.enabled = !VIEWS[view].ride; } });
 function low() { shH = -9; U.uFly.value = 0; folk.tight = false; fire.shy = folk.shy = null; zoomPx(); }      // 끄거나 다른 시점으로 갈 때 날기에만 쓰는 것을 거둔다
 function move(dt) {
   const V = VIEWS[view]; if (hero.on) { hero.update(dt); zoomPx(); return; }
