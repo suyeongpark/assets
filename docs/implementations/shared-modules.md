@@ -15,6 +15,7 @@
 | 재질에 셰이더 더하기, 안개, 도시의 하늘 | [`shader.js`](../../3d/shared/shader.js) |
 | 바다와 산의 하늘, 실제 별 | [`sky.js`](../../3d/shared/sky.js) |
 | 먼 등불과 전조등 | [`glow.js`](../../3d/shared/glow.js) |
+| 흐림, 비, 눈, 무지개, 안개 | `weather.js` → [날씨](world.md#날씨) |
 | 물이나 바닥에 비친 모습 | [`mirror.js`](../../3d/shared/mirror.js) |
 | 부피가 있는 안개와 구름 | [`volume.js`](../../3d/shared/volume.js) |
 | 도로, 신호등, 가로등 | [`street.js`](../../3d/shared/street.js) |

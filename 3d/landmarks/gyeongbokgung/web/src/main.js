@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise, fbm, ridged, smooth } from '../../../../shared/noise.js';
-import { S, setHour, phase } from './day.js';
+import { S, setHour, phase, elevation } from './day.js';
 import glb from '../../gyeongbokgung.glb?gz';
 import farGlb from './data/far.glb?gz';
 import cityRaw from './data/city.bin.gz?b64';
@@ -11,6 +11,7 @@ import { q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, rea
 import { baseUniforms, follow, H21, haze, makePatch, skyMaterial, skyMesh, FACES } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Style } from '../../../../shared/style.js';
+import { Weather, RAINY } from '../../../../shared/weather.js';
 import { Scenes } from '../../../../shared/style/scene.js';
 import { SCENES } from './scenes.js';
 import { Character } from '../../../../shared/character.js';
@@ -83,7 +84,7 @@ const parts = [], R = rng(8), o = new THREE.Object3D(), far1 = m => { m.layers.s
       if(max(abs(vW.x-57.)-857.,abs(vW.z+250.)-910.)>0.) town=mix(town,vec3(.12,.12,.115)*(.7+.6*n1),.8);
       diffuseColor.rgb=mix(town,wood,hill);`,
     emit: `totalEmissiveRadiance+=vec3(1.,.62,.30)*uCity*(1.-hill)*.016*n1;
-      if(vW.x<-600.&&vW.y>40.||vW.z<-1500.) totalEmissiveRadiance+=vec3(.5,.6,.9)*.002*uNight;` })); m.receiveShadow = true; m.renderOrder = 900; m.layers.enable(3); scene.add(m);
+      if(vW.x<-600.&&vW.y>40.||vW.z<-1500.) totalEmissiveRadiance+=vec3(.5,.6,.9)*.002*uNight;` })); m.material.name = 'Land'; m.receiveShadow = true; m.renderOrder = 900; m.layers.enable(3); scene.add(m);
 }
 // ── 시가지: 상자마다 창문 격자를 셰이더로 그린다
 {
@@ -146,6 +147,7 @@ const which = L => '(' + L.map(i => 'uPart==' + i).join('||') + ')', pick = (kit
 // 고양이가 부딪힐 벽, 계단, 담장, 마루 [도형, 행렬, 쓸 높이]. 돌난간과 공포는 상자로 바꾸고, 기와는 따로 모아(tiles) 매끈한 판으로 만든다
 const walls = [], tiles = [], boxed = new Map(), slab = g => { if (!boxed.has(g)) { if (!g.boundingBox) g.computeBoundingBox(); const s = g.boundingBox.getSize(V3()), c = g.boundingBox.getCenter(V3()); boxed.set(g, new THREE.BoxGeometry(s.x, s.y, s.z).translate(c.x, c.y, c.z)); } return boxed.get(g); };
 const wall = (nm, n, geo, list) => { if (/^Tile/.test(n)) return void list.forEach(M => tiles.push([geo, M])); if (/^(Lamp|Gold|Water)/.test(n) || /^InBracket|InStaff|Sign|Beast|Finial/.test(nm)) return; const top = /^(H\d|W\d|Corridor|InnerWall|PalaceWall)/.test(nm) ? 5 : /^In/.test(nm) ? 9 : Infinity, g = /^Lotus|^Bracket/.test(nm) ? slab(geo) : geo; for (const M of list) walls.push([g, M, top]); };
+const lanterns = [];      // 어도와 전각의 등불 [x, y, z, 세기]
 let water = null, pond = null, pond2 = null; const water2 = [], lods = new Map();
 async function loadPalace() {
   const [g, fg] = await Promise.all([loadGlb(glb, true), loadGlb(farGlb, true)]), groups = new Map(), seen = new Set(), flip = new THREE.Matrix4().makeScale(-1, 1, 1), nameOf = m => m.parent.name + '|' + m.name; g.scene.updateMatrixWorld(true); fg.scene.updateMatrixWorld(true);
@@ -164,7 +166,7 @@ async function loadPalace() {
       // 처마 밑과 건물 안쪽은 하늘빛이 덜 닿는다
       const ao = `{ vec3 an=normalize(vN0)*(gl_FrontFacing?1.:-1.); float a=mix(.52,1.,smoothstep(-1.,.55,an.y)); if(an.y<.5&&!${is(/Tile|Plaster|Granite|Stone/)}) for(int i=0;i<10;i++){ vec4 A=uRA[i]; vec2 d=A.zw+2.4-abs(vW.xz-A.xy); if(vW.y>uRB[i].x-.6&&vW.y<uRB[i].y&&min(d.x,d.y)>0.) { a*=.78; break; } } reflectedLight.indirectDiffuse*=a; reflectedLight.indirectSpecular*=a; }`;
       patch(t, { pars: 'uniform int uPart;\n' + RINGF + ROOM, albedo: tint, emit: (glow && NN + glow) + ROOM_EMIT(is), occ: ao + ROOM_OCC }); const was = t.onBeforeCompile; t.onBeforeCompile = s => { was(s); s.uniforms.uPart = part; }; }
-    const nm = nameOf(m), hall = /In(Hall|Bracket|Throne|Stand|Staff|Bench|Tables)/.test(nm), loft = /InGyeong|GyeonghoeruFloor/.test(nm), im = new THREE.InstancedMesh(geo, t, list.length); list.forEach((x, i) => im.setMatrixAt(i, x)); im.castShadow = !/Soil|Grass|Slab|Water|Paving/.test(n) && !/InBracket|InStaff|InTables/.test(nm); im.receiveShadow = true; im.renderOrder = /Soil|Grass/.test(n) ? -1 : 0; im.name = nm; im.computeBoundingSphere(); if (!geo.boundingSphere) geo.computeBoundingSphere(); const e0 = list[0].elements, c = im.boundingSphere.center, R = im.boundingSphere.radius, p = { im, c, R, r: geo.boundingSphere.radius * Math.hypot(e0[0], e0[1], e0[2]), near: hall ? 95 : loft ? 210 : 0, lod: lods.get(lod) }; parts.push(p); p.lod?.near.push(im); scene.add(im); if (n === 'Water') { if (/Pond/.test(nm)) water = im; else if (/Hyangwonji/.test(nm)) water2.push(im); }
+    const nm = nameOf(m), hall = /In(Hall|Bracket|Throne|Stand|Staff|Bench|Tables)/.test(nm), loft = /InGyeong|GyeonghoeruFloor/.test(nm), im = new THREE.InstancedMesh(geo, t, list.length); list.forEach((x, i) => im.setMatrixAt(i, x)); im.castShadow = !/Soil|Grass|Slab|Water|Paving/.test(n) && !/InBracket|InStaff|InTables/.test(nm); im.receiveShadow = true; im.renderOrder = /Soil|Grass/.test(n) ? -1 : 0; im.name = nm; im.computeBoundingSphere(); if (!geo.boundingSphere) geo.computeBoundingSphere(); const e0 = list[0].elements, c = im.boundingSphere.center, R = im.boundingSphere.radius, p = { im, c, R, r: geo.boundingSphere.radius * Math.hypot(e0[0], e0[1], e0[2]), near: hall ? 95 : loft ? 210 : 0, lod: lods.get(lod) }; parts.push(p); p.lod?.near.push(im); scene.add(im); if (n === 'Lamp') { if (!geo.boundingBox) geo.computeBoundingBox(); for (const x of list) { const a = geo.boundingBox.getCenter(V3()).applyMatrix4(x); lanterns.push([a.x, a.y, a.z, .5]); } } if (n === 'Water') { if (/Pond/.test(nm)) water = im; else if (/Hyangwonji/.test(nm)) water2.push(im); }
     if (n === 'Water' || !(Math.max(Math.abs(c.x + 118) - 100, Math.abs(c.z + 425) - 100) < R || /^(Geunj|Gyeongh|SignGyeongh)/.test(nm))) im.layers.set(1); else if (/^(Gyeongh|SignGyeongh|InGyeongh)/.test(nm)) im.layers.set(2); else if (p.r < 1.3) im.layers.set(1);      // 연못에 비칠 만한 것만 0번 층에 둔다
     if (n !== 'Water' && (/^(Hyang|Chwi)/.test(nm) || p.r > 1.3 && Math.hypot(c.x + 11, c.z + 712) < R + 95 || /^FolkTower/.test(nm))) im.layers.enable(3);
   }
@@ -194,6 +196,15 @@ Object.assign(m.material.uniforms, U); m.rotation.x = -Math.PI / 2; m.visible = 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9);
 const ctl = orbit(camera, renderer, { rotateSpeed: .5 }), style = new Style({ comp, camera }); let hero, still;
+// 날씨. 등줄이 비추는 전각 둘레의 비와 눈, 어도의 등불과 큰길의 가로등 밑이 밤에 빛난다
+const GLOW = { code: 'uniform float uLamp; uniform vec3 uTw;' + RINGF.replace('float upl(vec3 w, vec3 n)', 'float uplAir(vec3 w)').replace('max(dot(n,L/r)*.92+.08,0.)', '.55') + 'vec3 wxGlow(vec3 w){ return uTw*uplAir(w)*uLamp*1.5; }' };
+// 바닥마다 고이는 물의 양. 사람이 다니는 어도와 마당 가운데는 눈이 옅고, 큰길은 치워서 길가에만 남는다
+const BED = { Paving: 1, Granite: .6, Stone: .5, WhiteG: .3, Sago: .5, Soil: .12, Slab: .8, Grass: .05, Plaza: .8, Land: .4, Road: .55 }, WALKED = '1.-.62*smoothstep(6.5+2.5*z1.r,2.5,abs(vW.x))*step(-290.,vW.z)*step(vW.z,62.)*step(vW.y,1.2)', PLOWED = 'mix(.45,mix(.0,1.,smoothstep(1.9,.5,vR.z-abs(vR.x)+(z2.r-.5)*1.6))*smoothstep(.5,1.,vM),step(15.,vR.w))';
+const weather = new Weather({ scene, camera, renderer, comp, ctl, U, sky: envLight, layer: 1, glow: GLOW, lamps: () => lights ??= [...lanterns, ...city.lamps.map(([x, z]) => [x, GY(x, z) + 7.1, z, 1])], trees: () => woods, water: f => f.replace('vec2 uv=vU.xy/vU.w', `vec2 wr=${RAINY('p*.5')}*smoothstep(75.,10.,dist); rp+=wr*.020; vec2 uv=vU.xy/vU.w`).replace(/gl_FragColor=vec4\(hazed\(([^]*?),vW\),1\.\);/, (m, c) => `gl_FragColor=vec4(hazed(${c}*(1.+dot(wr,V.xz)*.55),vW),1.);`), day: { get: () => clock, set: h => { clock = h; }, elevation }, city: [0, 1],
+  surface: ({ name }) => { const n = name.split('.')[0]; return n in BED ? { puddle: BED[n], ...KITS[1].includes(n) && { snow: WALKED }, ...n === 'Road' && { snow: PLOWED, slush: '.75', reflect: false } } : { reflect: false, puddle: 0 }; },
+  look: () => { if (hero.on || still.on || fly || room) return false; turn(false); keys.stop(); ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; return true; }, picked: () => still.leave('weather'),
+  // 처마 밑 그늘의 되풀이문(ao)을 break가 없는 같은 식으로 바꾼다. 그대로 두면 처음 그릴 때 0.13초를 더 멈춘다
+  tune: f => f.replace(/for\(int i=0;i<10;i\+\+\)(\{ vec4 A=uRA\[i\]; [^;]*;) if\((.*?)&&(.*?)&&(.*?)\) \{ a\*=\.78; break; \} \}/, '{ float hid=0.; for(int i=0;i<10;i++)$1 hid+=float($2)*float($3)*float($4); } if(hid>0.) a*=.78; }') }); let lights = null;
 let wide = 36;      // 가로 화면의 시야각. 경회루 2층에서는 마루와 천장이 함께 들어오게 넓힌다
 const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => hero?.on ? hero.fov : still?.on ? still.fov : tall ? 68 : wide, draw: () => draw() });
 // 시점: [카메라, 바라볼 곳, 가장 가까이, 가장 멀리, 좌우로 돌 수 있는 각(라디안, 0이면 제한 없음), 그 가운데 방향]
@@ -206,8 +217,8 @@ function go(n, instant) { hero?.leave(); const pose = still.view(n); if (pose) s
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
 let auto = true; const spin = toggle('#views', '자동 회전', true, () => { still.leave('spin'); return auto = !auto; }), turn = on => { auto = on; spin.setAttribute('aria-pressed', on); };
 // 명장면: 화면을 움직이면 앞의 화풍, 시각, 재생, 회전으로 돌아간다. 못과 나무도 그림처럼 멈춘다
-still = new Scenes({ style, camera, ctl, scenes: SCENES, go: n => go(n), draw: () => draw(), tick: () => { dark = 0; shadowH = -9; tw.set(...COL.노을빛); U.uT.value = 3; apply(0); },
-  hold: () => { const was = [playing, auto]; setPlay(false); turn(false); return why => { if (why === 'camera') fly = null; if (why !== 'play') setPlay(was[0]); if (why !== 'spin') turn(was[1]); }; } });
+still = new Scenes({ style, camera, ctl, scenes: SCENES, go: n => go(n), draw: () => draw(), tick: () => { dark = 0; shadowH = -9; tw.set(...COL.노을빛); U.uT.value = 3; weather.jump(); apply(0); },
+  hold: () => { const was = [playing, auto], back = weather.aside(); setPlay(false); turn(false); return why => { if (why !== 'weather') back(); if (why === 'camera') fly = null; if (why !== 'play') setPlay(was[0]); if (why !== 'spin') turn(was[1]); }; } });
 // 밤 조명. 자동은 초저녁 노을빛, 야간 개장 금빛, 자정 뒤 달빛으로 바뀐다
 const COL = { 금빛: [1, .56, .16], 노을빛: [1, .40, .14], 한지빛: [1, .78, .52], 달빛: [.46, .62, 1], 청사초롱: [1, .20, .16], 비취빛: [.24, .95, .58] }; let color = null; const tw = U.uTw.value, want = V3(...COL.금빛);
 colorChips(COL, n => { still.leave('light'); color = n; markColor(n); if (n && S.lamp < .5) clock = 20.5; }); markColor(color);
@@ -226,12 +237,12 @@ function apply(dt) {
   const hour = still.time(clock, dt);
   room = roomOf(camera.position.x, camera.position.y, camera.position.z); dark += ((room === 'hall' ? 1 : 0) - dark) * (1 - Math.exp(-dt * 3)); const near = room ? .12 : .5; if (!hero.on && camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
   const wf = room === 'loft' ? 54 : 36; if (!hero.on && (still.on || lens)) { wide = wf; const f = still.on ? still.fov : innerWidth < innerHeight ? 68 : wide; lens = still.on || Math.abs(f - camera.fov) > .02; camera.fov = lens ? camera.fov + (f - camera.fov) * (1 - Math.exp(-dt * 6)) : f; camera.updateProjectionMatrix(); } else if (!hero.on && Math.abs(wf - wide) > .02) { wide += (wf - wide) * (1 - Math.exp(-dt * 6)); if (innerWidth >= innerHeight) { camera.fov = wide; camera.updateProjectionMatrix(); } }
-  setHour(hour); follow(U, S, sun); const n = S.night;
+  setHour(hour); weather.update(dt, S); follow(U, S, sun); const n = S.night;
   // 그림자 범위를 보고 있는 곳에 맞춘다
   const dist = camera.position.distanceTo(ctl.target), Rr = Math.min(330, Math.max(56, dist * .95)); if (Math.abs(Rr - shadowR) > shadowR * .18 || shadowC.distanceTo(ctl.target) > Rr * .15) { shadowR = Rr; shadowC.copy(ctl.target); const c = sun.shadow.camera; c.left = c.bottom = -Rr; c.right = c.top = Rr; c.near = 50; c.far = 1700; c.updateProjectionMatrix(); sun.shadow.bias = -.00025 - Rr * 1.2e-6; renderer.shadowMap.needsUpdate = true; }
   sun.target.position.copy(shadowC); sun.intensity = S.power * .98; if (Math.abs(hour - shadowH) > .045) { renderer.shadowMap.needsUpdate = true; shadowH = hour; sun.position.copy(S.sun).multiplyScalar(850).add(shadowC); } else if (renderer.shadowMap.needsUpdate) sun.position.copy(S.sun).multiplyScalar(850).add(shadowC);
-  moon.intensity = .32 * n; renderer.toneMappingExposure = .92 + n * (.16 + .55 * smooth(70, 300, camera.position.y)); renderer.toneMappingExposure *= 1 + dark * (1.25 - .55 * S.lamp); bloom.strength = .05 + .20 * S.lamp + .05 * dark;
-  envLight(hour, .92);   // 반사와 간접광
+  moon.intensity = .32 * n * weather.through; renderer.toneMappingExposure = .92 + n * (.16 + .55 * smooth(70, 300, camera.position.y)); renderer.toneMappingExposure *= 1 + dark * (1.25 - .55 * S.lamp); bloom.strength = .05 + .20 * S.lamp + .05 * dark;
+  envLight(hour, .92 * weather.air);   // 반사와 간접광
   want.set(...COL[color ?? (hour > 12 && hour < 19 ? '노을빛' : hour < 7 ? '달빛' : '금빛')]); tw.lerp(want, 1 - Math.exp(-dt * 2)); if (pond) { const P = camera.position, d1 = P.distanceTo(pond.position), d2 = Math.hypot(P.x + 11, P.y, P.z + 712); pond.visible = room !== 'hall' && d1 < d2 && d1 < (P.y < 9 ? 165 : 340); pond2.visible = !room && d2 < d1 && d2 < 170; const rc = pond.getReflectionCamera(camera); rc.layers.set(0); if (room !== 'loft') rc.layers.enable(2); pond2.getReflectionCamera(camera).layers.set(3); if (water) water.visible = !pond.visible; for (const m of water2) m.visible = !pond2.visible; garden(P); }
   cull(dt);
   city.drive(dt, camera, S, hour); walk(dt, camera.position, n, hero.on); showTime(hour, phase(hour));
@@ -269,5 +280,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 const plan = await loadPalace(), batch = new Batch(scene, parts.map(p => p.im)); plant(plan); for (const w of woods) for (let i = 0; i < w.n * 4; i += 4) if (w.X[i + 3] > 2.5) trunks.push([w.X[i], w.X[i + 1] + 1, w.X[i + 2], .10 + w.X[i + 3] * .016, 2.2]); garden = buildGarden({ std, scene, plan: { keep: plan.keep.slice(0, -1) }, water: HYANG, inside: inPoly }); addSolids(plan.solid); go(VIEWS[q.get('v')] || still.view(q.get('v')) ? q.get('v') : '전체', true); camera.position.copy(fly.p1); ctl.target.copy(fly.t1); fly.end(); fly = null; ctl.update(); apply(10); const { rest } = await warm(renderer, scene, camera, comp, { draw, more: [pond, pond2].map(p => () => p.onBeforeRender(renderer, scene, camera)) }); if (still.on) await still.open(); else draw(); renderer.getContext().finish();
-if (import.meta.env.VITE_TEST) { window.__scene = { hero, still, go, S, walls, keys, wet, style, floorAt, base, THREE, renderer, scene, camera, comp, ctl, sun, U, px, frame, batch }; window.__cam = ([x, y, z, a, b, c, h]) => { if (h !== undefined) clock = h; auto = false; fly = null; ctl.minDistance = .01; ctl.maxDistance = 1e5; ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; view = '전체'; camera.position.set(x, y, z); ctl.target.set(a, b, c); window.__free = true; }; window.__top = () => { const f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), m = {}; let calls = 0; scene.traverse(q => { if (!q.isMesh || !q.visible || q.frustumCulled && !f.intersectsObject(q)) return; const g = q.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3 * (q.isInstancedMesh ? q.count : 1), k = (q.name || '?').replace(/[\d_.]+/g, '#').split('|')[0] || q.name; const e = m[k] ??= [0, 0]; e[0] += n; e[1]++; calls++; }); return [calls, Object.entries(m).sort((a, b) => b[1][0] - a[1][0]).slice(0, 22).map(([k, v]) => k + ':' + Math.round(v[0] / 1000) + 'k/' + v[1])]; }; window.__info = () => { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, px: px.ratio }; }; }
+if (import.meta.env.VITE_TEST) { window.__scene = { hero, weather, still, go, S, walls, keys, wet, style, floorAt, base, THREE, renderer, scene, camera, comp, ctl, sun, U, px, frame, batch }; window.__cam = ([x, y, z, a, b, c, h]) => { if (h !== undefined) clock = h; auto = false; fly = null; ctl.minDistance = .01; ctl.maxDistance = 1e5; ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; view = '전체'; camera.position.set(x, y, z); ctl.target.set(a, b, c); window.__free = true; }; window.__top = () => { const f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), m = {}; let calls = 0; scene.traverse(q => { if (!q.isMesh || !q.visible || q.frustumCulled && !f.intersectsObject(q)) return; const g = q.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3 * (q.isInstancedMesh ? q.count : 1), k = (q.name || '?').replace(/[\d_.]+/g, '#').split('|')[0] || q.name; const e = m[k] ??= [0, 0]; e[0] += n; e[1]++; calls++; }); return [calls, Object.entries(m).sort((a, b) => b[1][0] - a[1][0]).slice(0, 22).map(([k, v]) => k + ':' + Math.round(v[0] / 1000) + 'k/' + v[1])]; }; window.__info = () => { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, px: px.ratio }; }; }
 ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
