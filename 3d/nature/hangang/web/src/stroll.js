@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { std } from './look.js';
+import { std, named } from './look.js';
 import { PATH } from './bridge.js';
 import { People, crowd } from '../../../../shared/people.js';
 import { Props } from '../../../../shared/props.js';
@@ -31,7 +31,7 @@ const reach = (dx, dy, a, b, dir) => { const r = Math.min(Math.hypot(dx, dy), (a
 // ── 자전거. 모양은 shared/props.js의 세워 둔 자전거를 쓰고, 바퀴와 페달을 가려내어 셰이더에서 돌린다
 const R = .33, AXLE = [-.52, .53], CRANK = [-.09, .30], PEDAL = [.105, -.135], SEAT = .895, HIP = -.25, LEAN = .24, TALL = 1.70, k = TALL / 1.72, LOW = SEAT - .815 * k;      // 앞은 +x. HIP: 엉덩이의 앞뒤 자리, LOW: 탄 사람의 발밑 원점의 높이
 function bicycle() {
-  const P = new Props(new THREE.Scene(), lit, [{ kind: 'bike', at: [0, 0, 0] }], { cast: false }), q = P.sets[0].q[0], A = q.geometry.attributes, more = new Mold(), hx = HIP + Math.sin(LEAN) * .675 * k, hy = LOW + (.93 + Math.cos(LEAN) * .675) * k;
+  const P = new Props(new THREE.Scene(), named('Prop', lit), [{ kind: 'bike', at: [0, 0, 0] }], { cast: false }), q = P.sets[0].q[0], A = q.geometry.attributes, more = new Mold(), hx = HIP + Math.sin(LEAN) * .675 * k, hy = LOW + (.93 + Math.cos(LEAN) * .675) * k;
   more.box(.40, .44, .80, .84, -.03, .03, [1, .93, .78, 6]).box(-.66, -.63, .60, .65, -.025, .025, [1, .05, .03, 6]); const lamps = more.t.length; more.ball(hx - .005, hy + .035, 0, .135, .10, .108, [1, 1, 1, 0], 10); const B = more.done().attributes;
   const out = { position: [], normal: [], aP: [], aW: [], aQ: [] }, n = A.position.count, near = (p, x, y, r) => p.every(v => Math.hypot(v[0] - x, v[1] - y) < r);
   for (let i = 0; i < n + B.position.count; i += 3) {
@@ -71,9 +71,9 @@ export class Stroll {
     }
     for (const [o, v, n] of [[3.15, 3.9, 22], [1.7, 4.7, 15]]) { const l = new Lap(0, o, v, 1.7, D); for (let i = 0; i < n; i++) add(l, (i + .6 * r()) / n, { kind: r() < .62 ? 'man' : 'woman', h: TALL, act: 'sit', seat: SEAT, ride: 1, helmet: r() < .6 ? 1 : 0, tint: new THREE.Color(pick(BIKES)), top: pick(BRIGHT), bottom: pick(DARK) }); }
     // 걷고 서 있는 사람은 people.js가 자세를 정하고, 달리는 사람과 자전거 탄 사람은 여기서 정한 자세(J)를 그대로 쓴다(시간을 0으로 넘긴다)
-    const opt = { cast: false, blob: .42, far: 1e6, keep: 0 }; this.folk = new People(root, lit, L.filter(p => !p.run && !p.ride), opt); this.posed = new People(root, lit, L.filter(p => p.run || p.ride), opt);
+    const opt = { cast: false, blob: .42, far: 1e6, keep: 0 }; this.folk = new People(root, named('People', lit), L.filter(p => !p.run && !p.ride), opt); this.posed = new People(root, named('People', lit), L.filter(p => p.run || p.ride), opt);
     const B = this.bike = bicycle(), nb = L.filter(p => p.ride).length; this.bikes = new THREE.InstancedMesh(B.g, B.mat, nb); this.bikes.setColorAt(0, new THREE.Color()); B.g.setAttribute('aS', this.aS = new THREE.InstancedBufferAttribute(new Float32Array(nb * 3), 3)); root.add(this.bikes);
-    const mat = lit({ roughness: .9 }, { vpars: 'attribute float aZ; attribute vec3 aT,aB; varying vec3 vC;', vert: 'vC=aZ<.5?aB:aZ<1.5?aT:aZ<2.5?vec3(.55,.36,.27):vec3(.03);', pars: 'varying vec3 vC;', albedo: 'diffuseColor.rgb=vC;' });
+    const mat = lit({ name: 'People Bike', roughness: .9 }, { vpars: 'attribute float aZ; attribute vec3 aT,aB; varying vec3 vC;', vert: 'vC=aZ<.5?aB:aZ<1.5?aT:aZ<2.5?vec3(.55,.36,.27):vec3(.03);', pars: 'varying vec3 vC;', albedo: 'diffuseColor.rgb=vC;' });
     this.small = [0, 1].map(k => { const n = L.filter(p => !!p.ride === !!k).length, g = tiny(k), m = new THREE.InstancedMesh(g, mat, n); for (const a of ['aT', 'aB']) g.setAttribute(a, new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); root.add(m); return m; });
     root.traverse(o => { if (o.isMesh) { o.layers.set(1); o.frustumCulled = false; o.castShadow = false; o.receiveShadow = true; } for (const k in o.geometry?.attributes) if (o.geometry.attributes[k].isInstancedBufferAttribute) o.geometry.attributes[k].setUsage(THREE.DynamicDrawUsage); });      // 1번 층: 물에 비치지 않는다(상판에 가려 거의 보이지 않는다)
     this.q = {}; this.o = {}; this.m = new THREE.Matrix4(); this.f = new THREE.Frustum(); this.ball = new THREE.Sphere(new THREE.Vector3(), .013);

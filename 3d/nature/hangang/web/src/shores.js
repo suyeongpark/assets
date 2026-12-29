@@ -1,4 +1,5 @@
 import { mix, ss, Line, round, K } from './park.js';
+import MORE from './shores-more.js';
 import { rng } from '../../../../shared/noise.js';
 // 한강공원마다 다른 것: 토막을 나누는 자리, 심는 나무, 그 공원에만 있는 시설. 공용 부품은 shore.js에 있다
 // 자리는 공원 안의 m이고, 지도의 번호(id)는 banks.json에 적힌 것이다
@@ -34,9 +35,9 @@ const banpo = { name: 'banpo', cut: [-350, 500], tents: .7, as: { 65717: 'look',
 const moon = S => [[10.62, -30.98], [11.35, -30.86], [12.02, -30.95], [12.28, -31.4], [12.05, -32.2], [11.62, -32.5], [10.95, -32.1], [10.58, -31.5]].map(q => S.F.from(...q));
 
 // ── 난지: 캠핑장의 천막, 거울분수
-const nanji = { name: 'nanji', cut: [-500, 500], tents: .35, reach: 18, as: { 25891: 'mirror' }, mix: { water: { willow: 7, oak: 2 }, path: ['oak', 'willow', 'zelkova', 'oak'], levee: { oak: 4, pine: 2, zelkova: 3, cherry: 1 } }, more: {
+const nanji = { name: 'nanji', cut: [-500, 500], tents: .35, reach: 13, as: { 25891: 'mirror' }, mix: { water: { willow: 7, oak: 2 }, path: ['oak', 'willow', 'zelkova', 'oak'], levee: { oak: 4, pine: 2, zelkova: 3, cherry: 1 } }, more: {
   build(B, { has, S, open }) { if (has(1238, 14)) nozzles(B, S, 1238, 14, 24); const s = S.spots.find(s => s.id === 25902), r = rng(77); if (!has(...s.c)) return; const { x, y, w, h, a } = s.r, c = Math.cos(a), d = Math.sin(a); for (let v = -h / 2 + 6; v < h / 2 - 4; v += 10.5) for (let u = -w / 2 + 6; u < w / 2 - 4; u += 11.5) { const X = x + u * c - v * d + 2 * (r() - .5), Y = y + u * d + v * c + 2 * (r() - .5), q = r(); if (s.f(X, Y) < 6 || S.ways.some(o => !o.over && o.line.near(X, Y).d < o.w / 2 + 3.4) || q < .12) continue; camp(B, X, Y, S.top(X, Y), r); } }
 } };
 // 야영 천막: 나무 마루 위의 둥근 천막이나 집 모양의 천막
 function camp(B, x, y, z, r) { const c = ['#d8ccb0', '#c9b995', '#b9b08f', '#8f9a78', '#c08a5c'][Math.floor(r() * 5)], a = r() * 6.28, house = r() < .45; B.put(x, y, z, a, m => { m.box(-2.9, 2.9, -2.9, 2.9, -.3, .22, '#8a6b4c', K.wood); if (house) { const W = 1.9, D = 2.4, h = 1.1, t = 2.5; for (const e of [-1, 1]) { const q = [[-D, e * W, .22], [D, e * W, .22], [D, e * W, h], [-D, e * W, h]], p = [[-D, e * (W + .15), h - .05], [D, e * (W + .15), h - .05], [D, 0, t], [-D, 0, t]]; m.quad(e < 0 ? q : [q[1], q[0], q[3], q[2]], c, K.paint); m.quad(e < 0 ? p : [p[1], p[0], p[3], p[2]], c, K.paint); m.quad(e < 0 ? [[D, -W, .22], [D, W, .22], [D, W, h], [D, -W, h]] : [[-D, W, .22], [-D, -W, .22], [-D, -W, h], [-D, W, h]], c, K.paint); m.quad(e < 0 ? [[D, -W, h], [D, W, h], [D, 0, t], [D, 0, t]] : [[-D, W, h], [-D, -W, h], [-D, 0, t], [-D, 0, t]], c, K.paint, 1, 1); } m.box(D, D + .02, -.5, .5, .22, 1.7, '#4a4336', K.paint); } else { const n = 12, R = 2.5; for (let i = 0; i < n; i++) { const p = i / n * 6.2832, q = (i + 1) / n * 6.2832, A = (R0, t, z) => [R0 * Math.cos(t), R0 * Math.sin(t), z]; m.quad([A(R, p, .22), A(R, q, .22), A(R * .96, q, .95), A(R * .96, p, .95)], i === 0 ? '#4a4336' : c, K.paint); m.quad([A(R * .96, p, .95), A(R * .96, q, .95), A(R * .4, q, 2.1), A(R * .4, p, 2.1)], c, K.paint); m.quad([A(R * .4, p, 2.1), A(R * .4, q, 2.1), [0, 0, 2.95], [0, 0, 2.95]], c, K.paint, 1, 1); } } }); }
-export default [yeouido, banpo, ttukseom, nanji];
+export default [yeouido, banpo, ttukseom, nanji, ...MORE];

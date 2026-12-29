@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { U, HEAD, std } from './look.js';
+import { U, HEAD, std, named } from './look.js';
 import G from './geo.json';
 import { Cars, traffic } from '../../../../shared/cars.js';
 import { frame } from './park.js';
@@ -17,11 +17,11 @@ function roads() {
 const body = (o, p) => std(o, { ...p, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.80,.56)*uLamp*.25*(.4+.6*max(vN0.y,0.))+vec3(.5,.55,.8)*.05*uNight);' });
 export class Traffic extends Cars {
   constructor(scene, hidden, sun) {
-    super(scene, body, traffic(roads(), { unit: M }), { sun, unit: M, far: NEAR / M, shade: SH / M, haze: 25e3, keep: 3 }); this.all = this.list; this.cast = true;      // 화면 밖의 차를 빼는 일은 drive에서 한다(물에 비치는 차는 남긴다)
+    super(scene, named('Vehicle', body), traffic(roads(), { unit: M }), { sun, unit: M, far: NEAR / M, shade: SH / M, haze: 25e3, keep: 3 }); this.all = this.list; this.cast = true;      // 화면 밖의 차를 빼는 일은 drive에서 한다(물에 비치는 차는 남긴다)
     const n = this.all.length, g = this.g = new THREE.BufferGeometry(), attr = (g, k, w, B = THREE.BufferAttribute) => { const a = new B(new Float32Array(n * w), w).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a.array; }; this.pos = attr(g, 'position', 3); this.dir = attr(g, 'aD', 3); this.show = attr(g, 'aC', 4); this.all.forEach((c, i) => this.show.set(c.col, i * 4)); this.eye2 = new THREE.Vector3(); this.k = 0; this.seen = new THREE.Frustum(); this.ball2 = new THREE.Sphere(new THREE.Vector3(), .16);
     let id = 0; for (const m of this.R.values()) for (const w in m) { const R = m[w], T = R.T, B = new THREE.Box3(), v = new THREE.Vector3(); for (let i = 0; i < T.length; i += 3) B.expandByPoint(v.fromArray(T, i)); R.box = B; R.id = id++; R.wait = 0; R.near = null; }
     // aC.a: 0이면 안 그린다. 밤에는 전조등(앞)이나 미등(뒤)의 빛점이 된다
-    const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: `attribute vec3 aD; attribute vec4 aC; varying vec4 vC; varying vec3 vN; ${HEAD}
+    const m = new THREE.ShaderMaterial({ name: 'Light Traffic', uniforms: U, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: `attribute vec3 aD; attribute vec4 aC; varying vec4 vC; varying vec3 vN; ${HEAD}
       void main(){ vec4 v=viewMatrix*vec4(position,1.); float d=length(v.xyz), s=mix(.021,.036,uLamp)/(uPx*d), p=max(s,mix(1.0,1.35,uLamp)); float on=step(.01,aC.a), fac=smoothstep(-.25,.25,dot(aD,normalize(cameraPosition-position)));
         float sunl=uSunC.g*max(uSun.y,0.)*.30+uHor.g*.55+uZen.g*.3; vec3 day=aC.rgb*sunl, nt=mix(vec3(1.5,.07,.035),vec3(1.5,1.32,1.02),fac)*(s*s/(p*p)+.42*smoothstep(0.,.8,s)); vec2 sd=(viewMatrix*vec4(aD,0.)).xy; vN=vec3(uLamp,sd); float k=on*exp(-pow(d/(uHz*1.0),1.5))*rim(position.xz); float cov=min(1.,s/p*1.4);
         vC=vec4(mix(day*cov*k,nt*k,uLamp),(1.-uLamp)*cov*k); gl_Position=projectionMatrix*v; gl_PointSize=min(p*2.,40.)*on; }`, fragmentShader: 'varying vec4 vC; varying vec3 vN; void main(){ vec2 g=(gl_PointCoord-.5)*vec2(2.,-2.); float r=length(g), l=max(length(vN.yz),.001), ln=max(l,.42); vec2 e=vN.yz/l; float u=abs(dot(g,e))/ln, w=abs(dot(g,vec2(-e.y,e.x))); gl_FragColor=vC*mix(smoothstep(1.,.86,u)*smoothstep(.46,.36,w),pow(max(0.,1.-r),2.)*.7+smoothstep(.5,.15,r),vN.x); }' });

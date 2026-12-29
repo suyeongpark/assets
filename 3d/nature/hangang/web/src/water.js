@@ -12,7 +12,7 @@ export function dry(m, y = -.003) {
 export class Water extends Mirror {
   constructor(scene, hidden) {
     super(scene, hidden); this.meshes = [];
-    this.material = new THREE.ShaderMaterial({ uniforms: Object.assign(U, this.uniforms), vertexShader: 'uniform mat4 uTM; varying vec4 vS; varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vS=uTM*vec4(w.x,0.,w.z,1.); gl_Position=projectionMatrix*viewMatrix*w; }',
+    this.material = new THREE.ShaderMaterial({ name: 'Water', uniforms: Object.assign(U, this.uniforms), vertexShader: 'uniform mat4 uTM; varying vec4 vS; varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vS=uTM*vec4(w.x,0.,w.z,1.); gl_Position=projectionMatrix*viewMatrix*w; }',
       fragmentShader: `varying vec4 vS; varying vec3 vW; uniform sampler2D uM;\n${HEAD}
       vec2 slope(vec2 p, float d){ vec2 a=texture2D(uWN,p*.05+vec2(uT*.004,uT*.002)).xy-.5, b=texture2D(uWN,p.yx*.23+vec2(-uT*.011,uT*.008)).yx-.5, c=texture2D(uWN,p*1.1+vec2(uT*.03,-uT*.02)).xy-.5, e=texture2D(uWN,p.yx*4.1+vec2(uT*.07,uT*.05)).yx-.5; return a*.30*exp(-d*.004)+b*.60*exp(-d*.010)+c*.60*exp(-d*.040)+e*.5*exp(-d*.16); }
       void main(){ vec3 V=cameraPosition-vW; float d=length(V); V/=d; vec2 s=slope(vW.xz,d); vec2 r2=vec2(0.); if(uFly>0.&&d<2.5){ vec2 p=vW.xz; r2=(texture2D(uWN,p*13.+vec2(uT*.05,uT*.03)).xy-.5)*.55*exp(-d*1.6)+(texture2D(uWN,p.yx*37.+vec2(-uT*.09,uT*.07)).yx-.5)*.60*exp(-d*5.)+(texture2D(uWN,p*101.+vec2(uT*.16,-uT*.12)).xy-.5)*.55*exp(-d*20.); s+=r2; }

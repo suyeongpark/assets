@@ -70,8 +70,10 @@ def isles():
 if os.path.exists(RAW+'/isles.json') and sys.argv[2:] != ['공원']: isles()
 if sys.argv[2:] == ['섬']: sys.exit()
 # ── 한강공원: 지도에 있는 길, 운동장, 주차장, 풀밭, 건물, 나무를 공원마다 정한 가운데(at)와 방향(turn) 안의 m로 적는다. 화면(web/src/shore.js)이 읽는다 ──────
-#   길 way: [너비, 갈래, 선]. 갈래 f 걷는 길, c 자전거길, r 찻길, p 흙길, s 계단      땅 area: [갈래, 선, (안쪽 고리들), 지도의 번호]      건물 house: [갈래, 높이, 선, 지도의 번호]      점 dot: [갈래, x, y]
-BANKS = {'yeouido': (['relation/7550666'], (-52., -13.), -29., lambda x, y: y > -260), 'banpo': (['way/418249072', 'way/769712608'], (6., -34.), 30., None), 'ttukseom': (['way/172203046'], (74., -11.5), -17., None), 'nanji': (['way/474183720'], (-94.5, 29.), -36., None)}
+#   길 way: [너비, 갈래, 선]. 갈래 f 걷는 길, c 자전거길, r 찻길, p 흙길, s 계단, w 얕은 물길      땅 area: [갈래, 선, (안쪽 고리들), 지도의 번호]      건물 house: [갈래, 높이, 선, 지도의 번호]      점 dot: [갈래, x, y]
+BANKS = {   # 이름: (경계, 가운데, 방향, 쓸 자리). 샛강은 여의도와 같은 경계의 남쪽이다
+    'yeouido': (['relation/7550666'], (-52., -13.), -29., lambda x, y: y > -260), 'saetgang': (['relation/7550666'], (-52., -13.), -29., lambda x, y: y < -205), 'banpo': (['way/418249072', 'way/769712608'], (6., -34.), 30., None), 'ttukseom': (['way/172203046'], (74., -11.5), -17., None), 'nanji': (['way/474183720'], (-94.5, 29.), -36., None),
+    'mangwon': (['way/330666503'], (-73.5, 11.5), -43., None), 'jamsil': (['way/961506477'], (88., -22.5), 9., None), 'ichon': (['way/416763235', 'way/815751336'], (-10., -24.), -10., None), 'jamwon': (['way/981963451'], (36., -15.), 20., None), 'gwangnaru': (['way/954120866'], (112., -1.), 59., None), 'yanghwa': (['way/299177417'], (-75., .5), -41., None), 'gangseo': (['way/618119931'], (-146., 52.), -33., None)}
 def banks():
     E = {f"{e['type']}/{e['id']}": e for e in load('banks')}; HAN = np.load(OUT+'/hangang_data.npz'); i = np.r_[0, np.cumsum(HAN['han_n'])]; han = [HAN['han'][a:b].astype(float) for a, b in zip(i[:-1], i[1:])]; ALL = {}
     def inside(P, q):
@@ -110,9 +112,10 @@ def banks():
                 continue
             O, I = ring(e) if e['type'] == 'relation' or 'geometry' in e else ([], [])
             if not O: continue
+            if t.get('waterway') in ('stream', 'canal', 'drain', 'ditch') and e['type'] == 'way' and not t.get('tunnel'): hw = 'water'   # 샛강과 습지의 얕은 물길
             if hw and t.get('area') != 'yes' and e['type'] == 'way':
                 if t.get('tunnel') in ('yes', 'covered') or hw in ('motorway', 'trunk', 'primary', 'secondary', 'tertiary') or t.get('indoor') or (t.get('bridge') and hw not in ('footway', 'cycleway', 'path', 'service')): continue
-                k = {'cycleway': 'c', 'path': 'p', 'track': 'p', 'steps': 's', 'footway': 'f', 'pedestrian': 'f', 'corridor': ''}.get(hw, 'r'); w = {'c': 3, 'p': 1.8, 's': 3, 'f': 2.6, 'r': 5.5}.get(k)
+                k = {'cycleway': 'c', 'path': 'p', 'track': 'p', 'steps': 's', 'footway': 'f', 'pedestrian': 'f', 'corridor': '', 'water': 'w'}.get(hw, 'r'); w = {'w': 7, 'c': 3, 'p': 1.8, 's': 3, 'f': 2.6, 'r': 5.5}.get(k)
                 if not k or t.get('service') == 'parking_aisle': continue
                 if t.get('footway') == 'crossing': k = 'x'; w = 3
                 elif hw == 'pedestrian': w = 4

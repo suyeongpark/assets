@@ -10,7 +10,7 @@ export function lampSpots() { const o = [], q = {}; G.bridges.forEach((b, bi) =>
 export const SHAPES = [];      // 상판의 도형 모두(난간까지). 새가 되어 날 때 부딪힐 모양으로 쓴다(solid.js)
 const near = [];      // 돌려주는 값: batch로 묶을 불투명한 부재. 노면은 물에 비치지 않게 1번 층에 둔다
 export function buildDecks(scene, hidden) {
-  const solid = [], road = kit('deck', { roughness: .93, envMapIntensity: .75 }, {
+  const solid = [], road = kit('deck', { name: 'Road Deck', roughness: .93, envMapIntensity: .75 }, {
     vpars: 'attribute vec4 aR,aL,aK; attribute vec3 aB; varying vec2 vR; varying vec4 vL4,vK; varying vec3 vB;', vert: 'vR=aR.xy; vL4=aL; vK=aK; vB=aB;', pars: 'varying vec2 vR; varying vec4 vL4,vK; varying vec3 vB;' + LINES,
     // vL4: 안쪽 끝, 차로 폭, 차로 수(남, 북). vK: 가운데 꼴(1 겹노란선), 고속도로인가, 신축이음 간격, 종류(0 도로, 1 선로)
     albedo: `float s=vR.x, y=vR.y, Y=abs(y), fs=max(fwidth(s),1e-5), fy=max(fwidth(y),1e-5), cd=distance(vW,cameraPosition), mark=0., yel=0.; vec3 pool=vec3(0.);
@@ -27,12 +27,12 @@ export function buildDecks(scene, hidden) {
         float r=lineA(t,.7175,.075,fy); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.37,.32),max(r,lineA(t,.7175,.30,fy)*.35)); }`,
     emit: `if(vK.w<.5){ float q=abs(fract((s-20.)/${(SP * 100).toFixed(1)}+.5)-.5)*${(SP * 100).toFixed(1)}; q=mix(exp(-q*q/110.),.52,smoothstep(4.,14.,fs)); totalEmissiveRadiance+=diffuseColor.rgb*vB*uLamp*(.55+1.9*q); } else totalEmissiveRadiance+=diffuseColor.rgb*vec3(.6,.6,.7)*uLamp*.35; totalEmissiveRadiance+=diffuseColor.rgb*vec3(.5,.55,.8)*.14*uNight;` });
   // 난간벽, 보도, 거더. aT: 0 콘크리트, 1 보도, 2 거더, 3 난간 손잡이
-  const body = kit('deck', { roughness: .78, envMapIntensity: .85 }, {
+  const body = kit('deck', { name: 'Building Bridge', roughness: .78, envMapIntensity: .85 }, {
     vpars: 'attribute vec4 aR; attribute vec3 aC,aG,aB; varying vec3 vQ,vC,vG,vB;', vert: 'vQ=aR.xyz; vC=aC; vG=aG; vB=aB;', pars: 'varying vec3 vQ,vC,vG,vB;' + LINES,
     albedo: `float s=vQ.x, h=vQ.y, T=vQ.z, fs=max(fwidth(s),1e-5), nn=texture2D(uN,vec2(s*.03,h*.09+T*.3)).r; vec3 a=vC; if(T<.5) a*=(.84+.26*nn)*(1.-.35*dashA(s,10.,.006,fs)); else if(T<1.5) a=mix(vec3(.36,.345,.32),vec3(.44,.42,.385),nn)*(1.-.18*dashA(s,1.,.05,fs)); else if(T<2.5) a*=(.90+.18*nn)*(1.-.30*dashA(s,6.,.028,fs)); diffuseColor.rgb=a;`,
     emit: `totalEmissiveRadiance+=lightOf(vG)*(.55*diffuseColor.rgb+.20)*uLamp*1.1; if(T<1.5||T>2.5) totalEmissiveRadiance+=diffuseColor.rgb*vB*uLamp*.8*(.35+.65*max(vN0.y,0.)); totalEmissiveRadiance+=diffuseColor.rgb*vec3(.5,.55,.8)*.14*uNight;` });
   // 난간: 기둥(2m), 가는 살, 가로대 셋. 판 한 장에 덮는 넓이로 그린다
-  const rail = std({ roughness: .5, metalness: .2, transparent: true, depthWrite: false, side: THREE.DoubleSide }, {
+  const rail = std({ name: 'Building Rail', roughness: .5, metalness: .2, transparent: true, depthWrite: false, side: THREE.DoubleSide }, {
     vpars: 'attribute vec3 aR,aB; varying vec3 vR,vB;', vert: 'vR=aR; vB=aB;', pars: 'varying vec3 vR,vB;' + LINES,
     albedo: `float s=vR.x, h=vR.y, H=vR.z, fs=max(fwidth(s),1e-5), fh=max(fwidth(h),1e-5), a=max(dashA(s,2.,.055,fs),max(lineA(h,H-.05,.10,fh),max(lineA(h,H*.52,.05,fh),lineA(h,.08,.05,fh)))); a=max(a,dashA(s,.25,.15,fs)*.9*step(.08,h)); diffuseColor=vec4(.62,.64,.65,a);`,
     emit: `totalEmissiveRadiance+=diffuseColor.rgb*(vB*uLamp*.55+vec3(.5,.55,.8)*.14*uNight);` });
@@ -55,7 +55,7 @@ export function buildDecks(scene, hidden) {
   }
   // 가로등: 기둥과 안쪽으로 뻗은 팔, 등. 다리마다 묶어 화면 밖과 먼 곳은 그리지 않는다
   const parts = [[new THREE.CylinderGeometry(.0006, .0011, .097, 6, 1, true).translate(0, .0485, 0)], [new THREE.CylinderGeometry(.00045, .0006, .021, 5, 1, true).rotateZ(Math.PI / 2 + .12).translate(.0095, .0978, 0)], [new THREE.BoxGeometry(.0085, .0011, .0032).translate(.0215, .0990, 0)], [new THREE.CylinderGeometry(.0022, .0024, .006, 6).translate(0, .003, 0)]].map(([g], k) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const n = g.attributes.position.count; g.setAttribute('aH', new THREE.BufferAttribute(new Float32Array(n).fill(k === 2 ? 1 : 0), 1)); return g; }), P = [], N = [], H = []; for (const g of parts) { P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); H.push(...g.attributes.aH.array); }
-  const lm = std({ roughness: .5, metalness: .3, transparent: true, color: 0xffffff }, { thin: .0009, px: .55, fade: 1, vpars: 'attribute float aH; varying float vH;', vert: 'vH=aH;', pars: 'varying float vH;', albedo: 'vec3 lc=diffuseColor.rgb; diffuseColor.rgb=vec3(.50,.52,.53);', emit: 'totalEmissiveRadiance+=lc*uLamp*(vH*step(vN0.y,-.5)*7.+vH*.8+.10)+vec3(.02,.025,.04)*uNight;' }), by = new Map(); for (const l of lampSpots()) { if (!by.has(l.bi)) by.set(l.bi, []); by.get(l.bi).push(l); } const M = new THREE.Matrix4(), C = new THREE.Color();
+  const lm = std({ name: 'Prop Lamp', roughness: .5, metalness: .3, transparent: true, color: 0xffffff }, { thin: .0009, px: .55, fade: 1, vpars: 'attribute float aH; varying float vH;', vert: 'vH=aH;', pars: 'varying float vH;', albedo: 'vec3 lc=diffuseColor.rgb; diffuseColor.rgb=vec3(.50,.52,.53);', emit: 'totalEmissiveRadiance+=lc*uLamp*(vH*step(vN0.y,-.5)*7.+vH*.8+.10)+vec3(.02,.025,.04)*uNight;' }), by = new Map(); for (const l of lampSpots()) { if (!by.has(l.bi)) by.set(l.bi, []); by.get(l.bi).push(l); } const M = new THREE.Matrix4(), C = new THREE.Color();
   for (const L of by.values()) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aH', new THREE.Float32BufferAttribute(H, 1)); const m = new THREE.InstancedMesh(g, lm, L.length); L.forEach((l, i) => { M.set(l.ix, 0, l.iy, l.x, 0, 1, 0, l.z, -l.iy, 0, l.ix, -l.y, 0, 0, 0, 1); m.setMatrixAt(i, M); m.setColorAt(i, C.setRGB(...l.c)); }); m.computeBoundingSphere(); m.castShadow = m.receiveShadow = false; m.renderOrder = 6; scene.add(m); hidden.push(m); near.push({ q: m, c: m.boundingSphere.center, r: m.boundingSphere.radius, far: 40 }); }
   return solid;
 }

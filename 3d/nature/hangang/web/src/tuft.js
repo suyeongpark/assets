@@ -15,7 +15,7 @@ export class Tufts {
     }
     const g = new THREE.BufferGeometry(), set = (k, A, w) => g.setAttribute(k, new THREE.Float32BufferAttribute(A, w)); set('position', P, 3); set('normal', N, 3); set('aC', C, 3); set('aT', T, 3); g.setIndex(I);
     // 바탕빛은 나무갓과 같게 두고 잎마다 조금씩 달리한다. 멀어지면 판이 줄어들어 사라진다
-    const mat = std({ roughness: 1, envMapIntensity: .8, side: THREE.DoubleSide }, {
+    const mat = std({ name: 'Tree Tuft', roughness: 1, envMapIntensity: .8, side: THREE.DoubleSide }, {
       vpars: 'attribute vec3 aC,aT; varying vec3 vT;', pre: `vT=aT; { vec3 q=(instanceMatrix*vec4(aC,1.)).xyz; transformed=aC+(position-aC)*smoothstep(${FAR.toFixed(1)},${(FAR * .55).toFixed(2)},distance(q,cameraPosition)); }`, pars: 'varying vec3 vT;',
       albedo: `{ vec2 q=(vT.xy*.5+.5)*6., f=fract(q)-.5; vec2 id=floor(q); float a=h21(id+vT.z*7.), b=h21(id+vT.z*3.+31.), fw=length(fwidth(q)); f-=(vec2(a,b)-.5)*.3; float an=(a*7.+b)*3.; f=vec2(f.x*cos(an)+f.y*sin(an),f.y*cos(an)-f.x*sin(an)); float l=length(f/vec2(.52,.27))+max(0.,length(vT.xy)-.72)*3.5; if(l>mix(1.,1.5,smoothstep(.25,.8,fw))) discard;
         float t=h21(floor(vW.xz*4.)); diffuseColor.rgb=mix(vec3(.070,.125,.032),vec3(.135,.190,.052),t)*(.50+.45*clamp(vN0.y*.5+.5,0.,1.)+.5*mix(a,.5,smoothstep(.3,1.,fw)))*mix(vec3(1.),vec3(1.12,1.05,.75),b*.5); diffuseColor.rgb*=1.-.3*smoothstep(.10,.0,abs(f.y))*smoothstep(.12,.02,fw); }`,

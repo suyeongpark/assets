@@ -36,7 +36,7 @@ function* lids() {
   const q = [[-9.6, -.6], [-7.4, 4.5], [7.4, 4.5], [9.6, -.6]]; for (const k of ['river', 'express', 'primary']) for (const [, p] of G[k]) if (p.length > 1) yield* cover(p, () => q);
 }
 export function* chunks() {
-  for (const k of KEPT) yield* split(k); for (const p of LATE) { yield* p.first(); for (const m of [p.land, p.house]) if (m) yield* split({ p: m.geometry.attributes.position, i: m.geometry.index, size: .6, bar: 0, at: p.root.matrixWorld }); if (!p.herd) { p.herd = 1; const B = p.blob; CITY.push({ p: B.geometry.attributes.position, i: B.geometry.index, at: B.instanceMatrix.array, n: p.n, size: 1.5 }); } }
+  for (const k of KEPT) yield* split(k); for (const p of LATE) { yield* p.first(); for (const m of [p.land, p.house]) if (m) yield* split({ p: m.geometry.attributes.position, i: m.geometry.index, size: .6, bar: 0, at: p.root.matrixWorld }); if (!p.herd) { p.herd = 1; const B = p.blob; CITY.push({ p: B.userData.forms[0].attributes.position, i: B.userData.forms[0].index, at: B.instanceMatrix.array, n: p.n, size: 1.5 }); } }
   const sizes = new Map(); for (const c of CITY) { let by = sizes.get(c.size); if (!by) sizes.set(c.size, by = new Map()); yield* herd(c, by); }
   for (const by of sizes.values()) for (const { L, box } of by.values()) yield { box, make: () => stamp(L) }; yield* lids();
 }

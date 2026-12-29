@@ -38,8 +38,8 @@ export class Parks {
   async run(gen, now) { let t = performance.now(); for (const _ of gen) if (!now && performance.now() - t > 6) { await turn(); t = performance.now(); } }
   async build(p, now) { if (p.state) return; await this.run(p.first(), now); if (p.state) return; if (!now) await this.warm([p.land, p.house, p.blob]); p.show(); if (p.P.cars) this.ctx.cars(p.P); this.ctx.shown(); }
   async near(p, now) { await this.build(p, now); if (p.state === 3) return this.run(p.sharpen(), now); if (p.state !== 1) return; p.state = 2; await this.run(p.work(), now); if (!now) await this.warm(p.late); p.state = 3; }
-  // 첫 화면 앞에: 카메라 가까이에 있는 섬만. bird: 갈매기는 노들섬에서 시작하므로 나무까지 만든다
-  async open(bird) { for (const p of this.L) if (p.measure(this.ctx.camera) < 25) await this.build(p, true); if (bird) await this.near(this.L[0], true); }
+  // 첫 화면 앞에: 카메라 가까이에 있는 섬만. 한강공원은 바로 앞에 있을 때만 기다리고, 나머지는 첫 화면 뒤에 짓는다. bird: 갈매기는 노들섬에서 시작하므로 나무까지 만든다
+  async open(bird) { for (const p of this.L) if (p.measure(this.ctx.camera) < (p.P.seg ? 5 : 25)) await this.build(p, true); if (bird) await this.near(this.L[0], true); }
   // 첫 화면 뒤에
   async finish() { for (const p of [...this.L].sort((a, b) => a.d - b.d)) await this.build(p); await this.near(this.L[0]); this.free = true; }
   mirror(on) { for (const p of this.L) p.mirror(on); }

@@ -23,6 +23,8 @@ float dashA(float s,float p,float d,float f){ f/=p; s/=p; return clamp((dashI(s+
 export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float vThin;', vhead: 'uniform float uPx;', wrap: ({ thin = 0, px = .5, fade = 0, albedo = '', pre = '', ...o }) => ({ ...o, albedo: albedo + (fade ? 'diffuseColor.a*=clamp(vThin*1.15,0.,1.);' : ''), pre: pre + (thin === 'kit' ? KITTHIN : thicken(thin, px, thin * 9)) }) });
 const KITTHIN = thicken(1, 1, 9).replace('vThin=1.;', 'vThin=1.; if(uThin.x>0.)').replaceAll('9.0000', 'uThin.x*9.').replaceAll('1.0000', 'uThin.x').replace('1.00*uPx', 'uThin.y*uPx');
 export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
+// 재질의 이름. 첫 낱말이 무엇의 재질인지를 나타낸다: Water 물, Land 땅과 공원의 바닥(잔디와 포장이 한 그림에 있다), Tree 나무와 풀, Road 찻길과 다리의 바닥, Building 건물과 다리, Prop 작은 물건, People 사람, Vehicle 탈것, Light 빛
+export const named = (name, f = std) => (o, p) => { const m = f(o, p); m.name ||= name; return m; };
 // 무늬만 다른 재질들이 셰이더 하나를 함께 쓴다. 이름이 같은 묶음의 무늬 코드를 모두 한 셰이더에 담고, 어느 것인지는 재질마다의 값(uPart)으로 고른다. 셰이더가 많으면 페이지가 열리기까지 몇 초씩 더 걸린다
 //   묶을 재질은 셰이더의 갈래(인스턴스, 양면, 투명)가 같아야 한다. albedo와 emit은 한자리에서 이어 돌고, bump가 쓸 값은 kB에 넣어 넘긴다
 const KITS = {}, WORD = /(uniform|varying|attribute)\s+(\w+)\s+([\w\s,]+);/g;
