@@ -15,7 +15,7 @@ const lights = [...META.lamps.map(l => [l[0], l[1], l[2] + 3.2, 1, 7.5]), ...MET
   line('bud', -1.1, -1.1, 2.5, 1.2, .95, 2.6, 1);      // 석불: 왼쪽 앞 아래에서 비추는 등
   const [x, y, z, h] = META.big; for (const a of [.4, 2.5, 4.6]) lights.push([x + 4.6 * Math.cos(a), y + 4.6 * Math.sin(a), z + .9, .75, 7.5]); }
 // 등이 많아 화소마다 더하면 느리다. 공간 격자에 [평균 방향, 세기]를 미리 담아 두고 한 번에 읽는다(불국사 화면의 방식)
-const G0 = [-230, -12, -230], GS = [660, 116, 640], GN = [165, 40, 160]; let grid;
+export const G0 = [-230, -12, -230], GS = [660, 116, 640], GN = [165, 40, 160]; let grid;
 {
   const [nx, ny, nz] = GN, A = new Float32Array(nx * ny * nz * 4), D = new Uint8Array(nx * ny * nz * 4).fill(128), c = GS.map((s, i) => s / GN[i]);
   for (const [x, y, z, k, R] of lights) { const p = [x, z, -y], reach = R * 2.6, lo = p.map((v, i) => Math.max(0, Math.floor((v - reach - G0[i]) / c[i]))), hi = p.map((v, i) => Math.min(GN[i] - 1, Math.ceil((v + reach - G0[i]) / c[i])));
@@ -54,7 +54,7 @@ export const patch = makePatch({ uniforms: U, head: HEAD, vary: 'varying float v
   rough: rough + (inner ? '' : ' roughnessFactor*=mix(1.,.55,uWet*smoothstep(.2,.9,vN0.y));'),
   occ: inner ? '{ reflectedLight.directDiffuse*=0.; reflectedLight.directSpecular*=0.; reflectedLight.indirectDiffuse*=.0; reflectedLight.indirectSpecular*=vec3(.42,.34,.26); }' : roomy ? 'if(within(vW)){ reflectedLight.directDiffuse*=0.; reflectedLight.directSpecular*=0.; reflectedLight.indirectDiffuse*=0.; reflectedLight.indirectSpecular*=0.; }' : '',
   emit: (inner ? 'totalEmissiveRadiance+=diffuseColor.rgb*inside(vW,nW);' : roomy ? 'totalEmissiveRadiance+=diffuseColor.rgb*(within(vW)?inside(vW,nW):lamps(vW,nW));' : dark ? '' : 'totalEmissiveRadiance+=diffuseColor.rgb*lamps(vW,nW);') + '\n' + emit, ...(inner || roomy ? { pars: (o.pars ?? '') + INSIDE } : {}) }) });
-export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p), folkStd = (o, p) => std(o, { ...p, snow: false, wet: 1, roomy: true });
+export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p), folkStd = (o, p) => std(o, { ...p, snow: false, wet: 1, roomy: true }), named = (n, m) => Object.assign(m, { name: n });      // 이름은 날씨가 재질의 성질을 가릴 때 본다(weather.js)
 const image = (s, rep) => { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.ready = createImageBitmap(new Blob([bytes(',' + s)]), { imageOrientation: 'flipY' }).then(b => { t.image = b; t.flipY = false; t.needsUpdate = true; }); return t; };
 export const TEX = { Deco: image(tDeco), Tile: image(tTile, 1), BTile: image(tBTile, 1), CTile: image(tCTile, 1), Stone: image(tStone, 1), Block: image(tBlock, 1), Sago: image(tSago, 1), Old: image(tOld, 1) };
 export const textures = Promise.all(Object.values(TEX).map(t => t.ready));
@@ -90,3 +90,4 @@ export const mats = {
 for (const n of ['Tile', 'CTile']) mats[n + 'F'] = map(n, .66, {}, { ridge: true, albedo: ROOF + FURROW, bump: FURROWN });
 const POLISH = '{ vec3 V=normalize(vW-cameraPosition); float f=.03+.35*pow(1.-abs(dot(V,nW)),4.); vec3 p2=local(vW,true); totalEmissiveRadiance+=vec3(1.,.80,.56)*f*.28*step(.5,abs(nW.y)<.5?1.:0.); }';
 export const inner = { Deco: map('Deco', .55, {}, { inner: true, snow: false, albedo: '{ vec3 q=diffuseColor.rgb; float o=smoothstep(.10,.30,q.r-q.b)*smoothstep(.9,.4,q.g/max(q.r,.01)*1.2)*step(.02,q.g-q.b*1.2); diffuseColor.rgb=mix(q,vec3(dot(q,vec3(.3,.55,.15)))*vec3(1.22,.92,.66),o*.42); vec3 an=abs(vN0); vec2 gu=an.y>.6?vW.xz:vec2(vW.x+vW.z,vW.y); diffuseColor.rgb*=.86+.28*texture2D(uN,gu*vec2(.9,.12)).g; }', emit: POLISH }), Stone: map('Stone', .8, {}, { inner: true, snow: false }), Lamp: std({ color: 0xffffff, side: THREE.DoubleSide }, { inner: true, snow: false, albedo: 'diffuseColor.rgb=vec3(.92,.88,.80);', emit: 'totalEmissiveRadiance+=vec3(1.,.86,.66)*.62;' }) };
+for (const n in mats) named(n, mats[n]); for (const n in inner) named('Inside', inner[n]);

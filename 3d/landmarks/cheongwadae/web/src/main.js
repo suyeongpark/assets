@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { S, setHour, phase, hourAt } from './day.js';
+import { S, setHour, phase, elevation, hourAt } from './day.js';
 import { makeRenderer, orbit, makeComposer, cleanPass, fitWindow, skyLight, flight, warm, skipDark, polarAbove } from '../../../../shared/stage.js';
 skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다
-import { U, P, textures, folkStd } from './look.js';
+import { U, P, textures, folkStd, mats, G0, GS } from './look.js';
 import { M, chunks, buildSite, Pieces, lod, floorAt, soil, solid, roomAt, nearRoom, kindAt, front } from './site.js';
 import { skyMat, envMat, sky, dome, starPx, turn, buildLand, buildStream, Pond, buildTrees, shadeLand, buildLamps, buildFall } from './land.js';
 import { buildCity } from './city.js';
@@ -13,6 +13,7 @@ import { buildFountain } from './fountain.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
+import { Weather, STREET, WALKWAY } from '../../../../shared/weather.js';
 import { smooth } from '../../../../shared/noise.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Character } from '../../../../shared/character.js';
@@ -43,7 +44,7 @@ const grass = (x, z) => kindAt(x, -z) === 8, folk = life(scene, sun, city, grass
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .92); comp.insertPass(cleanPass(), 1);
 const style = new Style({ comp, camera }); let hero;
 const ctl = orbit(camera, renderer, { autoRotate: true, rotateSpeed: .55 });
-let near = -1; let view = '본관', hour = q.has('t') ? +q.get('t') : 11.4, playing, season = q.get('s') || '가을', wet = q.get('w') === '1', wetK = 0, ride = null, fly = null, base = 0, dir = 1, inside = -1, bright = 0, shadowAt = null, mist = 0, msg = null;
+let near = -1; let view = '본관', hour = q.has('t') ? +q.get('t') : 11.4, playing, season = q.get('s') || '가을', wetK = 0, ride = null, fly = null, base = 0, dir = 1, inside = -1, bright = 0, shadowAt = null, mist = 0, msg = null;
 const fovOf = () => { if (hero?.on) return hero.fov; const f = ride ? 58 : keys?.free ? 54 : VIEWS[view][4]; return tall() ? Math.min(78, f * 1.32) : f; }; let keys;
 let ph = 800; const pxUp = () => { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / ph; };
 const { px, size } = fitWindow({ renderer, comp, camera, fov: () => fovOf(), after: (w, h, k) => { starPx.value = k; ph = h * k; pxUp(); pond.size(w * k * .5, h * k * .5); }, draw: () => draw() });
@@ -73,10 +74,24 @@ function drive(dt) {
 }
 // ── 계절과 때
 const SNOW = { 봄: 0, 여름: 0, 가을: 0, 겨울: 1 }, SI = ['봄', '여름', '가을', '겨울'], v0 = new THREE.Vector3();
-function setSeason(s) { season = s; mark('#season button', b => b.dataset.s === s); wood.setSeason(s); U.uSea.value.set(...SI.map(n => +(n === s))); U.uSnow.value = SNOW[s]; wood.snow = SNOW[s] * .42; if (SNOW[s] && wet) flipWet(); shadowAt = null; envLight.reset(); }
-for (const s of SI) btn('#season', s, () => cutTo(() => setSeason(s))).dataset.s = s;
+function setSeason(s) { season = s; mark('#season button', b => b.dataset.s === s); wood.setSeason(s); U.uSea.value.set(...SI.map(n => +(n === s))); if (weather.name === (SNOW[s] ? '비 온 뒤' : 'snow')) weather.leave(weather.name); shadowAt = null; envLight.reset(); }
+for (const s of SI) btn('#season', s, () => { cutTo(() => setSeason(s)); bareWinter = false; }).dataset.s = s;
+// 날씨. 겨울에 이미 덮여 있는 눈(uSnow)은 눈 날씨의 쌓인 눈이 늘어나는 만큼 걷어, 두 번 쌓이지 않게 한다. bareWinter: 눈을 골라서 온 겨울이면 처음에는 맨땅이다
+let bareWinter = false;
+const GLOW = { uniforms: { uG: U.uG }, code: `uniform float uLamp; uniform mediump sampler3D uG; vec3 wxGlow(vec3 w){ vec3 g=(w-vec3(${G0}))/vec3(${GS}); if(uLamp<.01||any(lessThan(g,vec3(0.)))||any(greaterThan(g,vec3(1.)))) return vec3(0.); return vec3(1.,.68,.38)*texture(uG,g).a*uLamp*.9; }` };
+// 정문과 본관을 잇는 찻길과 다니는 길은 치우고, 북악산은 나뭇가지 사이로 땅이 비친다
+const LAND = { puddle: .6, flip: false, snow: 'vK<.5?mix(1.,.30+.55*smoothstep(.42,.62,z1.g),smoothstep(380.,560.,length((vW.xz-vec2(130.,60.))*vec2(.87,1.)))):vK<1.5?.05:vK<3.5?.70:vK<4.5?1.:vK<6.5?.35:vK<7.5?.05:vK<8.5?1.:.12', slush: 'vK<.5?0.:vK<1.5?.75:vK<4.5?.2:vK<6.5?.4:vK<7.5?.75:vK<8.5?0.:.6' }, STONE = { Stone: .4, Sago: .3, Block: 0, Rock: 0 };
+const LEAF = { move: true, snow: '.85' };      // 숲의 잎이 화면을 가장 많이 덮으므로 얇은 셈으로 얹는다
+const weather = new Weather({ scene, camera, renderer, comp, ctl, U, sky: envLight, skies: [new THREE.Mesh(sky.geometry, envMat)], glow: GLOW, lamps: () => M.lamps.map(l => [l[0], l[2] + 3.2, -l[1], .8]), city: [0, 1], own: { '비 온 뒤': {} }, start: q.get('wx') ?? (q.get('w') === '1' ? '비 온 뒤' : ''),
+  surface: ({ name: n, alphaToCoverage: leaf }) => leaf ? LEAF : n === 'Land' ? LAND : n === 'Water' ? { water: true } : n === 'Street' ? { ...STREET, reflect: false } : n === 'Walk' ? { ...WALKWAY, reflect: false } : /^(Inside|Glass|Lamp)/.test(n) ? null : n in STONE ? { move: false, reflect: false, puddle: STONE[n] } : n in mats ? { move: false, reflect: false, puddle: 0 } : { reflect: false, puddle: 0 },
+  season: { get: () => season, set: s => { if (s === '겨울') bareWinter = season !== s; setSeason(s); } }, day: { get: () => hour, set: h => { hour = h; shadowAt = null; }, elevation: h => elevation(h, season) }, mist: () => inside < 0 ? 1 : .1,
+  picked: k => { if (k === 'rainbow' && inside >= 0) go('대정원', true); if (k === '비 온 뒤' && SNOW[season] && !weather.back) cutTo(() => setSeason('봄')); },
+  bow: () => { go('대정원', true); return { eye: [95, 24, 100], to: [2, 42, 10] }; },      // 대정원의 동남쪽 끝에서 본관 위로
+  look: () => { if (hero.on || ride || fly || roofing.on || inside >= 0) return false; ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); keys.stop(); return true; },
+  // 눈에 덮인 청기와에는 하늘이 비치지 않는다. 무지개 쪽의 먼 산은 비구름과 같은 어두운 빛깔에 묻힌다. 그대로 두면 눈 덮인 산처럼 희게 뜬다
+  tune: f => { f = f.replaceAll('sn=1.-snowOn(vW,nW)', 'sn=(1.-snowOn(vW,nW))*(1.-wxSnow)'); return f.includes('return mix(c,a,f); }') ? f.replace('uniform vec4 uWxA,uWxB,', 'uniform vec4 uWxA,').replace('vec3 hazed(', 'uniform vec4 uWxB;\nvec3 hazed(').replace('return mix(c,a,f); }', 'a=mix(a,dot(a,vec3(.25,.6,.15))*vec3(.36,.42,.52),uWxB.w*.85*smoothstep(.30,-.55,dot(normalize(v.xz+1e-5),normalize(uSun.xz+1e-5)))); return mix(c,a,f); }') : f; } });
 const setTo = h => { setPlay(false); cutTo(() => { hour = h; shadowAt = null; envLight.reset(); }); };
-btn('#colors', '아침', () => setTo(hourAt(season, 9, 1))); btn('#colors', '노을', () => setTo(hourAt(season, 3.2, -1))); btn('#colors', '밤', () => setTo(20.8)); const wb = btn('#colors', '비 온 뒤', () => cutTo(flipWet)); function flipWet() { wet = !wet; wb.setAttribute('aria-pressed', wet); if (wet && SNOW[season]) setSeason('봄'); }
+btn('#colors', '아침', () => setTo(hourAt(season, 9, 1))); btn('#colors', '노을', () => setTo(hourAt(season, 3.2, -1))); btn('#colors', '밤', () => setTo(20.8));
 const setPlay = timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 
 // ── 카메라가 땅과 건물 속으로 들어가지 않게 한다
@@ -104,10 +119,10 @@ function shade() {
   const k = r * 2 / 4096; sun.target.position.set(Math.round(cen.x / k) * k, cen.y, Math.round(cen.z / k) * k); sun.position.copy(S.sun).multiplyScalar(r + 420).add(sun.target.position); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 20, far: r * 2 + 620 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = .05 + r * .0028; renderer.shadowMap.needsUpdate = S.power > .02;
 }
 function apply(dt) {
-  setHour(hour, season); follow(U, S, sun); turn(S.night > .01); U.uLow.value = S.low; U.uSunCol.value.copy(S.col).multiplyScalar(S.power); const n = S.night, e = S.elev, am = hour < 12, dim = Math.max(n, smooth(7, -5, e));      // dim: 해가 지면 눈이 어둠에 익는 만큼 밝힌다
+  setHour(hour, season); weather.update(dt, S); follow(U, S, sun); turn(S.night > .01 && weather.v.cloud < .6); U.uLow.value = S.low * weather.through; const wet = weather.name === '비 온 뒤', cover = weather.v.cover; U.uSnow.value = bareWinter ? 0 : SNOW[season] * (1 - smooth(.1, .7, cover)); wood.snow = Math.max(U.uSnow.value * .42, cover * .9); U.uSunCol.value.copy(S.col).multiplyScalar(S.power); const n = S.night, e = S.elev, am = hour < 12, dim = Math.max(n, smooth(7, -5, e));      // dim: 해가 지면 눈이 어둠에 익는 만큼 밝힌다
   wetK = dt ? mix(wetK, wet ? 1 : 0, 1 - Math.exp(-dt * 3)) : wet ? 1 : 0; U.uWet.value = wetK; const want = Math.max((am ? smooth(-12, -2, e) * smooth(16, 4, e) : 0) * (season === '겨울' ? .35 : .6), wetK * .62 * (1 - .4 * n)); mist = dt ? mix(mist, want, 1 - Math.exp(-dt * 3)) : want; U.uMist.value = mist;
-  sun.intensity = S.power * .92; moon.intensity = .80 * dim; glows.visible = S.lamp > .01 && inside !== 1; U.uDayIn.value.copy(S.hor).lerp(S.zen, .4).multiplyScalar(1.0).addScaledVector(S.col, S.power * .09); fall.visible = season !== '여름' && inside < 0; jets.visible = season !== '겨울' && inside < 0;
-  bright = dt ? mix(bright, inside >= 0 ? 1 : 0, 1 - Math.exp(-dt * 5)) : inside >= 0 ? 1 : 0; renderer.toneMappingExposure = mix(1.0 + .70 * dim + .4 * dim * (1 - n), .92, bright); bloom.strength = mix(.05 + .24 * S.lamp, .12, bright); envLight(hour, mix(.95, 1.12, dim), .3);
+  sun.intensity = S.power * .92; moon.intensity = .80 * dim * weather.through; glows.visible = S.lamp > .01 && inside !== 1; U.uDayIn.value.copy(S.hor).lerp(S.zen, .4).multiplyScalar(1.0).addScaledVector(S.col, S.power * .09); fall.visible = season !== '여름' && inside < 0 && !(season === '겨울' && weather.live); jets.visible = season !== '겨울' && inside < 0;
+  bright = dt ? mix(bright, inside >= 0 ? 1 : 0, 1 - Math.exp(-dt * 5)) : inside >= 0 ? 1 : 0; renderer.toneMappingExposure = mix(1.0 + .70 * dim + .4 * dim * (1 - n), .92, bright); bloom.strength = mix(.05 + .24 * S.lamp, .12, bright); envLight(hour, mix(.95, 1.12, dim) * weather.air, .3);
   showTime(hour, phase(hour));
 }
 let last = 0, reach = 1; const keep = new THREE.Vector3(), v = new THREE.Vector3();
@@ -124,9 +139,9 @@ function frame(now) {
   keep.copy(camera.position); if (!fly && !ride && !keys.free && !q.has('cam') && VIEWS[view][5] === undefined) { let ok = 1; const D = keep.distanceTo(ctl.target); if (blocked(keep)) for (let i = 40; i > 6; i--) { v.lerpVectors(ctl.target, keep, i / 40); if (!blocked(v)) { ok = i / 40; break; } } reach += (ok - reach) * (ok < reach ? .5 : .06); if (reach < .999 && D) camera.position.lerpVectors(ctl.target, keep, reach); }
   cull(); shade(); wood.detail = TD * (!ride && !keys.free && camera.position.distanceTo(ctl.target) > 220 ? .95 : 1); if (wood.update(dt, camera)) renderer.shadowMap.needsUpdate = S.power > .02; folk.update(dt, camera, inside, near, hour); if (inside !== 1) city.update(dt, camera); draw(); camera.position.copy(keep); px.tick(dt); requestAnimationFrame(frame);
 }
-setSeason(SI.includes(season) ? season : '가을'); wb.setAttribute('aria-pressed', wet); size(); apply(0); const first = VIEWS[q.get('v')] ? q.get('v') : '본관'; if (VIEWS[first][5] !== undefined) go('본관', true); go(first, true);
+setSeason(SI.includes(season) ? season : '가을'); size(); apply(0); const first = VIEWS[q.get('v')] ? q.get('v') : '본관'; if (VIEWS[first][5] !== undefined) go('본관', true); go(first, true);
 if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(P(c[0], c[1], c[2])); ctl.target.copy(P(c[3], c[4], c[5])); ctl.autoRotate = false; ctl.minDistance = .2; ctl.maxDistance = 9999; if (c[6]) VIEWS[view][4] = c[6]; snap(); }
 if (q.has('r')) { const [n, s] = q.get('r').split(','); startLeg(+n, +s || 0); } if (q.has('roof')) { roofing.start(); roofing.t = +q.get('roof'); }
 apply(0); shade(); wood.update(0, camera); folk.update(.001, camera, inside, near, hour); city.update(.001, camera); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
-if (import.meta.env.VITE_TEST) window.__scene = { hero, style, keys, go, floorAt, soil, shapes: forms, get inside() { return inside; }, set hour(h) { hour = h; }, THREE, renderer, comp, scene, camera, wood, folk, pieces, chunks, U, sun, land, ctl, city, pond, roofing };
+if (import.meta.env.VITE_TEST) window.__scene = { hero, style, weather, setSeason, px, keys, go, floorAt, soil, shapes: forms, get inside() { return inside; }, set hour(h) { hour = h; }, THREE, renderer, comp, scene, camera, wood, folk, pieces, chunks, U, sun, land, ctl, city, pond, roofing };
 ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); say('청와대, 북악산 아래의 푸른 기와집'); requestAnimationFrame(frame);
