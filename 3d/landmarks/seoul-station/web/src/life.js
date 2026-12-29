@@ -1,6 +1,7 @@
 import { rng } from '../../../../shared/noise.js';
 import { People, crowd } from '../../../../shared/people.js';
 import { Animals, around } from '../../../../shared/animals.js';
+import { giveWay } from '../../../../shared/character.js';
 import { folk } from './look.js';
 import { nav, plan, hill, DROP, W, onRoad, inYard, floorAt } from './geo.js';
 // 사람. 자리마다 묶음을 나눠, 가까운 곳의 것만 움직인다: 거리와 광장, 맞이방, 승강장, 서울로, 중앙홀
@@ -43,9 +44,10 @@ export class Life {
     this.all = [this.up, this.hall, this.plat, this.sky, this.old];
   }
   near(i, on) { const P = this.all[i]; if (P.shown === on) return; P.shown = on; (P.root ?? P.group ?? P.mesh ?? {}).visible = on; }
-  update(dt, hour, e, zone) {
+  // cat: 돌아다니는 고양이의 자리나 null. 걷던 사람은 앞에서 멈추고 비둘기는 날아간다
+  update(dt, hour, e, zone, cat = null) {
     const h = hour, c = h < 4.6 ? .06 : h < 6.5 ? .35 : h < 9.5 ? 1 : h < 17 ? .8 : h < 20.5 ? 1 : h < 23 ? .6 : .25; for (const P of this.all) P.share = c; this.old.share = h > 9 && h < 21 ? 1 : .15; this.sky.share = h < 6 ? .12 : h < 9 ? .45 : h < 22.5 ? 1 : .35;
     for (const r of this.ride) { r.u = (r.u + dt / 27) % 1; const d = r.u * 23 - 1.8, k = Math.max(0, Math.min(1, d / 19.4)); r.o.at = W(r.x, r.y - d, 5.4 - 9.5 * k); }
-    this.all.forEach((P, i) => zone[i] && P.update(dt, e)); if (zone[0]) this.A.update(dt, e, this.up.list);
+    this.all.forEach((P, i) => { if (!zone[i]) return; P.update(dt, e); giveWay(P.list, cat, 1.3, dt); }); if (zone[0]) this.A.update(dt, e, cat ? [...this.up.list, { at: [cat.x, cat.y, cat.z] }] : this.up.list);
   }
 }
