@@ -22,7 +22,7 @@ export function makeComposer(renderer, scene, camera, strength, radius, threshol
 
 // 처음 여는 사람의 컴퓨터는 셰이더를 모두 새로 만들어야 한다. 첫 그림을 그리기 전에 await warm(renderer, scene, camera, comp)를 부르면 셰이더를 한꺼번에 맡기고, 되는 것부터 작은 그림(4x4)에 그려 본다. 처음 그릴 때 드는 준비도 셰이더를 만드는 동안 끝난다
 // 빛, 안개, 환경광(skyLight)을 모두 붙이고 첫 화면의 모습으로 맞춘 뒤에 부른다. 화면 밖에 있거나 숨겨 둔 물체, 꺼 둔 합성 단계(밤의 빛 번짐 등)는 첫 화면이 나온 뒤에 조금씩 알아서 준비한다
-// 옵션은 README의 '처음 열 때 셰이더 준비' 참고.   comp: 다 그린 장면이 들어가는 버퍼를 readBuffer로 가진 것   draw: 한 화면을 그리는 함수(물에 비친 모습도 그리는 페이지)   later: 첫 화면에 나오지 않는 묶음들(실내 등)
+// 옵션   comp: 다 그린 장면이 들어가는 버퍼를 readBuffer로 가진 것   draw: 한 화면을 그리는 함수(물에 비친 모습도 그리는 페이지)   later: 첫 화면에 나오지 않는 묶음들(실내 등)
 //   more: 첫 화면에서는 하지 않는 그리기 함수들(다른 시점에서만 쓰는 거울 등)   states: 빛의 수가 달라지는 때로 바꾸고, 되돌리는 함수를 돌려주는 함수들
 // 돌려주는 것: rest는 이 모두가 준비되면 끝나는 약속, rush()는 남은 것을 서두르게 한다
 const SOLO = 31, tick = ms => new Promise(r => setTimeout(r, ms)), nextFrame = () => new Promise(requestAnimationFrame), begun = new WeakSet(); let REAL = null;

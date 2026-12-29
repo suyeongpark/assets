@@ -2,10 +2,24 @@ import * as THREE from 'three';
 import { btn, markView } from '../ui.js';
 import { extend } from '../style.js';
 import { B8, HF, PLACE } from './steps.js';
-// 명장면: 한 시점에 맞추어 손으로 다듬은 유화. 단추를 누르면 그 자리와 시각으로 옮겨 가 그림이 되고, 화면을 움직이면 보통 상태로 돌아온다. 쓰는 페이지에서만 불러오므로 다른 페이지에는 실리지 않는다. 쓰는 법과 값의 뜻은 docs/shared/style.md의 '명장면'
+// 명장면: 한 시점에 맞추어 손으로 다듬은 유화. 단추를 누르면 그 자리와 시각으로 옮겨 가 그림이 되고, 화면을 움직이면 보통 상태로 돌아온다. 쓰는 페이지에서만 불러오므로 다른 페이지에는 실리지 않는다. 큰 흐름은 docs/shared/style.md의 '명장면'
 //   const still = new Scenes({ style, camera, ctl, scenes: SCENES, place: P, movers, tick, draw, go, hold })
 //   화면마다: apply에서 시각은 still.time(hour, dt), 그다음 if (still.frame(dt, 카메라가 다 옮겨 왔는지)) 이면 그 화면의 일은 끝났다
 //   still.view(이름): 그 장면의 [카메라, 바라볼 곳], 없으면 undefined   still.on, still.fov: 켜져 있는지와 그때의 화각   still.leave(까닭): 보통 상태로
+//   place(x, y, z): 값에 적은 좌표를 세계 좌표(Vector3)로. 없으면 그대로   go(이름): 페이지의 시점 이동. 안에서 still.view(이름)이 있으면 still.enter(이름, 바로)를 부르고 그 자리로, 없으면 still.leave('view')   draw(): 한 화면을 그린다
+//   tick(dt): 그림이 된 동안에도 움직일 것(사람)만 움직인다. 0으로도 부르며, 이때 서서히 바뀌는 값(눈이 익는 밝기, 계절, 물때)을 끝까지 바꾼다   movers(): 움직이는 것 [x, y, z, 키] 목록. 없으면 그림이 된 뒤에는 다시 그리지 않는다
+//   hold(): 재생과 자동 회전을 멈추고, 되돌리는 함수(나가는 까닭을 받는다)를 돌려준다   lift: fitWindow에 준 lift와 같은 값(기본 .42)   주소로 연 페이지는 warm 다음에 await still.open()
+//   페이지가 만든 조작(시각 막대, 재생, 회전, 키보드, 동물)에서는 still.leave(까닭)을 부른다. 드래그, 휠, Esc, 화풍 고르기는 저절로 나간다
+// 장면의 값(SCENES[이름]). 좌표는 place에 넣을 것, 크기는 m, 화면의 자리는 왼쪽 아래가 (0, 0)이고 오른쪽 위가 (1, 1)
+//   cam, to, fov, hour: 카메라, 바라볼 곳, 화각, 시각   ratio, free: 구도를 정한 화면의 비율(기본 16:9)과 조작판이 가리는 높이의 몫(기본 .126)   tall: 세로 화면에서 바꿀 값들
+//   near: 앞이 끝나는 거리와 먼 숲이 시작하는 거리   at, atR: 빛이 고인 곳과 넓이. 여기만 밝고 자세하다   man, manR: 주인공의 자리와 넓이. 제 빛깔과 윤곽을 지킨다   sun: 빛이 들어오는 화면의 자리
+//   sky: 하늘의 아래, 가운데, 위   cloud: 구름의 빛과 그늘   air: 해 쪽과 반대쪽의 먼 공기   lit, shade, deep: 빛과 그늘에 곱할 색, 가장 어두운 색
+//   tune: 구름이 생기는 문턱(클수록 적다), 빛과 그늘을 가르는 밝기, 빛줄기의 세기, 공기가 짙어지는 거리   streak, turn: 구름의 가로, 세로 잘기와 하늘 붓질의 기울기(라디안)
+//   leaf: 왼쪽 아래에 드리울 나뭇잎 그늘의 짙기, 그늘이 끝나는 자리(x, y), 그늘이 닿는 가장 높은 곳(세계의 높이)   frame: 가장자리를 가라앉힐 때의 가운데(x, y), 어두워지기 시작하는 거리와 다 어두워지는 거리
+//   leafTone: 초록을 모을 색(빨강, 초록, 파랑의 배수)과 그 정도   hue: 먼 숲의 단풍, 푸른빛을 덜어 내는 정도, 그늘에 얹는 보랏빛 얼룩
+//   적었을 때만 쓰는 값   sea: 수면의 높이, 이만큼 위까지 물로 볼 여유, 물건이 비친 것으로 볼 밝기, 하늘이 비친 것으로 볼 밝기   seaLit, seaDeep: 물의 밝은 색과 깊은 색   stone: 1이면 물에 비친 밝은 돌을 볕 받은 돌빛으로 칠한다
+//     sunC, disc: 해의 색 / 해의 반지름(화면 높이의 몫), 둘레 빛의 세기, 가운데가 흰 정도. 빛길은 원본의 것을 쓰므로 sun을 진짜 해가 있는 곳에 맞춘다   grass, cliff: [색, 양] 완만한 땅과 가파른 땅. rim이 있어야 칠해진다
+//     rim: [색, 세기] 해를 등진 땅의 가장자리와 해 쪽으로 기운 면에 드는 빛   roof: [색, 양] 기와지붕의 골과 빛깔의 얼룩
 // 카메라가 멈춰 있으므로 붓질은 처음에 한 번만 다 하고, 그다음에는 움직이는 것(movers)의 둘레만 1초에 RATE번 다시 칠한다. 그 사이의 화면은 그리지 않는다
 const NAME = '명장면', RATE = 15, RAW = '원래대로';
 const GLOW = `uniform vec3 uAt,uAtR; uniform vec3 uMan,uManR; float pool(vec3 p){ vec3 d=(p-uAt)/uAtR; return 1.-smoothstep(.30,1.25,length(d)); } float folk(vec3 p){ vec3 h=(p-uMan)/uManR; return 1.-smoothstep(.75,1.,length(h)); }

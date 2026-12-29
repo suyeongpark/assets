@@ -4,7 +4,7 @@
 
 1. **조사합니다.** 치수, 개수, 놓인 방향과 둘레를 공개 자료에서 찾고, 근거를 적어 둡니다. 권리가 걸리는 부분도 이때 가려냅니다. → [자료 조사와 저작권](research-and-rights.md)
 2. **모델을 만듭니다.** 파이썬 스크립트 하나로 `.glb`, `.usdz`, `.blend`가 나오게 합니다. → [모델 스크립트](model-script.md)
-3. **웹페이지를 만듭니다.** [웹페이지](web-page.md)의 뼈대를 복사해 시작하고, 둘레는 [공용 모듈](shared/README.md)로 채웁니다. [화풍](shared/style.md)을 붙이고, 장소라면 [고양이와 새 가운데 맞는 동물](world-character.md)도 붙입니다.
+3. **웹페이지를 만듭니다.** [견본](sample/web/)을 복사해 [웹페이지](web-page.md)의 흐름대로 만들고, 둘레는 [공용 모듈](shared/README.md)로 채웁니다. [화풍](shared/style.md)을 붙이고, 장소라면 [고양이와 새 가운데 맞는 동물](world-character.md)도 붙입니다.
 4. **빠르게 만듭니다.** 처음 여는 시간과 초당 화면 수를 잽니다. → [성능](performance.md)
 5. **README와 미리보기를 만듭니다.** 미리보기는 완성된 웹페이지를 찍은 것입니다.
 6. **[검수 목록](checklist.md)을 확인하고 [올립니다](publishing.md).**
@@ -43,26 +43,7 @@
 
 깊이를 지켜 주세요. 페이지는 공용 모듈을 `../../../../shared/`로 부르고, 이 경로는 폴더가 `3d/<묶음>/<모델>/web/src/`일 때 맞습니다.
 
-모델 폴더의 `.gitignore`:
-
-```
-*.blend1
-__pycache__/
-frames/
-
-*.mp4
-preview_*.png
-/*.blend
-/*.usdz
-/*.glb
-```
-
-`web/.gitignore`는 꼭 만듭니다. 빠뜨리면 `node_modules`가 저장소에 들어갑니다.
-
-```
-node_modules/
-dist/
-```
+`.gitignore` 두 개를 꼭 둡니다. `web/`의 것을 빠뜨리면 `node_modules`가 저장소에 들어갑니다. [견본](sample/)에 들어 있습니다.
 
 ## 필요한 프로그램
 
