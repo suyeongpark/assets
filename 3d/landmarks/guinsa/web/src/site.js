@@ -16,7 +16,7 @@ export const chunks = {}, O = new THREE.Object3D();
 export function buildSite(scene) {
   for (const c of M.chunks) {
     const [x, y, z, r] = c.at, G = new THREE.Group(), inn = c.id.startsWith('in_'); G.position.copy(P(x, y, z)); G.rotation.y = r; G.updateMatrixWorld(); scene.add(G); const e = chunks[c.id] = { at: G.position, r: c.r, group: G, inn, hi: [], lo: [], body: [] };
-    for (const k in c.parts) for (const d of c.parts[k]) { const o = new THREE.Mesh(geo(`${c.id}|${k}`, d, k !== 'body'), (inn ? inner : mats)[d[0]] ?? mats[d[0]]); o.castShadow = !inn; o.receiveShadow = !inn; o.matrixAutoUpdate = false; G.add(o); o.updateMatrixWorld(true); e[k].push(o); if (k === 'hi') o.visible = false; if (inn) { o.renderOrder = -1; o.visible = false; } }
+    for (const k in c.parts) for (const d of c.parts[k]) { const o = new THREE.Mesh(geo(`${c.id}|${k}`, d, k !== 'body'), (inn ? inner : mats)[d[0]] ?? mats[d[0]]); o.castShadow = !inn; o.receiveShadow = !inn; o.matrixAutoUpdate = false; o.userData.mat = d[0]; G.add(o); o.updateMatrixWorld(true); e[k].push(o); if (k === 'hi') o.visible = false; if (inn) { o.renderOrder = -1; o.visible = false; } }
     G.matrixAutoUpdate = false;
   }
 }

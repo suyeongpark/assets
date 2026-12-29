@@ -12,6 +12,9 @@ import { follow } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { smooth } from '../../../../shared/noise.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
+import { Character } from '../../../../shared/character.js';
+import { Calico } from '../../../../shared/hero.js';
+import { AREA, RIM, CELL, shapes, pieces as parts, ban, climber, holy, rounds } from './solid.js';
 
 // 시점: [카메라, 바라볼 곳, 거리 범위, 좌우로 도는 폭(도), 화각, 집 안(0 대조사전, 1 설법보전)]
 const VIEWS = {
@@ -32,16 +35,16 @@ const TD = +(q.get('td') ?? .3), wood = buildTrees(scene, sun, clear, { detail: 
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .92); comp.insertPass(cleanPass(), 1);
-const style = new Style({ comp, camera });
+const style = new Style({ comp, camera }); let hero;
 const ctl = orbit(camera, renderer, { autoRotate: true, rotateSpeed: .55 });
 let near = -1, route; let view = '전체', hour = q.has('t') ? +q.get('t') : 9.6, playing, season = q.get('s') || '여름', fest = q.get('l') === '1', ride = null, fly = null, base = 0, dir = 1, inside = -1, bright = 0, shadowAt = null, mist = 0, msg = null;
-const fovOf = () => { const f = ride ? 56 : keys?.free ? 52 : VIEWS[view][4]; return tall() ? Math.min(74, f * 1.32) : f; }; let keys;
+const fovOf = () => { if (hero?.on) return hero.fov; const f = ride ? 56 : keys?.free ? 52 : VIEWS[view][4]; return tall() ? Math.min(74, f * 1.32) : f; }; let keys;
 let ph = 800; const pxUp = () => { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / ph; };
 const { px, size } = fitWindow({ renderer, comp, camera, fov: () => fovOf(), after: (w, h, k) => { starPx.value = k; ph = h * k; pxUp(); }, draw: () => draw() });
 const say = t => { const e = $('#view-name'); e.textContent = t; e.style.opacity = 1; clearTimeout(msg); msg = setTimeout(() => { e.style.opacity = 0; }, 2600); };
 const stopRide = () => { if (ride) { ride = null; markRide(); } };
 function go(n, instant) {
-  const [p, t, [a, b], , , rm] = VIEWS[n]; stopRide(); view = n; keys?.stop(); const p1 = P(...p), t1 = P(...t); if (tall() && rm === undefined) for (const k of [1.22, 1.12, 1]) { p1.copy(P(...p)).sub(t1).multiplyScalar(k).add(t1); if (k === 1 || !BACK.includes(n) && !blocked(p1)) break; } ctl.minDistance = .5; ctl.maxDistance = 4000;
+  const [p, t, [a, b], , , rm] = VIEWS[n]; hero?.leave(); stopRide(); view = n; keys?.stop(); const p1 = P(...p), t1 = P(...t); if (tall() && rm === undefined) for (const k of [1.22, 1.12, 1]) { p1.copy(P(...p)).sub(t1).multiplyScalar(k).add(t1); if (k === 1 || !BACK.includes(n) && !blocked(p1)) break; } ctl.minDistance = .5; ctl.maxDistance = 4000;
   const far = p1.distanceTo(camera.position), now = roomAt(camera.position), jump = instant || rm !== undefined || now >= 0 || far > 420; base = Math.atan2(p1.x - t1.x, p1.z - t1.z); dir = 1; const land_ = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.minDistance = a; ctl.maxDistance = b; ctl.update(); snap(); };
   const way = jump ? null : (route ??= router(wood.list, w => solid(w.x, -w.z, w.y)))(camera.position.clone(), p1); if (instant) land_(); else if (!way) cutTo(land_); else fly = { ...flight(camera, ctl.target, p1, t1), a, b, ...way }; markView(n);
 }
@@ -52,7 +55,7 @@ const curve = (L, up, st = 3) => { const c = new THREE.CatmullRomCurve3(L.map(p 
 const sampleOf = ({ len, pts }, s, v) => { const x = Math.min(.99999, Math.max(0, s / len)) * (pts.length - 1), i = Math.floor(x); return v.lerpVectors(pts[i], pts[i + 1], x - i); };
 const walkway = curve(WALK, 0, 1.5), air = curve([[150, 700, 6], [122, 600, -4], [104, 500, 2], [110, 420, 14], [150, 366, 22], [196, 300, 36], [176, 214, 54], [128, 140, 66], [92, 76, 84], [66, 16, 92], [44, -50, 100], [16, -120, 124], [-30, -190, 146], [-62, -218, 156], [-76, -262, 162], [-116, -278, 167], [-142, -240, 171], [-108, -196, 163], [-62, -196, 142]], 0, 3), airLook = curve([[110, 540, -46], [90, 470, -46], [110, 400, -30], [160, 340, -10], [186, 280, 6], [160, 200, 22], [110, 130, 36], [70, 60, 56], [40, 0, 62], [20, -60, 70], [-20, -120, 96], [-60, -180, 116], [-104, -230, 122], [-107, -231, 122], [-107, -231, 124], [-107, -231, 125], [-107, -231, 124], [-60, -150, 100], [40, 0, 60]], 0, 3);
 const RIDES = { '걸어 오르기': [walkway, 4.6], '골짜기 날기': [air, 17] }, markRide = () => mark('#tour button[data-r]', b => ride?.n === b.dataset.r);
-for (const n in RIDES) btn('#tour', n, () => { if (ride?.n === n) { stopRide(); go(view); return; } keys.stop(); fly = null; cutTo(() => { ride = { n, s: 0, y: null, hold: 0 }; ctl.minDistance = .1; ctl.maxDistance = 9999; markRide(); mark('#views button[data-v]', () => false); drive(0); snap(); }); }).dataset.r = n;
+for (const n in RIDES) btn('#tour', n, () => { if (ride?.n === n) { stopRide(); go(view); return; } hero.leave(); keys.stop(); fly = null; cutTo(() => { ride = { n, s: 0, y: null, hold: 0 }; ctl.minDistance = .1; ctl.maxDistance = 9999; markRide(); mark('#views button[data-v]', () => false); drive(0); snap(); }); }).dataset.r = n;
 const a3 = new THREE.Vector3(), b3 = new THREE.Vector3();
 function drive(dt) {
   const [c, sp] = RIDES[ride.n], end = c.len - (ride.n === '걸어 오르기' ? .5 : 1); ride.s += sp * dt * Math.min(1, .25 + ride.s / 14) * Math.min(1, Math.max(.12, (end - ride.s) / 12)); if (ride.s >= end) { ride.s = end; ride.hold += dt; if (ride.hold > 6) { const n = ride.n; ride = null; markRide(); cutTo(() => go(n === '걸어 오르기' ? '대조사전 안' : '대조사전', true)); return; } }
@@ -72,11 +75,16 @@ const setPlay = timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing
 // ── 카메라가 땅과 건물 속으로 들어가지 않게 한다
 const lowest = (x, z) => floorAt(x, -z, camera.position.y - .5) + 1.1;
 const blocked = v => solid(v.x, -v.z, v.y) || v.y < soil(v.x, -v.z) + .5;
+// 고양이가 되어 걷기. 부딪힐 것과 다닐 곳은 solid.js에 있다
+let hard; const forms = () => hard ??= shapes(land);
+hero = new Character({ Hero: Calico, label: '고양이가 되어 걷기', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: (a, b) => std(a, { ...b, snow: false }), comp, dim: () => inside >= 0,
+  solid: { meshes: () => forms().walls, roofs: () => forms().tiles, chunks: () => parts(pieces), cell: CELL, area: RIM, round: rounds(wood, folk) }, limit: [AREA[0] + 2, AREA[1] - 2, AREA[2] + 2, AREA[3] - 2], ban, climb: climber(pieces), off: (x, y, z) => holy(x, z), fall: -90,
+  start: () => ({ at: [150, -20.4, -375], yaw: 1 }), paths: () => [WALK.filter(([x, y, h]) => roomAt(a3.set(x, h + 1, -y)) < 0).map(([x, y, h]) => [x, h, -y])], onStart: () => { stopRide(); if (fly) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } keys.stop(); } });
 keys = moveKeys({ camera, ctl, ground: lowest, box: [-700, 760, -900, 760, 420], look: [-300, 380, -700, 420], walk: 1.6, max: 46, reach: 30, can: () => !fly && !ride, onStart: () => { stopRide(); ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }, solid: blocked });
 let zoom = 1; const snap = () => { inside = roomAt(camera.position); camera.fov = fovOf(); camera.updateProjectionMatrix(); pxUp(); zoom = Math.tan(18 * D2) / Math.tan(camera.fov * D2 / 2); cull(true); };
 function cull(force) {
   const n = roomAt(camera.position); if (n !== inside || force) { inside = n; for (const k in chunks) { const c = chunks[k]; if (!c.inn) c.group.visible = n < 0 || c.at.distanceTo(camera.position) < 150; } wood.root.visible = true; force = true; U.uIn.value = n >= 0 ? 1 : 0; }
-  const cn = n >= 0 ? .1 : ride || keys.free ? .25 : Math.min(3, Math.max(.3, camera.position.distanceTo(ctl.target) * .02)); if (Math.abs(camera.near / cn - 1) > .2) { camera.near = cn; camera.updateProjectionMatrix(); }
+  const cn = n >= 0 ? .1 : ride || keys.free ? .25 : Math.min(3, Math.max(.3, camera.position.distanceTo(ctl.target) * .02)); if (!hero.on && Math.abs(camera.near / cn - 1) > .2) { camera.near = cn; camera.updateProjectionMatrix(); }
   const m = n >= 0 ? n : nearRoom(camera.position); if (m !== near) { near = m; force = true; }
   if (lod(camera.position, zoom, near) || force) shadowAt = null; pieces.update(camera, zoom, inside, near, force);
 }
@@ -98,6 +106,7 @@ let last = 0, reach = 1; const keep = new THREE.Vector3(), v = new THREE.Vector3
 function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shadowAt = null; } comp.render(); }      // 해가 진 뒤에는 나무가 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt; if (playing) hour = (hour + dt * .30) % 24; apply(dt);
+  if (hero.on) { hero.update(dt); pxUp(); zoom = Math.tan(18 * D2) / Math.tan(camera.fov * D2 / 2); cull(); shade(); wood.detail = TD; if (wood.update(dt, camera)) renderer.shadowMap.needsUpdate = S.power > .02; folk.update(dt, camera, inside, near, hour, hero.pos); under.update(camera, inside); draw(); px.tick(dt); requestAnimationFrame(frame); return; }
   if (ride) drive(dt); if (fly) { fly.u = Math.min(1, fly.u + dt / fly.secs); const k = fly.u * fly.u * (3 - 2 * fly.u); fly.at(k, camera.position); ctl.target.lerpVectors(fly.t0, fly.t1, k); if (fly.u >= 1) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } }
   const f = fovOf(); if (Math.abs(camera.fov - f) > .05) { camera.fov += (f - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); pxUp(); zoom = Math.tan(18 * D2) / Math.tan(camera.fov * D2 / 2); }
   const arc = VIEWS[view][3]; if (arc) { let d = ctl.getAzimuthalAngle() - base; d = Math.atan2(Math.sin(d), Math.cos(d)); if (d > arc * D2) dir = 1; if (d < -arc * D2) dir = -1; } else dir = -1;
@@ -109,6 +118,6 @@ function frame(now) {
 setSeason(SI.includes(season) ? season : '여름'); pressFest(); size(); apply(0); const first = VIEWS[q.get('v')] ? q.get('v') : '전체'; if (VIEWS[first][5] !== undefined) go('전체', true); go(first, true);
 if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(P(c[0], c[1], c[2])); ctl.target.copy(P(c[3], c[4], c[5])); ctl.autoRotate = false; ctl.minDistance = .2; ctl.maxDistance = 9999; if (c[6]) VIEWS[view][4] = c[6]; snap(); }
 if (q.has('r')) { const [n, s] = q.get('r').split(','); ride = { n: Object.keys(RIDES)[+n], s: +s || 0, y: null, hold: 0 }; markRide(); drive(0); snap(); }
-apply(0); shade(); wood.update(0, camera); folk.update(.001, camera, inside, near, hour); under.update(camera, inside); await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
-if (import.meta.env.VITE_TEST) window.__scene = { renderer, comp, scene, camera, wood, folk, pieces, chunks, U, sun, lotus, flowers, land, ctl };
-ready(); say('구인사, 계곡을 따라'); requestAnimationFrame(frame);
+apply(0); shade(); wood.update(0, camera); folk.update(.001, camera, inside, near, hour); under.update(camera, inside); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
+if (import.meta.env.VITE_TEST) window.__scene = { hero, WALK, floorAt, soil, go, keys, style, shapes: forms, get inside() { return inside; }, THREE, renderer, comp, scene, camera, wood, folk, pieces, chunks, U, sun, lotus, flowers, land, ctl };
+ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); say('구인사, 계곡을 따라'); requestAnimationFrame(frame);

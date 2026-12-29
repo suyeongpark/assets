@@ -15,8 +15,10 @@ export class Guards {
   constructor(scene, { body, leg }) {
     this.g = []; [FRONT, REAR].forEach((S, t) => S.forEach((p, i) => this.g.push({ team: t, i, kind: i ? 0 : 1, x: p[0], z: p[1], h: p[2], gait: 0, bow: 0, path: null }))); FIXED.forEach((p, i) => this.g.push({ team: 2, i, kind: 0, x: p[0], z: p[1], h: p[2], gait: 0, bow: 0 }));
     const im = ([geo, mat], n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; }, count = k => this.g.filter(g => g.kind === k).length;
-    this.body = [0, 1].map(k => body[k].map(p => im(p, count(k)))); this.leg = [0, 1].map(k => leg[k].map(p => im(p, count(k) * 2))); this.on = 0; this.t = 0; this.duty = 0; this.update(0);
+    this.body = [0, 1].map(k => body[k].map(p => im(p, count(k)))); this.leg = [0, 1].map(k => leg[k].map(p => im(p, count(k) * 2))); this.on = 0; this.t = 0; this.duty = 0; this.cat = null; this.update(0);
   }
+  // 바로 앞에 고양이(cat: 자리나 null)가 있으면 4초까지 기다린다
+  wait(g, dt) { const c = this.cat, a = c && c.x - g.x, b = c && c.z - g.z, on = !!c && c.y < 1 && Math.hypot(a, b) < 1.1 && a * Math.sin(g.h) + b * Math.cos(g.h) > 0; g.held = on ? (g.held ?? 0) + dt : 0; return on && g.held < 4; }
   // 교대: 1 교대조가 홍예를 지나 앞으로  2 마주 보고 인사  3 자리를 바꾼다  4 근무를 마친 조가 뒤뜰로
   start() { if (this.on) return; this.on = 1; this.t = 0; const N = this.g.filter(g => g.team === 1 - this.duty); N.forEach(g => { const F = FRONT[g.i], lane = g.i ? (g.i % 2 ? -.6 : .6) : 0; g.wait = 0; g.end = PI; g.path = [[lane, 11.4 + (g.i > 2 ? 0 : .8)], [F[0], g.i ? 11.4 : 12.2], [F[0], g.i ? 9.7 : 11.2]]; }); }
   stage(k) {
@@ -27,7 +29,7 @@ export class Guards {
   update(dt) {
     let busy = false; this.t += dt;
     for (const g of this.g) {
-      let v = 0; if (g.path) { if (g.wait > 0) { g.wait -= dt; busy = true; } else if (g.path.length) { const [x, z] = g.path[0], a = x - g.x, b = z - g.z, d = Math.hypot(a, b), step = SPEED * dt; busy = true; v = 1; if (d <= step) { g.x = x; g.z = z; g.path.shift(); } else { g.h = turn(g.h, Math.atan2(a, b), dt * 5); g.x += a / d * step; g.z += b / d * step; } } else { const d = Math.abs(Math.atan2(Math.sin(g.end - g.h), Math.cos(g.end - g.h))); if (d > .03) { g.h = turn(g.h, g.end, dt * 4); busy = true; } else { g.h = g.end; g.path = null; } } }
+      let v = 0; if (g.path) { if (g.wait > 0) { g.wait -= dt; busy = true; } else if (g.path.length && this.wait(g, dt)) busy = true; else if (g.path.length) { const [x, z] = g.path[0], a = x - g.x, b = z - g.z, d = Math.hypot(a, b), step = SPEED * dt; busy = true; v = 1; if (d <= step) { g.x = x; g.z = z; g.path.shift(); } else { g.h = turn(g.h, Math.atan2(a, b), dt * 5); g.x += a / d * step; g.z += b / d * step; } } else { const d = Math.abs(Math.atan2(Math.sin(g.end - g.h), Math.cos(g.end - g.h))); if (d > .03) { g.h = turn(g.h, g.end, dt * 4); busy = true; } else { g.h = g.end; g.path = null; } } }
       g.amp = (g.amp ?? 0) + (v - (g.amp ?? 0)) * Math.min(1, dt * 8); if (g.amp > .02) g.gait += dt * 6.6; g.bow = this.on === 2 && g.team < 2 ? Math.sin(Math.min(1, Math.max(0, (this.t - .8) / 2.4)) * PI) * .34 : g.bow * .9;
     }
     if (this.on === 1 && !busy) this.stage(2); else if (this.on === 2 && this.t > 3.8) this.stage(3); else if (this.on === 3 && !busy) this.stage(4); else if (this.on === 4 && !busy) { this.on = 0; this.duty = 1 - this.duty; this.done?.(); }

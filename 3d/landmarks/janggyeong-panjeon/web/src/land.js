@@ -31,7 +31,7 @@ export function terrain(scene) {
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const x = x0 + (i + .5) * s, y = y0 + (j + .5) * s; if (hole && Math.abs(x - hole[0]) < hole[2] - s && Math.abs(y - hole[1]) < hole[2] - s) continue; const k = j * n + i; idx.push(k, k + 1, k + n + 1, k, k + n + 1, k + n); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = 1000; scene.add(m); return m;
   };
-  make(NEAR, null, 0).castShadow = true; make(MID, [0, -40, 136], 0); make(FAR, [0, 0, 960], 0);
+  const near = make(NEAR, null, 0); near.castShadow = true; make(MID, [0, -40, 136], 0); make(FAR, [0, 0, 960], 0); return near;
 }
 
 // ── 숲: 카메라 가까이는 잎이 많은 나무, 멀리는 몇 장짜리 나무로 바꿔 놓는다
@@ -59,6 +59,6 @@ export async function forest(scene) {
     }
     for (const n in set) { const t = set[n]; t.a.clearUpdateRanges(); t.a.addUpdateRange(0, t.n * 16); t.a.needsUpdate = true; for (const m of t.l) { m.count = t.n; m.visible = t.n > 0; } }
   }
-  return { update, trees: { n: N, xy: txy } };
+  return { update, trees: Array.from({ length: N }, (_, i) => ({ x: txy[i * 2] / 25, y: tz[i] / 25, z: -txy[i * 2 + 1] / 25, s: ts[i] / 100, kind: KIND[tk[i]] })), parts };
 }
 U.uBare = { value: 0 };

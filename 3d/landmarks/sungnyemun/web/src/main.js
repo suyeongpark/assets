@@ -5,9 +5,12 @@ import { q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, cut
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { U, HEAD, V3, night } from './look.js';
+import { Character, giveWay } from '../../../../shared/character.js';
+import { Cat } from '../../../../shared/hero.js';
+import { U, HEAD, V3, night, RINGF } from './look.js';
 import { loadGate } from './gate.js';
-import { inUpper, inLower } from './room.js';
+import { inUpper, inLower, ROOM, RIN, ROCC } from './room.js';
+import { SILL, walls, tiles, chunks, rounds, shut, ban, climb, AREA } from './solid.js';
 import { deck, gateSolid, walker } from './walk.js';
 import { ground, markings, GY, PLAZA, inPoly, onRoad, roads } from './ground.js';
 import { buildings, blocks, tower } from './city.js';
@@ -31,11 +34,11 @@ const flakes = (() => { const n = 5200, p = new Float32Array(n * 3); for (let i 
 
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9), ctl = orbit(camera, renderer, { rotateSpeed: .5 });
-const style = new Style({ comp, camera });
-const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => tall ? 62 : INSIDE[view] ?? 38, after: (w, h, r) => { flakes.material.uniforms.uPx.value = h * r * 1.4; }, draw: () => draw() });
+const style = new Style({ comp, camera }); let hero;
+const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => hero?.on ? hero.fov : tall ? 62 : INSIDE[view] ?? 38, after: (w, h, r) => { flakes.material.uniforms.uPx.value = h * r * 1.4; }, draw: () => draw() });
 let fly = null, view = '전체', base = 0, dir = -1;
 function go(n, instant) {
-  const [p, t] = VIEWS[n], cut = !instant && (INSIDE[n] || INSIDE[view] || (n === '시장 입구') !== (view === '시장 입구') || inUpper(camera.position) || inLower(camera.position)); view = n; keys.stop(); if (byView) setDoor(!!INSIDE[n]); if (cut) return cutTo(() => { size(); place(p, t); leaf = leafTo; fly.end(); fly = null; }); place(p, t, instant);
+  hero?.leave(); const [p, t] = VIEWS[n], cut = !instant && (INSIDE[n] || INSIDE[view] || (n === '시장 입구') !== (view === '시장 입구') || inUpper(camera.position) || inLower(camera.position)); view = n; keys.stop(); if (byView) setDoor(!!INSIDE[n]); if (cut) return cutTo(() => { size(); place(p, t); leaf = leafTo; fly.end(); fly = null; }); place(p, t, instant);
 }
 function place(p, t, instant = true) {
   const [, , a, b, lim, mid] = VIEWS[view]; fly = flight(camera, ctl.target, V3(...p), V3(...t), instant); if (instant) { camera.position.set(...p); ctl.target.set(...t); } ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; ctl.minDistance = .5; ctl.maxDistance = 4000;
@@ -54,9 +57,9 @@ let hour = q.has('t') ? +q.get('t') : 14.6, playing; timeBar({ playing: q.get('p
 
 // 화면에서 두 픽셀이 안 되는 조각은 그리지 않는다
 function sortParts() { const e = camera.position, d = e.distanceTo(GATE), up = leaf > .01 || inUpper(e); if (byView && !leafTo && inUpper(e)) setDoor(true);
-  if (Math.abs(leafTo - leaf) > .001) { leaf += Math.max(-dtNow * .9, Math.min(dtNow * .9, leafTo - leaf)); } if (leaf !== leafWas) { const k = leaf * leaf * (3 - 2 * leaf); gate.door(k); U.uDoor.value = k; leafWas = leaf; renderer.shadowMap.needsUpdate = true; }
+  if (Math.abs(leafTo - leaf) > .001) { leaf += Math.max(-dtNow * .9, Math.min(dtNow * .9, leafTo - leaf)); } if (leaf !== leafWas) { const k = leaf * leaf * (3 - 2 * leaf); gate.door(k); shut(hero.solid, leaf); U.uDoor.value = k; leafWas = leaf; renderer.shadowMap.needsUpdate = true; }
   const ppu = innerHeight * px.ratio / 2 / Math.tan(camera.fov * Math.PI / 360); for (const { im, c, R, r } of parts) { const d = Math.max(1, camera.position.distanceTo(c) - R); im.renderOrder = Math.min(690, Math.round(d)); im.visible = r * ppu / d > 1.4; }
-  for (const p of gate.inner[2]) p.im.visible &&= up; for (const p of gate.inner[1]) p.im.visible &&= p.id === 'In1Bracket' && inUpper(e) ? false : e.y > 5.5 && d < 110 || e.y > 14; const nr = inUpper(e) || inLower(e) ? .1 : .25; if (camera.near !== nr) { camera.near = nr; camera.updateProjectionMatrix(); } }
+  for (const p of gate.inner[2]) p.im.visible &&= up; for (const p of gate.inner[1]) p.im.visible &&= p.id === 'In1Bracket' && inUpper(e) ? false : e.y > 5.5 && d < 110 || e.y > 14; const nr = inUpper(e) || inLower(e) ? .1 : .25; if (!hero.on && camera.near !== nr) { camera.near = nr; camera.updateProjectionMatrix(); } }
 const GREY = V3(), GATE = V3(0, 12, 0); let dtNow = 0;
 function apply(dt) {
   dtNow = dt; sortParts(); setHour(hour); if (forest.update(dt, camera)) renderer.shadowMap.needsUpdate = true; town.update(camera); things.update(camera); lights.update(camera); U.uSnow.value += ((snow ? 1 : 0) - U.uSnow.value) * (1 - Math.exp(-dt * .9)); const n = S.night, w = U.uSnow.value;
@@ -78,22 +81,29 @@ const solid = p => { const x = Math.abs(p.x), z = Math.abs(p.z), y = p.y, m = .3
   if (y < 4 && (things.hit(p.x, y, p.z, .3) || market.hit(p.x, y, p.z)) || y < 12 && forest.hit(p) || y < 5 && traffic.fleet.hit(p)) return true;
   if (Math.hypot(p.x, p.z) > 60) for (const b of blocks) if (y < b.g + b.h + 1.6 && Math.abs(b.c[0] - p.x) < 130 && Math.abs(b.c[1] + p.z) < 130 && inPoly(b.P, p.x, -p.z)) return true; return false; };
 const floor = (x, z) => (inPoly(PLAZA, x, -z) ? 0 : GY(x, z)), steps = walker({ camera, ctl, out: floor }), keys = moveKeys({ camera, ctl, ground: steps.ground, solid, box: [-430, 430, -430, 430, 330], walk: 3, max: 90, reach: 90, can: () => !fly, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
+// 고양이가 되어 걷기. 부딪힐 것과 다닐 곳은 solid.js에 있다. 멀리서 켜면 어두운 홍예 안에서 시작하지 않는다(off). 밤에는 문을 비추는 등줄의 빛이, 문루 안에서는 창으로 드는 빛과 등이 몸에 비친다
+const furry = (o, p) => night(o, { ...p, pars: RINGF + ROOM + (p.pars ?? ''), emit: (p.emit ?? '') + 'vec3 nn=normalize(vN0)*(gl_FrontFacing?1.:-1.); totalEmissiveRadiance+=diffuseColor.rgb*uTw*(upl(vW,nn)*1.6+.10)*uLamp;' + RIN, occ: (p.occ ?? '') + ROCC });
+let sill;
+hero = new Character({ Hero: Cat, label: '고양이가 되어 걷기', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: furry, comp, dim: () => inUpper(hero.pos) && leaf < .5, solid: { meshes: () => walls, roofs: () => tiles, chunks: () => chunks({ props: things, lamps: lights, doors: gate.doors }), cell: 8, area: AREA, ground: floor, round: rounds({ forest, walkers, guards: () => guards }) }, climb, vault: 1,
+  start: () => ({ at: [-5, .1, 26], yaw: 1.4 }), limit: [AREA[0] + 1, AREA[1] - 1, AREA[2] + 1, AREA[3] - 1], ban, off: (x, y, z) => y < 3 && Math.abs(x) < 3 && Math.abs(z) < 7 && camera.position.length() > 16, fall: -6, onStart: () => { if (fly) { fly.end(); fly = null; } keys.stop(); sill.visible = true; }, onStop: () => { sill.visible = false; } });
 let idle = 0;
 function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shadowH = -9; } comp.render(); }      // 해가 진 뒤에는 나무와 판문이 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
 function frame(now) {
   const real = Math.min(.5, (now - last) / 1000 || .016), dt = Math.min(.05, real); last = now; U.uT.value += dt; if (playing) hour = (hour + dt * .22) % 24;
-  U.uClear.value = +!keys.free; traffic.update(dt, hour, camera); walkers.update(dt, hour, camera); const busy = guards.update(dt);
+  U.uClear.value = +!(keys.free || hero.on); giveWay(walkers.P.list, hero.on ? hero.pos : null, 1.3, dt); guards.cat = hero.on ? hero.pos : null; traffic.update(dt, hour, camera); walkers.update(dt, hour, camera); const busy = guards.update(dt);
   if (busy && S.power > .1 && (shadowT = (shadowT + 1) % 3) === 0) renderer.shadowMap.needsUpdate = true; if (!busy && (idle += dt) > 110) { idle = 0; guards.start(); swap.setAttribute('aria-pressed', true); }      // 가끔 저절로 교대한다
   apply(dt); if (fly) { /* 느린 컴퓨터에서도 제시간에 끝나게 실제 시간으로 옮긴다 */ glide(fly, real, 2.6, camera, ctl.target, d => Math.min(26, d * .22)); if (fly.u >= 1) { fly.end(); fly = null; } }
   // 위층 깊숙이 있으면 거리의 사람은 보이지 않는다
   if (inUpper(camera.position) && Math.abs(camera.position.z) < 2 && Math.abs(camera.position.x) < 9.8) for (const o of [walkers.P, walkers.M, walkers.A]) o.root && (o.root.visible = false); else if (walkers.P.root) walkers.P.root.visible = true;
+  if (hero.on) { hero.update(dt); draw(); px.tick(dt); requestAnimationFrame(frame); return; }
   // 땅속으로 들어가지 않게 내려다보는 각도를 제한한다
   const p = camera.position, high = view === '남산 쪽' ? 24 : view === '전체' ? 13.5 : 0; ctl.maxPolarAngle = polarAbove(camera, ctl.target, (deck(p.x, p.z, p.y - .8) ?? floor(p.x, p.z)) + (high || .8));
   // 땅에 선 시점은 좌우로 오가고, 높은 시점은 한 바퀴 돈다
   const lim = VIEWS[view][4]; ctl.autoRotate = auto && !fly && !drag; if (lim) { let a = ctl.getAzimuthalAngle() - base; a = Math.atan2(Math.sin(a), Math.cos(a)); if (a > lim * .7) dir = 1; if (a < -lim * .7) dir = -1; } else dir = -1; ctl.autoRotateSpeed = dir * (lim ? .32 : .5); ctl.enabled = !fly; if (!fly) { steps.move(dt, keys); ctl.update(); } else camera.lookAt(ctl.target);
   draw(); px.tick(dt); requestAnimationFrame(frame);
 }
-const gate = await loadGate(scene, parts), guards = new Guards(scene, gate.man); guards.done = () => { idle = 0; swap.setAttribute('aria-pressed', false); }; for (let i = 0; i < 1040; i++) traffic.update(.05, hour);
-go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); fly.end(); fly = null; ctl.update(); camera.updateMatrixWorld(); traffic.update(.01, hour, camera); walkers.update(.01, hour, camera); size(); U.uSnow.value = +snow; apply(10); await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
+const gate = await loadGate(scene, parts), guards = new Guards(scene, gate.man); guards.done = () => { idle = 0; swap.setAttribute('aria-pressed', false); }; sill = new THREE.InstancedMesh(SILL, gate.stone, 1); sill.setMatrixAt(0, new THREE.Matrix4()); sill.receiveShadow = true; sill.visible = false; scene.add(sill); for (let i = 0; i < 1040; i++) traffic.update(.05, hour);
+go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); fly.end(); fly = null; ctl.update(); camera.updateMatrixWorld(); traffic.update(.01, hour, camera); walkers.update(.01, hour, camera); size(); U.uSnow.value = +snow; apply(10); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
+if (import.meta.env.VITE_TEST) window.__scene = { giveWay, hero, style, THREE, renderer, scene, camera, comp, ctl, sun, U, px, S, walkers, guards, walls, gate, forest, things, go, keys, get leaf() { return leaf; }, set hour(h) { hour = h; } };
 if (import.meta.env.VITE_TEST) window.__pg = { scene, onRoad, roads, inPoly, blocks, walkers, signal, town, forest, lights, things, market, parts, px, solid, flakes, sun, camera, ctl, guards, traffic, renderer, stopSpin: () => { auto = false; }, step: n => { for (let i = 0; i < n; i++) { traffic.update(.05, hour, camera); walkers.update(.05, hour, camera); guards.update(.05); } } };
-ready(); requestAnimationFrame(frame);
+ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);

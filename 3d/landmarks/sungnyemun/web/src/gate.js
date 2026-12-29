@@ -3,6 +3,7 @@ import glb from '../../sungnyemun.glb?gz';
 import { loadGlb } from '../../../../shared/stage.js';
 import { RINGF, patch } from './look.js';
 import { ROOM, RIN, ROCC } from './room.js';
+import { keep } from './solid.js';
 // ── 문: Blender에서 만든 모델. 같은 조각은 묶어 한 번에 그리고, 밤에는 등줄로 비춘다
 const GOLDEN = 'vec3 lt=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.35,.5,.15)))*1.15+.02,.30);', NN = 'vec3 nn=normalize(vN0)*(gl_FrontFacing?1.:-1.); float ul=upl(vW,nn);', DAY = 'totalEmissiveRadiance+=diffuseColor.rgb*uHor*(1.-uNight)*', LIT = NN + GOLDEN + 'totalEmissiveRadiance+=lt*uTw*(ul*2.7+.06)*uLamp;';
 // 홍예 안과 용 그림은 천장 밑 등이 비춘다
@@ -33,7 +34,7 @@ export async function loadGate(scene, parts) {
     const was = t.onBeforeCompile; t.onBeforeCompile = s => { was(s); Object.assign(s.uniforms, own); }; return n;
   };
   g.scene.traverse(m => {
-    if (!m.isMesh) return; const id = /^(guard_|flag_|leaf_|In\d)/.test(m.name) ? m.name : m.parent.name, w = m.matrixWorld; dress(m.material);
+    if (!m.isMesh) return; const id = /^(guard_|flag_|leaf_|In\d)/.test(m.name) ? m.name : m.parent.name, w = m.matrixWorld, mt = dress(m.material); keep(id, mt, m.geometry, w, m.name);
     const gd = id.match(/^guard_(body|leg)([LR]?)_(\d)$/); if (gd) { const k = +(gd[3] === '2'); if ((gd[3] === '0' || gd[3] === '2') && gd[2] !== 'R') man[gd[1]][k].push([m.geometry, m.material]); return; }
     const lf = id.match(/^leaf_([LR])/); const neg = w.determinant() < 0, k = m.geometry.uuid + m.material.uuid + neg; if (!groups.has(k)) groups.set(k, { m, neg, id, list: [], lf: lf && (lf[1] === 'L' ? 1 : -1) }); groups.get(k).list.push(neg ? w.clone().multiply(flip) : w.clone());
   });
@@ -42,6 +43,6 @@ export async function loadGate(scene, parts) {
     if (neg && flipped.has(m.geometry)) geo = flipped.get(m.geometry); else if (neg) { geo = geo.clone(); flipped.set(m.geometry, geo); for (const a of ['position', 'normal']) { const p = geo.attributes[a]; for (let i = 0; i < p.count; i++) p.setX(i, -p.getX(i)); } const x = geo.index.array; for (let i = 0; i < x.length; i += 3) { const s = x[i]; x[i] = x[i + 1]; x[i + 1] = s; } }
     const im = new THREE.InstancedMesh(geo, t, list.length); list.forEach((x, i) => im.setMatrixAt(i, x)); im.castShadow = !/^(Sand|Grass|Paver|Lamp)$/.test(n) && id !== 'Fences'; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); const io = id.match(/^In([12])/); if (n === 'Void') im.castShadow = false; geo.computeBoundingSphere(); const e0 = list[0].elements; const part = { im, id, c: im.boundingSphere.center, R: im.boundingSphere.radius, r: Math.max(.35, geo.boundingSphere.radius * Math.hypot(e0[0], e0[1], e0[2])) }; if (lf) doors.push({ im, list, s: lf }); if (io) inner[io[1]].push(part); parts.push(part);
   }
-  const Q = new THREE.Matrix4(), M = new THREE.Matrix4(), door = k => { for (const { im, list, s } of doors) { Q.makeRotationY(s * k * UP); list.forEach((x, i) => im.setMatrixAt(i, M.multiplyMatrices(x, Q))); im.instanceMatrix.needsUpdate = true; } }; return { man, door, inner };
+  const Q = new THREE.Matrix4(), M = new THREE.Matrix4(), door = k => { for (const { im, list, s } of doors) { Q.makeRotationY(s * k * UP); list.forEach((x, i) => im.setMatrixAt(i, M.multiplyMatrices(x, Q))); im.instanceMatrix.needsUpdate = true; } }; return { man, door, inner, doors, stone: parts.find(p => p.id === 'Podium' && p.im.material.name.startsWith('Granite')).im.material };
 }
 

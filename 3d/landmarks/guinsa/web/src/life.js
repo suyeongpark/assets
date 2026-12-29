@@ -5,6 +5,7 @@ import { M, floorAt, soil } from './site.js';
 import { People } from '../../../../shared/people.js';
 import { Cars } from '../../../../shared/cars.js';
 import { rng } from '../../../../shared/noise.js';
+import { giveWay } from '../../../../shared/character.js';
 // 사람과 차. 길을 오르내리는 방문객, 스님, 마당에서 합장하는 신도, 법당의 예불, 어귀와 일주문 사이를 오가는 셔틀버스
 const Y = p => [p[0], p[2], -p[1]], cat = (...L) => { const r = []; for (const l of L) for (const p of l) if (!r.length || Math.hypot(p[0] - r.at(-1)[0], p[1] - r.at(-1)[1]) > .8) r.push(p); return r; };
 const near = (L, x, y) => { let b = 0, d = 1e9; L.forEach((p, i) => { const e = Math.hypot(p[0] - x, p[1] - y); if (e < d) { d = e; b = i; } }); return b; };
@@ -37,9 +38,11 @@ export function life(scene, sun) {
   // 스물 몇 초쯤 서 있다가 골짜기를 오르내린다. 길이 좁아 한 대만 다닌다
   function shuttle(t, dt) { t %= T; const e = u => u * u * (3 - 2 * u), s = t < REST ? A0 : t < REST + GO ? A0 + (A1 - A0) * e((t - REST) / GO) : t < 2 * REST + GO ? A1 : A1 - (A1 - A0) * e((t - 2 * REST - GO) / GO), up = t < REST + GO; const a = pos(s - 3), b = pos(s + 3), m = pos(s), d = up ? 1 : -1; bus.at = [m[0], m[1] + .02, m[2]]; bus.face = Math.atan2(-(b[2] - a[2]) * d, (b[0] - a[0]) * d); bus.pace = Math.abs(s - last) / Math.max(dt, .001); if (bus.pace > 30) bus.pace = 0; last = s; }
   const SEQ = [['kneel', 9], ['greet', 3], ['bow', 6], ['stand', 2], ['bow', 6], ['stand', 2], ['bow', 6], ['greet', 4]], LONG = SEQ.reduce((a, b) => a + b[1], 0);
-  return { people, cars: C, folk, update(dt, camera, inside, near, hour) {
+  // cat: 돌아다니는 고양이의 자리나 null. 사람은 앞에서 멈추고, 셔틀버스는 12m 앞에서부터 브레이크를 밟아 비킬 때까지 기다린다. lag: 기다리느라 늦어진 시간
+  let lag = 0, go = 1; const ahead = c => { const C = Math.cos(bus.face), S = Math.sin(bus.face), x = c.x - bus.at[0], z = c.z - bus.at[2], u = x * C - z * S, w = x * S + z * C; return u > -7 && u < 18 && Math.abs(w) < 2.2 + Math.max(0, u - 5) * .12 && Math.abs(c.y - bus.at[1]) < 3; };
+  return { people, cars: C, folk, bus, update(dt, camera, inside, near, hour, cat = null) {
     const t = U.uT.value, eve = hour > 17.8 && hour < 20.2 || hour > 3 && hour < 5.5; for (const [o, d] of RITE) { let k = (t + d) % LONG, i = 0; while (k > SEQ[i][1]) k -= SEQ[i++][1]; o.act = SEQ[i][0]; }
     let i = 0; for (const o of folk) { i++; o.hide = o.tag === 'in0' ? near !== 0 : o.tag === 'in1' ? near !== 1 : o.tag === 'in1e' ? near !== 1 || !eve : inside >= 0 ? true : o.tag === 'monk' ? S.night > .6 && i % 2 : S.night > .5 && i % 5 !== 0 || S.night <= .5 && S.lamp > .7 && i % 2; }
-    people.update(dt, camera.position); shuttle(t * .6 + 24, dt); C.lamp = S.lamp; if (inside < 0) C.update(dt, camera);
+    people.update(dt, camera.position); giveWay(people.list, cat, 1.3, dt); go = Math.min(1, Math.max(0, go + (cat && ahead(cat) ? -1 : .5) * dt)); lag += dt * .6 * (1 - go); shuttle(t * .6 + 24 - lag, dt); C.lamp = S.lamp; if (inside < 0) C.update(dt, camera);
   } };
 }
