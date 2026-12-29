@@ -1,6 +1,6 @@
 # 애니메이션
 
-[구현 문서 목록](README.md) · 모양은 [캐릭터](character.md)와 [배경](background.md)
+[구현 문서 목록](README.md) · 모양은 [캐릭터](character.md)와 [월드](world.md)
 
 미리 만들어 둔 동작 파일은 없습니다. 모든 움직임은 화면마다 시각과 상태에서 셈합니다.
 

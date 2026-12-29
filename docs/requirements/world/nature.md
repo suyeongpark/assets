@@ -1,6 +1,6 @@
 # 월드: 자연
 
-[월드](README.md) · [구현](../../implementations/background.md)
+[월드](README.md) · [구현](../../implementations/world.md)
 
 ## 땅과 바위
 

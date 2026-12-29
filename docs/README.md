@@ -22,7 +22,8 @@
 | [월드](requirements/world/README.md) | [자연](requirements/world/nature.md), [도시와 건물](requirements/world/city.md), 우주 |
 | [캐릭터](requirements/character/README.md) | [PC](requirements/character/pc.md)(고양이, 새), [NPC](requirements/character/npc.md)(사람, 배경의 동물) |
 | [오브젝트](requirements/object/README.md) | [유물](requirements/object/relic.md), [탈것](requirements/object/vehicle.md), [소품](requirements/object/prop.md) |
-| [화면과 조작](requirements/screen/README.md) | 시점, 조작, 화풍, 속도 |
+| [화면과 조작](requirements/screen/README.md) | 시점, 조작, 속도, [화풍](requirements/screen/style.md)(카메라 필터) |
+| [배포](requirements/deploy/README.md) | github.io에서 웹으로 보기, 갤러리, 공개하는 때 |
 
 ## 구현
 
@@ -31,7 +32,7 @@
 | 문서 | 내용 |
 |---|---|
 | [캐릭터](implementations/character.md) | 고양이와 새, 사람, 배경의 동물 |
-| [배경](implementations/background.md) | 땅, 물, 하늘, 숲, 거리와 건물 |
+| [월드](implementations/world.md) | 땅, 물, 하늘, 숲, 거리와 건물 |
 | [애니메이션](implementations/animation.md) | 카메라, 걸음과 날갯짓, 자동차, 바람과 물결 |
 | [화풍](implementations/style.md) | 화면을 그림처럼 바꾸는 필터와 명장면 |
 | [모델 스크립트](implementations/model-script.md) | 자료에서 모델 파일과 화면용 자료가 나오기까지 |

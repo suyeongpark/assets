@@ -1,6 +1,6 @@
 # 화면과 조작
 
-[요구사항 목록](../README.md) · 구현: [웹페이지](../../implementations/web-page.md), [화풍](../../implementations/style.md), [성능](../../implementations/performance.md)
+[요구사항 목록](../README.md) · 구현: [웹페이지](../../implementations/web-page.md), [성능](../../implementations/performance.md)
 
 ## 여는 방법
 
@@ -31,10 +31,7 @@
 
 ## 화풍
 
-- 어느 페이지에서든 열다섯 가지 화풍 가운데 골라 화면을 그림처럼 바꿀 수 있어야 합니다.
-- `원래대로`를 누르면 처음과 똑같은 화면으로 돌아와야 합니다.
-- 카메라가 움직여도 붓 자국이 미끄러지거나 반짝이지 않아야 합니다.
-- 주인공과 화면 위의 글자가 묻히지 않아야 합니다.
+어느 페이지에서든 열다섯 가지 화풍 가운데 골라 화면을 그림처럼 바꿀 수 있어야 합니다. → [화풍](style.md)
 
 ## 속도와 용량
 

@@ -1,6 +1,6 @@
 # 월드
 
-[요구사항 목록](../README.md) · [구현](../../implementations/background.md)
+[요구사항 목록](../README.md) · [구현](../../implementations/world.md)
 
 | 갈래 | 보기 | 문서 |
 |---|---|---|

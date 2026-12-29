@@ -1,6 +1,6 @@
 # 오브젝트: 소품
 
-[오브젝트](README.md) · [구현](../../implementations/background.md#거리와-시가지)
+[오브젝트](README.md) · [구현](../../implementations/world.md#거리와-시가지)
 
 거리와 마당을 실제처럼 채우는 물건입니다.
 

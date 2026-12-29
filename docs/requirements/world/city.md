@@ -1,6 +1,6 @@
 # 월드: 도시와 건물
 
-[월드](README.md) · [구현](../../implementations/background.md#거리와-시가지)
+[월드](README.md) · [구현](../../implementations/world.md#거리와-시가지)
 
 ## 주인공 건물
 

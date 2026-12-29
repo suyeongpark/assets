@@ -1,5 +1,7 @@
 # 올리기
 
+[안내서로 돌아가기](README.md) · 공개된 사이트가 갖출 것은 [배포 요구사항](requirements/deploy/README.md)
+
 ## 커밋
 
 - 모델 하나에 커밋 하나를 만듭니다. 그 모델의 폴더만 `git add`합니다.
