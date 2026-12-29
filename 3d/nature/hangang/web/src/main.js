@@ -3,7 +3,7 @@ import { S, setHour, phase } from './day.js';
 import { U, kit, std } from './look.js';
 import { sky, skyMat } from './sky.js';
 import { Water, dry } from './water.js';
-import { landMat, coverTex, buildTrees, buildRoads, bridgeRibbons, buildCity, height } from './land.js';
+import { landMat, coverTex, buildTrees, buildRoads, bridgeRibbons, buildCity, height, ofLand } from './land.js';
 import { lamps, Trains, Boats, fountain } from './life.js';
 import { Traffic } from './traffic.js';
 import { Stroll } from './stroll.js';
@@ -11,8 +11,8 @@ import { Path } from './path.js';
 import { PATH, SHAPES, buildDecks, deckLOD, inDeck } from './bridge.js';
 import { Labels } from './labels.js';
 import { Tufts } from './tuft.js';
-import { Nodeul, onIsle } from './nodeul.js';
-import { LIMIT, keep, crowd, chunks, water as level, rounds, perch } from './solid.js';
+import { Parks } from './parks.js';
+import { LIMIT, keep, crowd, late, chunks, water as level, rounds, perch } from './solid.js';
 import { rng } from '../../../../shared/noise.js';
 import G from './geo.json';
 import glb from '../../hangang.glb?gz';
@@ -40,15 +40,12 @@ const LIT = 'totalEmissiveRadiance+=lightOf(vL)*(.55*diffuseColor.rgb+.26)*uLamp
 // 반투명한 가는 부재(케이블, 검은 철물)는 재질마다 한 덩이로 그린다. 자리는 정점에 새겨 넣고, 화면 밖의 것을 빼고 먼 것부터 그리는 일은 three의 BatchedMesh가 한다
 const lit0 = g => { if (!g.attributes._light) g.setAttribute('_light', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3)); return g; };
 function thinMesh(L, mat) { const G = L.map(m => lit0(m.geometry.clone().applyMatrix4(m.matrixWorld))), n = f => G.reduce((a, g) => a + f(g), 0), b = new THREE.BatchedMesh(G.length, n(g => g.attributes.position.count), n(g => g.index.count), mat); for (const g of G) b.addInstance(b.addGeometry(g)); for (const m of L) m.removeFromParent(); b.castShadow = b.receiveShadow = true; scene.add(b); }
-let water, batch, tufts, isle; camera.layers.enable(1);      // 1번 층은 물에 비치지 않는 것
-// 노들섬은 nodeul.js가 새로 짓는다. 모형에 들어 있는 초록 판은 걷어 낸다
-function dig(m) { const p = m.geometry.attributes.position, I = m.geometry.index.array, v = new THREE.Vector3(), out = []; for (let i = 0; i < I.length; i += 3) { v.set(0, 0, 0); for (let k = 0; k < 3; k++) { w0.fromBufferAttribute(p, I[i + k]); v.add(w0); } v.divideScalar(3).applyMatrix4(m.matrixWorld); if (!onIsle(v.x, -v.z, 6)) out.push(I[i], I[i + 1], I[i + 2]); } m.geometry.setIndex(out); }
-const w0 = new THREE.Vector3();
+let water, batch, tufts, parks; camera.layers.enable(1);      // 1번 층은 물에 비치지 않는 것
 async function build() {
-  const [gltf, cb, tex] = await Promise.all([loadGlb(glb, true), gunzip(bytes(cityBin)), coverTex(coverPng)]), g = gltf.scene, seen = new Map(), L = []; g.updateMatrixWorld(true); g.traverse(m => m.isMesh && L.push(m)); water = new Water(scene, hidden);
+  const [gltf, cb, tex] = await Promise.all([loadGlb(glb, true), gunzip(bytes(cityBin)), coverTex(coverPng)]), g = gltf.scene, seen = new Map(), L = []; g.updateMatrixWorld(true); g.traverse(m => m.isMesh && L.push(m)); water = new Water(scene, hidden); parks = new Parks(scene);
   const land = landMat(tex), solid = [], thin = {};
   for (const m of L) {
-    const t = m.material.name.split('.')[0]; if (t === 'Building' || t === 'Road') continue; if (t === 'Land' || t === 'Bank') dig(m); m.receiveShadow = true; m.castShadow = !/Asphalt|Land|Bank/.test(t); scene.attach(m); if (t !== 'Water' && t !== 'Bank') keep(m.geometry, { Land: 8, Stream: 5 }[t] ?? (m.name.startsWith('Landmarks') ? 1 : 1.5), { bar: +(t === 'Stream') }); if (t !== 'Water' && t !== 'Stream') (FADE[t] ? thin[t] ??= [] : solid).push(m);
+    const t = m.material.name.split('.')[0]; if (t === 'Building' || t === 'Road') continue; if (t === 'Land' || t === 'Bank') parks.dig(m, 6); if (t === 'Land') ofLand(m); if (t === 'Glass' && m.name.startsWith('Piers')) parks.dig(m, 30); m.receiveShadow = true; m.castShadow = !/Asphalt|Land|Bank/.test(t); scene.attach(m); if (t !== 'Water' && t !== 'Bank') keep(m.geometry, { Land: 8, Stream: 5 }[t] ?? (m.name.startsWith('Landmarks') ? 1 : 1.5), { bar: +(t === 'Stream') }); if (t !== 'Water' && t !== 'Stream') (FADE[t] ? thin[t] ??= [] : solid).push(m);
     if (t === 'Land') { m.material = land; m.castShadow = true; continue; } if (t === 'Water' || t === 'Stream') { water.add(m); continue; }
     if (!seen.has(t)) {
       const al = t === 'Bank' ? 'diffuseColor.rgb*=.7+.5*texture2D(uN,vec2((vW.x+vW.z)*.9,vW.y*3.)).r;' : t === 'Glass' ? 'float gy=fract(vW.y/.05), gx=fract((vW.x+vW.z)/.035); diffuseColor.rgb*=mix(1.,.72+.5*step(.25,gy)*step(.2,gx),smoothstep(26.,9.,distance(vW,cameraPosition)));' : '';
@@ -56,8 +53,8 @@ async function build() {
       seen.set(t, kit(FADE[t] ? 'fine' : 'model', { color: m.material.color, roughness: m.material.roughness, metalness: m.material.metalness, side: THREE.DoubleSide, transparent: !!FADE[t] }, { vpars: 'attribute vec3 _light; varying vec3 vL;', vert: 'vL=_light;', pars: 'varying vec3 vL;', albedo: al, emit: em, thin: THIN[t] || 0, fade: FADE[t] || 0 })); }
     if (t === 'Bank' || /^(Bridge|Weirs)/.test(m.name)) dry(m); if (t === 'Bank') keep(m.geometry, 4); m.material = seen.get(t); lit0(m.geometry);
   }
-  for (const t in thin) thinMesh(thin[t], seen.get(t));
-  buildRoads(scene); bridgeRibbons(scene); const decks = buildDecks(scene, hidden), city = buildCity(scene, cb), trees = buildTrees(scene, tex, rng(4)); solid.push(...decks, ...city, ...trees); for (const g of SHAPES) keep(g, 2); for (const m of city) crowd(m, 2); for (const m of trees) crowd(m, 1.5); tufts = new Tufts(trees, trees[0].geometry.attributes.position); isle = new Nodeul(scene); for (const m of [isle.land, isle.house]) keep(m.geometry, .6, { at: isle.root.matrixWorld }); crowd(isle.blob, 1.5); scene.add(lamps()); batch = new Batch(scene, solid);
+  parks.settle(); for (const t in thin) thinMesh(thin[t], seen.get(t));
+  buildRoads(scene); bridgeRibbons(scene); const decks = buildDecks(scene, hidden), city = buildCity(scene, cb), trees = buildTrees(scene, tex, rng(4)); solid.push(...decks, ...city, ...trees); for (const g of SHAPES) keep(g, 2); for (const m of city) crowd(m, 2); for (const m of trees) crowd(m, 1.5); tufts = new Tufts(trees, trees[0].geometry.attributes.position); late(parks.L); scene.add(lamps()); batch = new Batch(scene, solid);
 }
 await build(); const traffic = new Traffic(scene, hidden, sun), trains = new Trains(scene), boats = new Boats(scene), fount = fountain(scene); scene.traverse(o => o.isInstancedMesh && weld(o.geometry));
 
@@ -104,9 +101,9 @@ function apply(dt) {
   envLight(hour, .80 - .22 * S.night);
   // 분수는 실제 저녁 공연 시간(19:30~21:50 무렵)에 저절로 켜진다
   const show = fo || (hour > 19.5 && hour < 21.84) || (hour > 12 && hour < 12.34); foK += ((show ? 1 : 0) - foK) * (dt ? 1 - Math.exp(-dt * 1.2) : 1); U.uFo.value = foK; fount.visible = foK > .01;
-  // 노들섬을 가까이 볼 때는 해를 바싹 당겨 나무와 낮은 건물의 그림자도 나오게 한다(low). 깊이의 범위가 넓으면 낮은 것의 그림자가 묻힌다. 다른 곳은 전과 같다
+  // 섬을 가까이 볼 때는 해를 바싹 당겨 나무와 낮은 건물의 그림자도 나오게 한다(low). 깊이의 범위가 넓으면 낮은 것의 그림자가 묻힌다. 다른 곳은 전과 같다
   const air = hero.on && hero.aim(top, SPAN), c = air ? shAt.copy(air.at).divideScalar(100) : V.fly ? w1.copy(camera.position).setY(0).addScaledVector(w2.set(-camera.matrixWorld.elements[8], 0, -camera.matrixWorld.elements[10]).normalize(), 30) : ctl.target, far = Math.hypot(c.x - shC.x, c.z - shC.z), R = air ? air.r / 100 : V.fly ? V.r : clamp(camera.position.distanceTo(ctl.target) * 1.15, 8, 205), rr = Math.abs(R / shadowR - 1) > .25 ? R : shadowR;
-  if (S.power > .01 && (Math.abs(hour - shH) > .05 || far > rr * .25 || sun.shadow.camera.right !== rr)) { shadowR = rr; shC.copy(c); if (!air) shC.y = 0; const cam = sun.shadow.camera, low = !air && rr < 32 && shC.distanceTo(isle.root.position) < 16; Object.assign(cam, { left: -rr, right: rr, top: rr, bottom: -rr, near: air || low ? 1 : 10, far: air ? 120 : low ? 240 : 1000 }); cam.updateProjectionMatrix(); sun.shadow.bias = air ? -.00002 : low ? -.00005 : -.0005; sun.shadow.normalBias = rr * .0010; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(air ? 60 : low ? 120 : 500).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
+  if (S.power > .01 && (Math.abs(hour - shH) > .05 || far > rr * .25 || sun.shadow.camera.right !== rr)) { shadowR = rr; shC.copy(c); if (!air) shC.y = 0; const cam = sun.shadow.camera, low = !air && parks.close(shC, rr); Object.assign(cam, { left: -rr, right: rr, top: rr, bottom: -rr, near: air || low ? 1 : 10, far: air ? 120 : low ? 240 : 1000 }); cam.updateProjectionMatrix(); sun.shadow.bias = air ? -.00002 : low ? -.00005 : -.0005; sun.shadow.normalBias = rr * .0010; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(air ? 60 : low ? 120 : 500).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   showTime(hour, phase(hour));
 }
 const keys = moveKeys({ camera, ctl, ground: (x, z) => { const h = height(x, -z); return Math.max(.075, h + .06 + .39 * clamp((h - .10) / .3, 0, 1)); }, solid: inDeck, box: [-185, 190, -130, 240, 240], look: [-185, 190, -130, 100], walk: .45, max: 45, reach: 30, can: () => !fly && !V.fly, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
@@ -137,13 +134,13 @@ function move(dt) {
 size(); let last = 0, frames = 0;
 // 첫 화면 뒤에 날기를 준비한다: 부딪힐 것과 몸, 가까운 나무의 잎
 async function wings() { if (!tufts.m) { const m = tufts.build(scene), to = renderer.getRenderTarget(); renderer.setRenderTarget(comp.readBuffer); renderer.compileAsync(m, camera, scene); renderer.setRenderTarget(to); } await hero.prepare(); for (const o of [hero.shade.root, hero.mark]) o.traverse(q => q.layers.set(1)); }
-function draw() { deckLOD(camera); batch.update(camera); water.render(renderer, camera, v => isle.mirror(v)); comp.render(); }
-function life(dt) { traffic.update(dt, hour, camera); trains.update(dt); boats.update(dt); stroll.update(dt, hour, camera, U.uLamp.value); isle.update(dt, hour, camera, S.sun, U.uLamp.value); }
+function draw() { deckLOD(camera); batch.update(camera); water.render(renderer, camera, v => parks.mirror(v)); comp.render(); }
+function life(dt) { traffic.update(dt, hour, camera); trains.update(dt); boats.update(dt); stroll.update(dt, hour, camera, U.uLamp.value); parks.update(dt, hour, camera, S.sun, U.uLamp.value); }
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .16) % 24; move(dt); life(dt); apply(dt); draw(); if (frames++ % 6 === 0) labels.layout(camera, V, $('#panel').getBoundingClientRect().top, hero.on); labels.place(camera);
   px.tick(dt);
   requestAnimationFrame(frame);
 }
-T = U.uT.value = 3; go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (!VIEWS[q.get('v')] && BR.some(b => b.n === q.get('v'))) jump(q.get('v'), true); setHour(hour); move(.016); if (hero.want) await isle.prepare(renderer, camera, comp, true); life(.01); apply(0); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
-if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, batch, water, traffic, trains, boats, fount, stroll, isle, hero, keys, style, labels, S };
-ready(); rest.then(() => isle.prepare(renderer, camera, comp)).then(wings); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
+T = U.uT.value = 3; go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (!VIEWS[q.get('v')] && BR.some(b => b.n === q.get('v'))) jump(q.get('v'), true); setHour(hour); move(.016); parks.ctx = { renderer, camera, comp, shown: () => { shH = -9; } }; await parks.open(hero.want); life(.01); apply(0); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
+if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, batch, water, traffic, trains, boats, fount, stroll, parks, hero, keys, style, labels, S };
+ready(); rest.then(() => parks.finish()).then(wings); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);

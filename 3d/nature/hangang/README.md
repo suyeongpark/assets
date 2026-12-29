@@ -13,7 +13,7 @@
 | `hangang.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `hangang.blend` | Blender 4.5 이상에서 편집 (건물 전체, 조명, 카메라 포함) (Releases) |
 | `hangang.py` | 모델을 만드는 스크립트 |
-| `hangang_data.npz`, `prepare_data.py` | 줄인 지도·지형 자료와, 원자료에서 이 파일과 `web/src/nodeul.json`을 만드는 스크립트 |
+| `hangang_data.npz`, `prepare_data.py` | 줄인 지도·지형 자료와, 원자료에서 이 파일과 `web/src/`의 `nodeul.json`, `isles.json`을 만드는 스크립트 |
 | `preview_*.jpg` | 전체(낮), 여의도(밤), 반포대교 분수, 잠실 미리보기 |
 
 `(Releases)`로 표시한 파일은 용량이 커서 저장소에 없습니다. [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.2)에서 내려받거나 `hangang.py`를 실행해 만듭니다.
@@ -38,19 +38,29 @@
 - 주소 끝에 `?t=21&play=0&v=반포대교`처럼 붙이면 그 시각과 시점으로 열립니다. `v`에는 시점이나 다리 이름을 씁니다. `s`(비행 위치), `label=0`(이름표 끄기), `fo=1`(분수 켜기), `c`(하양·파랑·보라·금빛)도 쓸 수 있습니다. `st=유화`처럼 화풍도 정할 수 있습니다. `ch=1`을 붙이면 갈매기가 된 채로, `ch=2`면 갈매기의 눈으로 열립니다.
 - 소스는 `web/`에 있습니다. 하늘과 빛, 조작판, 키보드 이동처럼 다른 페이지와 같은 부분은 [`3d/shared/`](../../shared/)에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `hangang.html`이 갱신됩니다. 이때 `hangang.glb`가 없으면 Releases에서 자동으로 받습니다.
 - 건물, 나무, 다리와 노면의 조각 411개는 [`3d/shared/batch.js`](../../shared/batch.js)로 재질마다 묶어 그립니다.
-- 노들섬은 `web/src/nodeul.js`와 `park.js`가 짓습니다. 자리는 `nodeul.json`에 있습니다.
+- 노들섬, 선유도, 밤섬, 서래섬, 세빛섬은 `web/src/`의 `nodeul.js`, `seonyu.js`, `bam.js`, `seorae.js`, `sevit.js`가 짓습니다. 땅, 건물, 나무를 짓는 도구는 `park.js`에, 짓는 차례는 `parks.js`에, 자리는 `nodeul.json`과 `isles.json`에 있습니다.
+- 첫 화면에는 모형에 들어 있던 초록 땅이 나오고, 바로 뒤에 섬을 하나씩 나누어 지어 바꿉니다. 나무와 사람은 섬에 다가갈 때 만듭니다.
 - 갈매기의 움직임과 모양은 [`3d/shared/character.js`와 `hero.js`](../../../docs/implementations/character.md)에 있습니다. 부딪힐 모양과 앉을 자리는 `web/src/solid.js`, 날 때만 그리는 나무의 잎은 `web/src/tuft.js`입니다.
 
 ## 노들섬
 
-노들섬은 화면에만 있는 모습입니다. `.glb`, `.usdz`, `.blend`에는 예전처럼 초록 땅과 상자 건물만 있고, 화면은 그 자리를 걷어 낸 뒤 `web/src/nodeul.js`가 새로 짓습니다. 다리 상판과 높이를 맞춰야 해서 이 섬만은 땅의 높이를 1.5배로 키우지 않았습니다.
+여기부터 세빛섬까지 다섯 곳은 화면에만 있는 모습입니다. `.glb`, `.usdz`, `.blend`에는 초록 땅과 단순한 도형만 있고, 화면은 그 자리를 걷어 낸 뒤 새로 짓습니다. 다리 상판과 높이를 맞춰야 해서 이 섬들은 땅의 높이를 1.5배로 키우지 않았습니다.
 
 - **때**: 2026년 9월 18일에 물가를 새로 연 뒤의 모습입니다. 2025년 10월에 시작한 예술섬 공사 가운데 아직 짓지 않은 공중 보행로와 물 위의 정원은 만들지 않았습니다.
 - **낮은 땅**: 물가의 돌 턱과 비탈, 섬을 한 바퀴 도는 길(걷는 길, 풀이 난 띠, 자전거길), 서쪽 잔디밭과 휘어지는 길, 남쪽 물가의 놀이정원, 생태정원, 그라스정원, 틈새정원, 다리 밑의 영상 벽, 동쪽 끝의 풀밭
 - **높은 땅**: 홍수를 막는 벽 위의 공연장, 세 층짜리 남쪽 건물, 두 건물 사이의 마당과 뜰, 잔디마당으로 내려가는 넓은 계단, 찻길을 건너는 구름다리, 동쪽 건물, 동쪽 숲
 - 나무 750여 그루, 난간, 벤치, 풀포기, 사람은 가까이 가야 보입니다. 사람은 저녁에 가장 많고 새벽에는 드뭅니다.
 - 갈매기는 잔디밭, 길, 마당, 옥상, 벽 위, 가로등에 내려앉을 수 있습니다.
-- 땅, 건물, 나무, 풀을 짓는 도구는 `web/src/park.js`에 있습니다. 나무, 사람, 벤치는 공용 모듈의 모양이고 크기는 1:100입니다.
+- 나무, 사람, 벤치는 공용 모듈의 모양이고 크기는 1:100입니다. 다른 섬도 같습니다.
+
+## 선유도, 밤섬, 서래섬, 세빛섬
+
+- **선유도**: 옛 정수장을 고친 공원입니다. 지붕을 걷어 낸 물통 자리의 시간의 정원, 담쟁이가 덮인 기둥이 줄지어 선 녹색 기둥의 정원, 네모난 물칸의 수생식물원과 수질정화원, 둥근 물통 안의 소극장, 이야기관, 온실, 정자, 뾰족하게 줄지어 선 나무가 있습니다.
+- **선유교**: 섬 서쪽의 넓은 널마루에서 흰 아치를 넘어 올림픽대로 위를 지나 남쪽 마을까지 건너가는 보행교입니다. 밤에는 아치와 난간 아래가 밝습니다.
+- **밤섬**: 사람이 들어가지 않는 곳이라 길도 등도 사람도 없습니다. 물가까지 빽빽한 버드나무, 안쪽의 갈대밭과 물웅덩이, 가장자리의 모래톱, 나무와 모래톱에 앉은 백로와 왜가리가 있습니다. 서강대교 아래에는 나무를 심지 않았습니다.
+- **서래섬**: 물길을 따라 늘어선 수양버들, 고리 길 안쪽의 유채밭, 강변과 잇는 작은 다리 셋, 그늘막이 있습니다. 실제로는 봄에 유채꽃, 가을에 메밀꽃이 피지만 알아보기 쉽게 늘 유채꽃으로 두었습니다.
+- **세빛섬**: 물에 뜬 둥근 판 위에 꽃잎처럼 벌어진 유리 건물(가빛섬), 흰 살로 엮은 껍질을 두른 건물(채빛섬), 갈색 비늘살을 두른 건물(솔빛섬), 무대와 큰 화면(예빛섬)이 있고, 흰 줄다리가 섬을 잇습니다. 밤에는 유리벽의 빛깔이 천천히 바뀝니다.
+- 갈매기는 풀밭, 모래톱, 선유교, 널마루, 다리, 세빛섬의 옥상과 껍질에 내려앉을 수 있습니다.
 
 ## 다리와 자동차
 
@@ -67,6 +77,7 @@
 
 - 물길, 지천 어귀, 섬(여의도, 밤섬, 선유도, 노들섬, 서래섬 등), 수중보, 공원, 도로, 선착장, 한강버스 항로, 다리의 위치와 방향: OpenStreetMap(2026년 12월 25일 내려받음). 물가 선은 단순화했습니다.
 - 노들섬의 물가, 길, 잔디, 숲, 주차장, 건물의 윤곽과 구름다리의 자리: OpenStreetMap(2026년 12월 29일 내려받음)
+- 선유도의 물가, 길, 숲, 건물, 널마루, 선유교의 자리와 두 물의 정원, 원형 소극장, 놀이마당의 자리, 밤섬 두 섬의 물가와 숲, 서래섬의 물가, 길, 그늘막, 다리 셋, 세빛섬의 판, 건물 윤곽, 다리의 자리: OpenStreetMap(2026년 12월 29일 내려받음)
 - 땅의 높이: Copernicus DEM GLO-30(해상도 약 30m, 2011~2015년 관측). 건물과 숲의 높이가 섞인 표면 자료라 부드럽게 다듬었습니다.
 - 건물: OpenStreetMap의 170,714동 가운데 크거나 높거나 강에 가까운 67,781동을 골라 네모난 상자로 바꾸었습니다. 높이가 적힌 것이 20,861동, 층수로 셈한 것이 6,731동입니다.
 
@@ -78,6 +89,7 @@
 - 다리의 폭과 차로 수(한국어 위키백과): [올림픽대교](https://ko.wikipedia.org/wiki/%EC%98%AC%EB%A6%BC%ED%94%BD%EB%8C%80%EA%B5%90) 32m 6차로, [청담대교](https://ko.wikipedia.org/wiki/%EC%B2%AD%EB%8B%B4%EB%8C%80%EA%B5%90) 27m 6차로, [영동대교](https://ko.wikipedia.org/wiki/%EC%98%81%EB%8F%99%EB%8C%80%EA%B5%90) 25m 6차로, [성수대교](https://ko.wikipedia.org/wiki/%EC%84%B1%EC%88%98%EB%8C%80%EA%B5%90) 35m 8차로, [천호대교](https://ko.wikipedia.org/wiki/%EC%B2%9C%ED%98%B8%EB%8C%80%EA%B5%90) 25.6m 6차로, [광진교](https://ko.wikipedia.org/wiki/%EA%B4%91%EC%A7%84%EA%B5%90) 20m 2차로, [반포대교](https://ko.wikipedia.org/wiki/%EB%B0%98%ED%8F%AC%EB%8C%80%EA%B5%90) 25m 6차로, [한남대교](https://ko.wikipedia.org/wiki/%ED%95%9C%EB%82%A8%EB%8C%80%EA%B5%90) 51.2m 12차로, [원효대교](https://ko.wikipedia.org/wiki/%EC%9B%90%ED%9A%A8%EB%8C%80%EA%B5%90) 20m 4차로, [마포대교](https://ko.wikipedia.org/wiki/%EB%A7%88%ED%8F%AC%EB%8C%80%EA%B5%90) 25m와 22.75m 두 다리, 10차로, [서강대교](https://ko.wikipedia.org/wiki/%EC%84%9C%EA%B0%95%EB%8C%80%EA%B5%90) 29m 6차로, [양화대교](https://ko.wikipedia.org/wiki/%EC%96%91%ED%99%94%EB%8C%80%EA%B5%90) 18m와 16.1m 두 다리, 8차로, [성산대교](https://ko.wikipedia.org/wiki/%EC%84%B1%EC%82%B0%EB%8C%80%EA%B5%90) 27m 6차로, [월드컵대교](https://ko.wikipedia.org/wiki/%EC%9B%94%EB%93%9C%EC%BB%B5%EB%8C%80%EA%B5%90) 31.4m 6차로, [방화대교](https://ko.wikipedia.org/wiki/%EB%B0%A9%ED%99%94%EB%8C%80%EA%B5%90) 30m 6차로, [동호대교](https://ko.wikipedia.org/wiki/%EB%8F%99%ED%98%B8%EB%8C%80%EA%B5%90) 철도 11m와 도로 10.5m 둘, 4차로, [동작대교](https://ko.wikipedia.org/wiki/%EB%8F%99%EC%9E%91%EB%8C%80%EA%B5%90) 철도 11.4m와 도로 28.6m, 6차로, [행주대교](https://ko.wikipedia.org/wiki/%ED%96%89%EC%A3%BC%EB%8C%80%EA%B5%90) 14.5m 두 다리, 6차로, [김포대교](https://ko.wikipedia.org/wiki/%EA%B9%80%ED%8F%AC%EB%8C%80%EA%B5%90) 38.2m 8차로. [미사대교](https://ko.wikipedia.org/wiki/%EB%AF%B8%EC%82%AC%EB%8C%80%EA%B5%90) 32.4m, [강동대교](https://ko.wikipedia.org/wiki/%EA%B0%95%EB%8F%99%EB%8C%80%EA%B5%90) 한쪽 26.72m, [잠실대교](https://ko.wikipedia.org/wiki/%EC%9E%A0%EC%8B%A4%EB%8C%80%EA%B5%90) 8차로, [한강대교](https://ko.wikipedia.org/wiki/%ED%95%9C%EA%B0%95%EB%8C%80%EA%B5%90) 두 다리 8차로, [잠수교](https://ko.wikipedia.org/wiki/%EC%9E%A0%EC%88%98%EA%B5%90) 18m
 - 다리의 가운데 선, 두 다리 사이의 간격, 강동(9차로)·고덕토평(6차로)대교의 차로 수는 OpenStreetMap에서 왔습니다.
 - 반포대교 분수: 양쪽 570m씩 1,140m, 노즐 380개
+- 선유교: 아치 경간 120m. 전체 길이는 자료의 469m가 아니라 지도의 선을 따라 약 360m입니다(널마루까지 더하면 약 470m).
 - 롯데월드타워 555m, 63빌딩 249m, N서울타워 236.7m, 국회의사당 122 × 81m
 
 - 괭이갈매기: 몸길이 약 46cm, 날개를 편 너비 126~128cm. 모델은 몸길이 약 47cm, 날개 너비 약 1.2m입니다. 한강에서 실제로 보입니다. 서울시는 밤섬 둘레에서 먹이를 찾는 무리가 관찰된다고 적었습니다. 겨울보다 봄과 가을에 많고, 3월 무렵에는 유람선을 따라다닙니다. 한강의 새를 조사한 논문은 종을 나누지 않고 갈매기류가 많다고만 적었습니다.
@@ -102,6 +114,11 @@
 - 수면은 전 구간을 같은 높이로 두었습니다. 실제로는 잠실수중보 위쪽이 더 높습니다.
 - 갈매기가 되었을 때의 빠르기와 날갯짓, 걷고 헤엄치는 모습은 어림한 것입니다. 높은 곳에서 `Shift`를 누를 때의 초속 50m는 넓은 곳을 둘러보게 하려고 실제 갈매기보다 빠르게 했습니다. 모델의 날짜인 6월은 괭이갈매기가 한강에 가장 많은 때가 아닙니다. 다리 난간과 가로등, 옥상 가운데 어디에 실제로 앉는지는 확인하지 못했습니다.
 - 노들섬: 땅과 벽의 높이(물가 길 4.6m, 서쪽 높은 땅 10.5m, 다리 옆 14.9m), 건물의 높이와 창의 크기, 물가 정원들의 크기와 자리(기사에는 이름과 생김새, 돌아보는 차례만 나옵니다), 길의 폭, 나무의 종류와 수, 벤치와 가로등의 자리, 밤 조명, 자동차와 사람의 수
+- 선유도: 땅의 높이(물가 4.3m, 위쪽 11.2m), 파낸 정원의 깊이, 시간의 정원과 녹색 기둥의 정원의 자리와 크기(지도에 없어 빈자리에 두었습니다), 기둥의 수, 건물의 높이, 온실의 자리, 선유교 상판의 높이와 아치의 두께, 받침의 모양
+- 밤섬: 땅의 높이, 모래톱과 물웅덩이의 자리와 모양(강물이 오르내려 해마다 달라집니다), 나무와 갈대의 수, 새의 수와 자리
+- 서래섬: 땅의 높이, 다리의 모양과 높이, 꽃밭의 경계, 버드나무의 자리
+- 세빛섬: 건물의 높이(가빛섬 약 28m, 채빛섬 약 23m, 솔빛섬 약 13m), 옥상의 모양, 줄다리의 기둥과 줄, 밤 조명의 빛깔과 바뀌는 빠르기
+- 네 섬의 나무의 종류와 수, 벤치와 가로등의 자리, 사람의 수
 - 날 때 가까이에서 보이는 풀잎, 잔물결, 바닥과 옥상의 결, 나무의 잎은 자료 없이 그린 무늬입니다.
 - 자동차, 전철, 배의 수와 속도, 차종의 비율, 분수의 물줄기 모양은 분위기를 위한 것입니다. 나무는 알아보기 쉽게 크게 그렸고, 멀리서는 도로와 다리를 실제보다 굵게 그립니다.
 
@@ -111,17 +128,18 @@
 
 - 노들섬의 건물은 지도의 윤곽과 층수만 맞추고 겉모습은 단순하게 새로 그렸습니다. 가게 이름과 간판은 없습니다.
 - 다리 밑 영상 벽의 무늬는 새로 만들었습니다. 실제로 상영한 영상을 따르지 않았습니다.
+- 선유교와 세빛섬은 지도의 윤곽과 큰 생김새만 맞추고 나머지는 단순하게 새로 그렸습니다. 간판과 이름은 없고, 예빛섬 큰 화면의 무늬와 유리벽의 밤 빛깔은 새로 만들었습니다.
 - 노들섬 앞 물 위의 달 모양 작품과 공사 중인 예술섬의 설계는 만들지 않았습니다.
 
 ## 다시 만들기
 
     python hangang.py
 
-`bpy==4.5.18`, `numpy`, `Pillow`가 있는 Python 3.11이면 됩니다. `web/src/`의 `geo.json`, `city.bin`, `cover.png`도 함께 만들어지므로 그 뒤에 `web/`을 다시 빌드합니다. 원자료를 새로 받을 때만 `prepare_data.py`를 씁니다. 노들섬의 자료(`web/src/nodeul.json`)만 다시 만들 때는 `python prepare_data.py <원자료 폴더> 노들섬`을 실행하고 `web/`을 빌드하면 됩니다.
+`bpy==4.5.18`, `numpy`, `Pillow`가 있는 Python 3.11이면 됩니다. `web/src/`의 `geo.json`, `city.bin`, `cover.png`도 함께 만들어지므로 그 뒤에 `web/`을 다시 빌드합니다. 원자료를 새로 받을 때만 `prepare_data.py`를 씁니다. 노들섬의 자료(`web/src/nodeul.json`)만 다시 만들 때는 `python prepare_data.py <원자료 폴더> 노들섬`을, 다른 네 섬의 자료(`isles.json`)만 다시 만들 때는 `노들섬` 대신 `섬`을 붙여 실행하고 `web/`을 빌드하면 됩니다.
 
 ## 참고 자료
 
-- 물길, 섬, 다리, 도로, 공원, 토지 이용, 건물, 선착장, 항로: © OpenStreetMap 기여자, ODbL 1.0 (https://www.openstreetmap.org/copyright). 여기서 만든 `hangang_data.npz`, `web/src/geo.json`, `nodeul.json`, `city.bin`, `cover.png`도 ODbL 1.0을 따릅니다.
+- 물길, 섬, 다리, 도로, 공원, 토지 이용, 건물, 선착장, 항로: © OpenStreetMap 기여자, ODbL 1.0 (https://www.openstreetmap.org/copyright). 여기서 만든 `hangang_data.npz`, `web/src/geo.json`, `nodeul.json`, `isles.json`, `city.bin`, `cover.png`도 ODbL 1.0을 따릅니다.
 - 지형: Copernicus DEM GLO-30, 타일 N37E126·N37E127 (https://doi.org/10.5270/ESA-c5d3d65). 출처를 밝히면 고치고 다시 나눌 수 있습니다. © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - 다리: https://ko.wikipedia.org/wiki/한강의_교량 과 다리별 문서, 한국민족문화대백과사전 (https://encykorea.aks.ac.kr), https://structurae.net
 - 잠수교의 차로와 통제: https://mediahub.seoul.go.kr/archives/2019683 , https://mediahub.seoul.go.kr/archives/160653
@@ -129,6 +147,10 @@
 - 분수: https://hangang.seoul.go.kr
 - 노들섬: 내 손안에 서울의 수변문화공간 개방 기사 https://mediahub.seoul.go.kr/archives/2019435 , https://mediahub.seoul.go.kr/archives/2019441 , 산책길과 이용 안내 https://mediahub.seoul.go.kr/archives/2019844 , 예술섬 착공 https://mediahub.seoul.go.kr/archives/2015924 , 2019년 개장 https://mediahub.seoul.go.kr/archives/1252589
 - 노들섬의 모양을 확인한 하늘 사진: Wikimedia Commons의 "노들섬, 한강대교, 한강철교 06U01202Ba42000"(서울특별시, 2020년, CC BY 4.0), "Seoul Aerial Shot 14"(2022년, CC BY-SA 2.0)
+- 선유도: 내 손안에 서울 https://mediahub.seoul.go.kr/archives/2018093 , 선유교 https://mediahub.seoul.go.kr/archives/2008055
+- 서래섬: 서울시 미래한강본부 https://hangang.seoul.go.kr/www/contents/663.do , 내 손안에 서울 https://mediahub.seoul.go.kr/archives/2018160 , https://mediahub.seoul.go.kr/archives/2018067
+- 세빛섬: 내 손안에 서울 https://mediahub.seoul.go.kr/archives/1174280 , https://mediahub.seoul.go.kr/archives/178701 , https://mediahub.seoul.go.kr/archives/2008745
+- 네 섬의 모양을 확인한 사진: Wikimedia Commons의 "Korea Seonyudo Summer 20140805", "선유교", "Korea Bamseom Island", "Bamseom", "Korea Sevit Island" 묶음
 - 한강의 괭이갈매기: 서울시 미래한강본부, 밤섬 https://hangang.seoul.go.kr/www/contents/874.do?mid=868 , 내 손안에 서울, 2006년 2월 27일 https://mediahub.seoul.go.kr/archives/150844 , 이우신·박찬열·임신재, "한강지역 조류군집의 특성", 한국생태학회지 23(3), 273~279쪽, 2000년 https://koreascience.or.kr/article/JAKO200011921336251.page
 - 괭이갈매기의 몸길이와 날개 너비: https://en.wikipedia.org/wiki/Black-tailed_gull
 - 모양과 빛깔을 확인한 사진은 Wikimedia Commons에서 보았고, 모델에는 들어 있지 않습니다.

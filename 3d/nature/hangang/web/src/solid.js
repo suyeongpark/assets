@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import G from './geo.json';
 import { PATH, lampSpots } from './bridge.js';
-import { isleLamps } from './nodeul.js';
+import { parkLamps } from './parks.js';
 // 갈매기가 되어 날 때 부딪힐 것. 장면은 길이 1이 100m지만 여기서 내보내는 자리는 모두 미터다(x 동쪽, y 위, z 남쪽)
 // 도시가 넓어 모두 칸으로 나누고, 도형은 새가 가까이 갔을 때 한 칸씩 만든다(character.js의 solid.chunks). 그리는 도형의 점을 그대로 읽으므로 보이는 것과 부딪히는 것이 같다
 const M = 100, P9 = [G.marks['국회의사당'][0], -G.marks['국회의사당'][1]];
 export const LIMIT = [-17000, 17600, -11500, 8500, 900];      // 모형의 끝이 안개에 묻히기 앞에서 돌아선다
-const KEPT = [], CITY = [];
+const KEPT = [], CITY = [], LATE = [];
 // 그리기 전에 넘겨 둔다. batch는 물체의 도형을 비우므로 점과 차례의 배열을 따로 쥔다. size: 칸의 크기   bar: 보이지만 내려앉지 않을 곳
 export function keep(g, size = 2, { bar = 0, at } = {}) { KEPT.push({ p: g.attributes.position, i: g.index, size, bar, at: at?.clone() }); }
+export const late = L => LATE.push(...L);      // 첫 화면 뒤에 짓는 섬들(parks.js). 아직 다 짓지 않았으면 여기서 마저 짓는다
 export function crowd(m, size) { CITY.push({ p: m.geometry.attributes.position, i: m.geometry.index, at: m.instanceMatrix.array, n: m.count, size }); }      // 건물과 나무처럼 같은 도형을 여럿 놓은 것
 
 const V = new THREE.Vector3(), W = new THREE.Matrix4(), geo = (P, I) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(I ?? Uint32Array.from({ length: P.length / 3 }, (_, i) => i), 1)); return g; };
@@ -35,7 +36,8 @@ function* lids() {
   const q = [[-9.6, -.6], [-7.4, 4.5], [7.4, 4.5], [9.6, -.6]]; for (const k of ['river', 'express', 'primary']) for (const [, p] of G[k]) if (p.length > 1) yield* cover(p, () => q);
 }
 export function* chunks() {
-  for (const k of KEPT) yield* split(k); const sizes = new Map(); for (const c of CITY) { let by = sizes.get(c.size); if (!by) sizes.set(c.size, by = new Map()); yield* herd(c, by); }
+  for (const k of KEPT) yield* split(k); for (const p of LATE) { yield* p.first(); for (const m of [p.land, p.house]) if (m) yield* split({ p: m.geometry.attributes.position, i: m.geometry.index, size: .6, bar: 0, at: p.root.matrixWorld }); if (!p.herd) { p.herd = 1; const B = p.blob; CITY.push({ p: B.geometry.attributes.position, i: B.geometry.index, at: B.instanceMatrix.array, n: p.n, size: 1.5 }); } }
+  const sizes = new Map(); for (const c of CITY) { let by = sizes.get(c.size); if (!by) sizes.set(c.size, by = new Map()); yield* herd(c, by); }
   for (const by of sizes.values()) for (const { L, box } of by.values()) yield { box, make: () => stamp(L) }; yield* lids();
 }
 // 강물의 높이. 그려진 수면은 평평하고 아주 작은 물결만 있다
@@ -45,8 +47,8 @@ export const water = t => (x, z) => .012 * Math.sin(t.value * 1.3 + x * .8 + z *
 let POLES; const poles = () => { if (POLES) return POLES; POLES = new Map(); for (const l of lampSpots()) { const o = { x: l.x * M, y: l.z * M, z: -l.y * M, ix: l.ix, iz: -l.iy }, k = Math.floor(o.x / 60) * 8192 + Math.floor(o.z / 60); POLES.has(k) || POLES.set(k, []); POLES.get(k).push(o); } return POLES; };
 function* lampsNear(x, z, r) { const by = poles(), c = v => Math.floor(v / 60); for (let i = c(x - r); i <= c(x + r); i++) for (let j = c(z - r); j <= c(z + r); j++) for (const o of by.get(i * 8192 + j) ?? []) if (Math.hypot(o.x - x, o.z - z) < r) yield o; }
 const BUS = [[-13.5, 1, 9, 7], [-4.5, 1, 9, 7], [4.5, 1, 9, 7], [13, 1, 8, 6]], YACHT = [[-3, .5, 3.6, 3], [2.5, .5, 3.6, 3], [-2, 7, 4.4, 9.5]];
-// 노들섬의 가로등
-let POSTS; const posts = () => POSTS ??= isleLamps().map(([x, y, z, h]) => ({ x: x * M, y: z * M, z: -y * M, h }));
+// 섬의 가로등
+let POSTS; const posts = () => POSTS ??= parkLamps().map(([x, y, z, h]) => ({ x: x * M, y: z * M, z: -y * M, h }));
 export const rounds = boats => (x, z, r) => {
   const L = []; for (const o of posts()) if (Math.hypot(o.x - x, o.z - z) < r) L.push([o.x, o.y - o.h / 2, o.z, .2, o.h / 2 + .05]); for (const o of lampsNear(x, z, r)) L.push([o.x, o.y + 4.6, o.z, .22, 4.9]);
   const add = (q, S) => { const X = q.position.x * M, Z = q.position.z * M; if (Math.hypot(X - x, Z - z) > r + 24) return; const c = Math.cos(q.rotation.y), s = -Math.sin(q.rotation.y); for (const [a, y, h, v] of S) L.push([X + c * a, y, Z + s * a, h, v, 0, 1]); }; boats.bus.forEach(b => add(b.q, BUS)); boats.y.forEach((b, i) => add(b.q, i % 3 ? YACHT : BUS)); return L;

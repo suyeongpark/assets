@@ -1,7 +1,8 @@
 """내려받은 원자료를 모델에 쓰는 작은 자료 파일(hangang_data.npz)로 줄인다. 모델을 다시 만들 때는 필요 없고, 자료를 새로 받을 때만 쓴다.
   python prepare_data.py <원자료 폴더>          모두 다시 만든다
   python prepare_data.py <원자료 폴더> 노들섬   화면에만 쓰는 섬의 자료(web/src/nodeul.json)만 다시 만든다. nodeul.json 하나만 있으면 된다
-원자료: Copernicus GLO-30 DEM 타일 두 장(N37E126, N37E127)과 OpenStreetMap Overpass 결과(water, line, bridges, roads, parks, nodeul, b??.json).
+  python prepare_data.py <원자료 폴더> 섬       선유도, 밤섬, 서래섬, 세빛섬의 자료(web/src/isles.json)도 다시 만든다. isles.json이 있으면 된다
+원자료: Copernicus GLO-30 DEM 타일 두 장(N37E126, N37E127)과 OpenStreetMap Overpass 결과(water, line, bridges, roads, parks, nodeul, isles, b??.json).
 좌표: 원점 북위 37.54도, 동경 126.985도. x 동쪽, y 북쪽, 1 단위 = 100m. z=0은 잠실수중보 아래 한강 수면(해발 약 3m로 봄).
 자료: © OpenStreetMap contributors (ODbL 1.0); Copernicus DEM GLO-30 © DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018."""
 import json, sys, os, glob, math, numpy as np
@@ -54,6 +55,19 @@ def nodeul():
     json.dump(G, open(OUT+'/web/src/nodeul.json', 'w'), separators=(',', ':')); print('nodeul', {k: len(v) if isinstance(v, list) else v for k, v in G.items()})
 if os.path.exists(RAW+'/nodeul.json'): nodeul()
 if sys.argv[2:] == ['노들섬']: sys.exit()
+# ── 선유도, 밤섬, 서래섬, 세빛섬: 섬마다 가운데(at)와 방향(turn)을 정하고 그 안의 m로 적는다 ───────────────────────────
+def isles():
+    E = {(e['type'][0], e['id']): e for e in load('isles')}
+    def frame(x, y, deg): o, a = np.array([x, y]), math.radians(deg); u = np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]]); return dict(at=[x, y], turn=round(a, 5)), lambda i, tol=.4: np.round((simp(xy(E['w', i]['geometry']), tol/100)-o)@u*100, 1).tolist()
+    S, f = frame(-75.3, 4.1, -30.5)
+    S.update(shore=f(270316591, .25), wood=[f(i, .8) for i in (892361574, 892361575, 892361579, 892361580, 892361581, 892361582, 892361583, 892361584, 892361585, 892361586)], path=[f(i) for i in (38611959, 73552127, 270320109, 304310853, 304310854, 304310855, 304310856, 304321888, 304321889, 304321891, 304321892, 338579984)], drive=[f(i) for i in (338588818, 539448098)],
+             pool=[f(304321885), f(304321893)], ring=f(304321896), play=f(304321898), house=[f(i) for i in (304321884, 304321894, 892361576, 338579979, 892361587, 468231891)], deck=f(304321897), park=[f(892361577), f(892361578)], bridge=f(270322121, .1), foot=f(909082910, .1))
+    B, f = frame(-50.6, -1.4, -22); B.update(low=f(270302160, .8), up=f(270302161, .8), wood=[f(i, 1.5) for i in (306241885, 306241886, 306242037)])
+    R, f = frame(4.2, -35.5, 26); R.update(shore=f(25979109, .5), path=[f(i) for i in (414267185, 414267183, 414267187, 414267188)], trail=[f(i) for i in (617417296, 617417297, 617417299, 617417300, 617417302, 617417307, 617417308, 617417309, 617417310, 617417311, 617417312)], hut=[f(617417304), f(617417306)], bridge=[f(i) for i in (320797964, 320797974, 320797973)])
+    V, f = frame(9.1, -31.2, 0); V.update(raft=[f(i, .3) for i in (305677067, 270550732, 305677071, 305692221)], house=[f(i, .2) for i in (414267182, 320797228, 320797229)], link=[f(i) for i in (305677069, 305677070, 305677072, 305677073, 305677074)], quay=[f(850389024), f(850389028), f(851471280), f(848771871)], jetty=f(824132487), stand=f(1354859718))
+    G = dict(seonyu=S, bam=B, seorae=R, sevit=V); json.dump(G, open(OUT+'/web/src/isles.json', 'w'), separators=(',', ':')); print('isles', os.path.getsize(OUT+'/web/src/isles.json'), 'bytes')
+if os.path.exists(RAW+'/isles.json'): isles()
+if sys.argv[2:] == ['섬']: sys.exit()
 D = {}
 def put(name, L, dt=np.float32): D[name] = np.concatenate(L).astype(dt) if L else np.zeros((0, 2), dt); D[name+'_n'] = np.array([len(p) for p in L], np.int32)
 

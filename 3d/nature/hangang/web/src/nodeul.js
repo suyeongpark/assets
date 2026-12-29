@@ -1,8 +1,5 @@
-import * as THREE from 'three';
-import { std } from './look.js';
-import { M, ss, mix, lit, area, Line, round, sheet, joinSheets, Paper, groundMat, K, Mason, masonMat, Eye, Grove, tufts } from './park.js';
-import { People, crowd } from '../../../../shared/people.js';
-import { Props } from '../../../../shared/props.js';
+import { ss, mix, area, Line, round, sheet, joinSheets, Paper, glowPaper, K, Mason, post, busy } from './park.js';
+import { crowd } from '../../../../shared/people.js';
 import { rng } from '../../../../shared/noise.js';
 import N from './nodeul.json';
 // 노들섬. 2026년 9월에 물가를 새로 연 뒤의 모습이다. 물가의 낮은 땅(고리 길, 정원, 풀밭)과 홍수를 막는 벽 위의 높은 땅(건물과 마당, 동쪽 숲)으로 나뉘고, 한강대교가 그 가운데를 지난다
@@ -10,7 +7,6 @@ import N from './nodeul.json';
 //   가까이에서만 보이는 것(나무, 난간, 벤치, 풀포기, 사람)은 첫 화면이 나온 뒤에 나누어 만든다
 const RING = 4.6, HIGH = 10.5, DECK = 14.85;      // 물가 길, 서쪽 높은 땅, 다리 옆 땅의 높이
 const BOX = [-362, 382, -118, 112];
-const TREES = 75, FINE = 9, FOLK = 5.5;      // 나무, 난간과 벤치, 사람을 그리는 거리[100m]
 
 // ── 자리
 const shore = round(N.shore.slice(0, -1), 1, 1), ringP = round(N.ring.slice(0, -1), 1), ring = new Line(ringP, 1), inShore = area(shore), ramp = new Line(round(N.ramp, 0, 2));
@@ -29,11 +25,7 @@ function lowLand(x, y, d = inShore(x, y)) {
   if (x < -120) h += k * (ss(46, 0, o) ** 1.6 * 4.1 * ss(-128, -186, x) + .7 * ss(20, 60, r.d)); if (y > 0 && x < 40) h += k * 2.6 * ss(14, 1, o) * ss(30, 0, x); if (x > 100) h += k * (1.1 * ss(12, 0, o) + (.45 + .8 * Math.max(0, bump(x, y))) * ss(250, 275, x)); return h;
 }
 const onRamp = (x, y) => { if (x < -290 || x > -170) return 0; const r = ramp.near(x, y); return [ss(8, 2.4, r.d), mix(RING, HIGH, ss(0, 1, r.s / ramp.L))]; };
-export function ground(x, y) { if (top(x, y) > 0) return highLand(x, y); const h = lowLand(x, y), q = onRamp(x, y); return q ? mix(h, q[1], q[0]) : h; }
-// 장면의 자리(100m, 동쪽과 북쪽)에서 땅의 높이. 섬 밖이면 undefined
-const CT = Math.cos(N.turn), ST = Math.sin(N.turn), local = (X, Y) => { const a = (X - N.at[0]) / M, b = (Y - N.at[1]) / M; return [a * CT + b * ST, -a * ST + b * CT]; };
-export const onIsle = (X, Y, pad = 0) => { if (Math.abs(X - N.at[0]) > 4.6 || Math.abs(Y - N.at[1]) > 4.6) return false; const [x, y] = local(X, Y); return inShore(x, y) > -pad; };
-export function isleHeight(X, Y) { if (Math.abs(X - N.at[0]) > 4.2 || Math.abs(Y - N.at[1]) > 4.2) return; const [x, y] = local(X, Y); if (inShore(x, y) >= 0) return ground(x, y) * M; }
+function ground(x, y) { if (top(x, y) > 0) return highLand(x, y); const h = lowLand(x, y), q = onRamp(x, y); return q ? mix(h, q[1], q[0]) : h; }
 
 // ── 물가의 정원들. 서쪽부터 놀이, 생태, 그라스, 틈새(계단), 다리 밑 마당, 동쪽 끝의 풀밭. 차례는 기사에서, 크기와 자리는 어림했다
 const PLAY = [-163, -66], DECKS = [], GRASS = [[-108, -70], [-69, -70], [-68, -77.5], [-110, -77.5]], STAIR = [-62, -44], SCREEN = [-10, 44], MEADOW = [[222, -46], [262, -46], [296, -34], [326, -14], [341, 2], [341, 18], [326, 32], [300, 46], [268, 56], [232, 60]];
@@ -41,15 +33,15 @@ const PLAY = [-163, -66], DECKS = [], GRASS = [[-108, -70], [-69, -70], [-68, -7
 // 마당: 두 건물 사이 다리 높이의 넓은 바닥. 네모난 뜰 둘이 아래층까지 뚫려 있다
 const PLAZA = [-106, -24, 17], YARDS = [[-92, -72, -17, 3], [-60, -40, -15, 5]], FLOOR = 15, HALL = N.hall.slice(0, -1), SOUTH = N.south.slice(0, -1);
 
-function paint() {
+function* paint() {
   const P = new Paper(BOX, 4096), g = P.g, r = rng(21), rough = '#4f5f2f', lawn = '#4b652e', walk = '#a8a39a', pave = '#98938a', road = '#505152', bike = '#5f5a54', soil = '#58503c', stone = '#8f8a7d', band = (L, w, c, off) => P.line(off ? Array.from({ length: 260 }, (_, i) => { const q = L.at(i / (L.loop ? 260 : 259) * L.L, off); return [q.x, q.y]; }) : L.P, w, c, L.loop && !!off);
-  const spot = (n, [x0, x1, y0, y1], size, C, a) => { for (let i = 0; i < n; i++) { g.globalAlpha = a * (.4 + .6 * r()); g.fillStyle = C[Math.floor(r() * C.length)]; g.beginPath(); const s = size * (.4 + r()); g.ellipse(mix(x0, x1, r()), mix(y0, y1, r()), s, s * (.4 + .6 * r()), r() * 3, 0, 7); g.fill(); } g.globalAlpha = 1; };
+  const spot = (...a) => P.dabs(r, ...a);
   g.fillStyle = rough; g.fillRect(BOX[0], BOX[2], BOX[1] - BOX[0], BOX[3] - BOX[2]); spot(2600, BOX, 4, ['#5f6b35', '#41542a', '#69693c', '#4a5b2d'], .4);
   P.line(shore, 9, '#75715f', 1); P.line(shore, 5.4, stone, 1); P.line(shore, 2.1, '#a7a296', 1);      // 물가의 돌
   // 서쪽 잔디밭과 비탈
   for (const L of N.lawn) P.fill(round(L.slice(0, -1), 1, 1), lawn); g.save(); g.beginPath(); for (const L of N.lawn) { L.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); } g.clip(); g.globalAlpha = .10; for (let i = 0; i < 40; i++) if (i % 2) P.line([[-360 + i * 6, -110], [-300 + i * 6, 110]], 6, '#8fae57'); g.globalAlpha = 1; spot(500, [-345, -110, -90, 70], 3, ['#5f7a38', '#425c2a'], .3); g.restore();
   for (const w of N.wood) { P.fill(w.slice(0, -1), '#414a29'); } spot(1500, [70, 262, -72, 86], 2.6, ['#38452a', '#4d5230', '#5a5236', '#33402a'], .5); P.line(N.wood[0], 3, '#4b5730', 1);
-  // 동쪽 끝: 포장과 풀밭
+  yield;      // 동쪽 끝: 포장과 풀밭
   P.fill(N.quay.slice(0, -1), pave); P.fill(round(MEADOW, 1, 3), '#5b6a34'); spot(260, [262, 330, -26, 54], 3, ['#8a8a4c', '#5f7436', '#7c8544'], .4);
   { const Q = new Line(round([[214, 66], [250, 50], [268, 34], [276, 12], [292, -4], [318, -10], [338, -12]], 0, 3)); band(Q, 2.2, walk); }
   // 높은 땅: 찻길, 마당, 주차장
@@ -57,20 +49,17 @@ function paint() {
   P.fill([[east(84), 88], [84, 88], [84, -60], [66, -74], [east(-72), -76]], '#56663a'); P.fill([[48, 36], [80, 36], [80, -34], [46, -34]], pave); g.restore();
   for (const d of N.drive) P.line(round(d, 0), 6.2, '#b7b2a6'); for (const d of N.drive) P.line(round(d, 0), 5.2, road); for (const p of N.park) P.fill(p.slice(0, -1), '#66666a'); P.line(round(N.drive[3], 0), 5.2, road);
   g.globalAlpha = .8; for (let x = -84; x < -28; x += 2.6) P.line([[x, -56], [x, -61]], .14, '#e6e4dc'); for (let y = 41; y < 66; y += 2.6) P.line([[57, y], [62, y]], .14, '#e6e4dc'); for (let x = -122; x < -90; x += 2.6) P.line([[x, -47], [x, -42.5]], .14, '#e6e4dc'); g.globalAlpha = 1;
-  // 길: 서쪽의 휘는 길, 비탈길, 고리(걷는 길, 풀이 난 띠, 자전거길)
+  yield;      // 길: 서쪽의 휘는 길, 비탈길, 고리(걷는 길, 풀이 난 띠, 자전거길)
   for (const p of N.path) P.line(round(p, 0), 2.3, walk); P.line(round(N.ramp, 0), 4.4, walk); P.line(round(N.step, 0), 2.2, '#9c7f5c');
   const south = [[-172, -64], [-172, -84], [-14, -84], [60, -84], [60, -70], [-14, -69], [-44, -66], [-110, -65], [-135, -59], [-150, -52]]; P.fill(south, '#6a7a3e'); P.fill([[-64, -66], [-42, -66], [-38, -82], [-68, -82]], pave); P.fill([[-14, -70], [50, -71], [52, -86], [-18, -86]], '#8d8a84'); P.fill(GRASS, '#aa9f88'); P.fill([[-152, -68], [-109, -69.5], [-109, -80], [-152, -80]], '#7b7356');
   { g.beginPath(); g.ellipse(...PLAY, 10.5, 6.4, -.25, 0, 7); g.fillStyle = '#c2835a'; g.fill(); g.beginPath(); g.ellipse(PLAY[0] - 2.5, PLAY[1] + .5, 6, 3.8, -.2, 0, 7); g.fillStyle = '#d3a878'; g.fill(); g.beginPath(); g.ellipse(PLAY[0] + 5, PLAY[1] - 1.4, 3, 2.3, .4, 0, 7); g.fillStyle = '#6f9a90'; g.fill(); }
   band(ring, 9.4, '#7f7f5c'); band(ring, 3.7, walk, -2.25); band(ring, 2.9, bike, 2.4); band(ring, 1.1, '#6a7c3f', .2); g.setLineDash([1.5, 3.5]); g.lineCap = 'butt'; band(ring, .10, '#a8a396', 2.4); g.setLineDash([]); g.lineCap = 'round';
   // 가로등이 비추는 자리
-  const G = new Paper(BOX, 1024), L = lampSpots(), h = G.g; h.fillStyle = '#000'; h.fillRect(BOX[0], BOX[2], 1e3, 1e3); h.globalCompositeOperation = 'lighter'; const pool = (x, y, s, a) => { const q = h.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, `rgba(255,255,255,${a})`); q.addColorStop(.35, `rgba(255,255,255,${a * .42})`); q.addColorStop(1, 'rgba(255,255,255,0)'); h.fillStyle = q; h.fillRect(x - s, y - s, s * 2, s * 2); }; for (const l of L) pool(l.x, l.y, 11, .62); for (let x = SCREEN[0]; x <= SCREEN[1]; x += 8) pool(x, -76, 12, .22); for (const q of [[-150, -72], [-128, -73], [-90, -73], [-53, -73]]) pool(...q, 12, .3);
-  return [P, G];
+  const L = lampSpots().map(l => [l.x, l.y, 11, .62]); for (let x = SCREEN[0]; x <= SCREEN[1]; x += 8) L.push([x, -76, 12, .22]); for (const q of [[-150, -72], [-128, -73], [-90, -73], [-53, -73]]) L.push([...q, 12, .3]); yield; return [P, glowPaper(BOX, 1024, L)];
 }
 let LAMPS; function lampSpots() {
   if (LAMPS) return LAMPS; const L = [], add = (x, y, h = 4.6) => L.push({ x, y, z: ground(x, y), h }); for (let s = 6; s < ring.L; s += 24) { const q = ring.at(s, .2); add(q.x, q.y); } for (const p of N.path.slice(1, 3)) { const l = new Line(p); for (let s = 14; s < l.L - 8; s += 30) { const q = l.at(s, 2); add(q.x, q.y, 3.6); } } for (const q of [[-184, 24], [-184, -8], [-168, 49], [-130, 60], [-90, 63], [-50, 68], [-150, -44], [54, 34], [70, 34], [82, 20], [82, -14], [50, -30]]) add(...q); for (const [x, y] of [[-100, 12], [-66, 9], [-66, -19], [-30, 10], [-16, -14], [-30, -20]]) L.push({ x, y, z: FLOOR, h: 4 }); return LAMPS = L;
 }
-// 가로등의 머리: 멀리서도 빛점으로 보인다(life.js의 lamps). [장면의 x, y, z]
-export const isleLamps = () => lampSpots().map(l => [N.at[0] + (l.x * CT - l.y * ST) * M, N.at[1] + (l.x * ST + l.y * CT) * M, (l.z + l.h) * M, l.h]);
 
 // ── 건물과 벽. 지도의 윤곽에 맞춘 낮은 상자들이고, 겉모습은 사진을 보고 단순하게 새로 그렸다
 function build() {
@@ -118,7 +107,7 @@ function build() {
 }
 // 가까이에서만 보이는 것: 난간, 가로등, 옥상과 마당의 화단
 function details() {
-  const B = new Mason(), dark = '#4a4f52', flat = z => () => z; for (const l of lampSpots()) { const { x, y, z, h } = l; B.box(x - .06, x + .06, y - .06, y + .06, z - .1, z + h, dark, K.paint); B.box(x - .16, x + .16, y - .16, y + .16, z, z + .3, dark, K.paint); B.box(x - .22, x + .22, y - .22, y + .22, z + h - .34, z + h - .02, '#ffd6a0', K.lamp); B.box(x - .28, x + .28, y - .28, y + .28, z + h - .02, z + h + .05, dark, K.paint); }
+  const B = new Mason(), dark = '#4a4f52', flat = z => () => z; for (const l of lampSpots()) post(B, l);
   WALL.forEach(w => { let L = []; const go = () => { if (L.length > 1) B.rail(L, (x, y) => highLand(x, y) + 1.0, .7, '#6a6f72', 2); L = []; }; const l = new Line(w); for (let s = 0; s <= l.L; s += 4) { const q = l.at(s, -.35), c = q.x > west(q.y) - 1 && q.x < east(q.y) + 1; if (c) go(); else L.push([q.x, q.y]); } go(); });
   for (const [a, b, c, d] of YARDS) B.rail([[a - .15, c - .15], [b + .15, c - .15], [b + .15, d + .15], [a - .15, d + .15], [a - .15, c - .15]], flat(FLOOR + .45), .65); B.rail([[-104, 16.7], [west(17) - .5, 16.7]], flat(FLOOR)); B.rail([[-104, -23.7], [-86, -23.7]], flat(FLOOR));
   const n = 18, mid = (STAIR[0] + STAIR[1]) / 2, z0 = ground(mid, -66.2), slope = (x, y) => mix(z0, RING, Math.min(1, Math.max(0, (-67.2 - y) / 14.6))); for (const x of [mid - 3.4, mid, mid + 3.4]) B.rail([[x, -67.4], [x, -81.6]], slope, 1, '#6a6f72', 1.6);
@@ -155,7 +144,6 @@ function things() {
   for (const [x, y, a] of [[-70, -64.5, 0], [-36, -79, -Math.PI / 2], [-282, 46, .6], [54, 31, Math.PI], [270, -36, 0]]) add('guide', x, y, a); add('rack', -30, -79.6, -Math.PI / 2); add('rack', -174, -76, -Math.PI / 2); for (let i = 0; i < 5; i++) { add('bike', -31.1 + i * .55, -79.6, -Math.PI / 2); if (i % 2) add('bike', -175.1 + i * .55, -76, Math.PI / 2); } return L;
 }
 // ── 사람: 고리 길을 걷고, 마당과 계단, 잔디에 앉고, 물가를 바라본다
-const wave = (h, c, w) => { const d = Math.abs(((h - c) % 24 + 36) % 24 - 12); return Math.exp(-d * d / w / w); }, busy = h => Math.min(1, .04 + .25 * wave(h, 8, 1.8) + .65 * wave(h, 14.5, 4) + .8 * wave(h, 19.2, 2.6));
 function folk() {
   const r = rng(41), L = [], C = crowd(90, { man: 4, woman: 4, dress: 1, child: 1 }, 8), who = () => C.pop() ?? { kind: 'man' }, at = (x, y, z = ground(x, y)) => [x, z, -y], add = (p, q) => L.push({ ...who(), ...p, ...q }), loop = off => Array.from({ length: Math.round(ring.L / 7) }, (_, i) => { const q = ring.at(i * 7, off); return at(q.x, q.y); }), W = loop(-2.25);
   for (let i = 0; i < 26; i++) { const s = r() * ring.L, k = r(); add({ path: W, loop: true, s, speed: (r() < .5 ? -1 : 1) * (1 + .35 * r()), off: (r() - .5) * 2 }); if (k < .4) add({ path: W, loop: true, s, speed: L.at(-1).speed, off: L.at(-1).off + .7 }); }
@@ -164,27 +152,5 @@ function folk() {
   for (const [x, y, w, d, h] of DECKS) if (r() < .55) add({ act: 'sit', seat: h, at: at(x + w * (.3 + .4 * r()), y - d - .12, RING), face: -Math.PI / 2 }); for (let i = 0; i < 8; i++) add({ act: r() < .5 ? 'photo' : 'look', at: at(-335 + r() * 8, -30 + i * 8), face: Math.PI + (r() - .5) * .6 }); for (let i = 0; i < 6; i++) add({ act: 'stand', at: at(-6 + i * 7 + r() * 3, -78 - r() * 2), face: Math.PI / 2 }); return L;
 }
 
-export class Nodeul {
-  constructor(scene) {
-    this.scene = scene; const root = this.root = new THREE.Group(); root.position.set(N.at[0], 0, -N.at[1]); root.rotation.y = N.turn; root.scale.setScalar(M); scene.add(root); root.updateMatrixWorld(true); this.eye = new Eye(root); this.state = 0; this.v = new THREE.Vector3();
-    const [paper, glow] = paint(), low = sheet(BOX, 3, (x, y) => Math.min(inShore(x, y) - .4, .35 - top(x, y)), (x, y) => { const h = lowLand(x, y), q = onRamp(x, y); return q ? mix(h, q[1], q[0]) : h; }), up = sheet(BOX, 3, (x, y) => top(x, y) + .35, highLand);
-    this.land = new THREE.Mesh(joinSheets([low, up]), groundMat(paper, glow)); this.land.castShadow = this.land.receiveShadow = true; this.mat = masonMat(); this.house = new THREE.Mesh(build().done(), this.mat); this.house.castShadow = this.house.receiveShadow = true; root.add(this.land, this.house);
-    this.grove = new Grove(root, plant()); const B = this.blob = this.grove.blobs(); B.castShadow = true; B.receiveShadow = false; scene.add(B); this.n = B.count;
-    // 단순한 나무는 화면에는 나오지 않고(진짜 나무가 나올 때), 그림자 지도와 물에 비친 모습에만 그린다
-    B.onBeforeShadow = () => { B.count = this.n; }; B.onAfterShadow = () => { B.count = this.full ? 0 : this.n; };
-  }
-  mirror(on) { if (this.full) { this.blob.count = on ? this.n : 0; this.grove.show(!on && this.near); } }
-  // 가까운 모습을 조금씩 만든다. 한 토막마다 yield
-  *work() {
-    const root = this.root; yield* this.grove.grow(TREES / M); const D = this.fine = new THREE.Mesh(details().done(), this.mat); D.castShadow = D.receiveShadow = true; D.layers.set(1); root.add(D); D.visible = false; yield; this.weed = tufts(root, weeds(), 2.2); this.weed.visible = false; yield;
-    this.props = new Props(root, std, things(), { far: 1 }); this.props.root.traverse(o => o.layers.set(1)); this.props.root.visible = false; yield; const F = this.folk = new People(root, lit, folk(), { cast: false, blob: .42, near: 26, far: FOLK / M, keep: 1.2 }); F.root.traverse(o => { if (o.isMesh) { o.layers.set(1); } }); F.root.visible = false; yield;
-  }
-  // now: 처음부터 가까우면 첫 화면에 넣는다
-  async prepare(renderer, camera, comp, now) {
-    if (this.state) return; this.state = 1; for (const _ of this.work()) if (!now) await new Promise(requestAnimationFrame); if (!now) { const to = renderer.getRenderTarget(), hid = [...this.grove.sets.map(t => t.root), this.fine, this.weed, this.props.root, this.folk.root]; renderer.setRenderTarget(comp.readBuffer); const p = hid.map(o => renderer.compileAsync(o, camera, this.scene)); renderer.setRenderTarget(to); await Promise.all(p); } this.state = 2;
-  }
-  update(dt, hour, cam, sun, lamp) {
-    const e = this.v.setFromMatrixPosition(cam.matrixWorld), d = Math.max(0, Math.hypot(Math.max(0, Math.abs(e.x - N.at[0]) - 3), e.y, Math.max(0, Math.abs(e.z + N.at[1]) - 1.5))), on = this.state > 1; this.near = d < TREES; const full = on && this.near; if (full !== this.full) { this.full = full; this.blob.count = full ? 0 : this.n; } if (!on) return;
-    this.grove.show(full); this.fine.visible = d < FINE; this.weed.visible = d < 2.4; this.props.root.visible = d < 5; this.folk.root.visible = d < FOLK; if (!full) return; const q = this.eye.look(cam); this.grove.update(dt, q, sun); if (this.props.root.visible) { this.props.update(q); this.props.lamp = lamp; } if (this.folk.root.visible) { this.folk.share = busy(hour); this.folk.update(dt, q.position); }
-  }
-}
+function* land() { const low = yield* sheet(BOX, 3, (x, y) => Math.min(inShore(x, y) - .4, .35 - top(x, y)), (x, y) => { const h = lowLand(x, y), q = onRamp(x, y); return q ? mix(h, q[1], q[0]) : h; }), up = yield* sheet(BOX, 3, (x, y) => top(x, y) + .35, highLand); return joinSheets([low, up]); }
+export default { at: N.at, turn: N.turn, box: BOX, reach: 75, shade: [32, 16], inside: inShore, ground, lamps: lampSpots, land, paint, house: build, plant, details, weeds, things, folk, busy };
