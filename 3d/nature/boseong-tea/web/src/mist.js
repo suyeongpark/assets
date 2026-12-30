@@ -4,8 +4,8 @@ import { U, HEAD } from './look.js';
 import { volume, SCREEN, RAY } from '../../../../shared/volume.js';
 // 새벽 물안개. 화면의 5분의 2 크기로 빛줄기를 따라가며 안개의 짙기를 더하고, 장면의 깊이를 읽어 이랑과 나무 뒤로 스며들게 한다. (백록담의 clouds.js에서 가져와 고침)
 export class Mist extends Pass {
-  constructor(camera) {
-    super(); this.camera = camera; this.enabled = false; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }); this.rt2 = this.rt.clone(); this.plain = this.rt.clone(); this.direct = false;
+  constructor(camera, comp) {
+    super(); this.camera = camera; this.comp = comp; this.enabled = false; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }); this.rt2 = this.rt.clone(); this.plain = this.rt.clone(); this.direct = false;
     const u = this.u = { ...U, tDepth: { value: null }, uV: { value: volume(48, [3, 6, 12]) }, uPI: { value: new THREE.Matrix4() }, uCW: { value: new THREE.Matrix4() }, tC: { value: null }, tV: { value: null }, uR: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() } }, vs = SCREEN;
     this.march = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: vs, fragmentShader: `precision highp sampler3D; uniform sampler3D uV; uniform vec3 uCam;\n${RAY}${HEAD}
       float mist(vec3 p, bool fine){ vec2 w=p.xz+uT*vec2(1.5,.7); float b=texture2D(uN,w*.00115).r, b2=texture2D(uN,w*.0041+.3).g; float top=uMistTop+(b-.5)*44.+(b2-.5)*20.; float h=(top-p.y)/16.; if(h<-.35) return 0.; vec3 q=vec3(w.x,p.y*1.7-uT*.5,w.y); float n=texture(uV,q/150.).r*.62+(fine?texture(uV,q/47.+.37).r:.5)*.38; float far=smoothstep(5200.,1800.,length(p.xz)); return clamp(min(h,1.)*1.25+n*1.15-.86,0.,1.)*far; }
@@ -21,7 +21,7 @@ ${DEP}      void main(){ float L=dep(vU),w=0.; vec4 s=vec4(0.); vec2 b=floor(vU*
   }
   setSize(w, h) { const a = Math.max(4, Math.round(w * .38)), b = Math.max(4, Math.round(h * .38)); this.rt.setSize(a, b); this.rt2.setSize(a, b); this.plain.setSize(w, h); this.u.uR.value.set(a, b); }
   render(renderer, write, read) {
-    const u = this.u, c = this.camera; u.tDepth.value = read.depthTexture; u.tC.value = read.texture; u.uPI.value.copy(c.projectionMatrixInverse); u.uCW.value.copy(c.matrixWorld); u.uCam.value.copy(c.position);
+    const u = this.u, c = this.camera; u.tDepth.value = (read.depthBuffer ? read : this.comp.renderTarget2).depthTexture; u.tC.value = read.texture; u.uPI.value.copy(c.projectionMatrixInverse); u.uCW.value.copy(c.matrixWorld); u.uCam.value.copy(c.position);
     renderer.setRenderTarget(this.rt); this.march.render(renderer); u.tV.value = this.rt.texture; renderer.setRenderTarget(this.rt2); this.even.render(renderer); u.tV.value = this.rt2.texture; renderer.setRenderTarget(this.direct ? this.plain : write); this.mixer.render(renderer);
   }
 }
