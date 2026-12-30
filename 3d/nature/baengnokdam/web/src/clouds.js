@@ -5,7 +5,7 @@ import { volume, SCREEN, RAY } from '../../../../shared/volume.js';
 // 구름바다와 분화구를 넘는 안개. 화면의 0.4배 크기로 빛줄기를 따라가며 구름의 짙기를 더하고, 장면의 깊이를 읽어 산과 나무 뒤로 스며들게 한다
 export class Vapor extends Pass {
   constructor(camera) {
-    super(); this.camera = camera; this.sea = 0; this.fog = 0; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+    super(); this.camera = camera; this.sea = 0; this.fog = 0; this.depth = () => null; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
     const u = { ...U, tDepth: { value: null }, uV: { value: volume() }, uPI: { value: new THREE.Matrix4() }, uCW: { value: new THREE.Matrix4() }, uS: { value: 0 }, uF: { value: 0 }, tC: { value: null }, tV: { value: this.rt.texture }, uR: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() } }; this.u = u; const vs = SCREEN;
     this.march = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: vs, fragmentShader: `precision highp sampler3D; uniform sampler3D uV; uniform float uS,uF; uniform vec3 uCam;\n${RAY}${HEAD}
       float sea(vec3 p, bool fine){ if(p.y<820.||p.y>1700.) return 0.; vec2 w=p.xz+uT*vec2(9.,-4.); float b=texture2D(uN,w*5.3e-5).r, b2=texture2D(uN,w*1.9e-4+.3).g; float cv=b*.55+b2*.45, top=mix(1160.,1680.,smoothstep(.25,.75,cv)); float e=(top-p.y)/260.; if(e<-.6) return 0.; vec3 q=vec3(w.x,p.y*1.5,w.y); float n=texture(uV,q/2300.).r*.62+(fine?texture(uV,q/690.+.37).r:.5)*.38; return clamp((min(e,1.)+n*1.35-1.02)*2.2,0.,1.)*smoothstep(820.,960.,p.y)*smoothstep(2400.,3900.,length(p.xz))*smoothstep(.20,.31,cv); }
@@ -29,9 +29,10 @@ export class Vapor extends Pass {
   }
   // 구름을 얹으면서 장면의 깊이도 옮겨 적는 판
   deep() { const m = this.mixer.material.clone(); m.uniforms = this.u; m.depthWrite = m.depthTest = true; m.depthFunc = THREE.AlwaysDepth; m.fragmentShader = m.fragmentShader.replace(/}\s*$/, ' gl_FragDepth=texture2D(tDepth,vU).r; }'); return new FullScreenQuad(m); }
+  // depth(): 장면의 깊이가 앞 단계의 판에 없을 때 그것을 돌려준다(날씨를 켠 동안에는 weather.js가 장면을 한 겹인 판으로 옮긴다)
   setSize(w, h) { const a = Math.max(4, w * .4 | 0), b = Math.max(4, h * .4 | 0); this.rt.setSize(a, b); this.u.uR.value.set(a, b); }
   render(renderer, write, read) {
-    const u = this.u, c = this.camera; u.tDepth.value = read.depthTexture; u.tC.value = read.texture; u.uPI.value.copy(c.projectionMatrixInverse); u.uCW.value.copy(c.matrixWorld); u.uS.value = this.sea; u.uF.value = this.fog; u.uCam.value.copy(c.position);
+    const u = this.u, c = this.camera; u.tDepth.value = this.depth() ?? read.depthTexture; u.tC.value = read.texture; u.uPI.value.copy(c.projectionMatrixInverse); u.uCW.value.copy(c.matrixWorld); u.uS.value = this.sea; u.uF.value = this.fog; u.uCam.value.copy(c.position);
     renderer.setRenderTarget(this.rt); this.march.render(renderer); renderer.setRenderTarget(this.renderToScreen ? null : write); const h = this.hero; (h ? this.mixD ??= this.deep() : this.mixer).render(renderer); if (h) this.bird(renderer, write);
   }
 }

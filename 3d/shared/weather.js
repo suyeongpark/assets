@@ -106,8 +106,8 @@ export class Weather {
   bowHour(eye, to) {
     const d = this.day, sun = this.U.uSun.value; if (!d) return null; const h = d.get(), A = Math.atan2(to[0] - eye[0], to[2] - eye[2]); let best = null; for (let t = 0; t < 24; t += .1) { const e = d.elevation(t); if (e < 8 || e > 34) continue; const a = Math.atan2(-sun.x, -sun.z) - A, m = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) / RAD + Math.abs(e - 20) * .5; if (!best || m < best[0]) best = [m, t]; } d.elevation(h); return best && best[1];
   }
-  // 무지개는 해의 고도가 0~42도일 때만 땅에서 보인다. 해가 알맞은 높이(약 20도)인 아침과 저녁 가운데 지금에 가까운 쪽으로 옮긴다
-  toBow() { const d = this.day; if (!d) return; const h = d.get(), e = d.elevation(h); if (e > 6 && e < 34) return; let best = null; for (let t = 0; t < 24; t += .05) if (Math.abs(d.elevation(t) - 20) < 1.2) { const far = Math.min(Math.abs(t - h), 24 - Math.abs(t - h)); if (!best || far < best[0]) best = [far, t]; } d.elevation(h); if (best) this.hourTo(best[1]); }
+  // 자리를 옮기지 못할 때(동물이 되어 있을 때, 방 안, 주소에 시점이 있을 때)는 시각만 옮긴다. 지금 바라보는 쪽에 무지개가 서는 때를 고르므로 등 뒤에 뜨지 않는다
+  toBow() { const c = this.camera, e = c.position.toArray(), d = c.getWorldDirection(new THREE.Vector3()).toArray(), h = this.bowHour(e, e.map((v, i) => v + d[i])); if (h !== null) this.hourTo(h); }
   // 무지개는 해가 낮을 때만 서므로, 시간이 흐르면 몇 초 만에 사라진다. 고르면 시간을 멈추고(페이지의 #play), 다른 날씨로 바꾸면 다시 흐르게 한다. 그 사이에 사람이 시간 막대나 재생 단추를 만졌으면 그대로 둔다
   stay(on) {
     const b = document.getElementById('play'), runs = b?.getAttribute('aria-pressed') === 'true'; if (!b) return;
