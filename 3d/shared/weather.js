@@ -97,10 +97,10 @@ export class Weather {
   leave(n) { if (!this.first && this.name === n) { this.back = null; this.set('clear'); } }
   // 명장면처럼 맑은 날에 맞춘 화면으로 들어갈 때 맑음으로 걷고, 되돌리는 함수를 준다. 그 안에서 서서히 바뀌는 값을 끝까지 바꾸려면 jump()
   aside() { const n = this.name; this.held = false; this.set('clear'); return () => { if (this.name === 'clear') this.set(n); this.aim = null; }; }
-  // 페이지가 정한 자리(bow)로 옮긴다. 옮겼으면 true
+  // 페이지가 정한 자리(bow)로 옮긴다. 옮겼으면 true. 거리와 올려다보는 각도의 제한이 앞 시점의 것으로 남아 있으면 새 자리가 밀리므로 그만큼 넓힌다
   stand(cut) {
     if (!this.bow || !this.look?.()) return false; const go = this.bow(); if (!go) return false; const { eye, to, hour } = go, { ctl, camera } = this;
-    cut(() => { const h = hour ?? this.bowHour(eye, to); if (h !== null) this.hourTo(h); camera.position.set(...eye); ctl.target.set(...to); const d = camera.position.distanceTo(ctl.target); ctl.minDistance = Math.min(ctl.minDistance, d); ctl.maxDistance = Math.max(ctl.maxDistance, d); ctl.update?.(); }); return true;
+    cut(() => { const h = hour ?? this.bowHour(eye, to); if (h !== null) this.hourTo(h); camera.position.set(...eye); ctl.target.set(...to); const d = camera.position.distanceTo(ctl.target); ctl.minDistance = Math.min(ctl.minDistance, d); ctl.maxDistance = Math.max(ctl.maxDistance, d); if (ctl.maxPolarAngle !== undefined) ctl.maxPolarAngle = Math.max(ctl.maxPolarAngle, Math.acos((eye[1] - to[1]) / d) + .01); ctl.update?.(); }); return true;
   }
   // 해의 반대쪽이 바라보는 쪽과 가장 가까운 때. 해가 8~34도로 떠 있을 때만 찾고, 20도에서 멀수록 덜 고른다
   bowHour(eye, to) {

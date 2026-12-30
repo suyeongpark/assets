@@ -13,6 +13,7 @@ import { moveKeys } from '../../../../shared/move-keys.js';
 import { STARS, starAt, starDome } from '../../../../shared/sky.js';
 import { Character } from '../../../../shared/character.js';
 import { Cat } from '../../../../shared/hero.js';
+import { makeWeather } from './weather.js';
 import { AREA, RIM, CELL, FENCE, chunks, roofs, ban, climb, paths, rounds } from './solid.js';
 
 const PI2 = Math.PI * 2, clamp = THREE.MathUtils.clamp;
@@ -81,7 +82,7 @@ const GRASS = `float g0=texture2D(uN,vW.xz*.021).r, g1=texture2D(uN,vW.xz*.13).g
       float weeds=smoothstep(.66,.80,g1*.6+g2*.4)*smoothstep(27.,20.,r0)*.35; diffuseColor.rgb=mix(lawn,mix(sandC,lawn,weeds),sand);
       vec2 fq=abs(vW.xz-uField.xy)-uField.zw; float fd=max(fq.x,fq.y); float fl=smoothstep(.4,-.4,fd+wob*2.); vec3 soil=mix(vec3(.10,.085,.05),uLawn*.8,.55); diffuseColor.rgb=mix(diffuseColor.rgb,mix(soil,uBloom,smoothstep(10.,70.,distance(vW,cameraPosition))*.75*(.7+.6*g1)),fl);
       float hill=smoothstep(700.,1100.,r0), n0=texture2D(uN,vW.xz*.0011).r, n1=texture2D(uN,vW.xz*.009+vW.y*.004).g, n2=texture2D(uN,vW.xz*.05).b; vec3 wood=mix(vec3(.020,.036,.016),mix(uLeafA,uLeafB,n0)*vec3(.16),.55+.4*n1)*(.45+.8*n2*n1+.4*n1); diffuseColor.rgb=mix(diffuseColor.rgb,mix(mix(uLawn*.7,uDry*.8,step(.5,n1)),wood,smoothstep(6.,30.,vW.y+n1*8.)),hill);`,
-    pars: GARDEN, emit: `totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.66,.34)*pools(vec3(vW.x,0.,vW.z))*1.1+vec3(1.,.80,.62)*(garden(vW)*1.1+.13)*fl)*uLamp*uDim; { float hz=smoothstep(60.,8.,vW.y)*smoothstep(260.,500.,r0)*smoothstep(3600.,1500.,r0); vec2 tc=floor(vW.xz/26.); float on=step(.93,h21(tc))*smoothstep(.0,.6,vW.z<0.?1.:.25); vec2 tf=fract(vW.xz/26.)-.5; totalEmissiveRadiance+=vec3(1.,.72,.42)*on*hz*uCity*smoothstep(.10,.0,length(tf))*2.; }` })); m.receiveShadow = true; m.renderOrder = 3; scene.add(m); land = m;
+    pars: GARDEN, emit: `totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.66,.34)*pools(vec3(vW.x,0.,vW.z))*1.1+vec3(1.,.80,.62)*(garden(vW)*1.1+.13)*fl)*uLamp*uDim; { float hz=smoothstep(60.,8.,vW.y)*smoothstep(260.,500.,r0)*smoothstep(3600.,1500.,r0); vec2 tc=floor(vW.xz/26.); float on=step(.93,h21(tc))*smoothstep(.0,.6,vW.z<0.?1.:.25); vec2 tf=fract(vW.xz/26.)-.5; totalEmissiveRadiance+=vec3(1.,.72,.42)*on*hz*uCity*smoothstep(.10,.0,length(tf))*2.; }` })); m.material.name = 'Land'; m.receiveShadow = true; m.renderOrder = 3; scene.add(m); land = m;
   // 고분
   const mm = std({ roughness: .97 }, { albedo: `${GRASS} diffuseColor.rgb=mix(lawn,uDry*(.95+.5*g1)*(.8+.4*g3),.72);`, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.70,.38)*uLamp*uDim*(1.5*exp(-vW.y*.42)+.10)*.42*smoothstep(240.,60.,length(vW.xz-vec2(-60.,40.)));', far: true });
   const gs = MND.map(([x, y, Rm, H]) => { const n = 22, s = 72, p = [], id = []; for (let i = 0; i <= n; i++) for (let j = 0; j < s; j++) { const r = Rm * i / n * 1.02, a = j / s * PI2, w = 1 + .035 * (noise(Math.cos(a) * 1.6 + x, Math.sin(a) * 1.6 + y) - .5); p.push(x + r * w * Math.cos(a), i === n ? -.3 : domeH(r, Rm, H) + .12 * noise(r * .3 + x, a * 3) - .06, -y - r * w * Math.sin(a)); } for (let i = 0; i < n; i++) for (let j = 0; j < s; j++) { const a = i * s + j, b = i * s + (j + 1) % s; id.push(a, a + s, b + s, a, b + s, b); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); g.computeVertexNormals(); return g; });
@@ -92,7 +93,7 @@ const GRASS = `float g0=texture2D(uN,vW.xz*.021).r, g1=texture2D(uN,vW.xz*.13).g
 const load = async data => (await loadGlb(data, true)).scene;
 const inst = (g, m, list, set, cast) => { const I = new THREE.InstancedMesh(g, m, list.length); list.forEach((v, i) => { set(v); o.updateMatrix(); I.setMatrixAt(i, o.matrix); }); I.castShadow = !!cast; I.receiveShadow = true; I.frustumCulled = false; scene.add(I); return I; };
 const sectors = (g, m, list, set, n = 14, cast = false) => { const b = Array.from({ length: n }, () => []); list.forEach(v => b[Math.floor((Math.atan2(v[1], v[0]) / PI2 + 1) % 1 * n)].push(v)); return b.filter(l => l.length).map(l => { const I = inst(g, m, l, set, cast); I.computeBoundingSphere(); I.frustumCulled = true; I.renderOrder = cast ? 0 : 1; return I; }); };
-const spots = [], floodPos = LAY.floods.map(([x, y]) => new THREE.Vector3(x, .45, -y)), seasonal = [];
+const spots = [], floodPos = LAY.floods.map(([x, y]) => new THREE.Vector3(x, .45, -y)), seasonal = [], crowns = [];      // crowns: 가까운 활엽수의 잎. 겨울에는 거의 지므로 눈을 가리지 않는다
 
 async function build() {
   const [tower, kit] = await Promise.all([load(glb), load(props)]), G = {}; kit.traverse(m => { if (m.isMesh) G[m.name] = m; }); G0 = G;
@@ -113,9 +114,9 @@ async function build() {
   const leafP = (tint, near) => ({ far: true, vpars: 'varying float vK;' + POOLV, pre: tint ? 'if(fract(sin(float(gl_VertexID/3)*12.9898)*43758.5453)>uLeafN) transformed=vec3(0.,1.,0.);' : '', vert: '\n#ifdef USE_INSTANCING\n vK=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);\n#endif\n vP=pools(vW);', pars: 'varying float vK,vP;',
     albedo: tint ? 'diffuseColor.rgb*=mix(uLeafA,uLeafB,smoothstep(.15,.85,vK*.75+.35*texture2D(uN,vW.xz*.05+vW.y*.03).r));' : 'diffuseColor.rgb*=1.25+.35*vK;',
     emit: `totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.66,.32)*vP*.55${near ? '+vec3(1.,.60,.24)*1.3*smoothstep(80.,32.,length(vW.xz))*exp(-max(vW.y-2.,0.)*.26)*(1.1-.8*vN0.y)' : ''})*uLamp*uDim;`,
-    occ: 'reflectedLight.indirectDiffuse*=.55+.45*smoothstep(-.6,.8,vN0.y); totalEmissiveRadiance+=diffuseColor.rgb*uGlow*.10*pow(max(dot(normalize(vW-cameraPosition),uSun),0.),3.)*(1.-uNight);' }), LM = {}; const leaf = (t, n) => LM[t + '' + n] ??= std({ vertexColors: true, roughness: .8, side: THREE.DoubleSide, envMapIntensity: .8 }, leafP(t, n));
+    occ: 'reflectedLight.indirectDiffuse*=.55+.45*smoothstep(-.6,.8,vN0.y); totalEmissiveRadiance+=diffuseColor.rgb*uGlow*.10*pow(max(dot(normalize(vW-cameraPosition),uSun),0.),3.)*(1.-uNight);' }), LM = {}; const leaf = (t, n) => LM[t + '' + n] ??= std({ name: 'Leaf', vertexColors: true, roughness: .8, side: THREE.DoubleSide, envMapIntensity: .8 }, leafP(t, n));
   const put = ([x, y, z, s, a]) => { o.position.set(x, z, -y); o.rotation.set(0, a, 0); o.scale.setScalar(s); };
-  for (const [k, list] of Object.entries(LAY.trees)) { const near = !k.startsWith('Far'), dec = k.includes('Leaf'), f = near ? (...a) => sectors(...a, 6, true) : sectors; if (near) { hard.push(...f(G[k + '_bark'].geometry, bark, list, put)); f(G[k + '_leaf'].geometry, leaf(dec, near), list, put); continue; }
+  for (const [k, list] of Object.entries(LAY.trees)) { const near = !k.startsWith('Far'), dec = k.includes('Leaf'), f = near ? (...a) => sectors(...a, 6, true) : sectors; if (near) { hard.push(...f(G[k + '_bark'].geometry, bark, list, put)); const T = f(G[k + '_leaf'].geometry, leaf(dec, near), list, put); if (dec) crowns.push(...T); continue; }
     const D = t => Math.hypot(t[0], t[1]), mid = list.filter(t => D(t) < 130), mid2 = list.filter(t => D(t) >= 130 && D(t) < 270), far = list.filter(t => Math.hypot(t[0], t[1]) >= 270); hard.push(...f(G[k + '_bark'].geometry, bark, mid.concat(mid2), put)); f(G[k + '_leaf'].geometry, leaf(dec, near), mid, put);
     // 130m 밖의 나무는 잎을 1/2로, 270m 밖은 1/4로 줄이고 그만큼 크게
     const thin = (g, e, w) => { const c = g.clone(), a = g.index.array, q = []; for (let i = 0; i < a.length; i += 3 * e) q.push(a[i], a[i + 1], a[i + 2]); c.setIndex(q); if (w) { const p = c.attributes.position = g.attributes.position.clone(); for (let i = 0; i < q.length; i += 3) { const [x, y, z] = [0, 1, 2].map(j => (p.getComponent(q[i], j) + p.getComponent(q[i + 1], j) + p.getComponent(q[i + 2], j)) / 3); for (let j = 0; j < 3; j++) { const n = q[i + j]; p.setXYZ(n, x + (p.getX(n) - x) * w, y + (p.getY(n) - y) * w, z + (p.getZ(n) - z) * w); } } } return c; };
@@ -155,7 +156,7 @@ function plants() {
     const g = mergeGeometries(f()); if (k === '겨울') { const c = g.attributes.color; for (let i = 0; i < c.count; i++) if (c.getZ(i) < .3) c.setXYZ(i, .20, .150, .085); }
     // 먼 뮬리: 줄기가 한 화소보다 가늘어지므로 1/3만 남기고 그만큼 굵게 한다
     let lite = null; if (k === '가을' || k === '겨울') { lite = g.clone(); const p = lite.attributes.position, ix = [], n0 = 27; for (let i = 0; i < n0; i++) ix.push(i); for (let v = n0, q = 0; v < p.count; v += 4, q++) { if (q % 3) continue; ix.push(v, v + 1, v + 2, v, v + 2, v + 3); for (const [a, b] of [[v, v + 1], [v + 3, v + 2]]) for (const [get, set] of [['getX', 'setX'], ['getZ', 'setZ']]) { const A = p[get](a), B = p[get](b), c = (A + B) / 2; p[set](a, c + (A - c) * 3); p[set](b, c + (B - c) * 3); } } lite.setIndex(ix); }
-    const m = std({ vertexColors: true, roughness: .8, side: THREE.DoubleSide }, { far: true, pre: wind, vpars: POOLV + 'uniform vec4 uField,uCat; varying float vG;\n' + GARDEN, vert: 'vP=pools(vW); vG=garden(vW);', pars: 'varying float vP,vG;', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.66,.34)*vP*.9+vec3(1.,.82,.70)*(vG*1.25+.16))*uLamp*uDim;' });
+    const m = std({ name: 'Flower', vertexColors: true, roughness: .8, side: THREE.DoubleSide }, { far: true, pre: wind, vpars: POOLV + 'uniform vec4 uField,uCat; varying float vG;\n' + GARDEN, vert: 'vP=pools(vW); vG=garden(vW);', pars: 'varying float vP,vG;', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.66,.34)*vP*.9+vec3(1.,.82,.70)*(vG*1.25+.16))*uLamp*uDim;' });
     m.onBeforeCompile = (f0 => s => { f0(s); s.vertexShader = s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n #ifdef USE_INSTANCING_COLOR\n vColor.rgb=mix(color.rgb,color.rgb*instanceColor.rgb,step(.3,color.b));\n #endif'); })(m.onBeforeCompile); m.customProgramCacheKey = () => 'flower';
     const cells = {}; spot(k === '가을' ? 13000 : k === '겨울' ? 9000 : 24000).forEach(v => (cells[Math.floor((v[0] - FX + FW) / 18) + ',' + Math.floor((v[1] - FY + FH) / 18)] ??= []).push(v)); const c = new THREE.Color();
     for (const list of Object.values(cells)) { const I = inst(g, m, list, ([x, y, s, a]) => { o.position.set(x, 0, -y); o.rotation.set(0, a, 0); o.scale.setScalar(s * (k === '가을' ? 1.15 : k === '겨울' ? .62 : 1)); }); list.forEach((_, i) => I.setColorAt(i, c.setRGB(...COLS[k](), THREE.LinearSRGBColorSpace))); I.computeBoundingSphere(); I.frustumCulled = true; I.renderOrder = -1; I.userData = { season: k, n: list.length, full: g, lite }; I.visible = false; seasonal.push(I); }
@@ -187,33 +188,43 @@ const { px, size } = fitWindow({ renderer, comp, camera, fov: () => hero?.on ? h
 renderer.domElement.addEventListener('wheel', e => { if (view === STAR && !hero.on) { zoomF = clamp(zoomF * Math.exp(e.deltaY * .001), .35, 1.25); lens(); } }, { passive: true });
 function go(n, instant) {
   hero?.leave(); const [p, t, f] = VIEWS[n]; view = n; az0 = Math.atan2(p[0] - t[0], p[2] - t[2]); keys.stop(); const st = n === STAR; ctl.enableZoom = !st; ctl.minDistance = st ? .1 : NEAR[n]; ctl.rotateSpeed = st ? -.35 : .6; zoomF = 1; fly = { ...flight(camera, ctl.target, new THREE.Vector3(...p), new THREE.Vector3(...t), instant), f0: fovNow, f1: f };
-  if (st && !instant && S.night < .6) { hour = 21; setPlay(false); } if (st && !seen && !q.has('c')) { seen = true; cons = true; press(); } markView(n);
+  if (st && !instant) { if (S.night < .6) { hour = 21; setPlay(false); } bare(); } if (st && !seen && !q.has('c')) { seen = true; cons = true; press(); } markView(n);
 }
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
 const spin = toggle('#views', '자동 회전', true, () => ctl.autoRotate = !ctl.autoRotate);
 const COL = { 호박: [1, .56, .17], 하양: [1, .86, .70], 하늘: [.04, .37, 1], 분홍: [1, .07, .34], 보라: [.58, .16, 1], 빨강: [1, .09, .05] }, names = Object.keys(COL); let color = COL[q.get('l')] ? q.get('l') : null, cons = q.get('c') === '1', season = DATES[q.get('s')] ? q.get('s') : '가을'; const tw = U.uTw.value, want = new THREE.Vector3(...COL.호박);
 const press = () => { markColor(color); mark('#seasons button', b => b.dataset.s === season); consB?.setAttribute('aria-pressed', cons); };
 colorChips(COL, n => { color = n; press(); if (n && S.lamp < .5) hour = 20.5; });
-consB = btn('#views', '별자리', () => { cons = !cons; seen = true; press(); if (cons && S.night < .5) hour = 21; });
+consB = btn('#views', '별자리', () => { cons = !cons; seen = true; press(); if (cons) { if (S.night < .5) hour = 21; bare(); } });
 // 계절: 잔디, 마른풀, 활엽수 두 색, 잎의 양, 꽃밭 바탕색
 const SEA = { 봄: [[.095, .150, .034], [.215, .215, .075], [.36, .50, .12], [.52, .60, .20], .85, [.62, .47, .04]], 여름: [[.060, .122, .024], [.120, .160, .040], [.19, .33, .07], [.30, .42, .10], 1, [.42, .06, .04]], 가을: [[.115, .130, .034], [.250, .205, .078], [.34, .36, .08], [.78, .30, .06], .9, [.52, .20, .27]], 겨울: [[.215, .170, .080], [.320, .250, .125], [.30, .23, .15], [.36, .28, .18], .16, [.26, .20, .11]] };
 function setSeason(n) { season = n; const s = SEA[n]; ['uLawn', 'uDry', 'uLeafA', 'uLeafB', 'uLeafN', 'uBloom'].forEach((k, i) => typeof s[i] === 'number' ? U[k].value = s[i] : U[k].value.set(...s[i])); seasonal.forEach(m => m.visible = m.userData.season === n); envLight.reset(); shadowH = -99;
   const G = []; for (let h = 0; h <= 24; h += .5) { const e = elevation(h, n), c = e < -14 ? '#0c1226' : e < -5 ? '#4a3560' : e < 0 ? '#b5546a' : e < 6 ? '#e2a070' : e < 18 ? '#d9c9a8' : '#8fbbe4'; G.push(`${c} ${(h / 24 * 100).toFixed(1)}%`); } $('#hour').style.background = `linear-gradient(90deg,${G.join(',')})`; press(); }
-for (const n in DATES) btn('#seasons', n, () => setSeason(n), '', `${DATES[n][1]}월 ${DATES[n][2]}일의 해와 별`).dataset.s = n;
+for (const n in DATES) btn('#seasons', n, () => { if (n !== '겨울') weather.leave('snow'); setSeason(n); }, '', `${DATES[n][1]}월 ${DATES[n][2]}일의 해와 별`).dataset.s = n;
 let hour = q.has('t') ? +q.get('t') % 24 : 16.6, playing; const setPlay = timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 
+// 날씨. 눈을 고르면 겨울이 된다. 빗줄기와 눈송이는 가로등과, 첨성대를 올려 비추는 투광기 네 무리의 빛을 받는다
+const weather = makeWeather({ scene, camera, renderer, comp, ctl, U, sky: envLight, glow: { code: `uniform vec3 uTw; uniform float uDim,uLamp; const vec3 FL[4]=vec3[4](${floodPos.map(p => `vec3(${p.x.toFixed(2)},.5,${p.z.toFixed(2)})`)});
+  vec3 wxGlow(vec3 w){ float s=0.; for(int i=0;i<4;i++){ vec3 d=w-FL[i], a=normalize(vec3(0.,5.4,0.)-FL[i]); float l=length(d)+.1; s+=smoothstep(.76,.95,dot(d/l,a))/(1.+l*l*.012); } return uTw*uLamp*uDim*s*1.1; }` }, lamps: () => LAY.lamps.map(([x, y]) => [x, 3.9, -y, 1]), crowns: () => crowns, season: { get: () => season, set: s => setSeason(s) },
+  day: { get: () => hour, set: h => { hour = h; apply(0); }, elevation: h => elevation(h, season) },      // 켜기 전에 해 쪽의 빛으로 바꿔 두어야 날씨의 셰이더를 그쪽부터 만든다
+  // 무지개는 늦은 오후에 선다. 해의 반대쪽에서 33도 왼쪽을 보는 자리에 서면 왼쪽 다리가 첨성대 옆에 걸린다. 철마다 해의 자리가 달라 그때그때 셈한다
+  bow: () => { go('전체', true); fly = null; ctl.maxPolarAngle = Math.PI; fovNow = VIEWS[view][2]; lens(); let h = 12; while (elevation(h, season) > 17) h += .1; const s = U.uSun.value, a = Math.atan2(-s.x, -s.z) + .58; return { eye: [-16 * Math.sin(a), 1.7, -16 * Math.cos(a)], to: [0, 6.2, 0], hour: h }; },
+  look: () => { if (hero.on || fly) return false; ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); ctl.minDistance = .1; ctl.target.sub(camera.position).setLength(3).add(camera.position); return true; } });
+const bare = () => { if (weather.goal(weather.name)[0] > .5) weather.set('clear'); }, smooth = v => THREE.MathUtils.smoothstep(v, .15, .6);      // bare: 구름이 덮은 하늘에서는 별이 보이지 않으므로, 별을 보러 갈 때 걷는다
 const tmp = new THREE.Vector3();
 // 다른 쪽 빛의 셰이더가 아직 덜 되었을 때(both가 거짓) 해가 지거나 뜨면, 될 때까지 처음 쪽에 머물렀다가 서서히 밝힌다(late)
-let both = false, first = null, late = 1, w;
+let both = false, side = null, late = 1, w;
+// 밤에 무지개를 고르면 낮으로 옮겨 간다. 맑을 때의 셰이더는 두 쪽이 다 있으므로, 날씨가 셰이더를 만들기 전에 빛부터 해 쪽으로 바꾸어 낮의 것을 바로 만들게 한다. 맑을 때의 것도 덜 되었으면 그것을 기다리게 한다
+weather.dawn = () => { if (weather.name !== 'rainbow' || side !== false) return; if (!both) { w?.rush(); return w?.rest; } side = true; late = 0; sun.visible = true; for (const l of spots) l.visible = false; };
 function apply(dt) {
-  setHour(hour, season); follow(U, S, sun); const n = S.night; const ease = 1 - Math.exp(-dt * 3); U.uDim.value += ((view === STAR && !hero.on ? .16 : 1) - U.uDim.value) * ease;
-  const day = S.elev >= 0, byDay = both ? day : first ??= day; if (byDay !== day) { late = 0; w?.rush(); } else late += (1 - late) * (1 - Math.exp(-dt * 2));
+  setHour(hour, season); weather.update(dt, S); follow(U, S, sun); const n = S.night, clear = 1 - smooth(weather.v.cloud); const ease = 1 - Math.exp(-dt * 3); U.uDim.value += ((view === STAR && !hero.on ? .16 : 1) - U.uDim.value) * ease;
+  const day = S.elev >= 0; if (both && weather.both) side = day; const byDay = side ??= day; if (byDay !== day) { late = 0; w?.rush(); } else late += (1 - late) * (1 - Math.exp(-dt * 2));
   { const p = sun.target.position, x = hero.on ? hero.pos.x : 0, z = hero.on ? hero.pos.z : 0; if (hero.on ? Math.hypot(p.x - x, p.z - z) > 12 : p.x || p.z) { p.set(x, 3, z); sun.target.updateMatrixWorld(); shadowH = -99; } }      // 그림자 지도는 첨성대를 담고, 고양이로 걸을 때는 고양이를 따라간다
-  sun.intensity = S.power * .95 * late; sun.visible = byDay; sun.position.copy(S.sun).multiplyScalar(200).add(sun.target.position); moon.intensity = .11 * n; if (sun.visible ? Math.abs(hour - shadowH) > .03 : !spotDone) { renderer.shadowMap.needsUpdate = true; if (sun.visible) shadowH = hour; else spotDone = true; }      // 투광기 그림자는 움직이지 않으니 한 번만 그린다
+  sun.intensity = S.power * .95 * late; sun.visible = byDay; sun.position.copy(S.sun).multiplyScalar(200).add(sun.target.position); moon.intensity = .11 * n * weather.through; if (sun.visible ? Math.abs(hour - shadowH) > .03 : !spotDone) { renderer.shadowMap.needsUpdate = true; if (sun.visible) shadowH = hour; else spotDone = true; }      // 투광기 그림자는 움직이지 않으니 한 번만 그린다
   renderer.toneMappingExposure = 1.0 + .15 * n; bloom.strength = .05 + .17 * S.lamp;
-  envLight(hour, 1);
+  envLight(hour, weather.air);
   want.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2) % 6]]); tw.lerp(want, ease); for (const l of spots) { l.visible = !byDay; l.color.setRGB(tw.x, tw.y, tw.z, THREE.LinearSRGBColorSpace); l.intensity = 88 * late * S.spot * U.uDim.value / (.32 + .68 * (tw.x * .2126 + tw.y * .7152 + tw.z * .0722)); }
-  turn(n > .01); lineK += ((cons ? 1 : 0) - lineK) * ease; consMat.opacity = .42 * lineK * n; const fv = camera.fov / 66;
+  turn(n > .01 && clear > 0); lineK += ((cons ? clear : 0) - lineK) * ease; consMat.opacity = .42 * lineK * n; const fv = camera.fov / 66;
   for (const s of labels) { tmp.copy(s.userData.dir).applyMatrix3(S.eq); s.material.opacity = (s.userData.star ? .85 : .72) * lineK * n * clamp((tmp.y - .05) * 8, 0, 1); s.visible = s.material.opacity > .01; if (s.visible) { s.position.copy(tmp).multiplyScalar(FAR * .9).add(camera.position); const k = .030 * fv * (s.userData.star ? .88 : 1) * (innerHeight > innerWidth ? .72 : 1); s.scale.set(k * s.userData.w, k, 1); } }
   for (const m of seasonal) if (m.visible) { const d = camera.position.distanceTo(m.boundingSphere.center), u = m.userData; m.count = Math.ceil(u.n * clamp(1.5 - d / 52, .22, 1)); m.geometry = u.lite && d > 24 ? u.lite : u.full; }      // 먼 꽃은 성기게 그리고 바탕색에 맡긴다
   showTime(hour, `${season} ${phase(hour)}`);
@@ -236,7 +247,7 @@ function move(dt) {
   if (st && !fly) { const t = ctl.target.clone().sub(camera.position); if (ar && !drag) t.applyAxisAngle(camera.up, -dt * .012); camera.position.set(...VIEWS[STAR][0]); ctl.target.copy(camera.position).add(t); camera.lookAt(ctl.target); } else if (!fly) keepOut(camera.position);
 }
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt * (playing ? 2 : 1); if (playing) hour = (hour + dt * .4) % 24; apply(dt);
+  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; U.uT.value += dt * (playing ? 2 : 1); if (playing) hour = (hour + dt * .4) % 24; apply(dt); if (both) weather.pair(swap);
   if (hero.on) hero.update(dt); else move(dt); U.uCat.value.set(hero.pos.x, hero.pos.z, hero.on ? 1 : 0, 0);
   comp.render();
   px.tick(dt);
@@ -244,6 +255,6 @@ function frame(now) {
 }
 // 해가 비추는 때와 투광기가 비추는 때는 빛의 수가 달라 셰이더가 따로 필요하다. 첫 화면에 쓰는 쪽을 먼저 만들고, 다른 쪽은 화면이 나온 뒤에 만든다
 const swap = () => { const was = [sun, ...spots].map(l => [l, l.visible]), night = sun.visible; sun.visible = !night; for (const l of spots) l.visible = night; return () => was.forEach(([l, v]) => { l.visible = v; }); };
-await build(); setSeason(season); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); fovNow = VIEWS[view][2]; camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); size(); if (view === STAR) U.uDim.value = .16; if (cons) lineK = 1; setHour(hour, season); tw.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2) % 6]]); apply(.016); renderer.shadowMap.needsUpdate = true; w = await warm(renderer, scene, camera, comp, { states: [swap] }); w.rest.then(() => { both = true; hero.prepare(); }); apply(.016); renderer.shadowMap.needsUpdate = true; comp.render(); renderer.getContext().finish();    // 낮과 밤의 셰이더를 미리 만들어 해 질 때 끊기지 않게
+await build(); setSeason(season); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); fovNow = VIEWS[view][2]; camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); fly = null; size(); if (view === STAR) U.uDim.value = .16; if (cons) lineK = 1; setHour(hour, season); tw.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2) % 6]]); apply(.016); renderer.shadowMap.needsUpdate = true; w = await warm(renderer, scene, camera, comp, { states: [swap] }); w.rest.then(() => { both = true; if (weather.live) weather.twin = true; hero.prepare(); }); apply(.016); renderer.shadowMap.needsUpdate = true; comp.render(); renderer.getContext().finish();    // 낮과 밤의 셰이더를 미리 만들어 해 질 때 끊기지 않게
 ready(); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
-if (import.meta.env.VITE_TEST) window.__scene = { hero, style, go, set hour(h) { hour = h; }, U, scene, renderer, camera, ctl, hard, land, LAY, kit: G0, VIEWS, sun, setSeason };
+if (import.meta.env.VITE_TEST) window.__scene = { hero, weather, px, style, go, set hour(h) { hour = h; }, U, scene, renderer, camera, ctl, hard, land, LAY, kit: G0, VIEWS, sun, setSeason };
