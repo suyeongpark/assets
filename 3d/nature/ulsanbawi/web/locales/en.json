@@ -1,0 +1,30 @@
+{
+  "page": {
+    "title": "A Day at Ulsanbawi Rock, Seoraksan",
+    "credit": "Paths, rock area and buildings © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors (ODbL) · Terrain Copernicus DEM",
+    "wait": "Climbing the mountain path"
+  },
+  "weather": {
+    "운해": "Cloud sea"
+  },
+  "view": {
+    "미시령 쪽에서": "From Misiryeong",
+    "정상에서": "From the summit",
+    "남쪽 벽 아래": "Below the south face",
+    "흔들바위": "Heundeulbawi Rock",
+    "신흥사": "Sinheungsa Temple",
+    "속초와 동해": "Sokcho and the East Sea",
+    "설악산 전체": "All of Seoraksan"
+  },
+  "clock": {
+    "season": "{season} · {phase}"
+  },
+  "scene": {
+    "red": "Red cliffs",
+    "redTip": "The moment the rising sun turns the cliffs red",
+    "woods": "Walk the forest path",
+    "woodsTip": "The path from Sinheungsa Temple to Heundeulbawi Rock",
+    "stairs": "Climb the stairs",
+    "push": "Push the rocking stone"
+  }
+}

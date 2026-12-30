@@ -3,7 +3,6 @@ import { U, HEADW, std, MOON } from './look.js';
 import { A, rows } from './land.js';
 import { rng } from '../../../../shared/noise.js';
 // '용암의 시간': 지금의 기둥과 같은 칸으로 만든 식기 전의 용암. uForm 0~1 흘러든다, 1~2 겉이 식으며 갈라진다, 2~3 금이 아래로 자란다, 3~4 파도가 깎아 지금의 높이가 된다
-export const STEPS = ['약 25만 년 전, 묽은 용암이 바다로 흘러든다', '겉이 식어 오그라들며 다각형으로 갈라진다', '금이 안쪽으로 자라 긴 돌기둥이 된다', '파도가 기둥을 깎고 무너뜨린다', '지금의 주상절리대'];
 const HOT = 'vec3 hot(float h){ return vec3(2.6*h,.62*pow(h,2.1),.10*pow(h,4.))*1.5; }\n';
 export function lava(scene) {
   const cell = rows('cell', 4), cp = A('cellp'), R = rng(9), P = [], N = [], C = [], E = [], I = []; let q = 0, n = 0; const near = new Set();

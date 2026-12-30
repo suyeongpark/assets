@@ -1,0 +1,36 @@
+{
+  "page": {
+    "title": "주상절리대의 하루",
+    "credit": "해안선·길·건물·숲 © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> 기여자(ODbL) · 땅 Copernicus DEM",
+    "wait": "파도를 기다리는 중입니다"
+  },
+  "row": {
+    "바다": "바다"
+  },
+  "view": {
+    "전망 데크": "전망 데크",
+    "육각 무늬": "육각 무늬",
+    "기둥 벽": "기둥 벽",
+    "파도 앞": "파도 앞",
+    "동쪽 바위 대": "동쪽 바위 대",
+    "노을": "노을",
+    "산책로": "산책로"
+  },
+  "step": {
+    "1": "약 25만 년 전, 묽은 용암이 바다로 흘러든다",
+    "2": "겉이 식어 오그라들며 다각형으로 갈라진다",
+    "3": "금이 안쪽으로 자라 긴 돌기둥이 된다",
+    "4": "파도가 기둥을 깎고 무너뜨린다",
+    "5": "지금의 주상절리대"
+  },
+  "show": {
+    "count": "각 세기",
+    "lava": "용암의 시간",
+    "legend": "<i style=\"background:#5b8ff0\"></i>사각 {four}% <i style=\"background:#3fc7a0\"></i>오각 {five}% <i style=\"background:#efb43c\"></i>육각 {six}% <i style=\"background:#e0607f\"></i>칠각 이상 {seven}%"
+  },
+  "wave": {
+    "잔잔한": "잔잔한 날",
+    "보통": "보통",
+    "높은": "파도 높은 날"
+  }
+}

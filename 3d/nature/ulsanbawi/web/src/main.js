@@ -37,13 +37,13 @@ let beside = false; function go(n, instant, over) {
   if (hero?.on) { hero.leave(); grain(); } const V = over ?? VIEWS[n]; view = n; beside = over === PUSH_AT; climb = null; markScene(); keys.stop(); shadowR = V.r; shH = -99; markView(over ? '' : n); const p1 = v3(V.p), t1 = v3(V.t); if (camera.aspect < 1 && V.r > 800) p1.sub(t1).multiplyScalar(1.25).add(t1); const f = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; if (instant) return f(); if (camera.position.distanceTo(p1) > 500) return cutTo(f); fly = flight(camera, ctl.target, p1, t1);
 }
 const press = (box, v) => mark(`${box} button[data-s]`, b => b.dataset.s === String(v)); let hour = q.has('t') ? +q.get('t') : 9, playing;
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n; const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n; const spin = toggle('#views', 'ui.spin', true, () => auto = !auto);
 const markScene = () => { climbBtn?.setAttribute('aria-pressed', climb?.w === CL); woodBtn?.setAttribute('aria-pressed', climb?.w === WD); }; let climbBtn, woodBtn;
 
 // ── 계절과 날씨
 const SEA = { 봄: [1, 0, 0, 0, 0], 여름: [0, 1, 0, 0, 0], 가을: [0, 0, 1, 0, 0], 겨울: [0, 0, 0, 1, 1] }, cur = [0, 0, 1, 0, 0]; let season = DATES[q.get('s')] ? q.get('s') : '가을', fadeS = 1;
 const seasonStep = k => { SEA[season].forEach((v, i) => cur[i] += (v - cur[i]) * k); U.uSea.value.set(cur[0], cur[1], cur[2], cur[3]); };
-const setSeason = (s, now) => { season = s; if (s !== '겨울') weather.leave('snow'); press('#seasons', s); envLight.reset(); shH = -99; if (now) seasonStep(1); else fadeS = 0; }; for (const s in DATES) btn('#seasons', s, () => { bare = false; setSeason(s); }).dataset.s = s;
+const setSeason = (s, now) => { season = s; if (s !== '겨울') weather.leave('snow'); press('#seasons', s); envLight.reset(); shH = -99; if (now) seasonStep(1); else fadeS = 0; }; for (const s in DATES) btn('#seasons', 'season.' + s, () => { bare = false; setSeason(s); }).dataset.s = s;
 // 눈은 겨울에 쓰던 것(uSnow)이 숲과 바위의 결까지 살리므로, 날씨 모듈의 눈은 쌓지 않고 그 양(weather.v.cover)을 따른다. bare: 눈을 골라서 온 겨울이라 아직 맨땅인지
 let bare = false;
 const weather = new Weather({ scene, camera, renderer, comp, ctl, U, sky: envLight, skies: [new THREE.Mesh(sky.geometry, envMat)], wide: true, city: [1, 0, .3], own: { 운해: {} }, start: q.get('wx') ?? q.get('x'), mist: () => 2.2, base: () => Math.min(height(camera.position.x, -camera.position.z), height(ctl.target.x, -ctl.target.z)),
@@ -59,7 +59,7 @@ const redWall = now => { hour = sunrise(DATES_KEY(), 3.2); setPlay(false); weath
 const startWalk = (w, s, now) => { const f = () => { go('걷기', true, { p: w[s], t: w[s + 6], r: 240, sway: 0 }); climb = { w, s, yaw: null }; life.clear(w === CL ? 'climb' : 'woods', s); look.yaw = look.pitch = 0; ctl.enabled = false; markScene(); if (hour < 7 || hour > 17.5) hour = 10; }; now ? f() : cutTo(f); };
 // 미는 사람은 바위의 북쪽에 있다. '흔들바위' 시점에서는 바위에 가려지므로 옆에서 본다
 const PUSH_AT = { p: [st[0] - 9, st[1] + 4, st[2] + 2.7], t: [st[0] - .3, st[1] + .6, st[2] + 1.5], r: 70, sway: .10 }; const pushStone = () => { if (view !== '흔들바위' || !beside) { go('흔들바위', false, PUSH_AT); markView('흔들바위'); } rock.t = fly ? 6.5 : 5.2; };
-btn('#scenes', '붉은 바위벽', () => redWall(), '', '해가 막 떠올라 바위벽이 붉게 물드는 때'); woodBtn = btn('#scenes', '숲길 걷기', () => climb?.w === WD ? go('흔들바위') : startWalk(WD, WD.length - 420), '', '신흥사에서 흔들바위로 가는 숲길'); climbBtn = btn('#scenes', '계단 오르기', () => climb?.w === CL ? go('정상에서') : startWalk(CL, D.krock - 14)); btn('#scenes', '흔들바위 밀기', pushStone);
+btn('#scenes', 'scene.red', () => redWall(), '', 'scene.redTip'); woodBtn = btn('#scenes', 'scene.woods', () => climb?.w === WD ? go('흔들바위') : startWalk(WD, WD.length - 420), '', 'scene.woodsTip'); climbBtn = btn('#scenes', 'scene.stairs', () => climb?.w === CL ? go('정상에서') : startWalk(CL, D.krock - 14)); btn('#scenes', 'scene.push', pushStone);
 
 // 새로 날 때 그림자를 그릴 곳: 새의 자리가 아니라 새가 내려다보는 앞쪽 땅. 높이 날수록 넓게 그려, 내리꽂아 다가가는 땅에 그림자가 미리 있게 한다
 const aim = new THREE.Vector3(), SPAN = [520, 800, 1200]; function aimShade() {
@@ -73,7 +73,7 @@ function apply(dt) {
   if (plant(camera, !!climb || keys.free || hero.on, hero.on && S.night > .5 ? 640 : 900)) {      // 어두울 때 새로 날면 먼 나무를 줄여 빠르게 한다
     const r = shadowR; if (r < 500) shH = -99; }
   if (hero.on) aimShade(); const c = hero.on ? aim : ctl.target, r = shadowR; if (Math.abs(hour - shH) > (r > 800 ? .06 : .075) || c.distanceTo(sun.target.position) > r * .3 || sun.shadow.camera.right !== r) { Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: Math.max(20, 2300 - r * 3), far: 3700 + r * 3 }); sun.shadow.bias = -r * .0011 / (1400 + r * 6); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0010; sun.target.position.copy(c); sun.position.copy(S.sun); sun.position.y = Math.max(.03, sun.position.y); sun.position.multiplyScalar(3200).add(c); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
-  showTime(hour, `${season}, ${phase(hour)}`, 1);
+  showTime(hour, 'clock.season', 1, { season: 'season.' + season, phase: 'phase.' + phase(hour) });
 }
 function shake(dt) {      // 흔들바위: 사람이 밀면 제자리에서 끄덕인다. 화면에서 보이도록 흔들림을 조금 키웠다
   rock.t = Math.max(0, rock.t - dt); const on = rock.t > .6 && view === '흔들바위'; rock.push += ((on ? .75 + .25 * Math.sin(T * 3.1) : 0) - rock.push) * Math.min(1, dt * 6); rock.v += (-9.6 * rock.a - .75 * rock.v + (on ? .16 * Math.sin(T * 3.1) : 0)) * dt; rock.a += rock.v * dt; const a = D.push[3]; parts.stone.rotation.set(Math.sin(a) * rock.a, 0, -Math.cos(a) * rock.a); if (Math.abs(rock.v) > .004) renderer.shadowMap.needsUpdate = true;

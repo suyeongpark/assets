@@ -5,10 +5,11 @@ import { sky, envMat, dome, starPx, turn } from './sky.js';
 import { Sea } from './sea.js';
 import { D, build, height, rows, tallest } from './land.js';
 import { spray } from './spray.js';
-import { lava, STEPS } from './lava.js';
+import { lava } from './lava.js';
 import { Life } from './life.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, cleanPass, warm } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
+import { say } from '../../../../shared/locale.js';
 import { Style } from '../../../../shared/style.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -42,17 +43,17 @@ function go(n, instant) {
   const f = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; if (instant) return f(); if (camera.position.distanceTo(p1) > 160 || blocked(camera.position, p1)) return cutTo(f); fly = flight(camera, ctl.target, p1, t1);
 }
 const blocked = (a, b) => { for (let i = 1; i < 24; i++) { const k = i / 24, s = k * k * (3 - 2 * k), x = a.x + (b.x - a.x) * s, z = a.z + (b.z - a.z) * s; if (a.y + (b.y - a.y) * s < height(x, -z) + 1) return true; } return false; };
-for (const n in VIEWS) btn('#views', n, () => { q.delete('t'); go(n); }).dataset.v = n; const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
+for (const n in VIEWS) btn('#views', 'view.' + n, () => { q.delete('t'); go(n); }).dataset.v = n; const spin = toggle('#views', 'ui.spin', true, () => auto = !auto);
 // 파도 높이
-const SEA = { 잔잔한: 0, 보통: .42, 높은: 1 }; let calm = SEA[q.get('w')] !== undefined ? q.get('w') : '높은'; for (const s in SEA) btn('#waves', s === '잔잔한' ? '잔잔한 날' : s === '높은' ? '파도 높은 날' : s, () => { calm = s; press('#waves', 's', s); }).dataset.s = s; press('#waves', 's', calm); U.uWave.value = SEA[calm];
+const SEA = { 잔잔한: 0, 보통: .42, 높은: 1 }; let calm = SEA[q.get('w')] !== undefined ? q.get('w') : '높은'; for (const s in SEA) btn('#waves', 'wave.' + s, () => { calm = s; press('#waves', 's', s); }).dataset.s = s; press('#waves', 's', calm); U.uWave.value = SEA[calm];
 // 각 수: 기둥 윗면을 몇 각형인지에 따라 칠한다
-let hex = q.get('hex') === '1'; { const n = {}, c = rows4(); for (const k of c) n[k] = (n[k] || 0) + 1; const all = c.length, pc = (a, b) => Math.round(100 * Object.entries(n).filter(([k]) => +k >= a && +k <= b).reduce((s, [, v]) => s + v, 0) / all); $('#legend').innerHTML = [['#5b8ff0', '사각', 3, 4], ['#3fc7a0', '오각', 5, 5], ['#efb43c', '육각', 6, 6], ['#e0607f', '칠각 이상', 7, 12]].map(([k, t, a, b]) => `<i style="background:${k}"></i>${t} ${pc(a, b)}%`).join(' '); }
+let hex = q.get('hex') === '1'; { const n = {}, c = rows4(); for (const k of c) n[k] = (n[k] || 0) + 1; const all = c.length, pc = (a, b) => Math.round(100 * Object.entries(n).filter(([k]) => +k >= a && +k <= b).reduce((s, [, v]) => s + v, 0) / all); say($('#legend'), 'show.legend', { four: pc(3, 4), five: pc(5, 5), six: pc(6, 6), seven: pc(7, 12) }, 'html'); }
 function rows4() { const a = land.col.geometry.attributes._dat, r = []; const P = land.col.geometry.attributes.position; let last = -1; for (let i = 0; i < a.count; i++) { const k = a.getX(i) * 1e6 + a.getZ(i); if (k !== last) { r.push(Math.round(a.getZ(i) * 8)); last = k; } } return r; }
-const hexB = toggle('#shows', '각 세기', hex, () => { hex = !hex; if (hex && !VIEWS[view].hex && !hero.on) go('육각 무늬'); return hex; });
+const hexB = toggle('#shows', 'show.count', hex, () => { hex = !hex; if (hex && !VIEWS[view].hex && !hero.on) go('육각 무늬'); return hex; });
 // 용암의 시간: 26초 동안 흘러듦, 갈라짐, 기둥, 깎임을 차례로 보여 준다
 let veiled = null; const clear = () => { veiled ??= weather.aside(); };      // 용암의 시간 동안은 날씨를 걷었다가 끝나면 되돌린다
 let form = q.has('form') ? +q.get('form') : -1, back = null; const SPOT = { p: [-112, -146, 41], t: [-24, -78, 5] };
-const lavaB = btn('#shows', '용암의 시간', () => form < 0 ? startLava() : endLava()); lavaB.setAttribute('aria-pressed', form >= 0);
+const lavaB = btn('#shows', 'show.lava', () => form < 0 ? startLava() : endLava()); lavaB.setAttribute('aria-pressed', form >= 0);
 function startLava() { hero.leave(); clear(); back = { hour, playing, view }; keys.stop(); setPlay(false); lavaB.setAttribute('aria-pressed', true); cutTo(() => { form = 0; hour = 19.35; camera.position.copy(v3(SPOT.p)); if (camera.aspect < 1) camera.position.sub(v3(SPOT.t)).multiplyScalar(1.3).add(v3(SPOT.t)); ctl.target.copy(v3(SPOT.t)); fly = null; shadowR = 110; shH = -99; mark('#views button[data-v]', () => false); }); }
 function endLava() { form = -1; veiled?.(); veiled = null; lavaB.setAttribute('aria-pressed', false); if (back) { hour = back.hour; const b = back; back = null; setPlay(b.playing); shH = -99; } }
 let playing; const setPlay = timeBar({ playing: !still, onPlay: v => { if (v && form >= 0 && playing !== undefined) { back = null; endLava(); } playing = v; }, onHour: h => { if (form >= 0) { back = null; endLava(); } hour = h; } }); renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
@@ -68,7 +69,7 @@ function apply(dt) {
   envLight(hour, (.85 + .85 * n) * weather.air, S.low > .02 ? .09 : .3); land.lod(camera.position, hero.on);
   const air = hero.on && hero.aim(top, SPAN), c = air ? air.at : ctl.target, far = c.distanceTo(sun.target.position), r = air ? air.r : shadowR; if (shH === -99 || S.power > 0 && (Math.abs(hour - shH) > .05 || far > r * .4 || sun.shadow.camera.right !== r || on && form < 4 && turnN % 3 === 1)) {       // 해가 없으면 그림자도 다시 그리지 않는다
     Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 20, far: 1500 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0022; sun.target.position.copy(c); sun.position.copy(S.sun); sun.position.y = Math.max(.012, sun.position.y); sun.position.multiplyScalar(700).add(c); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
-  $('#legend').classList.toggle('on', U.uHex.value > .4); showTime(hour, on ? STEPS[Math.min(4, Math.floor(form))] : phase(hour), 1);
+  $('#legend').classList.toggle('on', U.uHex.value > .4); showTime(hour, on ? 'step.' + (1 + Math.min(4, Math.floor(form))) : 'phase.' + phase(hour), 1);
 }
 // 걸을 때는 가장 높은 바위 위로, 데크 위에서는 바닥 위로 다닌다. 기둥 벽에 옆으로 부딪히면 막힌다
 const deckTop = (x, y) => { const d = Math.hypot(x + 3, y + 72); return d < 11 ? D.deckz : -9; }, floor = (x, z) => Math.max(1.6 + U.uWave.value * 2.2, tallest(x, -z, .8) + .9, deckTop(x, -z) + 1.5);

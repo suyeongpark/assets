@@ -1,0 +1,35 @@
+{
+  "page": {
+    "title": "A Day at Baengnokdam Crater Lake, Hallasan",
+    "credit": "Trails and lake © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors (ODbL) · Terrain Copernicus DEM",
+    "wait": "Waiting for the clouds to clear"
+  },
+  "row": {
+    "호수": "Lake"
+  },
+  "water": {
+    "가문 때": "Dry spell",
+    "평소": "Usual",
+    "비 온 뒤": "After rain",
+    "level": "Water level {h} m above sea level"
+  },
+  "weather": {
+    "구름바다": "Cloud sea",
+    "넘는 안개": "Rim fog"
+  },
+  "view": {
+    "동릉 정상에서": "Summit",
+    "표지석 앞": "Summit marker",
+    "호숫가": "Lakeside",
+    "남벽과 철쭉": "South face, azaleas",
+    "구상나무 숲": "Fir forest",
+    "구름 위에서": "Above the clouds",
+    "제주 전체": "All of Jeju"
+  },
+  "clock": {
+    "season": "{season} · {phase}"
+  },
+  "scene": {
+    "stars": "Stargazing"
+  }
+}

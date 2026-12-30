@@ -1,0 +1,30 @@
+{
+  "page": {
+    "title": "설악산 울산바위의 하루",
+    "credit": "길·바위 범위·건물 © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> 기여자(ODbL) · 땅 Copernicus DEM",
+    "wait": "산길을 오르는 중입니다"
+  },
+  "weather": {
+    "운해": "운해"
+  },
+  "view": {
+    "미시령 쪽에서": "미시령 쪽에서",
+    "정상에서": "정상에서",
+    "남쪽 벽 아래": "남쪽 벽 아래",
+    "흔들바위": "흔들바위",
+    "신흥사": "신흥사",
+    "속초와 동해": "속초와 동해",
+    "설악산 전체": "설악산 전체"
+  },
+  "clock": {
+    "season": "{season}, {phase}"
+  },
+  "scene": {
+    "red": "붉은 바위벽",
+    "redTip": "해가 막 떠올라 바위벽이 붉게 물드는 때",
+    "woods": "숲길 걷기",
+    "woodsTip": "신흥사에서 흔들바위로 가는 숲길",
+    "stairs": "계단 오르기",
+    "push": "흔들바위 밀기"
+  }
+}

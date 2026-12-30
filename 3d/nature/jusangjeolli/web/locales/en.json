@@ -1,0 +1,36 @@
+{
+  "page": {
+    "title": "A Day at Jusangjeolli Cliff",
+    "credit": "Coastline, paths, buildings and woods © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors (ODbL) · Terrain Copernicus DEM",
+    "wait": "Waiting for the waves"
+  },
+  "row": {
+    "바다": "Sea"
+  },
+  "view": {
+    "전망 데크": "Viewing deck",
+    "육각 무늬": "Hexagon pattern",
+    "기둥 벽": "Wall of columns",
+    "파도 앞": "Facing the waves",
+    "동쪽 바위 대": "East rock shelf",
+    "노을": "Sunset",
+    "산책로": "Walkway"
+  },
+  "step": {
+    "1": "About 250,000 years ago, thin lava flows into the sea",
+    "2": "The surface cools, shrinks and cracks into polygons",
+    "3": "The cracks grow inward and make tall stone columns",
+    "4": "Waves wear the columns down and topple them",
+    "5": "Jusangjeolli today"
+  },
+  "show": {
+    "count": "Count the sides",
+    "lava": "Lava timeline",
+    "legend": "<i style=\"background:#5b8ff0\"></i>4 sides {four}% <i style=\"background:#3fc7a0\"></i>5 sides {five}% <i style=\"background:#efb43c\"></i>6 sides {six}% <i style=\"background:#e0607f\"></i>7 or more {seven}%"
+  },
+  "wave": {
+    "잔잔한": "Calm",
+    "보통": "Normal",
+    "높은": "High waves"
+  }
+}

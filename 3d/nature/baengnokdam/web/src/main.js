@@ -42,14 +42,14 @@ function go(n, instant, over) {
   if (hero?.on) { hero.leave(); shH = -99; grain(); } const V = over ?? VIEWS[n]; view = n; keys.stop(); shadowR = V.r; markView(over ? '' : n); const p1 = v3(V.p), t1 = v3(V.t); if (camera.aspect < 1 && (n === '하늘에서' || n === '제주 전체')) p1.sub(t1).multiplyScalar(1.3).add(t1); const f = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; if (instant) return f(); const d = camera.position.distanceTo(p1); if (d > 700) return cutTo(f); fly = flight(camera, ctl.target, p1, t1);
 }
 const press = (box, v) => mark(`${box} button`, b => b.dataset.s === String(v)); let hour = q.has('t') ? +q.get('t') : 8.2, playing;
-for (const n in VIEWS) btn('#views', n, () => { if (SKYFOR[n] && weather.calm) weather.set(SKYFOR[n]); go(n); }).dataset.v = n;
- const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
+for (const n in VIEWS) btn('#views', 'view.' + n, () => { if (SKYFOR[n] && weather.calm) weather.set(SKYFOR[n]); go(n); }).dataset.v = n;
+ const spin = toggle('#views', 'ui.spin', true, () => auto = !auto);
 
 // ── 계절: 풀 어두운 쪽, 밝은 쪽, 덤불, 구상나무, 넓은잎나무, 꽃, 눈, 상고대, 그 철의 호수
 const C = { 봄: [[.080, .120, .032], [.215, .225, .080], [.036, .062, .020], [.030, .058, .024], [.075, .140, .032], 1, 0, 0, '평소'], 여름: [[.050, .098, .024], [.128, .172, .052], [.026, .054, .015], [.026, .052, .021], [.036, .082, .020], 0, 0, 0, '비 온 뒤'], 가을: [[.175, .125, .045], [.370, .270, .105], [.060, .052, .020], [.027, .048, .020], [.240, .085, .024], 0, 0, 0, '가문 때'], 겨울: [[.150, .115, .060], [.280, .220, .120], [.040, .042, .022], [.022, .038, .020], [.085, .068, .052], 0, 1, 1, '평소'] }, SK = ['uGrA', 'uGrB', 'uShA', 'uFir', 'uDec'], SN = ['uFlower', 'uSnow', 'uRime'];
 const cold = [0, 0, 0]; let season = DATES[q.get('s')] ? q.get('s') : '여름', fadeS = 1; const seasonStep = k => { SK.forEach((n, i) => { const c = C[season][i]; U[n].value.lerp({ x: c[0], y: c[1], z: c[2] }, k); }); SN.forEach((n, i) => { cold[i] += (C[season][5 + i] - cold[i]) * k; }); U.uFlower.value = cold[0]; };
-const LV = { '가문 때': D.level.low, 평소: D.level.mid, '비 온 뒤': D.level.high }; let water = LV[q.get('w')] ? q.get('w') : C[season][8]; const setWater = w => { water = w; press('#waters', w); }; for (const w in LV) btn('#waters', w, () => setWater(w), '', `물 높이 해발 ${LV[w].toFixed(1)}m`).dataset.s = w;
-const setSeason = (s, now) => { season = s; if (s !== '겨울') weather.leave('snow'); press('#seasons', s); envLight.reset(); shH = -99; if (now) seasonStep(1); else { fadeS = 0; setWater(C[s][8]); } }; for (const s in DATES) btn('#seasons', s, () => { bare = false; setSeason(s); }).dataset.s = s;
+const LV = { '가문 때': D.level.low, 평소: D.level.mid, '비 온 뒤': D.level.high }; let water = LV[q.get('w')] ? q.get('w') : C[season][8]; const setWater = w => { water = w; press('#waters', w); }; for (const w in LV) btn('#waters', 'water.' + w, () => setWater(w), '', 'water.level', { h: LV[w].toFixed(1) }).dataset.s = w;
+const setSeason = (s, now) => { season = s; if (s !== '겨울') weather.leave('snow'); press('#seasons', s); envLight.reset(); shH = -99; if (now) seasonStep(1); else { fadeS = 0; setWater(C[s][8]); } }; for (const s in DATES) btn('#seasons', 'season.' + s, () => { bare = false; setSeason(s); }).dataset.s = s;
 // ── 날씨. 구름 위 시점은 구름이, 섬 전체는 맑은 날이 어울린다
 const WX = { 맑음: [0, 0], 구름바다: [1, 0], '넘는 안개': [0, 1] }; const SKYFOR = { '구름 위에서': '구름바다', '제주 전체': '맑음' }; // 눈은 겨울에 쓰던 것(uSnow, uRime)이 풀과 나무, 얼음의 결까지 살리므로, 날씨 모듈의 눈은 쌓지 않고 그 양(weather.v.cover)을 따른다. bare: 눈을 골라서 온 겨울이라 아직 맨땅인지
 let bare = false; const own = () => WX[weather.name] ?? WX.맑음;
@@ -63,7 +63,7 @@ const weather = new Weather({ scene, camera, renderer, comp, ctl, U, sky: envLig
 setWater(water); U.uLevel.value = LV[water]; [vapor.sea, vapor.fog] = own(); vapor.depth = () => weather.live ? weather.depth.value : null;
 const setPlay = timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } }); renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
 // 별 보기: 해가 진 능선에서 은하수가 선 쪽을 올려다본다
-const stars = now => { const h = { 봄: 1.5, 여름: 22.6, 가을: 20.2, 겨울: 21 }[season], A = { 봄: 172, 여름: 188, 가을: 232, 겨울: 160 }[season] * Math.PI / 180, p = at(5.6, -11.5, 1.0); hour = h; setPlay(false); weather.set('clear'); go('별 보기', now, { p, t: [p[0] + Math.sin(A) * 60, p[1] + Math.cos(A) * 60, p[2] + 15], r: 420, sway: .05 }); }; btn('#scenes', '별 보기', () => stars());
+const stars = now => { const h = { 봄: 1.5, 여름: 22.6, 가을: 20.2, 겨울: 21 }[season], A = { 봄: 172, 여름: 188, 가을: 232, 겨울: 160 }[season] * Math.PI / 180, p = at(5.6, -11.5, 1.0); hour = h; setPlay(false); weather.set('clear'); go('별 보기', now, { p, t: [p[0] + Math.sin(A) * 60, p[1] + Math.cos(A) * 60, p[2] + 15], r: 420, sway: .05 }); }; btn('#scenes', 'scene.stars', () => stars());
 
 function apply(dt) {
   setHour(hour, season); weather.update(dt, S); turn(weather.v.cloud < .6); follow(U, S, sun, .35); const n = S.night, p = camera.position, cover = weather.v.cover, sn = U.uSnow.value = Math.max(bare ? 0 : cold[1], cover), WXK = own(); U.uRime.value = Math.max(bare ? 0 : cold[2], cover); U.uLow.value = S.low * weather.through; const e = Math.min(1, dt * .8); U.uLevel.value += (LV[water] - U.uLevel.value) * e; vapor.sea += (WXK[0] - vapor.sea) * e; vapor.fog += (WXK[1] - vapor.fog) * e; vapor.enabled = vapor.sea + vapor.fog > .012; if (fadeS < 1) { fadeS = Math.min(1, fadeS + dt * .6); seasonStep(fadeS >= 1 ? 1 : Math.min(1, dt * 4)); if (fadeS >= 1) envLight.reset(); }
@@ -71,7 +71,7 @@ function apply(dt) {
   renderer.toneMappingExposure = (1.0 + .85 * n - .10 * S.low) * (1 - .16 * sn); bloom.strength = .22 * S.lamp + .12 * U.uLow.value * (S.sun.y > -.02 ? 1 : .3); bloom.enabled = bloom.strength > .004; envLight(hour, (.80 + .85 * n) * weather.air * (1 + cover * weather.v.cloud * (.28 - .70 * n)), S.low > .02 ? .14 : .3);
   if (lod(camera, hero.on) && !hero.on) shH = -99;
   const air = hero.on && hero.aim(top, SPAN), c = air ? air.at : ctl.target, far = c.distanceTo(sun.target.position), r = air ? air.r : shadowR; if (S.power > .003 && (Math.abs(hour - shH) > (playing ? .07 : .02) || far > r * .35 || sun.shadow.camera.right !== r)) { Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 20, far: 5200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0016; sun.target.position.copy(c); sun.position.copy(S.sun); sun.position.y = Math.max(.012, sun.position.y); sun.position.multiplyScalar(2600).add(c); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
-  showTime(hour, `${season}, ${phase(hour)}`, 1);
+  showTime(hour, 'clock.season', 1, { season: 'season.' + season, phase: 'phase.' + phase(hour) });
 }
 // 초소와 표지석, 데크의 난간 바깥으로 돌아가게 한다
 const hut = D.hutAt, solidAt = p => Math.hypot(p.x - hut[0], p.z + hut[1]) < 3.6 && p.y < hut[2] + 4.4 || Math.hypot(p.x - st[0], p.z + st[1]) < 1.1 && p.y < st[2] + 2.2, floor = (x, z) => { const a = (x - dx) * Math.cos(da) + (-z - dy) * Math.sin(da), b = -(x - dx) * Math.sin(da) + (-z - dy) * Math.cos(da), k = a > -6.3 && a < 3.4 && Math.abs(b) < 8.6; return Math.max(Math.hypot(x + 10, z - 15) < 130 ? U.uLevel.value : 0, height(x, -z), k ? dz + .4 : 0); };
