@@ -1,11 +1,12 @@
 // 지은 페이지를 크롬으로 연다. 페이지의 three.js 장면은 window.__scenes에 모인다
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { chromium } from 'playwright-core';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, '../../3d'); export const OUT = path.join(HERE, 'out'); fs.mkdirSync(OUT, { recursive: true });
-/** 모델 폴더의 이름으로 지은 html을 찾는다. 이름이 없으면 모든 모델의 이름을 준다 */
-export const slugs = () => fs.readdirSync(ROOT).flatMap(k => fs.statSync(path.join(ROOT, k)).isDirectory() ? fs.readdirSync(path.join(ROOT, k)).filter(s => fs.existsSync(path.join(ROOT, k, s, 'web/package.json'))) : []);
+/** 모델 폴더의 이름 -> 폴더. 3d 바로 아래(3d/blue-dragon)와 한 단계 아래(3d/landmarks/ddp)에 있다 */
+const model = d => fs.existsSync(path.join(d, 'web/package.json')), sub = d => fs.readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => path.join(d, e.name));
+const DIRS = new Map(sub(ROOT).flatMap(d => model(d) ? [d] : sub(d).filter(model)).map(d => [path.basename(d), d])); export const slugs = () => [...DIRS.keys()];
 function html(slug) {
-  for (const k of fs.readdirSync(ROOT)) { const d = path.join(ROOT, k, slug); if (fs.existsSync(path.join(d, 'web/package.json'))) { const f = fs.readdirSync(d).find(f => f.endsWith('.html')); if (f) return path.join(d, f); } }
-  throw Error(`${slug}: 지은 html이 없다. 먼저 node site/pages.mjs ${slug}`);
+  const d = DIRS.get(slug), f = d && fs.readdirSync(d).find(f => f.endsWith('.html')); if (f) return path.join(d, f);
+  throw Error(d ? `${slug}: 지은 html이 없다. 먼저 node site/pages.mjs ${slug}` : `${slug}: 그런 모델이 없다`);
 }
 export const browser = () => chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
 export async function open(b, slug, before) {

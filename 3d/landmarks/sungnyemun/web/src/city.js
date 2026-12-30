@@ -25,7 +25,7 @@ export function buildings(scene) {
     const lid = (P, y, u = -1) => { const s = P.map(p => new THREE.Vector2(...p)); for (const f of THREE.ShapeUtils.triangulateShape(s, [])) for (const k of f) V(P[k][0], y, -P[k][1], [0, 1, 0], u, 0); };
     const shrink = (P, k, o = b.c) => P.map(p => [o[0] + (p[0] - o[0]) * k, o[1] + (p[1] - o[1]) * k]);
     const lip = b.near && b.h > 6 ? 1.1 : 0; wall(b.P, y0, top + lip, b.g); lid(b.P, top + (b.near ? .1 : 0));
-    if (lip) { const I = shrink(b.P, Math.max(.8, 1 - .8 / Math.sqrt(b.A))); wall([...I].reverse(), top, top + lip, b.g - 400); }
+    if (lip) { const I = shrink(b.P, Math.max(.8, 1 - .8 / Math.sqrt(b.A))); wall([...I].reverse(), top, top + lip, b.g - 400); b.P.forEach((_, i) => { const j = (i + 1) % I.length; for (const [R, k] of [[b.P, i], [b.P, j], [I, j], [b.P, i], [I, j], [I, i]]) V(R[k][0], top + lip, -R[k][1], [0, 1, 0], -1, 0); }); }      // 난간벽의 안쪽과 윗면
     if (b.near || b.h > 40) { const I = shrink(b.P, .42 + b.k * .2, inPoly(b.P, ...b.c) ? b.c : b.P[0].map((v, i) => (v * 2 + b.P[1][i] + b.P[2][i]) / 4)); if (b.h > 12) { const t = 3 + b.k * 3; wall(I, top, top + t, b.g - 400); lid(I, top + t); }      // 옥탑과 설비
       if (b.near) for (let i = 0; i < Math.min(6, b.A / 60); i++) { const e = b.P[i % b.P.length], t = .35 + hash(b.id + i * 7) * .4, x = e[0] + (b.c[0] - e[0]) * t, y = e[1] + (b.c[1] - e[1]) * t, s = .5 + hash(b.id + i) * .9; if (!inPoly(b.P, x, y)) continue; const q = [[x - s, y - s * .7], [x + s, y - s * .7], [x + s, y + s * .7], [x - s, y + s * .7]], z = .9 + hash(i + b.id * 3) * 1.1; wall(q, top, top + z, b.g - 400); lid(q, top + z, i % 3 ? -1 : -2); } }
   }
