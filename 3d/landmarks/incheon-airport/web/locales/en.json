@@ -1,0 +1,34 @@
+{
+  "page": {
+    "title": "A Day at Incheon International Airport",
+    "credit": "Runway, taxiway, road and building data © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors",
+    "wait": "Opening the runways"
+  },
+  "row": {
+    "비행기": "Planes"
+  },
+  "view": {
+    "T2 정면": "Front of T2", "출국장 안": "Departures hall", "탑승구에서": "At the gate", "계류장": "Apron", "활주로 옆": "By the runway",
+    "관제탑 높이에서": "Control tower height", "비행기 따라가기": "Follow a plane", "밤 활주로": "Runway at night"
+  },
+  "act": {
+    "지금 이륙": "Take off now", "지금 착륙": "Land now", "밀려 나오기": "Pushback", "다음 비행기": "Next plane", "기수에서 보기": "View from the nose"
+  },
+  "jump": {
+    "shore": "Move to the shore", "terminal": "Move to the terminal"
+  },
+  "plane": {
+    "wide": "Twin-engine wide-body", "quad": "Four-engine wide-body", "narrow": "Narrow-body", "cargo": "Freighter"
+  },
+  "doing": {
+    "AIR": "Descending", "IN": "Taxiing to its stand", "PARK": "Passengers getting on and off", "PUSH": "Pushing back",
+    "START": "Starting engines", "OUT": "Taxiing to the runway", "ROLL": "Takeoff roll", "UP": "Climbing"
+  },
+  "airline": {
+    "0": "BYEOLMURI", "1": "DALBIT AIR", "2": "BLUE ISLE", "3": "TAMARIN AIR", "4": "CORALLIA", "5": "NORDLUNE", "6": "SAFFRON WINGS", "7": "KESTREL PACIFIC", "8": "WHALE CARGO", "9": "SOLBARAM"
+  },
+  "now": {
+    "ground": "{airline} · {type} · {doing} · {v} km/h", "air": "{airline} · {type} · {doing} · {v} km/h · altitude {h} m",
+    "next": "Next takeoff in {a} s · next landing in {b} s"
+  }
+}

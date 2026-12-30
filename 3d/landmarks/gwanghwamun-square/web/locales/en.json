@@ -1,0 +1,76 @@
+{
+  "page": {
+    "title": "A Day at Gwanghwamun Square",
+    "credit": "Map data © <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a> contributors",
+    "wait": "Building Gwanghwamun Square"
+  },
+  "row": {
+    "밤 영상": "Night video", "감사의 빛": "Beams of light", "분수 조명": "Fountain lights"
+  },
+  "view": {
+    "이순신 장군상": "Admiral Yi Sun-sin", "세종대왕상": "King Sejong", "분수": "Fountain", "해치마당": "Haechi Madang", "감사의 정원": "Garden of Gratitude",
+    "프리덤 홀": "Freedom Hall", "광화문 쪽": "Toward Gwanghwamun", "세종문화회관": "Sejong Center", "사거리": "Crossroads"
+  },
+  "pattern": {
+    "단청": "Dancheong", "별자리": "Constellations", "한글": "Hangeul"
+  },
+  "light": {
+    "real": "Real", "realTip": "Blue and purple light"
+  },
+  "garden": {
+    "name": "Garden of Gratitude", "sub": "Opened May 12, 2026",
+    "text": "Twenty-three stone pillars honor the Republic of Korea and the 22 countries that joined the Korean War. They stand in the order the countries joined. Select a pillar to read about its country.",
+    "note": "The real sculptures are under copyright, so only the place, number and height (6.25 m) are the same. The look is newly designed."
+  },
+  "hall": {
+    "name": "Freedom Hall", "sub": "Exhibition space under the Garden of Gratitude",
+    "text": "It has three video walls and a rippling table. On the walls of the way in, the words freedom, sacrifice, gratitude and peace are written in many languages.",
+    "note": "The videos and the decoration of the room were newly drawn for this page for copyright reasons. They differ from the real exhibition."
+  },
+  "stone": {
+    "prev": "Previous pillar", "next": "Next pillar", "nth": "Pillar {n} from the south · {note}", "korea": "Daehan Minguk"
+  },
+  "country": {
+    "미국": "United States", "영국": "United Kingdom", "호주": "Australia", "네덜란드": "Netherlands", "캐나다": "Canada", "프랑스": "France",
+    "뉴질랜드": "New Zealand", "필리핀": "Philippines", "스웨덴": "Sweden", "튀르키예": "Türkiye", "태국": "Thailand", "남아프리카공화국": "South Africa", "인도": "India",
+    "그리스": "Greece", "벨기에": "Belgium", "룩셈부르크": "Luxembourg", "덴마크": "Denmark", "에티오피아": "Ethiopia", "콜롬비아": "Colombia", "노르웨이": "Norway",
+    "이탈리아": "Italy", "독일": "Germany", "대한민국": "Republic of Korea"
+  },
+  "fact": {
+    "미국": "The Army, Navy, Air Force and Marine Corps all took part. It sent more troops than any other UN country.",
+    "영국": "It sent the most troops after the United States. The 27th and 29th Brigades of the Army and the Navy took part.",
+    "호주": "The Army, Navy and Air Force took part. On land, the Royal Australian Regiment fought.",
+    "네덜란드": "It sent an infantry battalion and Navy destroyers. The battalion fought as part of the U.S. 2nd Division.",
+    "캐나다": "It sent the 25th Brigade of the Army, Navy destroyers and an air transport unit.",
+    "프랑스": "It sent an infantry battalion, which fought in the Battle of Jipyeong-ri in February 1951.",
+    "뉴질랜드": "It sent artillery rather than infantry, the 16th Field Regiment, along with Navy frigates.",
+    "필리핀": "Its infantry battalion arrived in Korea in September 1950.",
+    "스웨덴": "It sent medical support. From September 1950 it ran a Red Cross field hospital in Busan.",
+    "튀르키예": "It sent an Army brigade, which arrived in Korea in October 1950.",
+    "태국": "It sent an Army battalion, Navy frigates and air transport planes.",
+    "남아프리카공화국": "It sent its Air Force. No. 2 Squadron took part.",
+    "인도": "It sent medical support. The 60th Field Ambulance arrived in Busan in November 1950.",
+    "그리스": "It sent an infantry battalion and a flight of air transport planes. They arrived in Korea in December 1950.",
+    "벨기에": "It sent an infantry battalion, which fought together with a platoon from Luxembourg as the Belgian-Luxembourg Battalion.",
+    "룩셈부르크": "It sent one platoon, which fought with the Belgian battalion. It was the smallest unit of all the countries that took part.",
+    "덴마크": "It sent medical support. In 1951 it sent the hospital ship Jutlandia.",
+    "에티오피아": "It sent the Kagnew Battalion, which arrived in Korea on May 6, 1951.",
+    "콜롬비아": "It sent an infantry battalion and Navy frigates. They arrived in Korea in 1951.",
+    "노르웨이": "It sent medical support. From 1951 it ran a mobile surgical hospital in Dongducheon and other places.",
+    "이탈리아": "It sent medical support. It was not yet a UN member, but it sent Red Cross Hospital No. 68 in November 1951.",
+    "독일": "It sent medical support. West Germany, as it was then, opened a Red Cross hospital in Busan in May 1954.",
+    "대한민국": "The war began on June 25, 1950 and stopped on July 27, 1953. Alongside the Korean forces, 16 countries sent troops to fight and 6 sent medical teams."
+  },
+  "note": {
+    "미국": "Colored like gray granite", "영국": "Colored like sun-bleached limestone", "호주": "Colored like red sandstone",
+    "네덜란드": "Blue patterns on white, after the donated Delft Blue tiles", "캐나다": "Colored like pink granite",
+    "프랑스": "Colored like cream limestone", "뉴질랜드": "Colored like dark greenstone", "필리핀": "Colored like coral stone",
+    "스웨덴": "Colored like syenite with blue flecks", "튀르키예": "Colored like travertine", "태국": "Colored like gray-green stone",
+    "남아프리카공화국": "Colored like black gabbro", "인도": "Colored after the donated Bansi Paharpur sandstone",
+    "그리스": "Colored after the donated Volakas marble", "벨기에": "Colored after the donated bluestone",
+    "룩셈부르크": "Colored after the donated Gilsdorf sandstone", "덴마크": "Colored like light gray granite", "에티오피아": "Colored like brown basalt",
+    "콜롬비아": "Colored like yellow sandstone", "노르웨이": "Colored after the donated Larvik stone", "이탈리아": "Colored like white marble",
+    "독일": "Colored like concrete, after the donated piece of the Berlin Wall",
+    "대한민국": "Colored like light granite"
+  }
+}

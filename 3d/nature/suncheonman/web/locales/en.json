@@ -1,0 +1,24 @@
+{
+  "page": {
+    "title": "A Day at Suncheonman Bay Wetland",
+    "credit": "© <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors (ODbL) · Copernicus DEM, Sentinel · KOMPSAT-2 by the Korea Aerospace Research Institute (KOGL Type 1)",
+    "wait": "Waiting for the wind to blow through the reeds"
+  },
+  "view": {
+    "용산전망대": "Yongsan Observatory", "노을 S자": "S-curve at sunset", "무진교": "Mujingyo Bridge", "탐방로 걷기": "Walk the boardwalk",
+    "탐조선 타기": "Ride the birdwatching boat", "갯벌 생물": "Mudflat life", "흑두루미": "Hooded cranes"
+  },
+  "phase": {
+    "해돋이": "Sunrise"
+  },
+  "clock": {
+    "season": "{season} · {phase}"
+  },
+  "level": {
+    "label": "Water level", "flow": "Let it flow", "간조": "Low {h} m", "썰물": "Ebb {h} m", "중간 물": "Mid {h} m", "만조": "High {h} m"
+  },
+  "crane": {
+    "winter": "Hooded cranes are winter visitors, so the season is now winter",
+    "flock": "You joined the flock. Turn to leave it"
+  }
+}

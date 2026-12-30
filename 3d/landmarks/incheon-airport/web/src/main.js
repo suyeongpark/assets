@@ -6,11 +6,12 @@ import { sky, skyMat } from './sky.js';
 import { buildGround, fieldLights } from './ground.js';
 import { load, skin, BR } from './tower.js';
 import { makeOps, ST, PERIOD } from './ops.js';
-import { Planes, NAMES } from './planes.js';
+import { Planes } from './planes.js';
 import { Hall, blocked } from './hall.js';
 import { Life } from './life.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
+import { say } from '../../../../shared/locale.js';
 import { follow } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -54,7 +55,7 @@ function watch(V, dt) {
   if (d > (V.ev === 'take' ? 850 : 1900) && pass.t > V.ahead + 4 || pass.t > (V.ev === 'take' ? 34 : 17)) return cutTo(() => { due(V); place(V); }); const ahead = V.ev === 'take' || pq.y < V.p[2] - 40, k = on && ahead && d < 950 ? V.ev === 'take' ? 1 : .55 : pass.w > 0 && ahead && on ? pass.w : 0; pass.w += (k - pass.w) * (1 - Math.exp(-dt * 2.6));
   const a = v3(V.t).sub(p), b = w1.set(pq.x - p.x, z - p.y, -pq.y - p.z), l = a.length(); if (on) a.normalize().lerp(b.normalize(), pass.w); ctl.target.copy(p).addScaledVector(a.normalize(), l);
 }
-const TYPE = { wide: '쌍발 광동체', quad: '4발 광동체', narrow: '협동체', cargo: '화물기' }, DO = { [ST.AIR]: '내려오는 중', [ST.IN]: '주기장으로 가는 중', [ST.PARK]: '승객 타고 내리는 중', [ST.PUSH]: '밀려 나오는 중', [ST.START]: '엔진 켜는 중', [ST.OUT]: '활주로로 가는 중', [ST.ROLL]: '이륙 활주', [ST.UP]: '올라가는 중' };
+const DO = Object.fromEntries(['AIR', 'IN', 'PARK', 'PUSH', 'START', 'OUT', 'ROLL', 'UP'].map(k => [ST[k], 'doing.' + k]));
 const off = new THREE.Vector3(), at = new THREE.Vector3(); let lastH = 0;
 function track(i, from) {      // i번째 비행기를 따라간다. from: 비행기에서 본 카메라 자리 [앞, 위, 왼쪽](동체 길이의 배수)
   if (hero?.on) { hero.leave(); low(); }
@@ -78,9 +79,9 @@ function go(n, instant) {
   if (V.ev && !(instant && q.has('ops'))) return cut(() => { inside = false; due(V); place(V); });
   if (instant || inside || far) return cut(() => { inside = false; place(V); }); const p1 = v3(V.p), t1 = v3(V.t); if (camera.aspect < 1) p1.sub(t1).multiplyScalar(V.f ? 1 : 1.25).add(t1); ctl.enabled = false; fly = flight(camera, ctl.target, p1, t1);
 }
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n; const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
-btn('#acts', '지금 이륙', () => act('take', 3)); btn('#acts', '지금 착륙', () => act('land', 15)); btn('#acts', '밀려 나오기', () => act('push', 4)); btn('#acts', '다음 비행기', () => cutTo(() => { const L = ops.P.map((_, i) => i).filter(i => { const o = {}; return ops.at(i, clock, o) && o.z < 900; }), k = L[(L.indexOf(chase) + 1) % L.length]; view = '비행기 따라가기'; keys.stop(); markView(view); shadowR = VIEWS[view].r; track(k); }));
-const nb = toggle('#acts', '기수에서 보기', false, () => { nose = !nose; if (nose && chase === null) go('비행기 따라가기'); else if (!nose && chase !== null) track(chase); return nose; });
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n; const spin = toggle('#views', 'ui.spin', true, () => auto = !auto);
+btn('#acts', 'act.지금 이륙', () => act('take', 3)); btn('#acts', 'act.지금 착륙', () => act('land', 15)); btn('#acts', 'act.밀려 나오기', () => act('push', 4)); btn('#acts', 'act.다음 비행기', () => cutTo(() => { const L = ops.P.map((_, i) => i).filter(i => { const o = {}; return ops.at(i, clock, o) && o.z < 900; }), k = L[(L.indexOf(chase) + 1) % L.length]; view = '비행기 따라가기'; keys.stop(); markView(view); shadowR = VIEWS[view].r; track(k); }));
+const nb = toggle('#acts', 'act.기수에서 보기', false, () => { nose = !nose; if (nose && chase === null) go('비행기 따라가기'); else if (!nose && chase !== null) track(chase); return nose; });
 let hour = q.has('t') ? +q.get('t') : 15.4, playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 let drag = null; renderer.domElement.addEventListener('pointerdown', e => drag = [e.clientX, e.clientY]); addEventListener('pointerup', () => drag = null); addEventListener('pointermove', e => { if (!drag || !inside || keys.free) return; yaw += (e.clientX - drag[0]) * .0032; pitch = Math.max(-1.05, Math.min(.9, pitch + (e.clientY - drag[1]) * .0022)); drag = [e.clientX, e.clientY]; });
 
@@ -93,7 +94,7 @@ function apply(dt) {
   renderer.toneMappingExposure = 1.07 + .08 * n; bloom.strength = .04 + .22 * S.lamp; envLight(hour, (.80 + .20 * S.lamp) * weather.air);
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const air = hero?.on && hero.aim(soil, SPAN), c = air ? air.at : inside ? camera.position : ctl.target, r = air ? air.r : shadowR; if (S.power > .02 && (Math.abs(hour - shH) > .035 || (air ? c.distanceTo(shC) : Math.hypot(c.x - shC.x, c.z - shC.z)) > r * .3 || sun.shadow.camera.right !== r)) { shC.set(c.x, air ? c.y : 0, c.z); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 4600 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0009; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(2300).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
-  init = false; showTime(hour, phase(hour), 10);
+  init = false; showTime(hour, 'phase.' + phase(hour), 10);
 }
 // 시점마다 다른 화각. 세로 화면은 이미 넓다
 const lens = dt => { const V = VIEWS[view], w = nose && chase !== null ? Math.max(baseFov, 62) : camera.aspect < 1 ? V.fm ?? baseFov : V.f ?? baseFov; if (Math.abs(camera.fov - w) > .01) { camera.fov += (w - camera.fov) * (dt > 1 || inside || chase !== null ? 1 : 1 - Math.exp(-dt * 2.2)); U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (innerHeight * px.ratio); } fovNow = camera.fov; };
@@ -106,7 +107,7 @@ const outKeys = walkKeys({ walk: 7, max: 260, reach: 320, can: () => !fly && !in
 const keys = { stop() { outKeys.stop(); inKeys.stop(); }, move(dt) { outKeys.move(dt); inKeys.move(dt); }, get free() { return outKeys.free || inKeys.free; } }; if (import.meta.env.VITE_TEST) window.__keys = { comp, step: d => step(d), get draw() { return draw; }, scene, renderer, hall, planes, life, ops, camera, ctl, THREE, ground: floorAt, solid, go, act, track, get free() { return keys.free; }, get inside() { return inside; }, get clock() { return clock; }, set clock(v) { clock = v; }, set hour(v) { hour = v; } };
 const po = {};
 function move(dt) {
-  if (hero?.on) { hero.update(dt); U.uVeil.value = hero.veil; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (innerHeight * px.ratio); const s = hero.pos.z > -1700 ? '바닷가로 옮기기' : '터미널로 옮기기'; if (jump.textContent !== s) jump.textContent = s; return; }
+  if (hero?.on) { hero.update(dt); U.uVeil.value = hero.veil; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (innerHeight * px.ratio); say(jump, hero.pos.z > -1700 ? 'jump.shore' : 'jump.terminal'); return; }
   const V = VIEWS[view], p = camera.position;
   if (keys.free) {      // 문을 지나면 안팎이 바뀐다
     const x = p.x, y = -p.z, now = Math.abs(x) < 194 && y < wallY(x) && y > -193 && p.y > F3 - .5 && p.y < roofZ(x, y); if (now !== inside) { inside = now; keys.stop(); minD = .5; ctl.target.copy(p).add(camera.getWorldDirection(w1).multiplyScalar(6)); if (inside) { yaw = Math.atan2(-w1.z, w1.x); pitch = Math.asin(w1.y / 6); } ctl.enabled = !inside; shadowR = 260; view = inside ? '출국장 안' : '계류장'; }
@@ -128,7 +129,7 @@ function move(dt) {
 // 탑승교: 비행기가 서면 뻗어 붙고, 밀려 나오기 전에 물러나 선다
 const ease = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, bo = {}, bridgeOf = site.bridge.map(b => ops.P.findIndex(p => p.s.n === b.s)), bridges = () => bridgeOf.forEach((i, k) => { let g = 0; if (ops.at(i, clock, bo) && bo.st === ST.PARK) g = ease(8, 30, bo.since - ops.P[i].tPark) * ease(28, 52, bo.push); BR.uBr.value[k].z = -.38 * (1 - g) * SIDE[k]; BR.uBr.value[k].w = -5.5 * (1 - g); });
 const SIDE = site.bridge.map((b, k) => { const s = ops.P[bridgeOf[k]].s, a = s.a * Math.PI / 180, w = -(b.r[0] - s.px) * Math.sin(a) + (b.r[1] - s.py) * Math.cos(a), t = Math.cos(b.a) * -Math.sin(a) + Math.sin(b.a) * Math.cos(a); return w * t < 0 ? (w > 0 ? 1 : -1) * (Math.cos(b.a) * Math.cos(a) + Math.sin(b.a) * Math.sin(a) < 0 ? 1 : -1) : 1; });
-const now = $('#now'); let said = '', wait = 0; const tell = dt => { if ((wait -= dt) > 0) return; wait = .25; let s = ''; if (chase !== null) { const P = ops.P[chase], n = planes.live[chase]; s = `${NAMES[n.liv].split('  ')[0]} · ${TYPE[P.k]} · ${DO[po.st] ?? ''} · 시속 ${Math.round(Math.abs(po.v ?? 0) * 3.6 / 5) * 5}km${po.z > 5 ? ` · 높이 ${Math.round(po.z / 10) * 10}m` : ''}`; } else { const [, a] = next('take'), [, b] = next('land'); s = `다음 이륙 ${Math.ceil(a / 5) * 5}초 뒤 · 다음 착륙 ${Math.ceil(b / 5) * 5}초 뒤`; } if (s !== said) now.textContent = said = s; };
+const now = $('#now'); let wait = 0; const tell = dt => { if ((wait -= dt) > 0) return; wait = .25; if (chase !== null) { const P = ops.P[chase], n = planes.live[chase]; say(now, po.z > 5 ? 'now.air' : 'now.ground', { airline: 'airline.' + n.liv, type: 'plane.' + P.k, doing: DO[po.st] ?? '', v: Math.round(Math.abs(po.v ?? 0) * 3.6 / 5) * 5, h: Math.round(po.z / 10) * 10 }); } else { const [, a] = next('take'), [, b] = next('land'); say(now, 'now.next', { a: Math.ceil(a / 5) * 5, b: Math.ceil(b / 5) * 5 }); } };
 
 const HB = new THREE.Box3(new THREE.Vector3(-195, F3, -20), new THREE.Vector3(195, 40, 193)); let turn = 0;
 function step(dt) {

@@ -27,6 +27,15 @@ const missing = dirs.filter(d => !listed.has(d)); if (missing.length) { console.
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true }); fs.copyFileSync(path.join(HERE, 'style.css'), path.join(OUT, 'style.css')); fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 // 모델 페이지에서 목록으로 돌아가는 단추. 내려받아 파일로 열면 WAIT가 지운다
 const HOME = `<a id="to-list" href="../" data-go="../" data-say="load.home" data-say-label="load.homeTip" style="position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:5;padding:5px 12px;border-radius:8px;background:#12151c99;color:#f3efe6;font-size:13px;line-height:1.4;text-decoration:none;white-space:nowrap"></a>`;
+// 위 단추와 겹치는 글을 비켜 놓는다. 글의 길이는 언어와 화면의 폭에 따라 달라 페이지마다 자리를 정해 두기 어렵다.
+// 오른쪽 위의 출처(#credit)는 폭을 줄이고, 제목과 이름, 설명 상자는 단추 아래로 내린다. 글의 크기나 언어가 바뀌면 다시 본다
+const CLEAR = `<script>(()=>{const home=document.getElementById('to-list'),IDS=['credit','clock','note','view-name'],GAP=8;
+const boxes=e=>{if(e.id==='note')return[e.getBoundingClientRect()];const o=[],w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),r=document.createRange();for(let n;n=w.nextNode();)if(n.data.trim()){r.selectNodeContents(n);o.push(...r.getClientRects())}return o};
+const clear=()=>{if(!home.isConnected)return;const h=home.getBoundingClientRect(),hit=e=>boxes(e).some(c=>c.width&&c.left<h.right+GAP&&c.right>h.left-GAP&&c.top<h.bottom&&c.bottom>h.top);
+for(const id of IDS){const e=document.getElementById(id);if(!e)continue;const k=id==='credit'?'maxWidth':'marginTop';e.style[k]='';if(!hit(e))continue;
+if(id==='credit')e.style.textAlign='right',e.style.maxWidth=Math.floor(e.getBoundingClientRect().right-h.right-GAP)+'px';else e.style.marginTop=Math.ceil(h.bottom+4-Math.min(...boxes(e).filter(c=>c.width).map(c=>c.top)))+'px'}};
+const look=new ResizeObserver(clear);addEventListener('resize',clear);addEventListener('lang',()=>requestAnimationFrame(clear));
+const m=document.getElementById('msg');new MutationObserver((_,o)=>{if(!m.classList.contains('done'))return;o.disconnect();for(const id of IDS){const e=document.getElementById(id);e&&look.observe(e)}clear()}).observe(m,{attributes:true})})()</script>`;
 // 다 받은 뒤 화면을 준비하는 동안 이어 보이는 막대. 준비하는 동안에는 스크립트가 멈춰 있어, 지난번에 걸린 시간(처음이면 9초)에 맞춰 CSS로 움직인다.
 // 페이지의 본 스크립트는 이 막대가 한 번 그려진 뒤에 시작한다. 글은 페이지의 LOCALE에 더해 쓴다(more). 화면의 글로 오류를 알아보는 것은 전에 지은 페이지 때문이다
 // 내려받은 파일 곁에는 목록도 그림도 없으므로, 웹에서 열었을 때만 그림을 부른다. 없는 파일을 찾지 않게 src를 HTML에 적지 않는다
@@ -47,7 +56,7 @@ for (const g of groups) for (const p of g.pages) {
   // 여는 화면의 언어는 그 페이지가 가진 것만 쓴다. 번역하지 않은 페이지는 여는 화면부터 한국어라, 영어로 기다리다 한국어 화면이 나오지 않는다
   const langs = html.match(/<script data-langs="([^"]*)"/)?.[1].split(' ') ?? [BASE], more = langs.filter(l => !T[l]); if (more.length) throw Error(`site/locales에 ${more}.json이 없습니다(${file}에는 있습니다)`);
   const own = pick(langs, t => ({ lang: t.lang, load: t.load, name: { [p.slug]: t.name[p.slug] }, text: { [p.slug]: t.text[p.slug] } }));
-  html = html.slice(0, k) + fill(HOME + WAIT(p, own), own) + html.slice(k); if (!html.includes('<script data-langs=')) html = inject(html, own); const m0 = html.length; html = html.replace(/<script type="module"[^>]*>/, () => '<script type="text/later">'); if (html.length === m0) throw Error(file + '에서 본 스크립트를 찾지 못했습니다');
+  html = html.slice(0, k) + fill(HOME + CLEAR + WAIT(p, own), own) + html.slice(k); if (!html.includes('<script data-langs=')) html = inject(html, own); const m0 = html.length; html = html.replace(/<script type="module"[^>]*>/, () => '<script type="text/later">'); if (html.length === m0) throw Error(file + '에서 본 스크립트를 찾지 못했습니다');
   const dir = path.join(OUT, p.slug), url = `${URL_}/${p.slug}/`; fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'page.html'), html); for (const t of ['day', 'night']) fs.copyFileSync(path.join(src, `preview_${p[t]}.jpg`), path.join(dir, t + '.jpg'));
   p.file = path.basename(file); p.raw = Buffer.byteLength(html); p.zip = zlib.gzipSync(html).length; p.order = order++; total += p.raw;
   fs.writeFileSync(path.join(dir, 'index.html'), dress(head(p.name, 'name.' + p.slug, p.text, url, url + 'day.jpg', '../') + `

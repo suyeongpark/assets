@@ -10,6 +10,7 @@ import { Life, WALK, MUD, FIELD, SPOT } from './life.js';
 import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
+import { say } from '../../../../shared/locale.js';
 import { Style } from '../../../../shared/style.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -44,7 +45,7 @@ function go(n, instant, keep) {
   fly = flight(camera, ctl.target, p1, t1);
 }
 const press = (box, k, v) => mark(`${box} button`, b => b.dataset[k] === String(v));
-let hour = 16; for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n; const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
+let hour = 16; for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n; const spin = toggle('#views', 'ui.spin', true, () => auto = !auto);
 // 계절마다의 색: 갈대 잎, 이삭, 칠면초, 논(벼), 논(그루터기), 풀, 숲   이삭의 양, 벼의 키(2: 온 들에 벼), 단풍
 const C = {
   여름: [[.040, .066, .022], [.078, .082, .040], [.110, .034, .022], [.098, .122, .030], [.080, .104, .026], [.070, .080, .034], [.016, .032, .013], .16, 2, 0],
@@ -53,9 +54,9 @@ const C = {
 }, SK = ['uRd', 'uRt', 'uSua', 'uPa', 'uPb', 'uGrs', 'uWood'], SN = ['uPlume', 'uRice', 'uFall']; let season = DATES[q.get('s')] ? q.get('s') : '가을', fadeS = 1;
 const seasonStep = k => { SK.forEach((n, i) => { const c = C[season][i]; U[n].value.lerp({ x: c[0], y: c[1], z: c[2] }, k); }); SN.forEach((n, i) => { U[n].value += (C[season][7 + i] - U[n].value) * k; }); };
 function setSeason(s, now) { season = s; press('#seasons', 's', s); life.setSeason(s); envLight.reset(); shH = -99; if (now) seasonStep(1); else fadeS = 0; }
-for (const s in DATES) btn('#seasons', s, () => { if (s !== '겨울') weather.leave('snow'); setSeason(s); if (VIEWS[view].crane && s !== '겨울' && !keys.free) go('용산전망대'); }).dataset.s = s;
+for (const s in DATES) btn('#seasons', 'season.' + s, () => { if (s !== '겨울') weather.leave('snow'); setSeason(s); if (VIEWS[view].crane && s !== '겨울' && !keys.free) go('용산전망대'); }).dataset.s = s;
 // 물때: 막대로 물 높이를 정하거나, 흐르게 두면 12시간 25분마다 밀물과 썰물이 되풀이된다
-let tide = q.has('tide') ? Math.max(-1.6, Math.min(1.7, +q.get('tide') || 0)) : -.5, flow = q.get('flow') === '1', tp = 0; const bar = $('#tide'), LV = v => v < -1 ? '간조' : v < -.1 ? '썰물' : v < .9 ? '중간 물' : '만조', setTide = v => { tide = v; tp = Math.acos(Math.max(-1, Math.min(1, -(v - .05) / 1.65))); }; setTide(tide); U.uTide.value = tide; bar.oninput = () => { setTide(+bar.value); if (flow) flowB.click(); }; const flowB = toggle('#flow', '흐르게', flow, () => { flow = !flow; if (flow) setTide(tide); return flow; });
+let tide = q.has('tide') ? Math.max(-1.6, Math.min(1.7, +q.get('tide') || 0)) : -.5, flow = q.get('flow') === '1', tp = 0; const bar = $('#tide'), LV = v => v < -1 ? '간조' : v < -.1 ? '썰물' : v < .9 ? '중간 물' : '만조', setTide = v => { tide = v; tp = Math.acos(Math.max(-1, Math.min(1, -(v - .05) / 1.65))); }; setTide(tide); U.uTide.value = tide; bar.oninput = () => { setTide(+bar.value); if (flow) flowB.click(); }; const flowB = toggle('#flow', 'level.flow', flow, () => { flow = !flow; if (flow) setTide(tide); return flow; });
 let playing; const setPlay = timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } }); renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
 
 // 날씨. 전망대와 물길의 시점은 서쪽을 바라보므로, 무지개는 해가 동쪽에 있는 아침에만 보여 준다(오후의 고도를 낮게 알려 아침으로 옮기게 한다)
@@ -68,16 +69,16 @@ function apply(dt) {
   U.uSunC.value.copy(S.col).multiplyScalar(S.power); sun.intensity = S.power; moon.intensity = 1.5 * n * weather.through; renderer.toneMappingExposure = 1.10 + 1.0 * n * (1 - .4 * weather.v.cloud) - .10 * S.low; bloom.strength = .04 + .20 * S.lamp + .10 * S.low * (S.sun.y > -.02 ? 1 : .3); bloom.enabled = bloom.strength > .06; envLight(hour, (.82 + .9 * n) * weather.air, S.low > .02 ? .09 : .3);
   // 그림자는 볼거리 둘레만. 가까운 시점에서는 사람과 배를 따라 늘 새로 그린다
   const air = hero.on && hero.aim(top, SPAN), r = air ? air.r : keys.free ? 110 : shadowR, c = shC.copy(air ? air.at : ride || keys.free || VIEWS[view].eye || r < 20 ? camera.position : ctl.target), far = c.distanceTo(sun.target.position); shN = (shN + 1) % 3; if (r <= 130 && !shN || Math.abs(hour - shH) > .02 || far > r * .3 || sun.shadow.camera.right !== r) { const D0 = Math.min(800, 40 + r * 4); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 2 * D0 }); sun.shadow.bias = -(.015 + r * .0012) / D0; sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0016; const st = r / 512; c.set(Math.round(c.x / st) * st, Math.round(c.y / st) * st, Math.round(c.z / st) * st); sun.target.position.copy(c); sun.position.copy(S.sun); sun.position.y = Math.max(.05, sun.position.y); sun.position.multiplyScalar(D0).add(c); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
-  showTime(hour, `${season}, ${phase(hour)}`, 1); if (document.activeElement !== bar || flow) bar.value = tide; const lv = `${LV(tide)} ${tide < 0 ? '−' : '+'}${Math.abs(tide).toFixed(1)}m`; if ($('#level').textContent !== lv) $('#level').textContent = lv;
+  showTime(hour, 'clock.season', 1, { season: 'season.' + season, phase: 'phase.' + phase(hour) }); if (document.activeElement !== bar || flow) bar.value = tide; say($('#level'), 'level.' + LV(tide), { h: (tide < 0 ? '−' : '+') + Math.abs(tide).toFixed(1) });
 }
 const roof = (x, y) => { const d = Math.hypot(x + 338, y - 1195); return d < 11 ? 99 : 0; }, onDeck = (x, y) => Math.hypot(x - O[0] - 3.2, y - O[1] - 1.5) < 9 ? O[2] + 1.6 : 0;
 const keys = moveKeys({ camera, ctl, ground: (x, z) => Math.max(U.uTide.value + 1, onDeck(x, -z), height(x, -z) + (reedAt(x, -z) > -1 ? 3.0 : 1.7)), solid: p => roof(p.x, -p.z) > 0 && p.y < 25, box: [-2850, 1650, -1450, 3000, 1500], walk: 6, max: 170, reach: 300, can: () => !fly && !ride, onStart: () => { auto = false; ctl.maxDistance = 4200; spin.setAttribute('aria-pressed', false); } });
 // 괭이갈매기 모드. 탐방로와 다리, 건물은 그리는 도형으로, 나무와 사람, 배, 흑두루미는 둥근 모양으로 부딪힘을 본다. 갈대밭은 윗면 위로만 난다
-const SPAN = [110, 260, 480], WINTER = '흑두루미는 겨울 철새라 겨울로 바꾸었어요'; let note = '', met = false; const top = (x, z) => height(x, -z), seats = perches(life);
+const SPAN = [110, 260, 480], WINTER = 'crane.winter'; let note = '', met = false; const top = (x, z) => height(x, -z), seats = perches(life);
 const gull = hero = new Character({ Hero: Gull, label: '갈매기 모드', box: '#seasons', scene, camera, renderer, ctl, sun, std, comp, clip: .8, solid: { chunks: function* () { seats.ready(); yield; yield* chunks(life); }, ground, water: wetTop, bar: thicket, round: rounds(life) }, bird: { perch: seats, shun: crop }, ban: unfit,
   start: () => ({ at: [-250, 45, 700], yaw: -2.2 }), limit: LIMIT, onStart() { hero = this; wade.d = this.K.wade ?? 0; fly = ride = null; keys.stop(); view = '하늘에서'; auto = false; spin.setAttribute('aria-pressed', false); ctl.minDistance = 2; ctl.maxDistance = 4200; ctl.rotateSpeed = .5; shH = -99; U.uFly.value = 1; if (this === crane && season !== '겨울') { setSeason('겨울'); note = WINTER; } }, onStop: () => { shH = -99; U.uFly.value = U.uVeil.value = 0; grain(); } });
 // 흑두루미 모드. 겨울 철새라 다른 계절에 켜면 겨울로 바꾼다. 나는 무리의 빈자리에 낄 수 있고, 난간이나 나무에는 앉지 않는다
-const crane = new Character({ mate: gull, Hero: Crane, label: '흑두루미 모드', bird: { perch: undefined, join(p, yaw) { const r = life.tail(p, yaw); if (!met && r?.d < 3) { met = true; crane.say('무리에 끼었어요. 방향을 틀면 빠져나와요', true); } return r; } }, ban: offField });
+const crane = new Character({ mate: gull, Hero: Crane, label: '흑두루미 모드', bird: { perch: undefined, join(p, yaw) { const r = life.tail(p, yaw); if (!met && r?.d < 3) { met = true; crane.say('crane.flock', true); } return r; } }, ban: offField });
 function look(up) { const p = camera.position; U.uEye.value.copy(p); const e = camera.matrixWorld.elements; U.uFwd.value.set(-e[8], -e[10]); const lod = Math.max(0, Math.min(5, Math.floor(Math.log2(Math.max(1, up) / 42)))); land.update(p, lod); canopy.update(p, lod); plants.update(up, p.y, Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.max(camera.aspect, .8)) + (Math.abs(e[9]) > .3 ? .35 : 0)); }
 function move(dt) {
   if (hero.on) { hero.update(dt); if (note) { hero.say(note, true); note = ''; } U.uVeil.value = hero.veil; grain(); const p = camera.position; return look(p.y - Math.max(U.uTide.value, height(p.x, -p.z))); }
