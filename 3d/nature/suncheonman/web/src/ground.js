@@ -64,7 +64,7 @@ vec3 mud(vec2 p,float h,float cd,out float wetK){ mat2 R=mat2(.8,.6,-.6,.8); flo
   float up=h-uTide; wetK=smoothstep(1.5,.0,up+(b-.5)*1.5+(c-.5)*.8); wetK=max(wetK,smoothstep(.56,.68,b*.55+c*.45)*.85*smoothstep(2.6,.9,up)); vec3 dry=mix(vec3(.180,.146,.100),vec3(.128,.108,.080),a*.5+c*.5), wetc=mix(vec3(.066,.056,.042),vec3(.090,.075,.055),b); return mix(dry,wetc,wetK)*(.72+.30*e+.26*f); }
 `;
 export function makeLand(scene) {
-  const m = std({ roughness: .95 }, { vpars: GRID, pre: place(`vec3 wp=vec3(w.x,hgt(w,lod),w.y); ${back}`), pars: `${LANDC} uniform float uFly; float gR=.95; vec3 gN;`, at: {},
+  const m = std({ name: 'Land', roughness: .95 }, { vpars: GRID, pre: place(`vec3 wp=vec3(w.x,hgt(w,lod),w.y); ${back}`), pars: `${LANDC} uniform float uFly; float gR=.95; vec3 gN;`, at: {},
     albedo: `vec2 p=vW.xz; float cd=distance(vW,cameraPosition), nw=nearW(p); vec2 uv=nuv(p); float hh; if(under(p,hh)&&hh<uTide-cd*.0004) discard; tni(p);
       { vec2 gs=vec2(0.); if(nw>0.) gs=texture2D(tH,uv,uFly*1.5).gb*nw; if(nw<1.){ vec2 mu=vec2(p.x+18000.,24000.-p.y)/36000., q=abs(mu-.5); float w=smoothstep(.497,.47,max(q.x,q.y)); gs+=(1.-nw)*(w*texture2D(tM,mu).gb+(1.-w)*texture2D(tF,vec2(p.x+46000.,62000.-p.y)/90000.).gb); } gN=normalize(vec3(-gs.x,1.,-gs.y)); }
       mat2 R1=mat2(.8,.6,-.6,.8), R2=mat2(.35,.94,-.94,.35); float n0=texture2D(uN,p*.00071).r, n1=texture2D(uN,R1*p*.0061).g, n2=tn(R2*p*.041).b, n3=mix(.5,tn(R1*p*.31).r,smoothstep(500.,60.,cd)), n4=mix(.5,texture2D(uN,R2*p*1.9).g,smoothstep(40.,6.,cd));
@@ -100,7 +100,7 @@ export const REEDC = TN + `vec3 reedCol(vec2 p,float cd,float g){ mat2 R1=mat2(.
   k*=(.44+.62*f+.55*c)*(1.-.42*smoothstep(.42,.24,b*.55+c*.45)); k*=1.+clamp((b-b2)*3.6,-.30,.34)*(1.-uNight); return k*(.78+.55*smoothstep(.36,.68,g)); }
 `;
 export function makeCanopy(scene) {
-  const m = std({ roughness: .9 }, { vpars: 'uniform float uFly;' + GRID, pre: place(`vec2 uv=nuv(w); float r=textureLod(tA,uv,min(lod+1.6,9.)).r; float dq=distance(w,uEye.xz); float lift=reedH(w)*mix(.52,.92,smoothstep(38.,120.,dq+max(0.,uEye.y-12.)*(3.-2.*uFly))); vUp=lift; vec3 wp=vec3(w.x,hgt(w,lod)+lift,w.y); ${back} if(r<.03||nearW(w)<.9) transformed=vec3(intBitsToFloat(-1));`), pars: REEDC + `uniform float uFly; float sideK; vec3 cN;
+  const m = std({ name: 'Canopy', roughness: .9 }, { vpars: 'uniform float uFly;' + GRID, pre: place(`vec2 uv=nuv(w); float r=textureLod(tA,uv,min(lod+1.6,9.)).r; float dq=distance(w,uEye.xz); float lift=reedH(w)*mix(.52,.92,smoothstep(38.,120.,dq+max(0.,uEye.y-12.)*(3.-2.*uFly))); vUp=lift; vec3 wp=vec3(w.x,hgt(w,lod)+lift,w.y); ${back} if(r<.03||nearW(w)<.9) transformed=vec3(intBitsToFloat(-1));`), pars: REEDC + `uniform float uFly; float sideK; vec3 cN;
       // 가장자리로 갈수록 성기고 낮아지는 갈대밭의 높이(0~1). 포기 크기의 얼룩으로 가장자리를 파먹는다
       float bed(vec2 p,float fine){ float s=reedS(p); if(s<-.5) return 0.; if(s>17.) return 1.; float n=texture2D(uN,p*.043).r, q=texture2D(uN,p.yx*.17+.3).g; s-=6.*clamp((n-.36)*2.8,0.,1.)+3.5*clamp((q-.36)*2.8,0.,1.)*fine; return s<=0.?0.:.26+.74*smoothstep(0.,8.5,s); }`,
     albedo: `vec3 V=vW-cameraPosition; float cd=length(V); V/=cd; vec2 p=vW.xz; float l=length(V.xz), tm=vUp/max(-V.y,.004), s0=reedS(p); sideK=1.; if(s0+min(tm,60.)*l<0.) discard; float fine=smoothstep(1800.,500.,cd);
