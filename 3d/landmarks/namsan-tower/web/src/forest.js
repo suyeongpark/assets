@@ -26,8 +26,8 @@ const blend = v => [v.x, Math.max(0, 1 - v.x - v.y), v.y, 0];
 // 키 작은 덤불은 가까이서만 그린다. 나무 고르기는 수만 그루라 무거우므로 다섯 장면에 한 번, 카메라가 크게 움직이면 바로 한다
 export function buildForest(scene, sun, keepOut = [], o = {}) {
   const L = places(keepOut), low = t => t.kind === 'shrub' || t.kind === 'azalea', T = new Trees(scene, lit, L.filter(t => !low(t)), { sun, detail: .5, shade: 900, ...o }), B = new Trees(scene, lit, L.filter(low), { detail: .5, far: 260 }), all = [T, B], sea = U.uSea.value, was = sea.clone(), dir = new THREE.Vector3(), p0 = new THREE.Vector3(1e9, 0, 0), d0 = new THREE.Vector3(); let n = 0, fov = 0; all.forEach(t => t.setSeason(blend(sea)));
-  return { T, B, show(v) { all.forEach(t => { t.root.visible = v; }); }, hit: p => T.hit(p), update(dt, cam) {
-    const d = sea.distanceTo(was); if (d > .06 || d > 1e-4 && [sea.x, sea.y].every(v => v < .01 || v > .99)) { was.copy(sea); all.forEach(t => t.setSeason(blend(sea))); n = 0; }
+  return { T, B, show(v) { all.forEach(t => { t.root.visible = v; }); }, hit: p => T.hit(p), all, update(dt, cam, held) {      // held: 눈이 쌓여 날씨 모듈이 잎의 계절을 맡은 동안
+    const d = sea.distanceTo(was); if (d > .06 || d > 1e-4 && [sea.x, sea.y].every(v => v < .01 || v > .99)) { was.copy(sea); if (!held) all.forEach(t => t.setSeason(blend(sea))); n = 0; }
     cam.getWorldDirection(dir); if (n-- > 0 && p0.distanceTo(cam.position) < 5 && dir.dot(d0) > .998 && Math.abs(cam.fov - fov) < 1) { all.forEach(t => { t.U.uWT.value += dt; }); return false; }
     n = 4; p0.copy(cam.position); d0.copy(dir); fov = cam.fov; B.update(dt, cam); return T.update(dt, cam); } };
 }

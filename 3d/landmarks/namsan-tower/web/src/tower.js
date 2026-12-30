@@ -46,7 +46,7 @@ export async function loadTower(scene) {
     if (!m.isMesh) return; const [grp] = m.name.split('_'), n = m.material.name.split('.')[0], key = (grp === 'Deck' || grp === 'Cabin' ? grp : 'Out') + n; m.castShadow = m.receiveShadow = true;
     if (/^(Pane|CabinGlass|DeckGlass|Lamp|Globe|Rope|Joint|Mesh)$/.test(n)) m.castShadow = n === 'Mesh' ? false : n === 'DeckGlass'; if (n === 'DeckGlass') hide.push(m); if (grp === 'Deck') m.castShadow = !/Lamp|Sign|Chrome/.test(n);
     if (grp === 'Summit' && /^(Lamp|Globe)$/.test(n)) lampPos.push(...lamp3(m));
-    if (made.has(key)) { m.material = made.get(key); return; } const t = m.material.clone(); t.name = n; made.set(key, t); m.material = t; t.emissive.set(0); t.side = THREE.DoubleSide;
+    if (made.has(key)) { m.material = made.get(key); return; } const t = m.material.clone(); t.name = n; t.userData.part = grp; made.set(key, t); m.material = t; t.emissive.set(0); t.side = THREE.DoubleSide;
     if (/^(Glass|DeckGlass)$/.test(n)) { t.roughness = .06; t.metalness = .6; t.color.set(0x24343c); } if (n === 'GlassBlue') { t.roughness = .07; t.metalness = .55; }
     if (/^(Pane|CabinGlass)$/.test(n)) { t.transparent = true; t.depthWrite = false; m.renderOrder = 8; }
     const opt = grp === 'Deck' ? n === 'Floor' ? FLOOR : ROOM(n) : grp === 'Cabin' ? { emit: n === 'RoomLamp' ? EMIT.RoomLamp : n === 'Lamp' ? EMIT.Lamp : n === 'CabinGlass' ? '' : `totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.84,.62)*(.02+.20*uLamp)*(.62+.38*vN0.y);`, ...(n === 'CabinIn' || n === 'CabinFloor' || n === 'Bench' ? { occ: 'reflectedLight.indirectDiffuse*=.55;' } : {}) } : { emit: (EMIT[n] ?? '') + (POOLED.includes(n) ? pool('3.2') : ''), albedo: SKIN[n] ?? '' };
