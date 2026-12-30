@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { U, HEAD, std, NIGHTL, CELL } from './look.js';
+import { U, HEAD, std, named, NIGHTL, CELL } from './look.js';
 import { D, A, rows, att, surf, pieces, MODEL } from './data.js';
 // 바위벽, 땅, 바다, 시내, 계단과 절의 재질
 // 화강암: 크림빛 바탕, 세로로 흘러내린 검은 물자국, 절리, 지의류, 석영과 흑운모 알갱이. aM: 그늘, 덩어리마다 다른 색조, 파인 정도, 풀과 흙
@@ -82,7 +82,7 @@ export function build(scene) {
     Roof: std({ vertexColors: true, roughness: .8, side: THREE.DoubleSide }, { albedo: BV + `{ vec3 n=normalize(vN0); vec2 d=normalize(abs(n.x)+abs(n.z)>.02?n.xz:vec2(1.,0.)); float cd=distance(vW,cameraPosition), u=dot(vW.xz,vec2(-d.y,d.x)), r=.5+.5*cos(u*19.); diffuseColor.rgb*=mix(.85,.45+.85*r,smoothstep(160.,50.,cd))*(.8+.4*a0)*(1.-.25*smoothstep(.62,.75,a1)); }` + SNOWY, emit: NIGHTL }),
     Bronze: std({ vertexColors: true, roughness: .42, metalness: .55 }, { albedo: BV + 'diffuseColor.rgb*=(.8+.5*a1)*1.6; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.17,.13),smoothstep(.55,.8,a0*.5+a1*.5)*.5);' + SNOWY, emit: NIGHTL + 'totalEmissiveRadiance+=vec3(1.,.62,.30)*uLamp*(.045+.10*max(0.,-normalize(vN0).y+.45))*(.5+1.2*a1);' }),
     House: std({ vertexColors: true, roughness: .85, flatShading: true }, { pars: 'float gW;', albedo: BV + `{ vec3 n=normalize(vN0); float wl=step(abs(n.y),.4); vec2 q=vec2(dot(vW.xz,vec2(-n.z,n.x))/3.4,vW.y/3.1), f=fract(q); float win=wl*step(.25,f.x)*step(f.x,.75)*step(.35,f.y)*step(f.y,.8)*step(.42,diffuseColor.r); gW=win*step(.55,h21(floor(q)+3.)); diffuseColor.rgb=mix(diffuseColor.rgb*(.85+.3*a0),vec3(.10,.13,.16),win*.8); }` + SNOWY, emit: NIGHTL + 'totalEmissiveRadiance+=vec3(1.,.66,.34)*uLamp*gW*.9;' }),
-    Water: std({ color: 0x0c2a2e, roughness: .12 }, { albedo: 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.78,.85),uSnow*.6);', emit: 'totalEmissiveRadiance+=mix(uZen,uHor,.4)*.10;' })
+    Water: named('Water', std({ color: 0x0c2a2e, roughness: .12 }, { albedo: 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.78,.85),uSnow*.6);', emit: 'totalEmissiveRadiance+=mix(uZen,uHor,.4)*.10;' }))
   }; const parts = {};
   MODEL.scene.updateMatrixWorld(true); const L = []; MODEL.scene.traverse(o => o.isMesh && L.push(o)); for (const o of L) { const m = M[o.material.name]; if (!m) continue; o.material = m; o.castShadow = o.receiveShadow = true; parts[o.name] = o; scene.add(o); }
   { // 흔들바위는 밑점을 축으로 흔들리게 따로 둔다

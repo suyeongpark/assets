@@ -40,5 +40,5 @@ vec3 litter(){ return vec3(.105,.095,.045)*uSea.x+vec3(.060,.062,.026)*uSea.y+ve
 `;
 // bump: hg 높이, hs 세기. 무늬를 입히는 쪽이 바뀌어 높이가 뚝 끊기는 점(기울기가 터무니없이 큰 점)은 건너뛴다
 export const patch = makePatch({ uniforms: U, head: HEAD, vhead: 'uniform float uT,uSnow; uniform vec4 uSea; uniform vec2 uTree;', wrap: ({ bump, ...o }) => ({ ...o, edit: useFinite, bump: relief(bump, 'vec2 lm=1.1*vec2(length(dpx),length(dpy)), dq=abs(dg)/lm, dh=hs*clamp(dg,-lm,lm)*smoothstep(2.2,1.2,max(dq.x,dq.y))*smoothstep(.04,.42,abs(dot(normal,normalize(vViewPosition))));') }) });
-export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p);
+export const std = (o, p) => patch(new THREE.MeshStandardMaterial(o), p), named = (n, m) => Object.assign(m, { name: n });
 export const NIGHTL = 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(.10,.13,.22)*uNight*.38;';

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { S, DATES, setHour, phase, sunrise } from './day.js';
+import { S, DATES, setHour, phase, elevation, sunrise } from './day.js';
 import { U, std, NIGHTL, smooth } from './look.js';
 import { sky, envMat, dome, starPx, turn } from './sky.js';
 import { D, height, ground, rows } from './data.js';
@@ -11,6 +11,7 @@ import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, 
 import { q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
+import { Weather } from '../../../../shared/weather.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Character } from '../../../../shared/character.js';
 import { Kestrel } from '../../../../shared/hero.js';
@@ -41,13 +42,20 @@ const markScene = () => { climbBtn?.setAttribute('aria-pressed', climb?.w === CL
 
 // ── 계절과 날씨
 const SEA = { 봄: [1, 0, 0, 0, 0], 여름: [0, 1, 0, 0, 0], 가을: [0, 0, 1, 0, 0], 겨울: [0, 0, 0, 1, 1] }, cur = [0, 0, 1, 0, 0]; let season = DATES[q.get('s')] ? q.get('s') : '가을', fadeS = 1;
-const seasonStep = k => { SEA[season].forEach((v, i) => cur[i] += (v - cur[i]) * k); U.uSea.value.set(cur[0], cur[1], cur[2], cur[3]); U.uSnow.value = cur[4]; };
-const setSeason = (s, now) => { season = s; press('#seasons', s); envLight.reset(); shH = -99; if (now) seasonStep(1); else fadeS = 0; }; for (const s in DATES) btn('#seasons', s, () => setSeason(s)).dataset.s = s;
-const WX = { 맑음: 0, 운해: 1 }; let wx = q.get('x') in WX ? q.get('x') : '맑음'; const setWx = w => { wx = w; press('#weathers', w); }; for (const w in WX) btn('#weathers', w, () => setWx(w)).dataset.s = w; setWx(wx); vapor.sea = WX[wx];
+const seasonStep = k => { SEA[season].forEach((v, i) => cur[i] += (v - cur[i]) * k); U.uSea.value.set(cur[0], cur[1], cur[2], cur[3]); };
+const setSeason = (s, now) => { season = s; if (s !== '겨울') weather.leave('snow'); press('#seasons', s); envLight.reset(); shH = -99; if (now) seasonStep(1); else fadeS = 0; }; for (const s in DATES) btn('#seasons', s, () => { bare = false; setSeason(s); }).dataset.s = s;
+// 눈은 겨울에 쓰던 것(uSnow)이 숲과 바위의 결까지 살리므로, 날씨 모듈의 눈은 쌓지 않고 그 양(weather.v.cover)을 따른다. bare: 눈을 골라서 온 겨울이라 아직 맨땅인지
+let bare = false;
+const weather = new Weather({ scene, camera, renderer, comp, ctl, U, sky: envLight, skies: [new THREE.Mesh(sky.geometry, envMat)], wide: true, city: [1, 0, .3], own: { 운해: {} }, start: q.get('wx') ?? q.get('x'), mist: () => 2.2, base: () => Math.min(height(camera.position.x, -camera.position.z), height(ctl.target.x, -ctl.target.z)),
+  surface: ({ name }) => name === 'Water' ? { water: true } : { reflect: false, puddle: 0, snow: '0.' }, water: f => f.replace('vec3 col=mix(vec3(.005,.042,.088)*(uZen', 'vec3 col=mix(mix(vec3(.005,.042,.088),vec3(.022,.034,.042),uWxA.x*.7)*(uZen'),
+  season: { get: () => season, set: s => { if (s === '겨울') bare = season !== s; setSeason(s); } }, day: { get: () => hour, set: h => { hour = h; shH = -99; }, elevation: h => elevation(h, season) },
+  bow: () => { go('미시령 쪽에서', true); return { eye: [1250, 760, 900], to: [-60, 880, -40] }; },      // 동남쪽에서 바위벽 위로
+  look: () => { if (hero.on || fly || climb) return false; auto = false; spin.setAttribute('aria-pressed', false); keys.stop(); return true; } });
+vapor.sea = +(weather.name === '운해'); vapor.deep = () => weather.live ? weather.depth.value : null;
 const setPlay = timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } }), look = { yaw: 0, pitch: 0 }; let mx = 0, my = 0;
 renderer.domElement.addEventListener('pointerdown', e => { drag = true; mx = e.clientX; my = e.clientY; }); addEventListener('pointerup', () => drag = false); addEventListener('pointermove', e => { if (!drag || !climb) return; look.yaw += (e.clientX - mx) * .004; look.pitch = Math.max(-.9, Math.min(.9, look.pitch + (e.clientY - my) * .003)); mx = e.clientX; my = e.clientY; });
 // ── 장면: 붉은 바위벽, 숲길 걷기, 계단 오르기, 흔들바위 밀기
-const redWall = now => { hour = sunrise(DATES_KEY(), 3.2); setPlay(false); setWx('맑음'); go('붉은 바위벽', now, { p: [1500, 180, 700], t: [40, 40, 700], r: 1000, sway: .08 }); }, DATES_KEY = () => season;
+const redWall = now => { hour = sunrise(DATES_KEY(), 3.2); setPlay(false); weather.set('clear'); go('붉은 바위벽', now, { p: [1500, 180, 700], t: [40, 40, 700], r: 1000, sway: .08 }); }, DATES_KEY = () => season;
 const startWalk = (w, s, now) => { const f = () => { go('걷기', true, { p: w[s], t: w[s + 6], r: 240, sway: 0 }); climb = { w, s, yaw: null }; life.clear(w === CL ? 'climb' : 'woods', s); look.yaw = look.pitch = 0; ctl.enabled = false; markScene(); if (hour < 7 || hour > 17.5) hour = 10; }; now ? f() : cutTo(f); };
 // 미는 사람은 바위의 북쪽에 있다. '흔들바위' 시점에서는 바위에 가려지므로 옆에서 본다
 const PUSH_AT = { p: [st[0] - 9, st[1] + 4, st[2] + 2.7], t: [st[0] - .3, st[1] + .6, st[2] + 1.5], r: 70, sway: .10 }; const pushStone = () => { if (view !== '흔들바위' || !beside) { go('흔들바위', false, PUSH_AT); markView('흔들바위'); } rock.t = fly ? 6.5 : 5.2; };
@@ -59,9 +67,9 @@ const aim = new THREE.Vector3(), SPAN = [520, 800, 1200]; function aimShade() {
   const k = Math.min(up * .8, shadowR * .4); aim.set(p.x + Math.cos(hero.yaw) * k, 0, p.z - Math.sin(hero.yaw) * k); aim.y = height(aim.x, -aim.z);
 }
 function apply(dt) {
-  setHour(hour, season); turn(); follow(U, S, sun, .35); const n = S.night, sn = U.uSnow.value; U.uLow.value = S.low; vapor.sea += (WX[wx] - vapor.sea) * Math.min(1, dt * .8);  if (fadeS < 1) { fadeS = Math.min(1, fadeS + dt * .6); seasonStep(fadeS >= 1 ? 1 : Math.min(1, dt * 4)); if (fadeS >= 1) envLight.reset(); }
-  U.uSunC.value.copy(S.col).multiplyScalar(S.power); sun.intensity = S.power * (1 - .16 * sn); moon.intensity = .62 * n * (1 - .4 * sn);
-  renderer.toneMappingExposure = (1.0 + .55 * n - .06 * S.low) * (1 - .14 * sn); bloom.strength = .24 * S.lamp + .10 * S.low * (S.sun.y > -.02 ? 1 : .3); bloom.enabled = bloom.strength > .004; vapor.enabled = bloom.enabled || vapor.sea > .012; envLight(hour, .68 + .55 * n, S.low > .02 ? .09 : .3);
+  setHour(hour, season); weather.update(dt, S); turn(weather.v.cloud < .6); follow(U, S, sun, .35); const n = S.night, sn = U.uSnow.value = Math.max(bare ? 0 : cur[4], weather.v.cover); U.uLow.value = S.low * weather.through; vapor.sea += ((weather.name === '운해') - vapor.sea) * Math.min(1, dt * .8);  if (fadeS < 1) { fadeS = Math.min(1, fadeS + dt * .6); seasonStep(fadeS >= 1 ? 1 : Math.min(1, dt * 4)); if (fadeS >= 1) envLight.reset(); }
+  U.uSunC.value.copy(S.col).multiplyScalar(S.power); sun.intensity = S.power * (1 - .16 * sn); moon.intensity = .62 * n * (1 - .4 * sn) * weather.through;
+  renderer.toneMappingExposure = (1.0 + .55 * n - .06 * S.low) * (1 - .14 * sn); bloom.strength = .24 * S.lamp + .10 * U.uLow.value * (S.sun.y > -.02 ? 1 : .3); bloom.enabled = bloom.strength > .004; vapor.enabled = bloom.enabled && !weather.live || vapor.sea > .012; envLight(hour, (.68 + .55 * n) * weather.air * (1 + .55 * weather.v.cover * weather.v.cloud * (1 - n)), S.low > .02 ? .09 : .3);
   if (plant(camera, !!climb || keys.free || hero.on, hero.on && S.night > .5 ? 640 : 900)) {      // 어두울 때 새로 날면 먼 나무를 줄여 빠르게 한다
     const r = shadowR; if (r < 500) shH = -99; }
   if (hero.on) aimShade(); const c = hero.on ? aim : ctl.target, r = shadowR; if (Math.abs(hour - shH) > (r > 800 ? .06 : .075) || c.distanceTo(sun.target.position) > r * .3 || sun.shadow.camera.right !== r) { Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: Math.max(20, 2300 - r * 3), far: 3700 + r * 3 }); sun.shadow.bias = -r * .0011 / (1400 + r * 6); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0010; sun.target.position.copy(c); sun.position.copy(S.sun); sun.position.y = Math.max(.03, sun.position.y); sun.position.multiplyScalar(3200).add(c); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
@@ -94,4 +102,4 @@ function frame(now) {
 setSeason(season, true); const v0 = q.get('v'); if (v0 === '붉은 바위벽') redWall(true); else if (v0 === '계단 오르기') startWalk(CL, q.has('k') ? +q.get('k') : D.krock - 14, true); else if (v0 === '숲길 걷기') startWalk(WD, q.has('k') ? +q.get('k') : WD.length - 420, true); else go(VIEWS[v0] ? v0 : '미시령 쪽에서', true); if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); go('', true, { p: c.slice(0, 3), t: c.slice(3, 6), r: c[6] || 900, sway: .05 }); }
 T = U.uT.value = 3; move(.016); life.update(.01, 3, hour, 0, camera); apply(.016); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish(); ready(); rest.then(() => hero.prepare()).then(() => fine = smooth(renderer));      // 가까이서 볼 결을 미리 올려 둔다
  if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
-if (import.meta.env.VITE_TEST) window.__scene = window.__dbg = { hero, style, renderer, scene, camera, ctl, px, draw, comp, life, sun, U, D, height, rock };
+if (import.meta.env.VITE_TEST) window.__scene = window.__dbg = { hero, style, weather, go, setSeason, get hour() { return hour; }, set hour(h) { hour = h; }, renderer, scene, camera, ctl, px, draw, comp, life, sun, U, D, height, rock };
