@@ -1,0 +1,43 @@
+{
+  "page": {
+    "title": "A Day at the Boseong Green Tea Field",
+    "credit": "Tea field and paths © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors (ODbL) · Land Copernicus DEM",
+    "wait": "Waiting for the tea leaves to sprout"
+  },
+  "view": {
+    "차밭 전경": "Whole field", "굽이치는 이랑": "Winding rows", "중앙전망대": "Central observatory", "차밭전망대": "Tea field observatory",
+    "바다전망대": "Sea observatory", "삼나무 길": "Cedar path", "새순 가까이": "New shoots close up", "찻집 뜰": "Teahouse yard"
+  },
+  "word": {
+    "물안개": "Mist", "빛축제": "Light festival", "한 잔": "A cup of tea"
+  },
+  "clock": {
+    "season": "{phase} · {season}"
+  },
+  "note": {
+    "차밭 전경": "A tea field that curves along the slopes of Hwalseongsan Mountain. The position and spacing of the rows are our best guess, drawn to follow the shape of the land.",
+    "굽이치는 이랑": "The rows bend along the contour lines and turn back where they meet a shallow valley. We took them to be about waist-high and 2 m apart.",
+    "중앙전망대": "Looking east from the first observatory you reach up the central stairs. The rows wind along a shallow valley, and trees still stand in the middle of the field.",
+    "차밭전망대": "Looking down from above the tea field. Below you can see the cedar forest and the plaza.",
+    "바다전망대": "On a clear day you can see Deungnyangman Bay beyond the valley.",
+    "삼나무 길": "A cedar-lined path from the ticket office to the plaza. The trees were planted to block the wind and have grown tall.",
+    "새순 가까이": "In spring, light green shoots grow above the old leaves. In late autumn, white tea flowers bloom.",
+    "찻집 뜰": "The teahouse beside the plaza. The shape of the building and its wooden porch is our best guess.",
+    "걷기": "Walk from the cedar path past the plaza, the central stairs and the central observatory, and in between the rows.",
+    "물안개": "Mist fills the valley at dawn, then rises along the slopes and clears as the sun comes up.",
+    "빛축제": "A night scene modeled on the winter light festival of Boseong. The light bulbs on the rows of this field are made up."
+  },
+  "brew": {
+    "step": "{i}. {name}. {text}"
+  },
+  "step": {
+    "새순": "New shoots", "따기": "Picking", "덖기": "Pan-firing", "비비기와 말리기": "Rolling and drying", "우리기": "Brewing"
+  },
+  "stepText": {
+    "새순": "Tender shoots that open in spring. The ones picked have one bud and two leaves.",
+    "따기": "The shoots are picked one by one with the fingertips. The first tea of Boseong is picked around Grain Rain (about April 20).",
+    "덖기": "The leaves are turned and heated in a hot iron pot. This stops them oxidizing and keeps their green color and scent.",
+    "비비기와 말리기": "The leaves are rolled on a straw mat until they curl, then dried. Firing and rolling are repeated several times.",
+    "우리기": "The leaves steep in water that has cooled a little, and the tea is poured into a cup. One cup of light green tea."
+  }
+}

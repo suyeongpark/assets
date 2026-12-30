@@ -1,0 +1,14 @@
+{
+  "page": {
+    "title": "A Day at Gwangan Bridge",
+    "credit": "Coastline and building height data © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors",
+    "wait": "Building Gwangan Bridge"
+  },
+  "view": {
+    "광안리 해변": "Gwangalli Beach", "해변 산책로": "Beach walkway", "주탑": "Main tower", "상층 주행": "Drive the upper deck", "하층 주행": "Drive the lower deck",
+    "다리 밑": "Under the bridge", "이기대에서": "From Igidae"
+  },
+  "pattern": {
+    "무지개": "Rainbow"
+  }
+}

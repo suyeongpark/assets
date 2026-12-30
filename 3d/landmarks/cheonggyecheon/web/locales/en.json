@@ -1,0 +1,23 @@
+{
+  "page": {
+    "title": "A Day at Cheonggyecheon Stream",
+    "credit": "Building, embankment and bridge data © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors (ODbL)",
+    "wait": "Letting the water in"
+  },
+  "row": {
+    "철": "Season", "물빛 조명": "Water lights"
+  },
+  "view": {
+    "청계광장": "Cheonggye Plaza", "폭포": "Waterfall", "산책로": "Walkway", "징검다리": "Stepping stones", "광통교": "Gwangtonggyo Bridge",
+    "반차도 벽화": "Procession mural", "등불": "Lanterns", "거리 위": "Street level"
+  },
+  "show": {
+    "등불 축제": "Lantern festival", "폭포와 분수": "Falls and fountain"
+  },
+  "light": {
+    "auto": "The color changes slowly"
+  },
+  "walk": {
+    "climb": "Keep pushing against the stone embankment to climb to the street"
+  }
+}

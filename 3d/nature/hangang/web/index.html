@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>한강의 하루</title>
+<title data-say="page.title"></title>
 <style>/* 공통 모양은 3d/shared/page.css */
 :root{--panel-w:1010px}
 #clock{text-shadow:0 0 4px #0009,0 1px 14px #000a}
@@ -11,21 +11,16 @@ select{font:inherit;font-size:13px;color:var(--ink);background:#1d212b;border:1p
 #credit{position:fixed;right:14px;top:12px;text-align:right;line-height:1.55;font-size:11px;color:var(--ink);text-shadow:0 0 3px #000c,0 1px 8px #000a}#credit a{color:inherit}
 @media(max-width:640px){#credit{top:auto;bottom:auto;right:12px;top:14px;max-width:172px;word-break:keep-all;text-align:right;font-size:10px}}
 </style></head><body class="compact">
-<div id="clock" aria-live="off"><b>15:00</b><span>낮</span><em></em><small></small></div>
+<div id="clock" aria-live="off"><b>15:00</b><span data-say="phase.낮"></span><em></em><small></small></div>
 <div id="labels" aria-hidden="true"></div>
 <div id="panel">
-  <div class="row"><button id="play" aria-pressed="true">정지</button><div id="track"><input id="hour" type="range" min="0" max="24" step="0.01" aria-label="시각"><div class="marks"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div></div></div>
-  <div class="row"><div class="group" id="views"><span>시점</span></div><div class="group" id="opts"></div></div>
-  <div class="row"><div class="group"><span>다리로 가기</span><select id="jump" aria-label="다리로 가기"></select></div><div class="group" id="colors"><span>밤 조명</span></div></div>
+  <div class="row"><button id="play" aria-pressed="true" data-say="ui.stop"></button><div id="track"><input id="hour" type="range" min="0" max="24" step="0.01" data-say-label="ui.time"><div class="marks"><span data-say="hour.0"></span><span data-say="hour.6"></span><span data-say="hour.12"></span><span data-say="hour.18"></span><span data-say="hour.24"></span></div></div></div>
+  <div class="row"><div class="group" id="views"><span data-say="ui.views"></span></div><div class="group" id="opts"></div></div>
+  <div class="row"><div class="group"><span data-say="row.다리로 가기"></span><select id="jump" data-say-label="row.다리로 가기"></select></div><div class="group" id="colors"><span data-say="word.밤 조명"></span></div></div>
 </div>
 <div id="cut"></div>
-<div id="credit">물길·다리·도로·건물 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자 · 지형 <a href="https://doi.org/10.5270/ESA-c5d3d65">Copernicus DEM</a> © DLR, Airbus<br>모형 1m가 실제 100m(1:100), 땅 높이만 1.5배</div>
-<div id="msg">서른 개의 다리를 놓는 중입니다</div>
-<script>
-const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
-addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
-addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason).replace(/</g,'&lt;')));
-if(location.protocol==='file:'&&document.querySelector('script[src^="/src"]')||location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../hangang.html">hangang.html</a>을 열어주세요.');
-</script>
+<div id="credit" data-say-html="page.credit"></div>
+<div id="msg" data-say="page.wait">이 파일은 개발용입니다. 저장소에서 node site/pages.mjs hangang 를 실행하면 hangang.html이 만들어집니다.</div>
+<script>LOCALE.guard()</script>
 <script type="module" src="/src/main.js"></script>
 </body></html>

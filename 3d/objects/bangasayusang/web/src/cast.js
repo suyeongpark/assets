@@ -4,13 +4,8 @@ import { U, NR, bronze, depth, moldDepth, clay, mold, iron, cord, face } from '.
 // 불상과 그 속. 쇠심의 자리는 공개된 조사(머리에서 대좌까지 굵은 네모 쇠심 하나, 가슴에서 엇갈려 두 팔로 가는 쇠심 둘)를 따르되 정확한 자리는 추정이다. 좌표는 cm
 const V = (x, y, z) => new THREE.Vector3(x, y, z).multiplyScalar(.01), BIG = [[-.3, 1.2, -12.2], [0, 79, -2.09]], bigZ = y => -12.2 + 10.11 * (y - 1.2) / 77.8;
 const CX = [0, 62.5, bigZ(62.5)], ARM = [[[-4.6, 51, -9.4], CX, [8.6, 66.6, -7.2], [11.9, 61.6, -8.6], [13.0, 55, -9.3], [13.4, 48.6, -9.7], [12.9, 45.4, -7.0], [12.2, 44.5, -2], [10.9, 43.6, 2.6], [9.7, 43.0, 5.8]], [[4.6, 51, -9.4], CX, [-8.6, 66.6, -7.0], [-12.2, 61.6, -4.8], [-13.9, 55, -.6], [-14.9, 50, 2.7], [-14.6, 49.4, 4.6], [-13.4, 52.4, 5.9], [-9.9, 57.5, 6.7], [-6.6, 61.6, 6.8]]];
-export const STEPS = {
-  쇠심: '머리에서 대좌까지 굵은 네모 쇠심 하나가 지나간다. 가는 쇠심 둘은 가슴에서 엇갈리며 굵은 쇠심에 뚫은 구멍을 지나 두 팔로 들어간다. 팔 안의 쇠심에는 노끈 같은 줄을 감았다. 정확한 자리와 굵기는 추정이다.',
-  내형토: '쇠심 둘레에 굵은 모래와 짧게 자른 풀줄기를 섞은 흙을 붙여 속을 빚는다. 머리와 몸이 한 덩어리다. 이 흙의 일부가 지금도 불상 안에 남아 있다.',
-  밀랍: '흙 위에 청동의 두께만큼 밀랍을 입히고 얼굴과 옷주름을 새긴다. 작은 쇠못(형지)을 꽂아 두면 밀랍이 녹은 뒤에도 안팎의 흙이 움직이지 않는다. 못의 수와 자리는 추정이다.',
-  거푸집: '밀랍 위에 흙을 두껍게 덮어 거푸집을 만든다. 말린 뒤 불에 구우면 밀랍이 녹아 흘러나오고 그 자리가 빈다. 거푸집의 겉모양은 추정이다.',
-  쇳물: '빈 자리에 구리에 주석을 4~5% 섞은 쇳물을 붓는다. 부을 때 불상을 세웠는지 거꾸로 두었는지는 알려져 있지 않다. 여기서는 아래부터 차오르는 모습만 보인다.',
-  도금: '거푸집을 깨고 다듬은 뒤 금을 입힌다. 쇳물이 덜 찬 대좌 아래 두 곳과 왼발 둘레는 다시 부어 고친 흔적이 있다.' };
+// 만든 순서의 이름. 설명은 locales/의 stepText에 있다
+export const STEPS = { 쇠심: 1, 내형토: 1, 밀랍: 1, 거푸집: 1, 쇳물: 1, 도금: 1 };
 export function makeStatue(scene) {
   const g = new THREE.Group(), add = (geo, mat, cast = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; g.add(m); return m; };
   const statue = add(geometry('s', true), bronze), core = add(geometry('c'), clay), shell = add(geometry('m'), mold); statue.customDepthMaterial = core.customDepthMaterial = depth; shell.customDepthMaterial = moldDepth;

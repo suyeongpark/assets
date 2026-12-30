@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>청룡</title>
+<title data-say="page.title"></title>
 <style>
 :root{--ink:#e9f4fb;--dim:#e9f4fba8;--line:#bfe6ff2e;--panel:#041220b8;--hot:#7fdcff}
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#020a14;color:var(--ink);font:500 14px/1.4 "Apple SD Gothic Neo","Pretendard","Noto Sans KR",system-ui,sans-serif}
@@ -13,19 +13,14 @@ label{display:flex;align-items:center;gap:10px;color:var(--dim);white-space:nowr
 /* 공용 page.css의 시각 막대 모양 대신 브라우저의 막대를 쓴다 */
 input[type=range]{appearance:auto;-webkit-appearance:auto;background:none;border-radius:0;margin:2px;width:110px;height:24px;accent-color:var(--hot);cursor:pointer}input[type=range]::-webkit-slider-thumb{all:revert}input[type=range]::-moz-range-thumb{all:revert}
 #msg{position:fixed;inset:0;display:grid;place-items:center;background:#020a14;transition:opacity .8s;text-align:center;padding:24px;line-height:1.7}#msg.done{opacity:0;pointer-events:none}#msg a{color:var(--hot)}
-@media(max-width:640px){#panel{bottom:10px;padding:10px 12px;width:calc(100vw - 24px)}input[type=range]{width:88px}button{padding:0 12px}}
+@media(max-width:640px){#panel{bottom:10px;padding:10px 12px;width:calc(100vw - 24px)}input[type=range]{width:88px}button{padding:0 12px}:root:not([lang=ko]) button{padding:0 9px}:root:not([lang=ko]) #style-open{min-width:64px;padding:0 8px}}
 @media(prefers-reduced-motion:reduce){#msg{transition:none}}
 </style></head><body>
 <div id="panel">
-  <div class="group row"><button id="fly" aria-pressed="false">비행</button><button id="roar">포효</button><button id="spin" aria-pressed="false">자동 회전</button></div>
-  <div class="group"><label>속도<input id="speed" type="range" min="0" max="2" step="0.05" value="1"></label><label>빛<input id="glow" type="range" min="0" max="2" step="0.05" value="1"></label></div>
+  <div class="group row"><button id="fly" aria-pressed="false" data-say="dragon.fly"></button><button id="roar" data-say="dragon.roar"></button><button id="spin" aria-pressed="false" data-say="ui.spin"></button></div>
+  <div class="group"><label><span data-say="dragon.speed"></span><input id="speed" type="range" min="0" max="2" step="0.05" value="1"></label><label><span data-say="word.빛"></span><input id="glow" type="range" min="0" max="2" step="0.05" value="1"></label></div>
 </div>
-<div id="msg" role="status">청룡을 불러오는 중입니다</div>
-<script>
-const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
-addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
-addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason).replace(/</g,'&lt;')));
-if(location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../blue_dragon.html">blue_dragon.html</a>을 열어주세요.');
-</script>
+<div id="msg" role="status" data-say="page.wait">이 파일은 개발용입니다. 저장소에서 node site/pages.mjs blue-dragon 를 실행하면 blue_dragon.html이 만들어집니다.</div>
+<script>LOCALE.guard()</script>
 <script type="module" src="/src/main.js"></script>
 </body></html>

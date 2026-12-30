@@ -1,0 +1,88 @@
+{
+  "page": {
+    "title": "Angbuilgu Sundial",
+    "credit": "Typeface TW-Kai © 臺灣 數位發展部, SIL OFL 1.1<br>Seal script shapes from Wikimedia Commons (public domain)",
+    "wait": "Pouring the metal and inlaying the silver wire"
+  },
+  "row": {
+    "해시계": "Sundial", "날짜": "Date", "절기": "Solar term", "shadow": "Time shown by the shadow",
+    "lon": "Longitude (standard time at 135°E)", "eot": "Equation of time", "fixed": "Corrected time",
+    "half": "Time with one correction", "clock": "Modern clock"
+  },
+  "clock": { "day": "{day} · {phase}", "cloudy": "{day} · {phase} · Cloudy" },
+  "card": {
+    "read": "Reading the sundial", "fix": "Correct to modern clock time", "where": "Take this sundial to",
+    "lat": "Latitude {n}°"
+  },
+  "read": {
+    "open": "Exploded view", "openSub": "The gnomon must be in place to show the time",
+    "none": "No reading", "night": "No sun, so no shadow",
+    "cloud": "Clouds hide the sun, so the gnomon casts no shadow",
+    "old": "Hour of the {ji}, {half}, {ke}", "oldSub": "Sundial {from}–{to} · {line}", "min": "{n} min"
+  },
+  "line": {
+    "on": "on the {a} line", "out": "outside the {a} line", "between": "between {a} and {b}",
+    "betweenOpen": "between {a} and {b}"
+  },
+  "ji": {
+    "자": "Rat", "축": "Ox", "인": "Tiger", "묘": "Rabbit", "진": "Dragon", "사": "Snake", "오": "Horse",
+    "미": "Sheep", "신": "Monkey", "유": "Rooster", "술": "Dog", "해": "Pig"
+  },
+  "half": { "초": "first half", "정": "second half" },
+  "ke": { "초각": "opening quarter", "일각": "quarter 1", "이각": "quarter 2", "삼각": "quarter 3", "사각": "quarter 4" },
+  "term": {
+    "춘분": "Spring Equinox", "청명": "Clear and Bright", "곡우": "Grain Rain", "입하": "Start of Summer",
+    "소만": "Grain Buds", "망종": "Grain in Ear", "하지": "Summer Solstice", "소서": "Minor Heat",
+    "대서": "Major Heat", "입추": "Start of Autumn", "처서": "End of Heat", "백로": "White Dew",
+    "추분": "Autumn Equinox", "한로": "Cold Dew", "상강": "Frost Descent", "입동": "Start of Winter",
+    "소설": "Minor Snow", "대설": "Major Snow", "동지": "Winter Solstice", "소한": "Minor Cold",
+    "대한": "Major Cold", "입춘": "Start of Spring", "우수": "Rain Water", "경칩": "Awakening of Insects"
+  },
+  "view": {
+    "눈금 읽기": "Reading the lines", "그림자 끝": "Shadow tip", "글자": "Characters", "영침": "Gnomon",
+    "용 다리": "Dragon legs", "물받이": "Water channel", "휴대용": "Pocket sundial", "마당": "Courtyard"
+  },
+  "dial": { "작은": "Small", "큰": "Large", "처음": "1434 (estimated)" },
+  "dialTip": {
+    "작은": "24.1 cm across, latitude 37°39′15″", "큰": "35.1 cm across, latitude 37°20′",
+    "처음": "The first Angbuilgu, set up at Hyejeonggyo Bridge and in front of Jongmyo Shrine, estimated from records"
+  },
+  "show": {
+    "ray": "Sunbeam", "day": "Sun's daily path", "year": "Yearly path", "cloud": "Clouds",
+    "lon": "Longitude", "eot": "Equation of time"
+  },
+  "place": { "서울": "Seoul", "제주": "Jeju", "하노이": "Hanoi", "싱가포르": "Singapore", "런던": "London", "시드니": "Sydney" },
+  "away": {
+    "north": "{place} is at latitude {lat}°, but the lines were engraved for latitude {phi}°.",
+    "south": "{place} is at latitude {lat}° south, but the lines were engraved for latitude {phi}° north.",
+    "earlyLow": "At the same moment the time reads {min} minutes early and the sun's declination reads {deg}° too low.",
+    "earlyHigh": "At the same moment the time reads {min} minutes early and the sun's declination reads {deg}° too high.",
+    "lateLow": "At the same moment the time reads {min} minutes late and the sun's declination reads {deg}° too low.",
+    "lateHigh": "At the same moment the time reads {min} minutes late and the sun's declination reads {deg}° too high."
+  },
+  "tell": {
+    "전체": "The tip of the pointed needle (gnomon) inside the hollow cauldron is the exact center of the hemisphere. Where the shadow of that tip falls, the vertical lines give the time and the horizontal lines give the solar term.",
+    "눈금 읽기": "The lines that meet at the root of the gnomon are the hour lines. Each traditional hour (two hours) is divided into eight, so one space is 15 minutes (1 gak, or quarter). The thirteen lines curving across are the solar term lines, with the Winter Solstice at the north end and the Summer Solstice at the south end.",
+    "그림자 끝": "The sun is not a point but a disk 0.53° across, so the tip of the shadow is slightly blurred. By taking the faint edge into account, you can judge the time to a fraction of a quarter.",
+    "글자": "The outer band of the horizon ring has the 24 directions, and the east and west sides have the names of the solar terms. They are engraved to be read by someone standing outside. The name is on the south side, and on the north side is the altitude of the north pole (the latitude) where this sundial is to be used.",
+    "영침": "The gnomon points to the celestial north pole, tilted by the altitude of the pole. Four flame-shaped wings support it, and the end narrows to a point like an awl.",
+    "용 다리": "The four legs are dragons wrapped in clouds. The small Angbuilgu has a turtle foot at each end of its cross-shaped base.",
+    "물받이": "The cross-shaped base has a groove cut into it. It is filled with water to level the sundial. If the sundial tilts, both the time and the solar term are off.",
+    "휴대용": "This is a portable sundial, with a hemisphere 2.8 cm across and a compass set in a stone case 5.6 cm long. The compass is used to find north. It receives the same sunlight, so it shows the same time as the big sundial.",
+    "마당": "It is called angbu (仰釜) because it looks like a cauldron gazing up at the sky. It is the hemisphere of the sky turned upside down.",
+    "night": "It cannot be used at night. For nights and cloudy days, Joseon also kept water clocks such as the Jagyeongnu.",
+    "cloud": "On a cloudy day, light comes evenly from the whole sky and casts no shadow.",
+    "both": "With both corrections, the reading matches a modern clock. The blue ring marks the corrected time.",
+    "lon": "In Seoul the sun is due south about {min} minutes later than at 135°E. Standard time follows 135°E, so it runs ahead by that much.",
+    "eot": "Because the Earth's orbit is an ellipse and its axis is tilted, the moment the sun is due south shifts back and forth by about 16 minutes over the year.",
+    "first": "The first Angbuilgu, set up at Hyejeonggyo Bridge and in front of Jongmyo Shrine in 1434, do not survive. This is our best guess, based on a record that an animal was drawn at each hour for people who could not read, and the animals were newly drawn. The day is divided into 100 quarters (gak).",
+    "big전체": "35.1 cm across. The altitude of the north pole is engraved as 37°20′, and there are extra short marks for the solar terms on the inside of the horizon ring.",
+    "big글자": "The outer band of the horizon ring has the 24 directions, and the east and west sides have the names of the solar terms. They are engraved to be read by someone standing outside. The south side reads “altitude of the north pole at Hanyang, 37 degrees 20 minutes” (漢陽北極高度弎十七度弍十分)."
+  },
+  "tag": {
+    "gnomon": "Gnomon (its shadow tells the time)", "tip": "Gnomon tip = center of the hemisphere",
+    "hour": "Hour lines", "term": "13 solar term lines", "ring": "Horizon ring", "dirs": "24 directions",
+    "post": "Base (unknown)", "leg": "Leg carved as a dragon",
+    "cross": "Cross-shaped base and water groove", "foot": "Turtle foot"
+  }
+}

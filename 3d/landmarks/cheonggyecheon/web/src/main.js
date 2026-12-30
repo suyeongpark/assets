@@ -50,17 +50,17 @@ function go(n, instant) {
   // 물길 안과 밖을 오갈 때는 벽을 뚫지 않게 화면을 바꾼다
   const cut = instant || under(camera.position) || v.p.y < -.4 || camera.position.distanceTo(v.p) > 700; if (v.fes && !instant) { setFes(true); if (S.lamp < .5) hour = 20.4; } instant ? start() : cut ? cutTo(start) : start(); markView(n);
 }
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n; const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n; const spin = toggle('#views', 'ui.spin', true, () => auto = !auto);
 // 볼거리: 등불 축제, 물빛 조명. 철은 나무와 풀의 빛깔을 바꾼다
-const fb = btn('#shows', '등불 축제', () => { setFes(!fes); if (fes && S.lamp < .5) hour = 20.4; }); function setFes(v) { fes = v; stream.fes.visible = v; fb.setAttribute('aria-pressed', v); renderer.shadowMap.needsUpdate = true; } setFes(fes);
-const wb = btn('#shows', '폭포와 분수', () => { falls.root.visible = !falls.root.visible; wb.setAttribute('aria-pressed', falls.root.visible); }); wb.setAttribute('aria-pressed', true);
+const fb = btn('#shows', 'show.등불 축제', () => { setFes(!fes); if (fes && S.lamp < .5) hour = 20.4; }); function setFes(v) { fes = v; stream.fes.visible = v; fb.setAttribute('aria-pressed', v); renderer.shadowMap.needsUpdate = true; } setFes(fes);
+const wb = btn('#shows', 'show.폭포와 분수', () => { falls.root.visible = !falls.root.visible; wb.setAttribute('aria-pressed', falls.root.visible); }); wb.setAttribute('aria-pressed', true);
 const SEAS = { 봄: 0, 여름: 0, 가을: 1 }; let season = q.get('s') in SEAS ? q.get('s') : '여름', seaT = SEAS[season]; 
 // 날씨. 겨울 단추가 없으므로 눈이 오면 날씨 모듈이 나무를 지금 계절(leaf)에서 겨울로 옮긴다. 물길 안에서는 하늘이 좁아 무지개가 보이지 않으므로 광장으로 올라온다
 const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, dome: [sky.geometry, envMat], lamps: () => [...light.heads.map(h => [h.x, h.y, h.z, 1]), ...lows], trees: () => [city.trees], leaf: season, day: { get: () => hour, set: h => { hour = h; }, elevation }, mirror: () => water,
   picked: k => { if (k === 'rainbow' && !hero.on && under(camera.position)) go('청계광장', true); }, look: () => { if (hero.on || fly || under(camera.position)) return false; auto = false; spin.setAttribute('aria-pressed', false); keys.stop(); return true; },
   bow: () => { go('거리 위', true); return { eye: [434.6, 7, 38.5], to: [376.6, 12, 22.9], hour: 7.1 }; } });      // 무지개는 아침에 물길을 거슬러 보는 서쪽 하늘에 선다
-const pickS = n => { season = weather.leaf = n; weather.leafed.delete(city.trees); if (weather.v.cover < .1) city.trees.setSeason(n); mark('#season button', b => b.textContent === n); renderer.shadowMap.needsUpdate = true; }; for (const n in SEAS) btn('#season', n, () => pickS(n)); pickS(season); grass.uSea.value = seaT;
-const COL = { 파랑: [.05, .34, 1], 보라: [.52, .16, 1], 초록: [.06, .95, .45], 노랑: [1, .58, .12], 하양: [.95, .92, .85] }, AUTO = [COL.파랑, [.10, .65, .95], COL.보라, [.95, .25, .55]]; let color = COL[q.get('c')] ? q.get('c') : null; const want = new THREE.Vector3(); colorChips(COL, n => { color = n; markColor(n); if (n && S.lamp < .5) hour = 20.5; }, { auto: '자동', autoTitle: '빛깔이 천천히 바뀐다' }); markColor(color);
+const pickS = n => { season = weather.leaf = n; weather.leafed.delete(city.trees); if (weather.v.cover < .1) city.trees.setSeason(n); mark('#season button', b => b.dataset.s === n); renderer.shadowMap.needsUpdate = true; }; for (const n in SEAS) btn('#season', 'season.' + n, () => pickS(n)).dataset.s = n; pickS(season); grass.uSea.value = seaT;
+const COL = { 파랑: [.05, .34, 1], 보라: [.52, .16, 1], 초록: [.06, .95, .45], 노랑: [1, .58, .12], 하양: [.95, .92, .85] }, AUTO = [COL.파랑, [.10, .65, .95], COL.보라, [.95, .25, .55]]; let color = COL[q.get('c')] ? q.get('c') : null; const want = new THREE.Vector3(); colorChips(COL, n => { color = n; markColor(n); if (n && S.lamp < .5) hour = 20.5; }, { autoTitle: 'light.auto' }); markColor(color);
 let playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 
 function apply(dt) {
@@ -69,7 +69,7 @@ function apply(dt) {
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const r = hero.on ? 45 : VIEWS[view].r, c = shC.w ??= new THREE.Vector3(); c.copy(ctl.target); if (keys.free || hero.on) c.copy(camera.position); else c.lerp(camera.position, .35); if (S.power > .02 && (Math.abs(hour - shH) > .055 || Math.hypot(c.x - shC.x, c.z - shC.z) > r * .25 || sun.shadow.camera.right !== r)) { shC.set(c.x, 0, c.z); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 1500 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = Math.max(.02, r * .0006); sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(700).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   const e = dt > 1 ? 1 : 1 - Math.exp(-dt * 2.2), k = (T / 9) % 4, i = Math.floor(k), a = AUTO[i], b = AUTO[(i + 1) % 4], f = Math.max(0, (k - i - .6) / .4); color ? want.set(...COL[color]) : want.set(...a.map((v, j) => v + (b[j] - v) * f)); U.uTw.value.lerp(want, e); U.uFes.value += ((fes ? 1 : 0) - U.uFes.value) * e; grass.uSea.value += (SEAS[season] - grass.uSea.value) * e;
-  showTime(hour, phase(hour));
+  showTime(hour, 'phase.' + phase(hour));
 }
 // ── 걸어 다니기. 바닥 높이는 지금 있는 높이로 거리와 산책로를 가른다
 const EYE = 1.62; let lastLow = -4.2;
@@ -106,7 +106,7 @@ function move(dt) {
 // 거리 위에서 켜면 산책로에서 폭포를 바라보며 시작한다
 const FALL = { at: [115.8, -4.1, -4.6], yaw: -3.06, op: -.1 };
 hero = new Character({ Hero: Cat, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, solid: { meshes: () => steps, chunks: () => chunks(stream, city), cell: CELL, area: RIM, round: rounds(city.trees, life) }, limit: [AREA[0] + 1, AREA[1] - 1, AREA[2] + 1, AREA[3] - 1], ban, cat: { low: .7, climb, paths, fall: -9 },
-  home: was => was.position.y > 3.5 ? FALL : null, start: () => FALL, onStart: () => { fly = null; keys.stop(); queueMicrotask(() => { const t = hero.tip; t.innerHTML = t.innerHTML.replace('벽 앞에서 계속 밀면 지붕까지', '석축 앞에서 계속 밀면 거리까지'); }); } });      // 안내 글은 켠 바로 뒤에 만들어진다
+  home: was => was.position.y > 3.5 ? FALL : null, start: () => FALL, onStart: () => { fly = null; keys.stop(); } });
 // ── 그리기. 물에 비친 모습은 세 장에 한 번만(turn이 2이면 이번에) 다시 그린다
 const reach = stream.all.filter(o => o.parent.name !== 'x'), eyeS = () => ST(camera.position.x, camera.position.z);
 function draw(dt) {

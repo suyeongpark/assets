@@ -21,6 +21,7 @@ import cityBin from './city.bin?gz';
 import coverPng from './cover.png?inline';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, bytes, gunzip, loadGlb, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
+import { say } from '../../../../shared/locale.js';
 import { Style } from '../../../../shared/style.js';
 import { follow } from '../../../../shared/shader.js';
 import { Character } from '../../../../shared/character/index.js';
@@ -81,16 +82,16 @@ const goTo = (nv, instant) => {
   if (instant || was || far) { const f = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; instant ? f() : cutTo(f); return; }
   fly = flight(camera, ctl.target, p1, t1);
 };
-const caption = b => { info = b; $('#clock em').textContent = b ? b.n : ''; $('#clock small').textContent = b ? b.k + (b.len ? ` · 길이 ${b.len.toLocaleString()}m` : '') : ''; };
+const caption = b => { info = b; say($('#clock em'), b ? 'bridge.' + b.n : ''); say($('#clock small'), b ? 'jump.len' : '', b && { kind: 'kind.' + b.k, len: b.len.toLocaleString(LOCALE.lang) }); };
 function go(n, instant) { view = n; caption(null); $('#jump').value = ''; markView(n); goTo(VIEWS[n], instant); }
 // 다리 하나로 가기: 하류 쪽 비스듬한 위에서 물 위 구간이 다 들어오게 잡는다
 function jump(name, instant) { const b = BR.find(b => b.n === name); if (!b) return; const w = b.b - b.a, r = Math.max(9, w * .92), k = b.x > -20 && b.x < 30 ? 1 : -1; markView(null); $('#jump').value = name; caption(b); goTo({ p: [b.x + (b.dy * .86 * -k + b.dx * .42) * r, b.y + (-b.dx * .86 * -k + b.dy * .42) * r, 1.0 + r * .24], t: [b.x, b.y, .25], sway: .25, r: 26 }, instant); }
-let hour = q.has('t') ? +q.get('t') : 19.1, playing; for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
-const spin = toggle('#opts', '자동 회전', true, () => auto = !auto);
-const labels = new Labels($('#labels'), BR, n => jump(n)); labels.on = q.get('label') !== '0'; toggle('#opts', '이름표', labels.on, () => labels.on = !labels.on);
-let fo = q.get('fo') === '1'; toggle('#opts', '무지개분수', fo, () => { fo = !fo; if (fo && view !== '반포대교') go('반포대교'); return fo; }).title = '저녁 공연 시간에는 저절로 켜집니다';
-$('#jump').innerHTML = '<option value="" disabled selected>동쪽부터 고르기</option>' + BR.map(b => `<option>${b.n}</option>`).join(''); $('#jump').onchange = e => { jump(e.target.value); e.target.blur(); };
-const COL = { 하양: [1, .93, .82], 파랑: [.16, .42, 1], 보라: [.62, .22, 1], 금빛: [1, .58, .16] }; let color = COL[q.get('c')] ? q.get('c') : null; colorChips(COL, n => { color = n; markColor(n); if (S.lamp < .6) hour = 21; }, { auto: '다리마다 제 빛깔', title: n => n + '으로 맞추기' }); markColor(color);
+let hour = q.has('t') ? +q.get('t') : 19.1, playing; for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n;
+const spin = toggle('#opts', 'ui.spin', true, () => auto = !auto);
+const labels = new Labels($('#labels'), BR, n => jump(n)); labels.on = q.get('label') !== '0'; toggle('#opts', 'word.이름표', labels.on, () => labels.on = !labels.on);
+let fo = q.get('fo') === '1'; say(toggle('#opts', 'fountain.button', fo, () => { fo = !fo; if (fo && view !== '반포대교') go('반포대교'); return fo; }), 'fountain.tip', null, 'title');
+{ const add = (n, key) => { const o = document.createElement('option'); o.value = n; say(o, key); $('#jump').append(o); return o; }, first = add('', 'jump.pick'); first.disabled = first.selected = true; for (const b of BR) add(b.n, 'bridge.' + b.n); } $('#jump').onchange = e => { jump(e.target.value); e.target.blur(); };
+const COL = { 하양: [1, .93, .82], 파랑: [.16, .42, 1], 보라: [.62, .22, 1], 금빛: [1, .58, .16] }; let color = COL[q.get('c')] ? q.get('c') : null; colorChips(COL, n => { color = n; markColor(n); if (S.lamp < .6) hour = 21; }, { auto: 'light.own' }); markColor(color);
 timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 let drag = null; renderer.domElement.addEventListener('pointerdown', e => drag = [e.clientX, e.clientY]); addEventListener('pointerup', () => drag = null); addEventListener('pointercancel', () => drag = null); addEventListener('pointermove', e => { if (!drag || !V.fly) return; yaw += (e.clientX - drag[0]) * .003; pitch = clamp(pitch + (e.clientY - drag[1]) * .002, -.5, .6); drag = [e.clientX, e.clientY]; });
 
@@ -112,7 +113,7 @@ function apply(dt) {
   // 섬을 가까이 볼 때는 해를 바싹 당겨 나무와 낮은 건물의 그림자도 나오게 한다(low). 깊이의 범위가 넓으면 낮은 것의 그림자가 묻힌다. 다른 곳은 전과 같다
   const air = hero.on && hero.aim(top, SPAN), c = air ? shAt.copy(air.at).divideScalar(100) : V.fly ? w1.copy(camera.position).setY(0).addScaledVector(w2.set(-camera.matrixWorld.elements[8], 0, -camera.matrixWorld.elements[10]).normalize(), 30) : ctl.target, far = Math.hypot(c.x - shC.x, c.z - shC.z), R = air ? air.r / 100 : V.fly ? V.r : clamp(camera.position.distanceTo(ctl.target) * 1.15, 8, 205), rr = Math.abs(R / shadowR - 1) > .25 ? R : shadowR;
   if (S.power > .01 && (Math.abs(hour - shH) > .05 || far > rr * .25 || sun.shadow.camera.right !== rr)) { shadowR = rr; shC.copy(c); if (!air) shC.y = 0; const cam = sun.shadow.camera, low = !air && parks.close(shC, rr); Object.assign(cam, { left: -rr, right: rr, top: rr, bottom: -rr, near: air || low ? 1 : 10, far: air ? 120 : low ? 240 : 1000 }); cam.updateProjectionMatrix(); sun.shadow.bias = air ? -.00002 : low ? -.00005 : -.0005; sun.shadow.normalBias = rr * .0010; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(air ? 60 : low ? 120 : 500).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
-  showTime(hour, phase(hour));
+  showTime(hour, 'phase.' + phase(hour));
 }
 const keys = moveKeys({ camera, ctl, ground: (x, z) => { const h = height(x, -z); return Math.max(.075, h + .06 + .39 * clamp((h - .10) / .3, 0, 1)); }, solid: inDeck, box: [-185, 190, -130, 240, 240], look: [-185, 190, -130, 100], walk: .45, max: 45, reach: 30, can: () => !fly && !V.fly, onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
 // 괭이갈매기 모드. 갈매기는 미터로 셈하고(unit), 부딪힐 것은 solid.js에 있다

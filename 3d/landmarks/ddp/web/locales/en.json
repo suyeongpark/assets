@@ -1,0 +1,17 @@
+{
+  "page": {
+    "title": "A Day at DDP",
+    "credit": "Building and road data © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors",
+    "wait": "Fitting the outer panels of DDP"
+  },
+  "row": {
+    "외벽 영상": "Wall video"
+  },
+  "view": {
+    "어울림광장": "Oullim Square", "캔틸레버 아래": "Under the cantilever", "잔디 지붕": "Grass roof", "이간수문": "Igansumun Gate", "장미정원": "Rose garden",
+    "거리": "Street", "로비": "Lobby", "조형 계단": "Sculpted stairs", "둘레길": "Dulle-gil"
+  },
+  "pattern": {
+    "빛의 비": "Falling light", "오로라": "Aurora", "피는 꽃": "Blooming flowers", "흐르는 선": "Flowing lines", "조각보": "Patchwork"
+  }
+}

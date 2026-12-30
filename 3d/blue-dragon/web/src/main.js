@@ -4,13 +4,14 @@ import { Spine, NS } from './spine.js';
 import { makeFilm, DUR, FLY_ON, FLY_OFF, ROAR } from './film.js';
 import { makeComposer, fitWindow, warm } from '../../../shared/stage.js';
 import { Style } from '../../../shared/style.js';
+import { say } from '../../../shared/locale.js';
 import bin from './dragon.bin.gz?inline';
 import palette from './palette.png?inline'; import glowPng from './palette_glow.png?inline'; import scaleN from './detail_scale.png?inline'; import hairN from './detail_hair.png?inline';
 
 const $ = s => document.querySelector(s), V = THREE.Vector3, Q = THREE.Quaternion, q = new URLSearchParams(location.search), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ss = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const FILM = q.has('film'); if (FILM) $('#panel').style.display = 'none';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); document.body.prepend(renderer.domElement); renderer.domElement.setAttribute('aria-label', '움직이는 청룡 3D 화면');
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); document.body.prepend(renderer.domElement); say(renderer.domElement, 'dragon.canvas', undefined, 'aria-label');
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.15; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, .5, 400), controls = camera.orbit = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.enablePan = false; controls.minDistance = 7; controls.maxDistance = 90; controls.autoRotateSpeed = .8;
 const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);      // 블렌더 좌표(z가 위)를 그대로 쓴다

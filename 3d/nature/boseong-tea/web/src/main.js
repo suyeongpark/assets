@@ -12,6 +12,7 @@ import { Mist } from './mist.js';
 import { Brew, STEPS, TOTAL } from './brew.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, warm, skipDark } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
+import { say } from '../../../../shared/locale.js';
 import { Style } from '../../../../shared/style.js';
 import { follow, milkyWay, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -39,27 +40,27 @@ const on = (x, y, h) => [x, y, floor(x, y) + h], deck = (n, u, v, h) => { const 
 const cw = way('cedar'), at = (u, h) => { const p = cw.getPointAt(u); return on(p.x, -p.z, h); }, cedar = [at(.50, 2.7), at(.66, 1.2)];
 const ahead = (p, t, d) => { const l = Math.hypot(t[0] - p[0], t[1] - p[1], t[2] - p[2]); return p.map((v, i) => v + (t[i] - v) * d / l); }, look = (p, t, d) => [p, ahead(p, t, d)];      // 눈높이 시점은 가까운 곳을 바라보게 해, 돌아도 자리를 벗어나지 않는다
 const VIEWS = {
-  '차밭 전경': [[70, -202, 80], [-138, 6, 31], [60, 700], 14, '활성산 자락의 비탈을 따라 굽은 차밭. 이랑의 자리와 간격은 땅의 생김새에 맞춰 그린 추정이다.'],
-  '굽이치는 이랑': [[-106, -114, 27], [-156, -50, 6], [25, 160], 12, '이랑은 등고선을 따라 휜다. 얕은 골을 만나면 되돌아 굽는다. 높이는 허리께, 간격은 2m쯤으로 보았다.'],
-  '중앙전망대': [...look([-111, 2, 32], [-50, 40, 20], 40), [20, 140], 12, '중앙계단을 올라 처음 만나는 전망대에서 동쪽을 본 모습. 이랑이 얕은 골을 따라 굽이치고, 밭 가운데에 나무가 남아 있다.'],
-  '차밭전망대': [...look(on(-184, 128.5, 4.6), [-128, 6, 24], 26), [6, 120], 9, '차밭 위에서 내려다본 모습. 아래로 삼나무 숲과 광장이 보인다.'],
-  '바다전망대': [...look(deck('DeckSea', 0, -2.2, 2.6), [30, -900, 10], 14), [3, 120], 12, '맑은 날에는 골짜기 너머로 득량만이 보인다.'],
-  '삼나무 길': [...look(...cedar, 16), [3, 60], 3, '매표소에서 광장까지 이어지는 삼나무 길. 바람을 막으려고 심은 나무가 크게 자랐다.'],
-  '새순 가까이': [[near.x + ns.x * .62 + brew.dir.x * .3, -(near.z + ns.z * .62 + brew.dir.z * .3), near.y + .30], [near.x, -near.z, near.y - .02], [.3, 3], 16, '봄에는 묵은 잎 위로 연둣빛 새순이 돋고, 늦가을에는 흰 차꽃이 핀다.'],
-  '찻집 뜰': [on(-73, -117, 2.0), [-57, -101, floor(-57, -101) + 1.6], [6, 60], 12, '광장 옆의 찻집. 건물과 마루의 모양은 추정이다.']
+  '차밭 전경': [[70, -202, 80], [-138, 6, 31], [60, 700], 14],
+  '굽이치는 이랑': [[-106, -114, 27], [-156, -50, 6], [25, 160], 12],
+  '중앙전망대': [...look([-111, 2, 32], [-50, 40, 20], 40), [20, 140], 12],
+  '차밭전망대': [...look(on(-184, 128.5, 4.6), [-128, 6, 24], 26), [6, 120], 9],
+  '바다전망대': [...look(deck('DeckSea', 0, -2.2, 2.6), [30, -900, 10], 14), [3, 120], 12],
+  '삼나무 길': [...look(...cedar, 16), [3, 60], 3],
+  '새순 가까이': [[near.x + ns.x * .62 + brew.dir.x * .3, -(near.z + ns.z * .62 + brew.dir.z * .3), near.y + .30], [near.x, -near.z, near.y - .02], [.3, 3], 16],
+  '찻집 뜰': [on(-73, -117, 2.0), [-57, -101, floor(-57, -101) + 1.6], [6, 60], 12]
 };
 let fly = null, view = '차밭 전경', base = 0, dir = 1, walk = null, tea = null, snapH = -9, reach = 1; const v = new THREE.Vector3(), keep = v.clone();
 const blocked = p => inside(p) || wood.hit(p);
 function go(n, instant) {
-  land(); const [p, t, [a, b], , txt] = VIEWS[n], t1 = P(...t), p1 = P(...p); stopShow(); keys.stop(); view = n; note.textContent = txt; if (tall()) p1.sub(t1).multiplyScalar({ '차밭 전경': 1.25, '새순 가까이': 1.3, '찻집 뜰': 1.15 }[n] ?? 1).add(t1);
+  land(); const [p, t, [a, b]] = VIEWS[n], t1 = P(...t), p1 = P(...p); stopShow(); keys.stop(); view = n; say(note, 'note.' + n); if (tall()) p1.sub(t1).multiplyScalar({ '차밭 전경': 1.25, '새순 가까이': 1.3, '찻집 뜰': 1.15 }[n] ?? 1).add(t1);
   const d = camera.position.distanceTo(p1), jump = instant || d > 130 || d > 4 && camera.position.y - floor(camera.position.x, -camera.position.z) < 3 && d > 25, set = () => { ctl.minDistance = .05; ctl.maxDistance = 9e3; if (jump) { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.minDistance = a; ctl.maxDistance = b; reach = 1; } else fly = { ...flight(camera, ctl.target, p1, t1), a, b }; }; jump && !instant ? cutTo(set) : set(); base = Math.atan2(p1.x - t1.x, p1.z - t1.z); markView(n);
 }
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
-const spin = toggle('#views', '자동 회전', true, () => ctl.autoRotate = !ctl.autoRotate);
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n;
+const spin = toggle('#views', 'ui.spin', true, () => ctl.autoRotate = !ctl.autoRotate);
 
 // ── 계절
 const SEA = { 봄: [1, 0, 0, 0], 여름: [0, 1, 0, 0], 가을: [0, 0, 1, 0], 겨울: [0, 0, 0, 1] }, FRESH = { 봄: 1, 여름: .30, 가을: 0, 겨울: 0 }; let season = DATES[q.get('s')] ? q.get('s') : '봄';
-const setSeason = n => { season = n; if (n !== '겨울' && !weather.first) weather.leave('snow'); mark('#seasons button', b => b.dataset.s === n); snapH = -9; envLight.reset(); U.uSea.value.set(...SEA[n]); U.uSnow.value = n === '겨울' ? 1 : 0; U.uBare.value = U.uSnow.value; U.uFresh.value = FRESH[n]; if (n !== '겨울') festOn = false; }; for (const n in DATES) btn('#seasons', n, () => cutTo(() => { if (tea) go('새순 가까이', true); setSeason(n); })).dataset.s = n;
+const setSeason = n => { season = n; if (n !== '겨울' && !weather.first) weather.leave('snow'); mark('#seasons button', b => b.dataset.s === n); snapH = -9; envLight.reset(); U.uSea.value.set(...SEA[n]); U.uSnow.value = n === '겨울' ? 1 : 0; U.uBare.value = U.uSnow.value; U.uFresh.value = FRESH[n]; if (n !== '겨울') festOn = false; }; for (const n in DATES) btn('#seasons', 'season.' + n, () => cutTo(() => { if (tea) go('새순 가까이', true); setSeason(n); })).dataset.s = n;
 
 // ── 보기: 걷기, 물안개, 빛축제, 한 잔이 되기까지
 let hour = q.has('t') ? +q.get('t') : 9.2, playing, festOn = false, slow = 0; const setPlay = timeBar({ playing: q.get('play') !== '0', onPlay: x => { playing = x; }, onHour: h => { hour = h; slow = 0; } });
@@ -71,11 +72,11 @@ const curve = new THREE.CatmullRomCurve3(ROUTE, false, 'centripetal'); curve.arc
 // 걷는 눈높이의 바닥: 앞뒤 3.5m의 높이를 고르게 해, 광장과 계단 사이의 파인 데서 눈이 땅에 막히지 않게 한다
 const tread = d => { let h = 0; for (let i = -3; i < 4; i++) { curve.getPointAt(Math.min(1, Math.max(0, (d + i * 1.17) / LEN)), keep); const f = floor(keep.x, -keep.z); h += f / 7; if (!i) tread.f = f; } return Math.max(h, tread.f - .25); };
 const shows = {}; let dry = null; const stopShow = () => { dry?.(); dry = null; walk = tea = null; brew.rest(); mark('#shows button', b => b.dataset.w === '빛축제' && festOn); };
-const show = (n, f, off) => { shows[n] = btn('#shows', n, () => { const was = n === '걷기' ? walk : n === '한 잔' ? tea : null; if (was) return go(off, false); cutTo(f); }); shows[n].dataset.w = n; shows[n].setAttribute('aria-pressed', false); };
+const show = (n, f, off) => { shows[n] = btn('#shows', 'word.' + n, () => { const was = n === '걷기' ? walk : n === '한 잔' ? tea : null; if (was) return go(off, false); cutTo(f); }); shows[n].dataset.w = n; shows[n].setAttribute('aria-pressed', false); };
 const begin = n => { land(); stopShow(); keys.stop(); fly = null; mark('#views button[data-v]', () => false); shows[n].setAttribute('aria-pressed', true); };
-show('걷기', () => { begin('걷기'); walk = { d: 0 }; eye = -999; aim.set(0, 0, 0); note.textContent = '삼나무 길에서 광장, 중앙계단, 중앙전망대를 지나 이랑 사이로 걷는다.'; }, '굽이치는 이랑');
-show('물안개', () => { festOn = false; hero.on || go('차밭 전경', true); hour = q.has('mt') ? +q.get('mt') : 5.2; setPlay(true); slow = 1; note.textContent = '새벽에 골짜기를 채운 물안개가 해가 오르면 비탈을 타고 걷힌다.'; });
-show('빛축제', () => { if (festOn) { festOn = false; mark('#shows button', () => false); return; } setSeason('겨울'); hero.on || go('차밭 전경', true); festOn = true; hour = 20; setPlay(false); shows['빛축제'].setAttribute('aria-pressed', true); note.textContent = '보성의 겨울 빛축제를 본뜬 밤 풍경. 이 밭의 이랑에 전구를 단 것은 꾸민 것이다.'; });
+show('걷기', () => { begin('걷기'); walk = { d: 0 }; eye = -999; aim.set(0, 0, 0); say(note, 'note.걷기'); }, '굽이치는 이랑');
+show('물안개', () => { festOn = false; hero.on || go('차밭 전경', true); hour = q.has('mt') ? +q.get('mt') : 5.2; setPlay(true); slow = 1; say(note, 'note.물안개'); });
+show('빛축제', () => { if (festOn) { festOn = false; mark('#shows button', () => false); return; } setSeason('겨울'); hero.on || go('차밭 전경', true); festOn = true; hour = 20; setPlay(false); shows['빛축제'].setAttribute('aria-pressed', true); say(note, 'note.빛축제'); });
 show('한 잔', () => { festOn = false; begin('한 잔'); setSeason('봄'); if (hour < 8 || hour > 16.5) hour = 10.5; setPlay(false); tea = { t: 0 }; dry = weather.aside(); weather.jump(); }, '새순 가까이');
 
 const keys = moveKeys({ camera, ctl, ground: (x, z) => floor(x, -z) + 1.35, box: [-1500, 1500, -1100, 1700, 520], look: [-9e9, 9e9, -9e9, 9e9], walk: 1.8, max: 60, reach: 60, can: () => !fly, onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); if (walk || tea) stopShow(); }, solid: blocked });
@@ -107,7 +108,7 @@ function apply(dt = 0) {
   const m = ss(2.6, 5.0, hour) * ss(8.9, 6.9, hour) * (festOn || tea ? 0 : 1) * (season === '겨울' ? .8 : 1) * (1 - Math.max(W.rain, W.bow)); U.uMist.value = m; U.uMistTop.value = -26 + 49 * ss(2.6, 5.2, hour) + 20 * ss(6.6, 8.8, hour); mist.enabled = m > .01;
   const k = season === '겨울' ? 3 : season === '가을' ? 2 : 1, low = camera.position.y - floor(camera.position.x, -camera.position.z) < 12; fall.m.uniforms.uKind.value = k; fall.o.visible = season !== '여름' && !tea && !(k === 3 && Math.max(W.wet, W.snow) > .1) && (view !== '새순 가까이' || hero?.on) && (low || k === 3); fall.o.geometry.instanceCount = k === 3 ? 1100 : 70; K.copy(S.hor).multiplyScalar(.8).addScaledVector(L, .22).addScalar(.12 * n); fall.m.uniforms.uLit.value.copy(K); fall.m.uniforms.uC.value.copy(camera.position);
   const cp = camera.position, under = low && !tea && CP.some(p => Math.hypot(p.x - cp.x, p.z - cp.z) < 9) ? 1 : 0; shade = shade < 0 ? under : shade + (under - shade) * .03;      // 숲 그늘에서는 눈이 익는다
-  beam(.015 * Math.max(0, shade) * ss(.10, .30, S.sun.y)); shadows(); renderer.toneMappingExposure = (1 + .45 * shade * (1 - n)) * (1.02 + .55 * n + .85 * S.low * (1 - n) + .35 * S.dusk) * (1 - .14 * sn * (1 - n)) * (1 - .12 * U.uFest.value); bloom.strength = .18 * S.lamp + .22 * U.uFest.value; bloom.enabled = bloom.strength > .003; mist.direct = !bloom.enabled; mist.needsSwap = bloom.enabled; envLight(hour, (.46 + .85 * n + (.7 * S.low + .62 * W.cloud * (1 - W.bow)) * (1 - n)) * weather.air, S.low > .02 ? .1 : .25); fill.intensity = .20 * S.power + .55 * S.dusk + .42 * n * (1 - .8 * U.uFest.value); fill.color.setRGB(1 - .4 * S.dusk, 1 - .35 * S.dusk, 1 - .08 * S.dusk); if (n > .3) fill.color.lerp(NIGHT, n); showTime(hour, phase(hour) + ' · ' + season);
+  beam(.015 * Math.max(0, shade) * ss(.10, .30, S.sun.y)); shadows(); renderer.toneMappingExposure = (1 + .45 * shade * (1 - n)) * (1.02 + .55 * n + .85 * S.low * (1 - n) + .35 * S.dusk) * (1 - .14 * sn * (1 - n)) * (1 - .12 * U.uFest.value); bloom.strength = .18 * S.lamp + .22 * U.uFest.value; bloom.enabled = bloom.strength > .003; mist.direct = !bloom.enabled; mist.needsSwap = bloom.enabled; envLight(hour, (.46 + .85 * n + (.7 * S.low + .62 * W.cloud * (1 - W.bow)) * (1 - n)) * weather.air, S.low > .02 ? .1 : .25); fill.intensity = .20 * S.power + .55 * S.dusk + .42 * n * (1 - .8 * U.uFest.value); fill.color.setRGB(1 - .4 * S.dusk, 1 - .35 * S.dusk, 1 - .08 * S.dusk); if (n > .3) fill.color.lerp(NIGHT, n); showTime(hour, 'clock.season', 10, { phase: 'phase.' + phase(hour), season: 'season.' + season });
 }
 size(); let last = 0;
 function frame(now) {
@@ -122,7 +123,7 @@ function step(dt, draw = true) {
     walk.d += dt * 1.5; if (walk.d >= LEN - .1) { walk.d = 0; eye = -999; aim.set(0, 0, 0); cutTo(() => {}); }
     const u = walk.d / LEN; curve.getPointAt(u, v); const f = tread(walk.d); eye = eye < -900 ? f : eye + (f - eye) * (1 - Math.exp(-dt * 6)); camera.position.set(v.x, eye + 1.62 + Math.sin(walk.d * 4.2) * .016, v.z); curve.getPointAt(Math.min(1, u + 7 / LEN), want); want.y = tread(Math.min(LEN, walk.d + 7)) + 1.5; want.sub(camera.position); const l = Math.hypot(want.x, want.z); want.y = Math.max(-.12 * l, Math.min(.30 * l, want.y)); want.normalize(); if (u > .985) want.copy(aim); aim.lengthSq() ? aim.lerp(want, 1 - Math.exp(-dt * 1.5)).normalize() : aim.copy(want); ctl.target.copy(camera.position).addScaledVector(aim, 8); camera.lookAt(ctl.target);
   } else if (tea) {
-    tea.t = (tea.t + dt) % TOTAL; const r = brew.step(tea.t, tall()), [n, , txt] = STEPS[r.s]; const h = `${r.s + 1}. ${n}. ${txt}`; if (note.textContent !== h) { note.textContent = h; } camera.position.copy(r.cam); ctl.target.copy(r.aim); camera.lookAt(r.aim);
+    tea.t = (tea.t + dt) % TOTAL; const r = brew.step(tea.t, tall()), n = STEPS[r.s][0]; say(note, 'brew.step', { i: r.s + 1, name: 'step.' + n, text: 'stepText.' + n }); camera.position.copy(r.cam); ctl.target.copy(r.aim); camera.lookAt(r.aim);
   } else if (!bird) {
     const arc = VIEWS[view][3]; let d = ctl.getAzimuthalAngle() - base; d = Math.atan2(Math.sin(d), Math.cos(d)); if (d > arc * Math.PI / 180) dir = 1; if (d < -arc * Math.PI / 180) dir = -1; ctl.autoRotateSpeed = dir * .22; ctl.maxPolarAngle = 1.95; const ar = ctl.autoRotate; if (fly) ctl.autoRotate = false; ctl.enabled = !fly; keys.move(dt); ctl.update(); ctl.autoRotate = ar;
   }
@@ -132,7 +133,7 @@ function step(dt, draw = true) {
   if (!bird) { const g = cp.y - floor(cp.x, -cp.z), nr = tea || view === '새순 가까이' && !keys.free && !walk ? .03 : Math.min(3, Math.max(.22, g * .06)); if (Math.abs(nr / camera.near - 1) > .08) { camera.near = nr; camera.updateProjectionMatrix(); } } camera.updateMatrixWorld();
   people(dt, U.uT.value, (1 - S.night) * ss(5.5, 8, hour) * (season === '겨울' ? .5 : 1) + (festOn ? .8 * S.night : 0), S.night < .3 && hour > 7 && hour < 17.6 && season !== '겨울' && season !== '가을', season === '겨울', cp, bird ? .8 : walk ? 5 : view === '삼나무 길' ? 10 : view === '차밭전망대' ? 13 : 7, !!walk, bird ? hero.pos : null); fly2(U.uT.value, S.night < .4); rows.update(cp, false); leaf.update(camera, U.uFresh.value, U.uSea.value.z, false); wood.update(camera, false); if (draw) paint(); cp.copy(keep);
 }
-setSeason(season); go(VIEWS[q.get('v')] ? q.get('v') : '차밭 전경', true); if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(P(c[0], c[1], c[2])); ctl.target.copy(P(c[3], c[4], c[5])); ctl.autoRotate = false; ctl.minDistance = .1; ctl.maxDistance = 9e4; note.textContent = ''; } if (q.get('spin') === '0') { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }
+setSeason(season); go(VIEWS[q.get('v')] ? q.get('v') : '차밭 전경', true); if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(P(c[0], c[1], c[2])); ctl.target.copy(P(c[3], c[4], c[5])); ctl.autoRotate = false; ctl.minDistance = .1; ctl.maxDistance = 9e4; say(note, ''); } if (q.get('spin') === '0') { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }
 if (q.get('w')) { const n = q.get('w'); if (shows[n]) { shows[n].onclick(); $('#cut').style.opacity = 0; if (q.has('d')) { walk && (walk.d = +q.get('d')); tea && (tea.t = +q.get('d')); } if (q.has('t')) hour = +q.get('t'); } }
 U.uT.value = 3; apply(); rows.update(camera.position, true); leaf.update(camera, U.uFresh.value, U.uSea.value.z, true); wood.update(camera, true); step(.001, false); const { rest } = await warm(renderer, scene, camera, comp, { draw: paint, more: [() => { const o = [mist.enabled, mist.direct, mist.needsSwap, bloom.enabled]; mist.enabled = mist.direct = true; mist.needsSwap = bloom.enabled = false; comp.render(); [mist.enabled, mist.direct, mist.needsSwap, bloom.enabled] = o; }] }); step(.001); renderer.getContext().finish(); ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
 if (import.meta.env.VITE_TEST) window.__scene = window.__page = { hero, weather, style, THREE, D, ROWS, height, floor, way, curve, people, U, S, renderer, scene, camera, ctl, get px() { return px.ratio; }, step, apply, VIEWS, LEN, ROUTE, wood, rows, leaf, mist, comp, set hour(h) { hour = h; } };

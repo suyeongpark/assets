@@ -6,7 +6,7 @@ import { model, single } from './site.js';
 import { rowNear } from './tea.js';
 // 찻잎에서 한 잔까지: 새순, 따기, 덖기, 비비기와 말리기, 우리기. 실제 공정을 줄여 보여 주는 그림이다
 const V = (...a) => new THREE.Vector3(...a), ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
-export const STEPS = [['새순', 7, '봄에 돋은 여린 순. 싹 하나에 잎 두 장(일심이엽)이 붙은 것을 딴다.'], ['따기', 8, '손끝으로 순을 하나씩 똑 딴다. 보성의 첫물차는 곡우(4월 20일쯤) 앞뒤로 딴다.'], ['덖기', 10, '뜨거운 가마솥에서 뒤집으며 익힌다. 잎의 산화를 멈춰 푸른빛과 향을 붙잡는다.'], ['비비기와 말리기', 10, '멍석에 비벼 잎을 말아 붙인 뒤 말린다. 덖고 비비기를 여러 번 되풀이한다.'], ['우리기', 14, '한 김 식힌 물에 우려 잔에 따른다. 연둣빛 한 잔.']];
+export const STEPS = [['새순', 7], ['따기', 8], ['덖기', 10], ['비비기와 말리기', 10], ['우리기', 14]];
 export const TOTAL = STEPS.reduce((s, a) => s + a[1], 0);
 export class Brew {
   constructor(scene) {

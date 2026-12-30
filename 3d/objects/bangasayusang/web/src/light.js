@@ -4,10 +4,10 @@ import { U } from './look.js';
 // 조명. 주된 빛 하나가 그림자를 만들고, 나머지는 둘레에서 되비치는 빛(환경)으로 넣는다
 //   az, el: 빛이 오는 방향(도). az 0이 앞, +가 불상의 왼쪽   far: 빛까지의 거리(m)   amb: 위와 아래에서 되비치는 빛   box: 비치는 빛의 크기(cos)와 세기   rim: 뒤에서 가장자리를 비추는 빛
 export const LIGHTS = {
-  전시실: { az: -32, el: 50, far: 2.6, col: [1, .885, .74], pow: 7.4, amb: [[.105, .098, .092], [.040, .034, .028]], box: [.72, .95, 3.0], strip: .55, fill: 1, rim: 1.3, expo: 1.0, sub: '위에서 비추는 조명' },
-  '옆에서 비추는 빛': { az: 84, el: 12, far: 2.8, col: [1, .93, .84], pow: 7.6, amb: [[.018, .018, .020], [.008, .007, .006]], box: [.88, .97, 3.6], strip: .03, fill: .10, rim: 0, expo: 1.0, sub: '한쪽에서만 비추는 빛' },
-  촛불: { az: -30, el: -4, far: .74, col: [1, .585, .27], pow: 3.2, amb: [[.012, .007, .004], [.006, .003, .0015]], box: [.955, .995, 5.0], strip: 0, fill: .12, rim: 0, expo: 1.05, sub: '아래에서 흔들리는 촛불', candle: true },
-  햇빛: { az: -52, el: 30, far: 3.4, col: [1, .94, .84], pow: 9.0, amb: [[.27, .31, .37], [.085, .072, .058]], box: [.86, .97, 4.2], strip: .30, fill: .5, rim: .5, expo: .92, sub: '창으로 드는 햇빛' } };
+  전시실: { az: -32, el: 50, far: 2.6, col: [1, .885, .74], pow: 7.4, amb: [[.105, .098, .092], [.040, .034, .028]], box: [.72, .95, 3.0], strip: .55, fill: 1, rim: 1.3, expo: 1.0 },
+  '옆에서 비추는 빛': { az: 84, el: 12, far: 2.8, col: [1, .93, .84], pow: 7.6, amb: [[.018, .018, .020], [.008, .007, .006]], box: [.88, .97, 3.6], strip: .03, fill: .10, rim: 0, expo: 1.0 },
+  촛불: { az: -30, el: -4, far: .74, col: [1, .585, .27], pow: 3.2, amb: [[.012, .007, .004], [.006, .003, .0015]], box: [.955, .995, 5.0], strip: 0, fill: .12, rim: 0, expo: 1.05, candle: true },
+  햇빛: { az: -52, el: 30, far: 3.4, col: [1, .94, .84], pow: 9.0, amb: [[.27, .31, .37], [.085, .072, .058]], box: [.86, .97, 4.2], strip: .30, fill: .5, rim: .5, expo: .92 } };
 const dir = (az, el, v) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return v.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); };
 export function makeLight(renderer, scene, candle) {
   const key = new THREE.SpotLight(0xffffff, 1, 0, .3, .55, 0), rim = new THREE.DirectionalLight(0xfff0dc, 0), C = new THREE.Vector3(0, .47, .02), k = U.uKey.value; key.castShadow = true; key.shadow.mapSize.set(4096, 4096); key.shadow.radius = 9; key.shadow.bias = -.00002; scene.add(key, key.target, rim, rim.target); key.target.position.copy(C);

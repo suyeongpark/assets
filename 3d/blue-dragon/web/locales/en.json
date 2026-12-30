@@ -1,0 +1,12 @@
+{
+  "page": {
+    "title": "Blue Dragon",
+    "wait": "Loading the blue dragon"
+  },
+  "dragon": {
+    "fly": "Fly",
+    "roar": "Roar",
+    "speed": "Speed",
+    "canvas": "3D view of a moving blue dragon"
+  }
+}

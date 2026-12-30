@@ -1,0 +1,47 @@
+{
+  "page": {
+    "title": "A Day on the Hangang River",
+    "credit": "Waterways, bridges, roads and buildings © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors · Terrain <a href=\"https://doi.org/10.5270/ESA-c5d3d65\">Copernicus DEM</a> © DLR, Airbus<br>1 m in the model is 100 m (1:100). Only land height is raised 1.5 times",
+    "wait": "Building thirty bridges"
+  },
+  "row": {
+    "다리로 가기": "Go to a bridge"
+  },
+  "view": {
+    "여의도": "Yeouido", "반포대교": "Banpo Bridge", "잠실": "Jamsil", "방화 노을": "Banghwa sunset", "강 따라 비행": "Fly along the river"
+  },
+  "fountain": {
+    "button": "Rainbow fountain", "tip": "It turns on by itself at evening show times"
+  },
+  "jump": {
+    "pick": "Pick one, from the east", "len": "{kind} · {len} m long"
+  },
+  "light": {
+    "own": "Own colors"
+  },
+  "color": {
+    "하양": "Set all to white", "파랑": "Set all to blue", "보라": "Set all to purple", "금빛": "Set all to gold"
+  },
+  "bridge": {
+    "미사대교": "Misa Bridge", "강동대교": "Gangdong Bridge", "고덕토평대교": "Godeok-Topyeong Bridge", "구리암사대교": "Guri-Amsa Bridge", "광진교": "Gwangjin Bridge",
+    "천호대교": "Cheonho Bridge", "올림픽대교": "Olympic Bridge", "잠실철교": "Jamsil Railway Bridge", "잠실대교": "Jamsil Bridge", "청담대교": "Cheongdam Bridge",
+    "영동대교": "Yeongdong Bridge", "성수대교": "Seongsu Bridge", "동호대교": "Dongho Bridge", "한남대교": "Hannam Bridge", "반포대교": "Banpo Bridge",
+    "동작대교": "Dongjak Bridge", "한강대교": "Hangang Bridge", "한강철교": "Hangang Railway Bridge", "원효대교": "Wonhyo Bridge", "마포대교": "Mapo Bridge",
+    "서강대교": "Seogang Bridge", "당산철교": "Dangsan Railway Bridge", "양화대교": "Yanghwa Bridge", "성산대교": "Seongsan Bridge", "월드컵대교": "World Cup Bridge",
+    "가양대교": "Gayang Bridge", "마곡대교": "Magok Bridge", "방화대교": "Banghwa Bridge", "행주대교": "Haengju Bridge", "김포대교": "Gimpo Bridge"
+  },
+  "kind": {
+    "거더교": "Girder bridge", "사장교 · 주경간 540m": "Cable-stayed bridge · 540 m main span", "아치교 · 아치 180m": "Arch bridge · 180 m arch",
+    "사장교 · 주탑 88m": "Cable-stayed bridge · 88 m tower", "철도교 · 2호선": "Railway bridge · Line 2", "거더교 · 수중보": "Girder bridge · underwater weir",
+    "복층교 · 7호선": "Double-deck bridge · Line 7", "게르버 트러스교": "Gerber truss bridge", "트러스교 · 3호선": "Truss bridge · Line 3",
+    "2층 다리 · 달빛무지개분수": "Double-deck bridge · Moonlight Rainbow Fountain", "아치교 · 4호선": "Arch bridge · Line 4", "타이드아치교": "Tied-arch bridge",
+    "트러스교 · 1호선, KTX": "Truss bridge · Line 1, KTX", "V자 교각": "V-shaped piers", "닐센 아치교 · 아치 150m": "Nielsen arch bridge · 150 m arch",
+    "거더교 · 아치": "Girder bridge · arch", "경사 사장교 · 주탑 100m": "Cable-stayed bridge · 100 m leaning tower",
+    "트러스 철도교 · 공항철도": "Truss railway bridge · Airport Railroad", "아치 트러스교 · 540m": "Arch truss bridge · 540 m"
+  },
+  "place": {
+    "롯데월드타워": "Lotte World Tower", "63빌딩": "63 Building", "N서울타워": "N Seoul Tower", "국회의사당": "National Assembly Building",
+    "경복궁": "Gyeongbokgung Palace", "밤섬": "Bamseom", "선유도": "Seonyudo", "노들섬": "Nodeulseom", "서래섬": "Seoraeseom", "세빛섬": "Some Sevit",
+    "하늘공원": "Haneul Park", "북한산": "Bukhansan", "관악산": "Gwanaksan", "아차산": "Achasan"
+  }
+}

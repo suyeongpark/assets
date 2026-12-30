@@ -1,0 +1,59 @@
+{
+  "page": { "title": "Gilt-bronze Maitreya in Meditation", "wait": "Bringing in the statue" },
+  "view": {
+    "얼굴": "Face", "올려다본 얼굴": "Face from below", "뺨에 댄 손": "Hand at the cheek",
+    "발목 위의 손": "Hand on the ankle", "옆모습": "Side", "뒷모습": "Back", "치마 주름": "Skirt folds",
+    "발과 족좌": "Foot and footrest", "삼산관": "Crown"
+  },
+  "tell": {
+    "전체": "The left leg hangs down, and the right ankle rests on the left knee. The right hand almost touches the cheek, and the head is slightly bowed. This gilt-bronze Buddhist statue is 93.5 cm high and dates from the first half of the 7th century. It was formerly numbered National Treasure No. 83.",
+    "얼굴": "The eyes are narrowed, a line runs straight from the eyebrows to the ridge of the nose, and the corners of the mouth turn up slightly. The face is the same, but its expression seems to change with the direction of the light.",
+    "올려다본 얼굴": "This is the bowed face seen from below, close to the height at which a seated worshipper would have seen it. Eyes that seemed closed look open from here.",
+    "뺨에 댄 손": "Only the tips of the index and middle fingers are near the cheek, and the ring and little fingers are loosely extended. The gesture shows a moment of deep thought.",
+    "발목 위의 손": "The left hand rests lightly on the right ankle, which lies on the knee. There is a little tension in the tips of the toes.",
+    "옆모습": "From the side you can see the bowed head, the soft curve of the back, and the slender arm that links cheek and knee. A sash threaded through a round ring hangs beside the waist.",
+    "뒷모습": "The back is smooth and has no ornament at all, while the skirt has close vertical folds. The tang that rises at an angle from the back of the head once held a halo, which is now lost.",
+    "치마 주름": "The skirt flows down from the waist, covers the seat and folds into many layers. Deep shadows form wherever the hem turns back on itself.",
+    "발과 족좌": "The lowered left foot stands on a separate lotus-shaped footrest on the floor. There are traces of later repair around the left foot and the footrest.",
+    "삼산관": "This low crown has three peaks, so it is called a samsangwan, or three-peaked crown. It is the biggest difference from the other famous pensive bodhisattva (formerly No. 78), which wears an ornate crown topped with a sun and moon."
+  },
+  "mood": {
+    "back": "When the light moves behind the statue, the face falls into darkness and only the outline of the crown and shoulders remains.",
+    "below": "Light from below brightens the eyelids and cheeks. The eyes seem open, and the line of the lips looks sharp.",
+    "side": "With light from the side, half the face is in shadow. The line from the eyebrows to the nose stands out, and the expression looks heavy.",
+    "above": "Light from above casts shadows under the eyes and mouth. The face seems to be deep in thought with its eyes closed.",
+    "front": "In even light from the front the shadows fade, and the faint smile is what you see first.",
+    "slant": "In light from the front at an angle, the shadows around the eyes and mouth blend softly."
+  },
+  "light": {
+    "전시실": "Gallery", "옆에서 비추는 빛": "Side light", "촛불": "Candlelight", "햇빛": "Sunlight",
+    "drag": "Drag the light", "dragTip": "Drag on the screen to move the light", "sweep": "Turn the light",
+    "front": "Front · height {e}°", "left": "Left {a}° · height {e}°", "right": "Right {a}° · height {e}°"
+  },
+  "lightSub": {
+    "전시실": "Light from above", "옆에서 비추는 빛": "Light from one side only",
+    "촛불": "Candlelight flickering from below", "햇빛": "Sunlight through a window"
+  },
+  "gilt": {
+    "now": "Now", "then": "Then", "amount": "How much gilding remains",
+    "split": "Where then and now are divided", "half": "Then and now side by side",
+    "halfText": "On the left is the statue when it had just been gilded, and on the right as it is now. The original color is our best guess. Use the slider to move the dividing line.",
+    "thenText": "This is our best guess at how the statue looked when it had just been gilded. Today the gold is worn, the bronze underneath shows through, and there is a light patina."
+  },
+  "cut": {
+    "at": "Where to cut", "side": "Side", "front": "Front", "top": "Top", "now": "Cutaway · {name}",
+    "text": "The inside is hollow or still holds some of the clay core. The bronze is even, about 10 mm thick on average. This model also uses 10 mm, and the thin edges of the robe and the hands are solid bronze. How much clay is left and exactly where the iron rods run are our best guess."
+  },
+  "step": {
+    "name": "How it was made", "now": "How it was made · {name}", "쇠심": "Iron rods", "내형토": "Clay core",
+    "밀랍": "Wax", "거푸집": "Mold", "쇳물": "Molten bronze", "도금": "Gilding"
+  },
+  "stepText": {
+    "쇠심": "One thick square iron rod runs from the head to the pedestal. Two thin rods cross at the chest, pass through a hole in the thick rod and go into the arms. The rods in the arms are wrapped with a string-like cord. Their exact positions and thickness are our best guess.",
+    "내형토": "Clay mixed with coarse sand and short pieces of plant stem is built up around the rods to form the core. The head and body are one piece. Some of this clay is still inside the statue today.",
+    "밀랍": "Wax is laid over the clay as thick as the bronze will be, and the face and the folds of the robe are carved in it. Small iron pins are pushed in, so that the clay inside and outside does not move after the wax has melted. The number and positions of the pins are our best guess.",
+    "거푸집": "A thick layer of clay over the wax makes the mold. When it is dried and fired, the wax melts and runs out, leaving an empty space. The outer shape of the mold is our best guess.",
+    "쇳물": "Molten bronze, copper with 4 to 5% tin, is poured into the empty space. It is not known whether the statue stood upright or upside down when the metal was poured. Here you only see it filling from the bottom.",
+    "도금": "The mold is broken away, the surface is finished, and gold is applied. There are traces of recasting where the metal did not fill the mold, in two places at the bottom of the pedestal and around the left foot."
+  }
+}
