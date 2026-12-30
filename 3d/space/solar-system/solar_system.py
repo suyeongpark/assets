@@ -9,6 +9,7 @@
 import json, math, os, sys
 import bpy, numpy as np
 from mathutils import Matrix, Vector
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 
 HERE = os.path.dirname(os.path.abspath(__file__)); SKIN = os.path.join(HERE, 'skins'); OUT = os.environ.get('OUT', HERE); E = .05
 data = json.load(open(os.path.join(SKIN, 'system.json'), encoding='utf8')); B = {b['n']: b for b in data['bodies']}
@@ -108,7 +109,7 @@ bpy.context.view_layer.update(); objs = [o for o in scene.objects if o.type == '
 if '--render' in sys.argv: scene.render.engine = 'BLENDER_EEVEE_NEXT'; scene.render.filepath = os.path.join(OUT, 'render.png'); bpy.ops.render.render(write_still=True); scene.render.filepath = '//'
 bpy.context.preferences.filepaths.save_version = 0
 for o in scene.objects: o.select_set(o.type == 'MESH')
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'solar_system.glb'), use_selection=True, export_format='GLB', export_image_format='AUTO', export_yup=True)
-bpy.ops.wm.usd_export(filepath=os.path.join(OUT, 'solar_system.usdz'), selected_objects_only=True, export_materials=True, generate_preview_surface=True, export_textures_mode='NEW', convert_orientation=True, export_global_forward_selection='NEGATIVE_Z', export_global_up_selection='Y', root_prim_path='/SolarSystem', export_lights=False, export_cameras=False)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'solar_system.blend'), compress=True)
+outward.fix(); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'solar_system.glb'), use_selection=True, export_format='GLB', export_image_format='AUTO', export_yup=True)
+outward.fix(); bpy.ops.wm.usd_export(filepath=os.path.join(OUT, 'solar_system.usdz'), selected_objects_only=True, export_materials=True, generate_preview_surface=True, export_textures_mode='NEW', convert_orientation=True, export_global_forward_selection='NEGATIVE_Z', export_global_up_selection='Y', root_prim_path='/SolarSystem', export_lights=False, export_cameras=False)
+outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'solar_system.blend'), compress=True)
 for x in ('glb', 'usdz', 'blend'): print(x, os.path.getsize(os.path.join(OUT, 'solar_system.' + x)))

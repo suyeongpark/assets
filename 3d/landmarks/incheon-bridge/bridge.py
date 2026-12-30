@@ -4,6 +4,7 @@
 import bpy, bmesh, sys, os, time, json, numpy as np
 from math import pi, cos, sin, atan2, hypot, sqrt
 from mathutils import Vector, Matrix
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else HERE); DATA = json.load(open(HERE+'/data.json'))
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene
 def col(n): c = bpy.data.collections.new(n); SC.collection.children.link(c); return c
@@ -257,7 +258,7 @@ if os.path.isdir(HERE+'/web/src'):
 bpy.ops.object.select_all(action='DESELECT'); root = bpy.data.objects.new('IncheonBridge', None); BRIDGE.objects.link(root)
 for o in objs: o.parent = root; o.select_set(True)
 root.select_set(True); bpy.context.view_layer.objects.active = root
-bpy.ops.export_scene.gltf(filepath=OUT+'/incheon_bridge.glb', use_selection=True, export_apply=False, export_texcoords=False); bpy.ops.wm.usd_export(filepath=OUT+'/incheon_bridge.usdz', selected_objects_only=True, use_instancing=True, export_uvmaps=False)
+outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT+'/incheon_bridge.glb', use_selection=True, export_apply=False, export_texcoords=False); bpy.ops.wm.usd_export(filepath=OUT+'/incheon_bridge.usdz', selected_objects_only=True, use_instancing=True, export_uvmaps=False)
 
 # ── .blend에만 들어가는 주변: 바다, 뭍, 하늘과 해, 카메라 ──────────────────────────────────
 mat('Sea', (.030, .060, .060), 0, .15); mat('Land', (.11, .12, .085), 0, .95); mat('City', (.55, .54, .52), 0, .7)
@@ -271,5 +272,5 @@ w = bpy.data.worlds.new('Sky'); SC.world = w; w.use_nodes = True; w.node_tree.no
 sun = bpy.data.lights.new('Sun', 'SUN'); sun.energy = 4; sun.color = (1, .93, .82); so = bpy.data.objects.new('Sun', sun); so.rotation_euler = Vector((-.45, -.60, .62)).to_track_quat('Z', 'Y').to_euler(); AROUND.objects.link(so)
 cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); SC.collection.objects.link(cam); SC.camera = cam; cam.location = (1150, -1050, 260); cam.rotation_euler = (Vector((0, 0, 85))-cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 30; cam.data.clip_end = 40000
 bpy.context.preferences.filepaths.save_version = 0; SC.render.filepath = '//'                                                # 내 컴퓨터의 경로를 파일에 남기지 않는다
-bpy.ops.wm.save_as_mainfile(filepath=OUT+'/incheon_bridge.blend', compress=True)
+outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/incheon_bridge.blend', compress=True)
 print({f: os.path.getsize(f'{OUT}/incheon_bridge.{f}')//1024 for f in ('glb', 'usdz', 'blend')})

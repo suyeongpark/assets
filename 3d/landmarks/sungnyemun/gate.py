@@ -7,6 +7,7 @@ import bpy, bmesh, sys, os, time, tempfile, numpy as np
 from math import pi, cos, sin, ceil, hypot, atan2, sqrt
 from mathutils import Vector, Matrix
 from PIL import Image, ImageDraw, ImageFont
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__)))
 PREVIEW, ONLY = os.environ.get('PREVIEW'), os.environ.get('ONLY'); T0 = time.time()
 FONT = os.environ.get('SIGN_FONT') or sys.exit('SIGN_FONT 에 현판 글씨용 글꼴(OFL, NotoSerifCJKkr-Bold.otf) 경로를 넣어 주세요. README 참고')
@@ -710,8 +711,8 @@ def export():
     root = bpy.data.objects.new('Sungnyemun', None); GATE.objects.link(root)
     for o in objs: o.parent = root
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in objs]; root.select_set(True); bpy.context.view_layer.objects.active = root
-    bpy.ops.export_scene.gltf(filepath=OUT+'/sungnyemun.glb', use_selection=True, export_apply=False, export_image_format='AUTO', export_tangents=False)
-    if ONLY != 'glb': bpy.ops.wm.usd_export(filepath=OUT+'/sungnyemun.usdz', selected_objects_only=True, use_instancing=True, export_textures=True)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT+'/sungnyemun.glb', use_selection=True, export_apply=False, export_image_format='AUTO', export_tangents=False)
+    if ONLY != 'glb': outward.fix(); bpy.ops.wm.usd_export(filepath=OUT+'/sungnyemun.usdz', selected_objects_only=True, use_instancing=True, export_textures=True)
     print('export', round(time.time()-T0, 1), [(f, os.path.getsize(f'{OUT}/{f}')//1024) for f in ('sungnyemun.glb', 'sungnyemun.usdz') if os.path.exists(f'{OUT}/{f}')], flush=True)
 if not PREVIEW: export()
 if ONLY == 'glb': sys.exit()
@@ -734,4 +735,4 @@ def blank():      # 내 컴퓨터의 경로를 .blend에 남기지 않는다. �
         for o in [im, *im.packed_files]:
             for v in ('/'*1000, '//'+im.name+'.jpg'): o.filepath = v
 p, t, lens = SHOTS['q34']; cam.location = p; cam.rotation_euler = (Vector(t)-Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens
-bpy.context.preferences.filepaths.save_version = 0; blank(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/sungnyemun.blend', compress=True); print('done', round(time.time()-T0, 1), flush=True)
+bpy.context.preferences.filepaths.save_version = 0; blank(); outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/sungnyemun.blend', compress=True); print('done', round(time.time()-T0, 1), flush=True)

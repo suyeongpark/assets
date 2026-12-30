@@ -5,6 +5,7 @@
 import bpy, sys, os, time, json, tempfile, numpy as np
 from math import pi, cos, sin, radians, asin, hypot
 from mathutils import Vector, Matrix
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else HERE); PV = [s for s in os.environ.get('PREVIEW', '').split(',') if s]
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene; rg = np.random.default_rng(31)
 def col(n): c = bpy.data.collections.new(n); SC.collection.children.link(c); return c
@@ -319,11 +320,11 @@ print('trees', {k: len(v) for k, v in tr.items()}, 'houses', len(house), 'prop t
 # ── 내보내기 ──────────────────────────────────────────
 def select(os_): bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in os_]; bpy.context.view_layer.objects.active = os_[0]
 if not PV:
-    select(objs+[root]); bpy.ops.export_scene.gltf(filepath=OUT+'/cheomseongdae.glb', use_selection=True, export_apply=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_image_format='JPEG', export_jpeg_quality=88)
-    bpy.ops.wm.usd_export(filepath=OUT+'/cheomseongdae.usdz', selected_objects_only=True)
+    select(objs+[root]); outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT+'/cheomseongdae.glb', use_selection=True, export_apply=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_image_format='JPEG', export_jpeg_quality=88)
+    outward.fix(); bpy.ops.wm.usd_export(filepath=OUT+'/cheomseongdae.usdz', selected_objects_only=True)
 if not PV or 'props' in PV:
     for o in props: o.hide_render = False
-    select(props); bpy.ops.export_scene.gltf(filepath=HERE+'/web/src/props.glb', use_selection=True, export_texcoords=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+    select(props); outward.fix(); bpy.ops.export_scene.gltf(filepath=HERE+'/web/src/props.glb', use_selection=True, export_texcoords=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False)
     for o in props: o.hide_render = True
     json.dump(LAY, open(HERE+'/web/src/layout.json', 'w'), separators=(',', ':'))
     print({f: round(os.path.getsize(f)/1e6, 2) for f in [OUT+'/cheomseongdae.glb', OUT+'/cheomseongdae.usdz', HERE+'/web/src/props.glb', HERE+'/web/src/layout.json'] if os.path.exists(f)}, flush=True)
@@ -377,4 +378,4 @@ def shot(n, p, t, lens, w, h):
 shot('day', (9.2, -15.4, 1.6), (-.15, 0, 4.95), 47, 1000, 1250); shot('night', (-6.8, -15.6, 1.3), (.2, 0, 5.75), 35, 1000, 1250); shot('window', (3.0, -7.6, 3.9), (.35, -.6, 5.35), 46, 1200, 1000); shot('top', (4.6, -5.4, 13.4), (0, .15, 8.6), 42, 1200, 900)
 bpy.context.scene.render.filepath = '//'   # 내 컴퓨터의 경로를 파일에 남기지 않는다
 for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'
-if not PV: bpy.context.preferences.filepaths.save_version = 0; mood(False); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/cheomseongdae.blend', compress=True)
+if not PV: bpy.context.preferences.filepaths.save_version = 0; mood(False); outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/cheomseongdae.blend', compress=True)

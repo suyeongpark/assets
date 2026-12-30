@@ -7,6 +7,7 @@
 import gzip, json, os, sys, time
 from math import atan2, ceil, cos, hypot, pi, radians, sin
 import numpy as np
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 HERE = os.path.dirname(os.path.abspath(__file__)); T0 = time.time(); log = lambda *a: print(f'[{time.time()-T0:4.0f}s]', *a, flush=True)
 R = np.random.RandomState(11); ss = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a), 0, 1))
 Z = np.load(HERE+'/data/suncheonman.npz'); X0, Y0, HN, N = Z['near_grid']; N = int(N); H = Z['h'].astype(np.float32)/50
@@ -311,7 +312,7 @@ mesh('Pines', np.vstack(g.V), g.F, LEAF, np.vstack(g.C), None, PLANT, True); log
 
 # ── 7. 내보내기
 MODEL = [o for c in (LANDC, BUILT, LIFE, PLANT) for o in c.objects]; bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in MODEL]
-bpy.ops.export_scene.gltf(filepath=HERE+'/suncheonman.glb', use_selection=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+outward.fix(); bpy.ops.export_scene.gltf(filepath=HERE+'/suncheonman.glb', use_selection=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False)
 # 맥의 바로 보기는 꼭짓점 색을 읽지 않는다. 색의 두 주성분을 UV로 삼아 64 x 64 색상표에서 찾게 한다 (seongsan.py와 같은 방법)
 def palette(me):
     ca = me.color_attributes.active_color; c = np.empty(len(ca.data)*4, np.float32); ca.data.foreach_get('color', c); c = np.sqrt(c.reshape(-1, 4)[:, :3]); mu = c.mean(0); ax = np.linalg.svd((c-mu)[::max(1, len(c)//4000)], full_matrices=False)[2][:2]; ax = ax if len(ax) == 2 else np.eye(3)[:2]; w = (c-mu)@ax.T; lo, hi = w.min(0), w.max(0); uv = .5/64+(w-lo)/np.maximum(hi-lo, 1e-6)*63/64; li = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', li)
@@ -325,7 +326,7 @@ for o in MODEL:
 back_ = [(o, o.data) for o in MODEL]
 for o in MODEL:
     if o.data.name in keep: o.data = keep[o.data.name][1]
-bpy.ops.wm.usd_export(filepath=HERE+'/suncheonman.usdz', selected_objects_only=True, use_instancing=True, export_normals=False, export_animation=False, export_uvmaps=True, export_textures_mode='NEW')
+outward.fix(); bpy.ops.wm.usd_export(filepath=HERE+'/suncheonman.usdz', selected_objects_only=True, use_instancing=True, export_normals=False, export_animation=False, export_uvmaps=True, export_textures_mode='NEW')
 for o, d in back_: o.data = d
 for me in [x for x in bpy.data.meshes if not x.users]: bpy.data.meshes.remove(me)
 for x in [x for x in bpy.data.materials if x.name.startswith('palette_')]: bpy.data.materials.remove(x)
@@ -339,5 +340,5 @@ W = bpy.data.worlds.new('Sky'); SC.world = W; W.use_nodes = True; tx = W.node_tr
 L_ = bpy.data.lights.new('Sun', 'SUN'); L_.energy = 4; L_.color = (1, .90, .76); L_.angle = radians(.53); so = bpy.data.objects.new('Sun', L_); AROUND.objects.link(so); v = Vector((cos(radians(24))*sin(radians(235)), cos(radians(24))*cos(radians(235)), sin(radians(24)))); so.rotation_euler = v.to_track_quat('Z', 'Y').to_euler()
 cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); SC.collection.objects.link(cam); SC.camera = cam; cam.data.clip_end = 90000; cam.data.clip_start = .5; cam.data.lens = 26; cam.location = (571, -218, PZ+7.4); cam.rotation_euler = (Vector((-300, -420, 0))-cam.location).to_track_quat('-Z', 'Y').to_euler(); SC.render.engine = 'CYCLES'; SC.cycles.samples = 64; SC.view_settings.view_transform = 'AgX'; SC.render.filepath = '//'
 for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'      # 내 컴퓨터의 경로를 파일에 남기지 않는다
-bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=HERE+'/suncheonman.blend', compress=True)
+bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=HERE+'/suncheonman.blend', compress=True)
 log({f: os.path.getsize(f'{HERE}/suncheonman.{f}') for f in ('glb', 'usdz', 'blend')}, '삼각형', sum(len(p.vertices)-2 for o in MODEL for p in o.data.polygons))

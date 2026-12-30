@@ -10,6 +10,7 @@ import numpy as np
 import terrain as T
 from terrain import ss, noise, fbm, ridge
 from mesher import nets
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.environ.get('OUT', HERE); PV = [s for s in os.environ.get('PREVIEW', '').split(',') if s]; VOX = float(os.environ.get('VOX', 1.7)); T0 = time.time()
 def log(*a): print(f'[{time.time()-T0:5.0f}s]', *a, flush=True)
 R = np.random.RandomState(5); land = T.land; Hz = lambda x, y: land(np.atleast_1d(np.float64(x)), np.atleast_1d(np.float64(y)))[0]
@@ -403,14 +404,14 @@ def export():                                     # 내보내기용: 같은 모�
     L += [bpy.data.objects[n] for n in ('SummitStone', 'Inscription', 'Signposts', 'GuardHut', 'Lake')]; bpy.ops.object.select_all(action='DESELECT')
     for o in L: o.select_set(True)
     tri = {o.name.strip('_'): sum(len(p.vertices)-2 for p in o.data.polygons) for o in L}
-    bpy.ops.export_scene.gltf(filepath=OUT+'/baengnokdam.glb', use_selection=True, export_texcoords=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_draco_mesh_compression_enable=False)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT+'/baengnokdam.glb', use_selection=True, export_texcoords=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_draco_mesh_compression_enable=False)
     # 맥의 바로 보기는 꼭짓점 색을 읽지 않는다. 색의 두 주성분을 UV로 삼아 64x64 색상표에서 찾게 한다
     for o in L[:4]:
         me = o.data; ca = me.color_attributes.active_color; n = len(ca.data); c = np.empty(n*4, np.float32); ca.data.foreach_get('color', c); c = np.sqrt(c.reshape(-1, 4)[:, :3]); mu = c.mean(0); ax = np.linalg.svd((c-mu)[::7], full_matrices=False)[2][:2]; w = (c-mu)@ax.T; lo, hi = w.min(0), w.max(0); uv = .5/64+(w-lo)/np.maximum(hi-lo, 1e-6)*63/64
         if ca.domain == 'POINT': li = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', li); uv = uv[li]
         me.uv_layers.new(name='st').data.foreach_set('uv', uv.astype(np.float32).ravel()); g = np.arange(64)/63; a, b = np.meshgrid(lo[0]+g*(hi[0]-lo[0]), lo[1]+g*(hi[1]-lo[1])); lin = np.clip(mu+a[..., None]*ax[0]+b[..., None]*ax[1], 0, 1)**2; srgb = np.where(lin < .0031308, lin*12.92, 1.055*lin**(1/2.4)-.055)
         nm = 'palette_'+o.name.strip('_').lower(); im = bpy.data.images.new(nm, 64, 64); im.pixels.foreach_set(np.dstack([srgb, np.ones((64, 64))]).astype(np.float32).ravel()); im.update(); im.pack(); M_ = mat(nm, (1, 1, 1)); nt = M_.node_tree; tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = im; um = nt.nodes.new('ShaderNodeUVMap'); um.uv_map = 'st'; nt.links.new(um.outputs[0], tx.inputs[0]); nt.links.new(tx.outputs[0], nt.nodes['Principled BSDF'].inputs['Base Color']); me.materials[0] = M_
-    bpy.ops.wm.usd_export(filepath=OUT+'/baengnokdam.usdz', selected_objects_only=True, export_uvmaps=True, export_textures_mode='NEW')
+    outward.fix(); bpy.ops.wm.usd_export(filepath=OUT+'/baengnokdam.usdz', selected_objects_only=True, export_uvmaps=True, export_textures_mode='NEW')
     for o in list(tmp.objects): bpy.data.objects.remove(o)
     bpy.data.collections.remove(tmp)
     for me in [m for m in bpy.data.meshes if not m.users]: bpy.data.meshes.remove(me)
@@ -440,4 +441,4 @@ def shot(n, m, p, t, lens, ex=0., w=1000, h=570):          # 모델을 살펴보
 shot('day', 'day', (560, -900, 2330), (-90, -90, 1830), 34); shot('crater', 'day', (T.DECK[0]+4, T.DECK[1]-3, T.DECK[2]+3), (-150, 20, 1842), 22); shot('wall', 'day', (AZ[0], AZ[1], float(Hz(*AZ)[0])+3), (-240, -130, 1862), 30); shot('stone', 'day', tuple(at(-2.4, 7.2, 1.5)), tuple(at(SX, SY, .3)), 30); shot('forest', 'day', (F0[0], F0[1], float(Hz(*F0)[0])+3), (F0[0]-60, F0[1]+18, float(Hz(*F0)[0])+6), 24); shot('high', 'day', (3500, -9000, 7000), (0, 2000, 900), 28); shot('night', 'night', (560, -900, 2330), (-90, -90, 1830), 34, 1.2)
 SC.render.filepath = '//'          # 내 컴퓨터의 경로를 파일에 남기지 않는다
 for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'
-if not PV: mood('day'); SC.view_settings.exposure = 0; bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=OUT+'/baengnokdam.blend', compress=True); log('saved')
+if not PV: mood('day'); SC.view_settings.exposure = 0; bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/baengnokdam.blend', compress=True); log('saved')

@@ -5,6 +5,7 @@ import bpy, json, os, subprocess, tempfile
 import numpy as np
 from PIL import Image
 from mathutils import Matrix, Vector
+import sys; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.path.dirname(os.path.abspath(__file__)); TMP = tempfile.mkdtemp(); EXPORT = os.environ.get('EXPORT') != '0'; PPM = float(os.environ.get('PPM', 8))
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); mix = lambda a, b, t: a + (b - a) * t; L3 = lambda a: a[..., None]
@@ -85,7 +86,7 @@ bpy.context.view_layer.update(); print('도형', len(MESH), '재질마다', coun
 
 def usdz():                                                                        # 모서리마다 적힌 법선과 자리표를 꼭짓점으로 묶어 용량을 줄인다
     bpy.utils.expose_bundled_modules(); from pxr import Usd, UsdGeom, UsdUtils, Vt, Sdf
-    d = TMP + '/usd'; os.makedirs(d); f = d + '/silla_crown.usdc'; bpy.ops.wm.usd_export(filepath=f, selected_objects_only=True, use_instancing=True, export_textures_mode='NEW', relative_paths=True); st = Usd.Stage.Open(f)
+    d = TMP + '/usd'; os.makedirs(d); f = d + '/silla_crown.usdc'; outward.fix(); bpy.ops.wm.usd_export(filepath=f, selected_objects_only=True, use_instancing=True, export_textures_mode='NEW', relative_paths=True); st = Usd.Stage.Open(f)
     for p in st.TraverseAll():
         if not p.IsA(UsdGeom.Mesh): continue
         g = UsdGeom.Mesh(p); uv = UsdGeom.PrimvarsAPI(p).GetPrimvar('st') or UsdGeom.PrimvarsAPI(p).GetPrimvar('UVMap'); P = np.array(g.GetPointsAttr().Get(), 'f4'); F = np.array(g.GetFaceVertexIndicesAttr().Get()); Q = np.array(g.GetNormalsAttr().Get(), 'f4'); T = np.array(uv.ComputeFlattened(), 'f4')
@@ -93,7 +94,7 @@ def usdz():                                                                     
         k = np.concatenate([F[:, None], np.round(Q * 500), np.round(T * 8192)], 1).astype('i8'); _, i, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); g.GetPointsAttr().Set(Vt.Vec3fArray.FromNumpy(P[F[i]])); g.GetFaceVertexIndicesAttr().Set(Vt.IntArray.FromNumpy(inv.ravel().astype('i4'))); g.GetNormalsAttr().Set(Vt.Vec3fArray.FromNumpy(Q[i])); g.SetNormalsInterpolation('vertex'); uv.GetAttr().Clear(); uv.Set(Vt.Vec2fArray.FromNumpy(T[i])); uv.SetInterpolation('vertex'); uv.BlockIndices() if uv.IsIndexed() else None
     st.GetRootLayer().Export(d + '/a.usdc'); os.replace(d + '/a.usdc', f); st = None; UsdUtils.CreateNewUsdzPackage(Sdf.AssetPath(f), OUT + '/silla_crown.usdz')
 bpy.ops.object.select_all(action='DESELECT'); live = list(bpy.data.objects); [o.select_set(True) for o in live]
-if EXPORT: bpy.ops.export_scene.gltf(filepath=OUT + '/silla_crown.glb', use_selection=True, export_image_format='AUTO', export_apply=False); usdz()
+if EXPORT: outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT + '/silla_crown.glb', use_selection=True, export_image_format='AUTO', export_apply=False); usdz()
 
 # ── .blend에만: 받침대, 조명, 카메라
 c = bpy.data.collections.new('Room'); SC.collection.children.link(c); H = .31; f = noise((512, 512), 6, .8, seed=5); cloth = material('Cloth', np.array([.035, .032, .034]) * L3(1 + .18 * f.clip(-2, 2)), np.full((512, 512), .95), 0, normal(f * .02, .2))
@@ -105,7 +106,7 @@ def area(name, e, p, col, size, sy=None):
     o = bpy.data.objects.new(name, l); o.location = p; o.rotation_euler = (Vector((0, 0, .1)) - Vector(p)).to_track_quat('-Z', 'Y').to_euler(); c.objects.link(o)
 area('Key', 40, (-1.0, -1.0, 1.7), (1, .93, .82), .25); area('Window_Left', 34, (-1.7, -1.3, .8), (1, .95, .87), .9, 1.4); area('Strip_Right', 22, (1.5, -1.1, .4), (1, .90, .76), .3, 1.6); area('Back', 20, (.3, 1.7, 1.2), (.8, .88, 1), 1.4, .5); w = bpy.data.worlds.new('World'); SC.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.10, .078, .058, 1)
 cam = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); c.objects.link(cam); cam.location = (.33, -1.28, .30); cam.rotation_euler = (Vector((0, 0, .045)) - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 62; cam.data.clip_start = .01; SC.camera = cam; SC.render.engine = 'CYCLES'; SC.cycles.samples = 64; SC.render.resolution_x, SC.render.resolution_y = 1000, 1000; SC.render.filepath = '//'; SC.view_settings.view_transform = 'Khronos PBR Neutral'; bpy.context.preferences.filepaths.save_version = 0; bpy.ops.object.select_all(action='DESELECT')
-if EXPORT: bpy.ops.wm.save_as_mainfile(filepath=OUT + '/silla_crown.blend', compress=True)
+if EXPORT: outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT + '/silla_crown.blend', compress=True)
 if os.environ.get('CAM'): q = [float(x) for x in os.environ['CAM'].split(',')]; cam.location = q[:3]; cam.rotation_euler = (Vector(q[3:]) - Vector(q[:3])).to_track_quat('-Z', 'Y').to_euler()
 if os.environ.get('SHOT'): SC.cycles.samples = 48; SC.cycles.use_denoising = False; SC.render.filepath = os.environ['SHOT']; bpy.ops.render.render(write_still=True)
 print('삼각형', sum(len(o.data.polygons) for o in live if o.type == 'MESH'), {e: os.path.getsize(f'{OUT}/silla_crown.{e}') for e in ('glb', 'usdz', 'blend') if os.path.exists(f'{OUT}/silla_crown.{e}')})

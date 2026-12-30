@@ -4,6 +4,7 @@ import bpy, os, json, struct, tempfile, shutil, time, io
 import numpy as np
 from math import cos, sin, pi
 from mathutils import Matrix
+import sys; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 GROUND = dict(Forest=(.055, .082, .028), Drive=(.185, .122, .102), Pave=(.42, .405, .37), Base=(.40, .385, .355), Bed=(.14, .13, .11), Slab=(.38, .365, .335), Dirt=(.24, .18, .11), Road=(.17, .168, .16), Lawn=(.085, .150, .036), Walk=(.32, .25, .19)); KIND = list(GROUND)
 PLAIN = {**{k: (v, .95, 0) for k, v in GROUND.items()}, 'Bronze': ((.33, .20, .075), .40, .55), 'Lamp': ((.85, .80, .66), .5, 0), 'Rock': ((.27, .26, .235), .95, 0), 'Water': ((.045, .10, .10), .08, 0), 'Glass': ((.018, .028, .032), .08, 0), 'Leaf': ((.055, .115, .026), .9, 0), 'Pine': ((.026, .064, .026), .9, 0), 'Bark': ((.13, .075, .05), .95, 0)}
 TEXR = dict(Deco=.78, Tile=.62, BTile=.28, CTile=.5, Stone=.85, Block=.9, Sago=.9, Old=.92)
@@ -143,8 +144,8 @@ def blend(M, nodes, G, path):
     L = bpy.data.lights.new('Sun', 'SUN'); L.energy = 4; L.angle = .01; o = bpy.data.objects.new('Sun', L); o.rotation_euler = (.80, .0, .75); SC.collection.objects.link(o); w = bpy.data.worlds.new('Sky'); SC.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.55, .68, .85, 1); cam = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); SC.collection.objects.link(cam); SC.camera = cam; cam.data.lens = 38; cam.data.clip_end = 6000; cam.location = (70, -190, 48); from mathutils import Vector; cam.rotation_euler = (Vector((4, -10, 26))-Vector((70, -190, 48))).to_track_quat('-Z', 'Y').to_euler()
     SC.render.filepath = '//'+'_'*1000; SC.render.filepath = '//'      # 내 컴퓨터의 경로를 파일에 남기지 않는다
     for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'
-    bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
+    bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
 def run(G):
-    O, say = G['OUT'], G['say']; M, nodes = collect(G); say('collect', len(M), len(nodes), 'verts', sum(len(P) for q in M.values() for L in q.values() for P, *_ in L), 'tris', sum(len(F) for q in M.values() for L in q.values() for *_, F in L))
+    O, say = G['OUT'], G['say']; M, nodes = collect(G); say('뒤집힌 조각', sum(outward.turn([(P, F, N) for L in q.values() for P, N, U, F in L]) for q in M.values())); say('collect', len(M), len(nodes), 'verts', sum(len(P) for q in M.values() for L in q.values() for P, *_ in L), 'tris', sum(len(F) for q in M.values() for L in q.values() for *_, F in L))
     for n, f in (('glb', glb), ('usdz', usdz), ('blend', blend)):
         if n in G['MODE'] or 'model' in G['MODE']: f(M, nodes, G, f'{O}/cheongwadae.{n}'); say(n, os.path.getsize(f'{O}/cheongwadae.{n}'))

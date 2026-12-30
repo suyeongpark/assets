@@ -4,6 +4,7 @@
 import bpy, gzip, json, math, os, struct, subprocess, sys, tempfile
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.path.dirname(os.path.abspath(__file__)); FAST = os.environ.get('FAST') == '1'; TMP = tempfile.mkdtemp()
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene; rng = np.random.default_rng(1446)
 
@@ -164,7 +165,7 @@ def book(name, key, st, off, dy):
 book('Haerye_Closed_Book', 'hae', 'closed', -.16, -.22); book('Haerye_Open_Book', 'hae', 'open', .235, -.22); book('Eonhae_Closed_Book', 'eon', 'closed', -.165, .22); book('Eonhae_Open_Book', 'eon', 'open', .25, .22)
 for o in bpy.data.objects: o.select_set(True)
 if os.environ.get('EXPORT') != '0':
-    bpy.ops.export_scene.gltf(filepath=OUT + '/hunminjeongeum.glb', use_selection=True, export_apply=True, export_image_format='AUTO'); bpy.ops.wm.usd_export(filepath=OUT + '/hunminjeongeum.usdz', selected_objects_only=True)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT + '/hunminjeongeum.glb', use_selection=True, export_apply=True, export_image_format='AUTO'); bpy.ops.wm.usd_export(filepath=OUT + '/hunminjeongeum.usdz', selected_objects_only=True)
 
 # ── .blend에만: 서안 둘, 촛대, 조명, 카메라
 c = bpy.data.collections.new('Desk'); SC.collection.children.link(c); wood = mat('Wood', color=(.13, .058, .024), rough=.5); nt = wood.node_tree; b = nt.nodes['Principled BSDF']; tc, mp, wv, cr = (nt.nodes.new(k) for k in ('ShaderNodeTexCoord', 'ShaderNodeMapping', 'ShaderNodeTexNoise', 'ShaderNodeValToRGB')); mp.inputs['Scale'].default_value = (2, 38, 38); wv.inputs['Detail'].default_value = 6; cr.color_ramp.elements[0].color = (.085, .036, .014, 1); cr.color_ramp.elements[1].color = (.21, .10, .042, 1); cr.color_ramp.elements[0].position = .35; cr.color_ramp.elements[1].position = .65
@@ -179,6 +180,6 @@ lamp('Candle_Light', 'POINT', 3.2, (.46, -.09, .285), (1, .62, .30), .008); k = 
 w = bpy.data.worlds.new('World'); SC.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.03, .025, .02, 1); cam = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); c.objects.link(cam); cam.location = (.14, -1.12, 1.18); from mathutils import Vector
 cam.rotation_euler = (Vector((.02, .03, 0)) - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 38; cam.data.clip_start = .01; SC.camera = cam; SC.render.engine = 'CYCLES'; SC.cycles.samples = 64; SC.render.resolution_x, SC.render.resolution_y = 1280, 800; SC.render.filepath = '//'; SC.view_settings.view_transform = 'AgX'
 bpy.context.preferences.filepaths.save_version = 0
-if os.environ.get('EXPORT') != '0': bpy.ops.wm.save_as_mainfile(filepath=OUT + '/hunminjeongeum.blend', compress=True)
+if os.environ.get('EXPORT') != '0': outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT + '/hunminjeongeum.blend', compress=True)
 if os.environ.get('SHOT'): SC.cycles.samples = 24; SC.render.filepath = os.environ['SHOT']; bpy.ops.render.render(write_still=True)
 print('폴리곤', sum(len(m.polygons) for m in bpy.data.meshes), [(e, os.path.getsize(f'{OUT}/hunminjeongeum.{e}')) for e in ('glb', 'usdz', 'blend') if os.path.exists(f'{OUT}/hunminjeongeum.{e}')])

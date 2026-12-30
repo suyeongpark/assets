@@ -10,6 +10,7 @@ import numpy as np
 import land as T, columns as K
 from land import ss, noise, fbm, ridge, SH, SD, COLX, height, HZ, LZ
 from mesher import nets
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.environ.get('OUT', HERE); PV = [s for s in os.environ.get('PREVIEW', '').split(',') if s]; VOX = float(os.environ.get('VOX', .36)); T0 = time.time()
 def log(*a): print(f'[{time.time()-T0:5.0f}s]', *a, flush=True)
 R = np.random.RandomState(5)
@@ -361,7 +362,7 @@ def glb(path):
     def m_(n, col=(1, 1, 1), ro=.9, two=False): mats[n] = len(J['materials']); J['materials'].append(dict(name=n, doubleSided=two, pbrMetallicRoughness=dict(baseColorFactor=[*col, 1], metallicFactor=0, roughnessFactor=ro)))
     m_('Basalt'); m_('Clinker'); m_('Ground'); m_('Leaf', two=True); m_('Paving', (.30, .29, .27)); m_('Timber', (.24, .135, .07), .75); m_('Sea', (.02, .10, .14), .15)
     def me(n, V, F, mt, N=None, C_=None, D_=None):          # 화면은 z가 위인 좌표를 y가 위인 좌표로 돌려 쓴다
-        V, F = tri(np.asarray(V, float), np.asarray(F)); u = np.unique(F); V2 = np.c_[V[:, 0], V[:, 2], -V[:, 1]]; o = V2.min(0); s = float(np.ptp(V2, axis=0).max()) or 1; q = np.zeros((len(V), 4), np.uint16); q[:, :3] = np.round((V2-o)/s*65535); at = dict(POSITION=acc(q, 'VEC3', 5123, 34962, True, True))
+        V, F = tri(np.asarray(V, float), np.asarray(F)); F, N = F.copy(), None if N is None else np.array(N, float); outward.turn([(V, F, N)]); u = np.unique(F); V2 = np.c_[V[:, 0], V[:, 2], -V[:, 1]]; o = V2.min(0); s = float(np.ptp(V2, axis=0).max()) or 1; q = np.zeros((len(V), 4), np.uint16); q[:, :3] = np.round((V2-o)/s*65535); at = dict(POSITION=acc(q, 'VEC3', 5123, 34962, True, True))
         if N is not None: k = np.zeros((len(V), 4), np.int8); k[:, :3] = np.round(np.c_[N[:, 0], N[:, 2], -N[:, 1]]*127); at['NORMAL'] = acc(k, 'VEC3', 5120, 34962, True)
         if C_ is not None: k = np.full((len(V), 4), 255, np.uint8); k[:, :3] = np.round(np.clip(C_, 0, 1)*255); at['COLOR_0'] = acc(k, 'VEC4', 5121, 34962, True)
         if D_ is not None: at['_DAT'] = acc(np.round(np.clip(D_, 0, 1)*255).astype(np.uint8), 'VEC4', 5121, 34962, True)
@@ -389,9 +390,9 @@ if not PV:
     AROUND.hide_viewport = True; bpy.context.view_layer.update()
     def pick(o): return o.name in MODEL.objects and not o.name.startswith('TuftA')
     for o in bpy.context.view_layer.objects: o.select_set(pick(o))
-    bpy.ops.wm.usd_export(filepath=f'{OUT}/jusangjeolli.usdz', selected_objects_only=True, export_animation=False, use_instancing=True, export_materials=True, export_normals=False, export_uvmaps=False, export_subdivision='IGNORE', generate_preview_surface=True, export_lights=False, export_cameras=False, convert_world_material=False); AROUND.hide_viewport = False
+    outward.fix(); bpy.ops.wm.usd_export(filepath=f'{OUT}/jusangjeolli.usdz', selected_objects_only=True, export_animation=False, use_instancing=True, export_materials=True, export_normals=False, export_uvmaps=False, export_subdivision='IGNORE', generate_preview_surface=True, export_lights=False, export_cameras=False, convert_world_material=False); AROUND.hide_viewport = False
     if len(RF) > 98000:              # .blend는 덩어리 용암의 면을 줄여 담는다. 색은 가장 가까운 원래 점에서 옮긴다
         from mathutils.kdtree import KDTree
         V, F = simplify(RV, RF, 98000); t = KDTree(len(RV)); [t.insert(p, i) for i, p in enumerate(RV)]; t.balance(); i = np.array([t.find(p)[1] for p in V]); o = bpy.data.objects['Clinker']; m = o.data; o.name = 'old'; mesh('Clinker', V, F, 'Clinker', RC[i], smooth=True); bpy.data.objects.remove(o); bpy.data.meshes.remove(m)
-    bpy.data.objects.remove(slab); bpy.context.preferences.filepaths.save_version = 0; SC.render.filepath = '//'; bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/jusangjeolli.blend', compress=True)
+    bpy.data.objects.remove(slab); bpy.context.preferences.filepaths.save_version = 0; SC.render.filepath = '//'; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/jusangjeolli.blend', compress=True)
     log('saved', *(f'{e} {os.path.getsize(f"{OUT}/jusangjeolli.{e}")/1e6:.1f}MB' for e in ('glb', 'usdz', 'blend')))

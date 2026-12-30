@@ -5,6 +5,7 @@ import numpy as np
 from mathutils import Vector
 OUT = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, OUT); sys.dont_write_bytecode = True
 from sdf import simplify
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 WANT, PX, F4, T0 = int(os.environ.get('FACES', 235000)), int(os.environ.get('PX', 4096)), np.float32, time.time(); TMP = tempfile.mkdtemp(); clip = np.clip
 def ss(a, b, x): t = clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def lerp(a, b, t): return a + (b - a) * t
@@ -83,7 +84,7 @@ def save(name, a, data, q):
 ci, oi = save('Gilt_color', C, False, 88), save('Gilt_orm', np.column_stack([np.ones(PX * PX), R]), True, 85); b = nt.nodes['Principled BSDF']; ti.image = ci; nt.links.new(ti.outputs[0], b.inputs['Base Color']); t2 = nt.nodes.new('ShaderNodeTexImage'); t2.image = oi; sp = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(t2.outputs[0], sp.inputs[0]); nt.links.new(sp.outputs[1], b.inputs['Roughness']); nt.links.new(sp.outputs[2], b.inputs['Metallic'])
 
 if os.environ.get('EXPORT') != '0':
-    bpy.ops.export_scene.gltf(filepath=OUT + '/bangasayusang.glb', use_selection=True, export_image_format='AUTO'); bpy.ops.wm.usd_export(filepath=OUT + '/bangasayusang.usdz', selected_objects_only=True)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT + '/bangasayusang.glb', use_selection=True, export_image_format='AUTO'); bpy.ops.wm.usd_export(filepath=OUT + '/bangasayusang.usdz', selected_objects_only=True)
 
 # ── .blend에만: 받침대, 바닥, 전시실의 조명, 카메라
 col = bpy.data.collections.new('Room'); SC.collection.children.link(col)
@@ -93,6 +94,6 @@ def spot(name, at, to, e, size, soft, c): l = bpy.data.lights.new(name, 'SPOT');
 spot('Key', (-.88, -1.44, 2.46), (0, 0, .47), 520, 34, .05, (1, .885, .74)); spot('Rim', (1.1, 1.7, 1.8), (0, 0, .5), 170, 40, .1, (1, .94, .86)); spot('Fill', (1.8, -1.6, .9), (0, 0, .5), 50, 50, .5, (.95, .95, 1))
 wd = bpy.data.worlds.new('World'); SC.world = wd; wd.use_nodes = True; wd.node_tree.nodes['Background'].inputs[0].default_value = (.10, .10, .115, 1); wd.node_tree.nodes['Background'].inputs[1].default_value = .35
 cam = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); col.objects.link(cam); cam.location = (.62, -2.18, .62); cam.rotation_euler = (Vector((0, 0, .44)) - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 58; cam.data.clip_start = .01; SC.camera = cam; SC.cycles.samples = 64; SC.render.resolution_x, SC.render.resolution_y = 900, 1100; SC.render.filepath = '//'; SC.view_settings.view_transform = 'AgX'
-if os.environ.get('EXPORT') != '0': bpy.ops.wm.save_as_mainfile(filepath=OUT + '/bangasayusang.blend', compress=True)
+if os.environ.get('EXPORT') != '0': outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT + '/bangasayusang.blend', compress=True)
 if os.environ.get('SHOT'): SC.cycles.samples = 24; SC.cycles.use_denoising = True; SC.render.filepath = os.environ['SHOT']; bpy.ops.render.render(write_still=True)
 shutil.rmtree(TMP); print('%.0fs' % (time.time() - T0), '세모', len(o.data.polygons), [(e, os.path.getsize(f'{OUT}/bangasayusang.{e}')) for e in ('glb', 'usdz', 'blend') if os.path.exists(f'{OUT}/bangasayusang.{e}')])

@@ -156,3 +156,4 @@
 | 4 | 뒤집힌 면 찾기 | 42쪽의 모든 물체를 계산으로 검사하는 도구([`tools/faces/`](../tools/faces/), [쓰는 법](guides/flipped-faces.md))를 만듦. 공용 자동차의 바퀴와 연석, 소화전, 한강의 배와 공원, 보성의 차 이랑 끝, 숭례문의 시장 수레 바퀴와 둘레 건물의 난간벽, 서울역, 명동성당을 고침. 인천대교에서는 아래를 보고 있어 안 보이던 배의 물살이 나타남 |
 | 5 | 새 릴리스 v1.7 | [청계천](../3d/landmarks/cheonggyecheon/), [순천만 습지](../3d/nature/suncheonman/), [인천국제공항](../3d/landmarks/incheon-airport/), [거북선](../3d/objects/geobukseon/)의 뒤집힌 면을 고친 파일 12개를 [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.7)에 올리고, 네 페이지가 새 파일을 쓰게 함 |
 | 6 | 메일 안내 | 모델에서 잘못된 곳을 발견하면 메일로 알려 달라는 안내를 두 README와 갤러리의 첫 화면에 넣음 |
+| 7 | 뒤집힌 면 자동으로 바로잡기 | 모든 모델 스크립트가 파일을 쓰기 직전에 안팎이 뒤집힌 닫힌 조각을 찾아 돌려놓음([`outward.py`](../3d/shared/outward.py), [설명](implementations/model-script.md#뒤집힌-면-바로잡기)). 한쪽이 열린 판과 페이지 코드가 그리는 물체는 앞의 도구로 찾음. 이미 올린 파일은 새 릴리스를 만들 때 바뀜 |

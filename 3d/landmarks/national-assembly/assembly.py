@@ -5,6 +5,7 @@
 import bpy, bmesh, sys, os, time, numpy as np
 from math import pi, cos, sin, hypot, atan2
 from mathutils import Vector
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__)))
 ONLY = [s for s in os.environ.get('PREVIEW', '').split(',') if s]; FAST = bool(ONLY)
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene
@@ -380,7 +381,7 @@ tri = {o.name: sum(len(p.vertices)-2 for p in o.data.polygons) for o in objs}; p
 root = bpy.data.objects.new('NationalAssembly', None); HALL.objects.link(root); [setattr(o, 'parent', root) for o in objs]
 if not FAST:
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in objs+[root]]; bpy.context.view_layer.objects.active = objs[0]
-    bpy.ops.export_scene.gltf(filepath=OUT+'/national_assembly.glb', use_selection=True, export_apply=True, export_texcoords=False); bpy.ops.wm.usd_export(filepath=OUT+'/national_assembly.usdz', selected_objects_only=True)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT+'/national_assembly.glb', use_selection=True, export_apply=True, export_texcoords=False); bpy.ops.wm.usd_export(filepath=OUT+'/national_assembly.usdz', selected_objects_only=True)
 if os.environ.get('GLBONLY'): sys.exit()
 
 # ── 미리보기용 주변 (모델 파일에는 들어가지 않음)
@@ -447,4 +448,4 @@ def shot(n):
 if not FAST: dark, p, t, lens, w_, h = SHOTS['day']; mood(dark); cam.location = p; cam.rotation_euler = (Vector(t)-Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = lens; r.resolution_x, r.resolution_y = w_, h
 bpy.context.scene.render.filepath = '//'   # 내 컴퓨터의 경로를 파일에 남기지 않는다
 for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'
-if not FAST: bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=OUT+'/national_assembly.blend', compress=True)
+if not FAST: bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/national_assembly.blend', compress=True)

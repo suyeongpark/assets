@@ -9,6 +9,7 @@ from math import pi, cos, sin, hypot, radians, atan2
 bpy.ops.wm.read_factory_settings(use_empty=True)
 from kit import Part, A3, unit, mat, empty, MAT
 import terminal as T, aircraft as A, hall as H
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 t0 = time.time(); SC = bpy.context.scene; DATA = json.load(open(HERE+'/data.json')); T.materials(); A.materials(); H.materials()
 def col(n): c = bpy.data.collections.new(n); SC.collection.children.link(c); return c
 TERM, HALL, PLANES, GEAR, FIELD, AROUND = [col(n) for n in ('터미널', '출국장', '비행기', '지상 장비', '비행장', '둘레')]
@@ -132,13 +133,13 @@ def pack(path):
     t = json.dumps(j, separators=(',', ':'), ensure_ascii=False).encode(); t += b' '*(-len(t) % 4); out += b'\0'*(-len(out) % 4); open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28+len(t)+len(out))+struct.pack('<I4s', len(t), b'JSON')+t+struct.pack('<I4s', len(out), b'BIN\0')+bytes(out))
 def size(f): print(os.path.basename(f), round(os.path.getsize(f)/1e6, 2), 'MB', round(time.time()-t0, 1), 's', flush=True)
 if EXPORT != '0':
-    bpy.ops.object.select_all(action='SELECT'); f = OUT+'/incheon_airport.glb'; bpy.ops.export_scene.gltf(filepath=f, use_selection=True, export_apply=False, export_animations=False, export_skins=False, export_morph=False, export_extras=False, export_cameras=False, export_lights=False); size(f); pack(f); size(f)
+    bpy.ops.object.select_all(action='SELECT'); f = OUT+'/incheon_airport.glb'; outward.fix(); bpy.ops.export_scene.gltf(filepath=f, use_selection=True, export_apply=False, export_animations=False, export_skins=False, export_morph=False, export_extras=False, export_cameras=False, export_lights=False); size(f); pack(f); size(f)
 if EXPORT == '1':
     [o.select_set(False) for o in SC.objects if o.name in AROUND.objects or 'Far' in o.name or o.data and 'Far' in o.data.name]      # usdz에는 둘레의 땅과 건물, 먼 곳의 비행기와 탑승교를 뺀다
-    bpy.ops.wm.usd_export(filepath=OUT+'/incheon_airport.usdz', selected_objects_only=True, use_instancing=True, export_materials=True, export_uvmaps=False, export_animation=False); size(OUT+'/incheon_airport.usdz')
+    outward.fix(); bpy.ops.wm.usd_export(filepath=OUT+'/incheon_airport.usdz', selected_objects_only=True, use_instancing=True, export_materials=True, export_uvmaps=False, export_animation=False); size(OUT+'/incheon_airport.usdz')
     w = SC.world = bpy.data.worlds.new('하늘'); w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.42, .58, .78, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .9; sun = bpy.data.objects.new('해', bpy.data.lights.new('해', 'SUN')); sun.data.energy = 3.4; sun.data.color = (1, .94, .84); sun.rotation_euler = (.85, .2, .9); SC.collection.objects.link(sun)
     cam = bpy.data.objects.new('카메라', bpy.data.cameras.new('카메라')); cam.data.clip_end = 30000; cam.data.lens = 30; SC.collection.objects.link(cam); SC.camera = cam; from mathutils import Vector; cam.location = (-520, 760, 330); cam.rotation_euler = (Vector((0, 60, 0))-cam.location).to_track_quat('-Z', 'Y').to_euler(); r = SC.render; r.resolution_x, r.resolution_y = 1600, 1000
     bpy.context.preferences.filepaths.save_version = 0; r.filepath = '//'+'_'*1000; r.filepath = '//'      # 내 컴퓨터의 경로를 파일에 남기지 않는다
     for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'
-    bpy.ops.wm.save_as_mainfile(filepath=OUT+'/incheon_airport.blend', compress=True); size(OUT+'/incheon_airport.blend')
+    outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/incheon_airport.blend', compress=True); size(OUT+'/incheon_airport.blend')
 print('done', flush=True)

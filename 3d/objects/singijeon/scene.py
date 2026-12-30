@@ -12,7 +12,7 @@ if E == 'all':
         for im in (c, *(n.image for n in add)):
             w = min(N, 512); im.scale(w, w); im.filepath_raw = f'{TMP}/{im.name}.png'; im.file_format = 'PNG'; im.save(); im.pack(); im.filepath_raw = im.filepath = f'//{im.name}.png'
         BACK.append((T, b.inputs['Metallic'].links[0].from_socket, b.inputs['Metallic'])); T.links.remove(b.inputs['Metallic'].links[0]); b.inputs['Metallic'].default_value = float(o[..., 2].mean()); BACK.append((T, None, add))
-    bpy.ops.wm.usd_export(filepath=HERE + '/singijeon.usdz', selected_objects_only=True, use_instancing=True, export_animation=False, export_custom_properties=False, convert_world_material=False)
+    outward.fix(); bpy.ops.wm.usd_export(filepath=HERE + '/singijeon.usdz', selected_objects_only=True, use_instancing=True, export_animation=False, export_custom_properties=False, convert_world_material=False)
     for T, s, d_ in BACK:
         if s: T.links.new(s, d_)
         else:
@@ -26,7 +26,7 @@ su = bpy.data.lights.new('Sun', 'SUN'); su.energy = 4.2; su.angle = .009; su.col
 def look(n, a, b, lens): c = bpy.data.cameras.new(n); c.lens = lens; o = bpy.data.objects.new(n, c); o.location = a; o.rotation_euler = (Vector(b) - Vector(a)).to_track_quat('-Z', 'Y').to_euler(); S_.objects.link(o); return o
 CAM = {'cart': look('CamCart', (3.2, -3.4, 1.9), (-.15, 0, .75), 45), 'all': look('CamAll', (6.5, -9.5, 4.2), (.8, 0, .7), 38), 'bench': look('CamBench', (.7, -6.0, 2.2), (.7, -3.2, .70), 30), 'rack': look('CamRack', (.4, -2.2, 1.5), (.4, 3.2, 1.0), 34)}; SC.camera = CAM['cart']; SC.render.resolution_x, SC.render.resolution_y = 1300, 800; SC.view_settings.view_transform = 'AgX'
 bpy.ops.object.select_all(action='DESELECT'); bpy.context.preferences.filepaths.save_version = 0
-if E == 'all': bpy.ops.wm.save_as_mainfile(filepath=HERE + '/singijeon.blend', compress=True)
+if E == 'all': outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=HERE + '/singijeon.blend', compress=True)
 if os.environ.get('SHOT'):
     SC.render.engine = 'BLENDER_EEVEE_NEXT' if os.environ.get('EEVEE') else 'CYCLES'; SC.cycles.samples = 24; SC.cycles.use_denoising = False; SC.render.image_settings.file_format = 'JPEG'
     for k in os.environ.get('CAM', 'cart').split(','): SC.camera = CAM[k]; SC.render.filepath = f"{os.environ['SHOT']}_{k}.jpg"; bpy.ops.render.render(write_still=True)

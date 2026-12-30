@@ -7,6 +7,7 @@ from PIL import Image
 from mathutils import Vector
 import bell
 from forge import slim, raster, unit, ss, lerp
+import sys; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.path.dirname(os.path.abspath(__file__)); NAME = 'divine_bell'; TMP = tempfile.mkdtemp(); f32 = 'f4'; TAU = 2 * math.pi; TX = -139.
 # 부분: (물체 이름, 그림의 너비, 놓이는 면)
 PARTS = dict(sangdae=('Band_Upper', 1536, 'wall'), frame=('Frame_Lotus', 1536, 'wall'), fig0=('Apsara_A', 2048, 'wall'), fig1=('Apsara_B', 2048, 'wall'), dangjwa=('Strike_Point', 1024, 'wall'), hadae=('Band_Lower', 2048, 'wall'), ring=('Petal_Ring', 2560, 'ring'), pipe=('Sound_Pipe', 1536, 'pipe'), dragon=('Dragon_Loop', 2048, None))
@@ -123,14 +124,14 @@ SFX = ''
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.preferences.filepaths.save_version = 0; DATA, HOLES = load(); exp = os.environ.get('EXPORT') != '0'
     if exp:
-        SFX = '_usd'; SC = bpy.context.scene; c = bpy.data.collections.new('USD'); SC.collection.children.link(c); build(c, .72); [o.select_set(o.name in c.objects) for o in bpy.data.objects]; bpy.ops.wm.usd_export(filepath=f'{OUT}/{NAME}.usdz', selected_objects_only=True); bpy.ops.wm.read_factory_settings(use_empty=True); SFX = ''
+        SFX = '_usd'; SC = bpy.context.scene; c = bpy.data.collections.new('USD'); SC.collection.children.link(c); build(c, .72); [o.select_set(o.name in c.objects) for o in bpy.data.objects]; outward.fix(); bpy.ops.wm.usd_export(filepath=f'{OUT}/{NAME}.usdz', selected_objects_only=True); bpy.ops.wm.read_factory_settings(use_empty=True); SFX = ''
     bpy.context.preferences.filepaths.save_version = 0; SC = bpy.context.scene; c = bpy.data.collections.new('Divine_Bell'); SC.collection.children.link(c); build(c, 1.); [o.select_set(o.name in c.objects) for o in bpy.data.objects]
-    if exp: bpy.ops.export_scene.gltf(filepath=f'{OUT}/{NAME}.glb', use_selection=True, export_image_format='AUTO')
+    if exp: outward.fix(); bpy.ops.export_scene.gltf(filepath=f'{OUT}/{NAME}.glb', use_selection=True, export_image_format='AUTO')
     # ── .blend에만: 바닥, 빛 셋, 카메라
     k = bpy.data.collections.new('Display'); SC.collection.children.link(k); bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, -.5)); o = bpy.context.object; o.name = o.data.name = 'Floor'; o.data.materials.append(material('Floor', flat=((.09, .08, .07), .85))); [x.objects.unlink(o) for x in o.users_collection]; k.objects.link(o)
     for n, p, e, s, col in (('Key', (-5.5, -3.2, 3.6), 900, 1.2, (1, .90, .76)), ('Fill', (3.5, -7, 2.5), 260, 4, (.85, .92, 1)), ('Rim', (4.5, 4.5, 5.0), 700, 1.5, (1, .88, .74))): l = bpy.data.lights.new(n, 'AREA'); l.energy = e; l.size = s; l.color = col; o = bpy.data.objects.new(n, l); o.location = p; o.rotation_euler = (Vector((0, 0, 1.7)) - o.location).to_track_quat('-Z', 'Y').to_euler(); k.objects.link(o)
     wd = bpy.data.worlds.new('World'); SC.world = wd; wd.use_nodes = True; wd.node_tree.nodes['Background'].inputs[0].default_value = (.10, .10, .11, 1); cam = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); k.objects.link(cam); cam.location = (2.4, -8.8, 1.7); cam.rotation_euler = (Vector((0, 0, 1.72)) - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 55
     SC.camera = cam; SC.render.engine = 'CYCLES'; SC.cycles.samples = 64; SC.render.resolution_x, SC.render.resolution_y = 1000, 1100; SC.render.filepath = '//'; SC.view_settings.view_transform = 'AgX'
-    if exp: bpy.ops.outliner.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{NAME}.blend', compress=True)
+    if exp: bpy.ops.outliner.orphans_purge(do_recursive=True); outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{NAME}.blend', compress=True)
     if os.environ.get('SHOT'): SC.cycles.samples = 24; SC.render.filepath = os.environ['SHOT']; bpy.ops.render.render(write_still=True)
     print('폴리곤', sum(len(o.data.polygons) for o in c.objects), [(e, os.path.getsize(f'{OUT}/{NAME}.{e}')) for e in ('glb', 'usdz', 'blend') if os.path.exists(f'{OUT}/{NAME}.{e}')])

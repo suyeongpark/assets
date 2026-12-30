@@ -7,6 +7,7 @@ import gzip, sys, os, time
 sys.dont_write_bytecode = True
 from halls import *
 from mathutils import Matrix, Vector
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 PREVIEW = os.environ.get('PREVIEW'); T0 = time.time(); NAME = 'janggyeong_panjeon'
 def coll(n): c = bpy.data.collections.new(n); SC.collection.children.link(c); return c
 TEMPLE, AROUND = coll('Haeinsa'), coll('Surroundings'); DATA = np.load(HERE+'/data/haeinsa.npz')
@@ -316,8 +317,8 @@ def shrink(path):
     j['buffers'][0]['byteLength'] = len(out); t = json.dumps(j, separators=(',', ':'), ensure_ascii=False).encode(); t += b' '*(-len(t) % 4); open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28+len(t)+len(out))+struct.pack('<I4s', len(t), b'JSON')+t+struct.pack('<I4s', len(out), b'BIN\0')+out)
 def export(objs, path):
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in objs]; bpy.context.view_layer.objects.active = objs[0]; t = time.time()
-    if path.endswith('.glb'): bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_apply=False, export_vertex_color='ACTIVE', export_animations=False, export_skins=False, export_morph=False, export_extras=False, export_cameras=False, export_lights=False, export_image_format='AUTO'); shrink(path)
-    else: bpy.ops.wm.usd_export(filepath=path, selected_objects_only=True, use_instancing=True, export_animation=False)
+    if path.endswith('.glb'): outward.fix(); bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_apply=False, export_vertex_color='ACTIVE', export_animations=False, export_skins=False, export_morph=False, export_extras=False, export_cameras=False, export_lights=False, export_image_format='AUTO'); shrink(path)
+    else: outward.fix(); bpy.ops.wm.usd_export(filepath=path, selected_objects_only=True, use_instancing=True, export_animation=False)
     print(os.path.basename(path), round(os.path.getsize(path)/1e6, 2), 'MB', round(time.time()-t, 1), 's', flush=True)
 def export_usdz(objs, path):
     """그림이 없는 재질(Paint 등)의 면을 따로 떼어 UV 없이 담는다. 모양은 같고 용량만 준다"""
@@ -371,4 +372,4 @@ def clean():                                                     # 내 컴퓨터
     for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'
 for n in (PREVIEW.split(',') if PREVIEW else ()):                 # README의 그림은 web 화면에서 찍는다
     p, t, f = SH[n]; cam.location = p; cam.rotation_euler = (Vector(t)-Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = f; R.resolution_x, R.resolution_y = 1050, 680; R.filepath = f'{OUT}/b_{n}.jpg'; bpy.ops.render.render(write_still=True); print(n, flush=True)
-if not PREVIEW: p, t, f = SH['day']; cam.location = p; cam.rotation_euler = (Vector(t)-Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = f; bpy.context.preferences.filepaths.save_version = 0; clean(); bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{NAME}.blend', compress=True); print('blend', round(os.path.getsize(f'{OUT}/{NAME}.blend')/1e6, 2), 'MB')
+if not PREVIEW: p, t, f = SH['day']; cam.location = p; cam.rotation_euler = (Vector(t)-Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = f; bpy.context.preferences.filepaths.save_version = 0; clean(); outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{NAME}.blend', compress=True); print('blend', round(os.path.getsize(f'{OUT}/{NAME}.blend')/1e6, 2), 'MB')

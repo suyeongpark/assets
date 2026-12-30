@@ -8,6 +8,7 @@ import bpy, sys, os, time, tempfile, numpy as np
 from math import pi, cos, sin, hypot, atan2
 from mathutils import Matrix, Vector
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True; import inside, figures; OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else HERE); PREVIEW = os.environ.get('PREVIEW')
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene; RG = np.random.default_rng(11)
 def coll(n): c = bpy.data.collections.new(n); SC.collection.children.link(c); return c
@@ -827,8 +828,8 @@ print(sorted(((t, n) for n, t in tri.items()), reverse=True)[:16], 'cut', sum(c 
 # ══ 내보내기
 def export(obs, path, **k):
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active = next(o for o in obs if o.type == 'EMPTY'); t = time.time()
-    if path.endswith('.glb'): bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_apply=False, export_vertex_color='ACTIVE', export_animations=False, export_skins=False, export_morph=False, export_extras=False, export_cameras=False, export_lights=False, export_image_format='AUTO'); slim(path)
-    else: bpy.ops.wm.usd_export(filepath=path, selected_objects_only=True, use_instancing=True, export_animation=False); slim_usd(path)
+    if path.endswith('.glb'): outward.fix(); bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_apply=False, export_vertex_color='ACTIVE', export_animations=False, export_skins=False, export_morph=False, export_extras=False, export_cameras=False, export_lights=False, export_image_format='AUTO'); slim(path)
+    else: outward.fix(); bpy.ops.wm.usd_export(filepath=path, selected_objects_only=True, use_instancing=True, export_animation=False); slim_usd(path)
     print(os.path.basename(path), round(os.path.getsize(path)/1e6, 2), 'MB', round(time.time()-t, 1), 's', flush=True)
 PLAIN = {n for n, m in MAT.items() if not any(x.type == 'TEX_IMAGE' for x in m.node_tree.nodes)}
 def slim_usd(path):
@@ -931,4 +932,4 @@ for n in (PREVIEW.split(',') if PREVIEW else ('day', 'night', 'dabotap', 'courty
     t0 = time.time(); p, t, f, W_, H_, m = SH[n]; mood(m); cam.location = p; cam.rotation_euler = (Vector(t)-Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = f; k = .7 if PREVIEW else 1; R.resolution_x, R.resolution_y = int(W_*k), int(H_*k); R.filepath = f'{os.environ.get("PDIR", tempfile.gettempdir())}/preview_{n}.jpg'
     if not PREVIEW: continue                                     # 저장소의 미리보기는 상호작용 화면을 찍은 것이다. 여기서는 카메라 자리만 잡는다
     bpy.ops.render.render(write_still=True); shrink(R.filepath); print(n, round(time.time()-t0, 1), 's', flush=True)
-if not PREVIEW: mood(False); bpy.context.preferences.filepaths.save_version = 0; clean(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/bulguksa.blend', compress=True); print('blend', round(os.path.getsize(OUT+'/bulguksa.blend')/1e6, 2), 'MB')
+if not PREVIEW: mood(False); bpy.context.preferences.filepaths.save_version = 0; clean(); outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/bulguksa.blend', compress=True); print('blend', round(os.path.getsize(OUT+'/bulguksa.blend')/1e6, 2), 'MB')

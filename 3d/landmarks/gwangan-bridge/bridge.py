@@ -5,6 +5,7 @@
 import bpy, bmesh, sys, os, time, json, numpy as np
 from math import pi, cos, sin, atan2, hypot, exp, sqrt, floor
 from mathutils import Vector, Matrix
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__)))
 ONLY, SCALE, SAMPLES, EXPORT = os.environ.get('PREVIEW', 'all'), int(os.environ.get('SCALE', 100)), int(os.environ.get('SAMPLES', 96)), os.environ.get('EXPORT', '1') == '1'
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene
@@ -373,7 +374,7 @@ if EXPORT:
     bpy.ops.object.select_all(action='DESELECT'); root = bpy.data.objects.new('GwanganBridge', None); BRIDGE.objects.link(root)
     for o in objs: o.parent = root; o.select_set(True)
     root.select_set(True); bpy.context.view_layer.objects.active = root
-    bpy.ops.export_scene.gltf(filepath=OUT+'/gwangan_bridge.glb', use_selection=True, export_apply=False, export_texcoords=False); bpy.ops.wm.usd_export(filepath=OUT+'/gwangan_bridge.usdz', selected_objects_only=True, use_instancing=True, export_uvmaps=False)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT+'/gwangan_bridge.glb', use_selection=True, export_apply=False, export_texcoords=False); bpy.ops.wm.usd_export(filepath=OUT+'/gwangan_bridge.usdz', selected_objects_only=True, use_instancing=True, export_uvmaps=False)
     print('exported', [(f, os.path.getsize(OUT+'/'+f)//1024) for f in ('gwangan_bridge.glb', 'gwangan_bridge.usdz')], flush=True)
 
 # ── 미리보기용 주변: 바다, 뭍, 산, 도시 (모델 파일에는 들어가지 않음) ─────────────────────
@@ -460,5 +461,5 @@ shot('night', (-60, 1010, 9), (40, 0, 58), 30, 1500, 850); shot('tower', (182, -
 bpy.context.preferences.filepaths.save_version = 0
 r.filepath = '//'   # 내 컴퓨터의 경로를 파일에 남기지 않는다
 for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'   # 앞의 긴 값은 버퍼에 남은 글자를 덮는다
-if EXPORT: mood(False); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/gwangan_bridge.blend', compress=True)
+if EXPORT: mood(False); outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/gwangan_bridge.blend', compress=True)
 print('done', flush=True)

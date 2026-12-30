@@ -7,6 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import bpy
 bpy.ops.wm.read_factory_settings(use_empty=True)
 from kit import *
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 C = .3065; SC = bpy.context.scene
 def coll(n): c = bpy.data.collections.new(n); SC.collection.children.link(c); return c
 def empty(n, col, parent=None, loc=(0, 0, 0)): o = bpy.data.objects.new(n, None); o.empty_display_size = .1; o.location = loc; col.objects.link(o); o.parent = parent; return o
@@ -232,6 +233,6 @@ bpy.context.view_layer.update(); bpy.ops.object.select_all(action='DESELECT'); [
 for r, c, y, zc in slots: place(f'Loaded_{r}_{c:02d}', me, A, body, (X, y, zc - hr + info['tr'] + info['d'] + .0005))
 bpy.context.view_layer.update(); print('면', {o.name: sum(len(q.vertices) - 2 for q in o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'})
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.gltf(filepath=HERE + '/singijeon.glb', use_selection=True, export_extras=True, export_image_format='JPEG', export_jpeg_quality=82, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False)
+outward.fix(); bpy.ops.export_scene.gltf(filepath=HERE + '/singijeon.glb', use_selection=True, export_extras=True, export_image_format='JPEG', export_jpeg_quality=82, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False)
 exec(open(HERE + '/scene.py', encoding='utf8').read()) if E != 'glb' or os.environ.get('SHOT') else None
 print([(e, os.path.getsize(f'{HERE}/singijeon.{e}')) for e in ('glb', 'usdz', 'blend') if os.path.exists(f'{HERE}/singijeon.{e}')])

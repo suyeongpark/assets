@@ -8,6 +8,7 @@ from kit import *
 import terrain as L
 from terrain import ground, WAYS, CLEAR, fbm, ss
 from mathutils import Matrix, Vector
+import os; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))); NAME = 'boseong_tea'; ONLY = os.environ.get('ONLY'); T0 = time.time(); WEB = f'{OUT}/web/src/data'; os.makedirs(WEB, exist_ok=True)
 gz = lambda x, y: float(ground(np.array([x]), np.array([y]))[0]); INST = []; SPOT = {}
 def put(n, x, y, z=None, r=0., s=1., tint=None): INST.append((n, x, y, gz(x, y) if z is None else z, r, s, tint))
@@ -329,8 +330,8 @@ def shrink(path):
     j['buffers'][0]['byteLength'] = len(out); t = json.dumps(j, separators=(',', ':'), ensure_ascii=False).encode(); t += b' '*(-len(t) % 4); open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28+len(t)+len(out))+struct.pack('<I4s', len(t), b'JSON')+t+struct.pack('<I4s', len(out), b'BIN\0')+out)
 def export(objs, path):
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in objs]; bpy.context.view_layer.objects.active = objs[0]; t = time.time()
-    if path.endswith('.glb'): bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_apply=False, export_vertex_color='ACTIVE', export_animations=False, export_skins=False, export_morph=False, export_extras=False, export_cameras=False, export_lights=False, export_image_format='AUTO'); shrink(path)
-    else: bpy.ops.wm.usd_export(filepath=path, selected_objects_only=True, use_instancing=True, export_animation=False)
+    if path.endswith('.glb'): outward.fix(); bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_apply=False, export_vertex_color='ACTIVE', export_animations=False, export_skins=False, export_morph=False, export_extras=False, export_cameras=False, export_lights=False, export_image_format='AUTO'); shrink(path)
+    else: outward.fix(); bpy.ops.wm.usd_export(filepath=path, selected_objects_only=True, use_instancing=True, export_animation=False)
     print(os.path.basename(path), os.path.getsize(path), 'B', len(objs), 'objects', round(time.time()-t, 1), 's', flush=True)
 base_ = [*go, *SITE.objects, *FOLK.objects, *near_t]; export(base_+tea_objs, f'{OUT}/{NAME}.glb')
 if ONLY != 'glb':
@@ -349,5 +350,5 @@ if ONLY != 'glb' or os.environ.get('LOOK'):
     if os.environ.get('LOOK'): SC.eevee.taa_render_samples = 12; R.resolution_x, R.resolution_y = 1000, 620; R.image_settings.file_format = 'JPEG'; R.filepath = f'{os.environ["LOOKOUT"]}/look.jpg'; bpy.ops.render.render(write_still=True); sys.exit()
     R.filepath = '//'
     for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'
-    bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{NAME}.blend', compress=True); print('blend', os.path.getsize(f'{OUT}/{NAME}.blend'))
+    bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{NAME}.blend', compress=True); print('blend', os.path.getsize(f'{OUT}/{NAME}.blend'))
 print('done', round(time.time()-T0), 's')

@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image
 from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
+import sys; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.path.dirname(os.path.abspath(__file__)); FAST = os.environ.get('FAST') == '1'; TMP = tempfile.mkdtemp(); TAU = 2 * math.pi
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene; F = np.float32
 NA = 256                                                                # 둘레를 나누는 수
@@ -100,7 +101,7 @@ def mesh(name, i0, n, mats, coll, cap=False):                           # i0부�
 C = bpy.data.collections.new('Moon_Jar'); SC.collection.children.link(C); jar = mesh('Moon_Jar', 0, NA, [glaze, inside], C); half = mesh('Moon_Jar_Section', NA // 2, NA // 2, [glaze, inside, clay], C, True); half.location = (.58, 0, 0)
 for o in bpy.data.objects: o.select_set(True)
 if os.environ.get('EXPORT') != '0':
-    bpy.ops.export_scene.gltf(filepath=OUT + '/moon-jar.glb', use_selection=True, export_image_format='AUTO'); bpy.ops.wm.usd_export(filepath=OUT + '/moon-jar.usdz', selected_objects_only=True)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT + '/moon-jar.glb', use_selection=True, export_image_format='AUTO'); bpy.ops.wm.usd_export(filepath=OUT + '/moon-jar.usdz', selected_objects_only=True)
 
 # ── .blend에만: 받침, 부드러운 창빛, 카메라
 Y = bpy.data.collections.new('Studio'); SC.collection.children.link(Y)
@@ -110,6 +111,6 @@ quads('Table', [(x, y, z) for z in (-.04, 0) for x, y in ((-.5, -.36), (1.08, -.
 for n, at, sz, e, c in (('Window', (-1.5, -.9, 1.1), 1.1, 42, (1, .95, .88)), ('Fill', (2.2, -1.6, 1.0), 1.6, 9, (.80, .88, 1))): l = bpy.data.lights.new(n, 'AREA'); l.energy = e; l.size = sz; l.color = c; o = bpy.data.objects.new(n, l); o.location = at; o.rotation_euler = (Vector((.25, 0, .2)) - o.location).to_track_quat('-Z', 'Y').to_euler(); Y.objects.link(o)
 wd = bpy.data.worlds.new('World'); SC.world = wd; wd.use_nodes = True; wd.node_tree.nodes['Background'].inputs[0].default_value = (.60, .62, .66, 1); wd.node_tree.nodes['Background'].inputs[1].default_value = .16; cam = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); Y.objects.link(cam); cam.location = (.28, -2.1, .50); cam.rotation_euler = (Vector((.28, 0, .205)) - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 58; cam.data.clip_start = .01
 SC.camera = cam; SC.render.engine = 'CYCLES'; SC.cycles.samples = 64; SC.render.resolution_x, SC.render.resolution_y = 1280, 800; SC.render.filepath = '//'; SC.view_settings.view_transform = 'AgX'; bpy.context.preferences.filepaths.save_version = 0
-if os.environ.get('EXPORT') != '0': bpy.ops.wm.save_as_mainfile(filepath=OUT + '/moon-jar.blend', compress=True)
+if os.environ.get('EXPORT') != '0': outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT + '/moon-jar.blend', compress=True)
 if os.environ.get('SHOT'): SC.cycles.samples = 32; SC.render.filepath = os.environ['SHOT']; bpy.ops.render.render(write_still=True)
 print('폴리곤', {o.name: len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'}, [(e, os.path.getsize(f'{OUT}/moon-jar.{e}')) for e in ('glb', 'usdz', 'blend') if os.path.exists(f'{OUT}/moon-jar.{e}')])

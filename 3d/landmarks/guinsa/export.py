@@ -4,6 +4,7 @@ import bpy, os, json, struct, tempfile, shutil, time, io
 import numpy as np
 from math import cos, sin, pi
 from mathutils import Matrix
+import sys; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 GROUND = dict(Forest=(.055, .085, .028), Asphalt=(.15, .15, .145), Pave=(.44, .43, .40), Base=(.34, .335, .32), Bed=(.14, .13, .11), Steps=(.36, .35, .33), Trail=(.24, .18, .11), Lot=(.11, .11, .115)); KIND = ['Forest', 'Asphalt', 'Pave', 'Base', 'Bed', 'Steps', 'Trail', 'Lot']
 PLAIN = {**{k: (v, .95, 0) for k, v in GROUND.items()}, 'Gilt': ((.68, .36, .055), .36, .8), 'Lamp': ((.85, .72, .50), .5, 0), 'Rock': ((.27, .27, .25), .95, 0), 'Water': ((.05, .13, .115), .08, 0), 'Leaf': ((.045, .105, .022), .9, 0), 'Pine': ((.022, .058, .026), .9, 0), 'Bark': ((.12, .075, .05), .95, 0)}
 TEXR = dict(Deco=.78, Tile=.62, GTile=.5, BTile=.45, RTile=.5, Stone=.85, Block=.9)
@@ -131,8 +132,8 @@ def blend(M, nodes, G, path):
     L = bpy.data.lights.new('Sun', 'SUN'); L.energy = 4; L.angle = .01; o = bpy.data.objects.new('Sun', L); o.rotation_euler = (.75, .25, .9); SC.collection.objects.link(o); w = bpy.data.worlds.new('Sky'); SC.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.55, .68, .85, 1); cam = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); SC.collection.objects.link(cam); SC.camera = cam; cam.data.lens = 40; cam.data.clip_end = 6000; cam.location = (222, 360, 106); from mathutils import Vector; cam.rotation_euler = (Vector((60, 10, 62))-Vector((222, 360, 106))).to_track_quat('-Z', 'Y').to_euler()
     SC.render.filepath = '//'+'_'*1000; SC.render.filepath = '//'      # 내 컴퓨터의 경로를 파일에 남기지 않는다
     for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'
-    bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
+    bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
 def run(G):
-    O, say = G['OUT'], G['say']; M, nodes = collect(G); say('collect', len(M), len(nodes), 'verts', sum(len(P) for q in M.values() for L in q.values() for P, *_ in L), 'tris', sum(len(F) for q in M.values() for L in q.values() for *_, F in L))
+    O, say = G['OUT'], G['say']; M, nodes = collect(G); say('뒤집힌 조각', sum(outward.turn([(P, F, N) for L in q.values() for P, N, U, F in L]) for q in M.values())); say('collect', len(M), len(nodes), 'verts', sum(len(P) for q in M.values() for L in q.values() for P, *_ in L), 'tris', sum(len(F) for q in M.values() for L in q.values() for *_, F in L))
     for n, f in (('glb', glb), ('usdz', usdz), ('blend', blend)):
         if n in G['MODE'] or 'model' in G['MODE']: f(M, nodes, G, f'{O}/guinsa.{n}'); say(n, os.path.getsize(f'{O}/guinsa.{n}'))

@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import land
 from land import SEC, GAP, WALK, ang, crest, at, polyd, height
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else HERE)
 PREVIEW, ONLY = os.environ.get('PREVIEW'), os.environ.get('ONLY'); NOEXPORT = bool(PREVIEW or os.environ.get('NOEXPORT')); T0 = time.time()
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene
@@ -1005,10 +1006,10 @@ def export():
     root = bpy.data.objects.new('SuwonHwaseong', None); MODEL.objects.link(root)
     for o in objs: o.parent = root
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in objs]; root.select_set(True); bpy.context.view_layer.objects.active = root
-    bpy.ops.export_scene.gltf(filepath=OUT+'/suwon_hwaseong.glb', use_selection=True, export_apply=False, export_image_format='AUTO', export_jpeg_quality=66, export_tangents=False)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT+'/suwon_hwaseong.glb', use_selection=True, export_apply=False, export_image_format='AUTO', export_jpeg_quality=66, export_tangents=False)
     if ONLY != 'glb':      # USDZ는 꼭짓점마다 법선을 따로 담아 커지므로 땅만 세모를 반으로 줄여 낸다
         o = next(o for o in bpy.data.objects if o.name.startswith('Ground')); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = .4
-        bpy.ops.wm.usd_export(filepath=OUT+'/suwon_hwaseong.usdz', selected_objects_only=True, use_instancing=True, export_textures=True, evaluation_mode='RENDER'); o.modifiers.remove(m)
+        outward.fix(); bpy.ops.wm.usd_export(filepath=OUT+'/suwon_hwaseong.usdz', selected_objects_only=True, use_instancing=True, export_textures=True, evaluation_mode='RENDER'); o.modifiers.remove(m)
     log('export', [(f, os.path.getsize(f'{OUT}/{f}')//1024) for f in ('suwon_hwaseong.glb', 'suwon_hwaseong.usdz') if os.path.exists(f'{OUT}/{f}')])
 
 # ───────────────────────────── 11. 둘레: 나무, 시가지, 먼 산. .blend 와 화면에만 들어간다
@@ -1115,5 +1116,5 @@ if PREVIEW:
     near('hong', '화홍문', pi-.35, 34, 4, 30, 2); near('hongout', '화홍문', .3, 34, 8, 30, 2); near('bang', '방화수류정', pi*.75, 34, 8, 35, 3); near('bangw', '방화수류정', -1.2, 24, 7, 32, 4); near('bangair', '방화수류정', pi*.8, 75, 38, 32, 0); near('seobuk', '서북공심돈', .5, 24, 6, 32, 2); near('dongbuk', '동북공심돈', .4, 26, 5, 32, 4); near('bong', '봉돈', .5, 28, 6, 32, 1); near('bongin', '봉돈', pi+.5, 24, 10, 30, 2)
     near('seojang', '서장대', .6, 26, 7, 32, 4); near('yeonmu', '연무대', .4, 34, 8, 32, 4); near('jeok', '북동적대', .5, 28, 4, 30, 0); near('po', '동일포루', .5, 26, 5, 32, 0); near('pao', '동포루', .5, 26, 3, 32, -1); near('chi', '동이치', .6, 26, 3, 32, -2); near('gak', '서북각루', .5, 22, 7, 32, 2); near('nam', '남수문', .4, 34, 6, 30, 2); near('sinpung', '신풍루', .4, 26, 6, 32, 4); near('haeng', '화성행궁', pi/2+.6, 170, 80, 32, 0); near('yeomin', '여민각', .4, 28, 7, 32, 4); near('ammun', '서암문', .3, 12, -1, 28, -2); near('ammun2', '동암문', .5, 15, 1, 28, -2)
     shot('all', (1500, -1700, 1000), (150, -250, 40), 32); shot('top', (240, -320, 3600), (240, -319, 0), 40, 1100, 1100); shot('road', (75, 520, 75), (50, 452, 62), 30); shot('steep', (-60, -905, 105), (-30, -850, 85), 30); shot('river', (420, 160, 85), (315, 285, 55), 32); shot('wall', (820, -215, 62), (770, -190, 58), 30); shot('walk', tuple(float(v) for v in (*(at(4, 100)-[2.2, 0]), crest(4, 100)+1.7)), tuple(float(v) for v in (*(at(4, 160)-[2, 0]), crest(4, 160)+1)), 26)
-else: shot('blendcheck', (1500, -1700, 1000), (150, -250, 40), 32); bpy.context.preferences.filepaths.save_version = 0; blank(); bpy.context.scene.render.filepath = '_'*1000; bpy.context.scene.render.filepath = '//'; bpy.ops.wm.save_as_mainfile(filepath=OUT+'/suwon_hwaseong.blend', compress=True)
+else: shot('blendcheck', (1500, -1700, 1000), (150, -250, 40), 32); bpy.context.preferences.filepaths.save_version = 0; blank(); bpy.context.scene.render.filepath = '_'*1000; bpy.context.scene.render.filepath = '//'; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/suwon_hwaseong.blend', compress=True)
 log('done')

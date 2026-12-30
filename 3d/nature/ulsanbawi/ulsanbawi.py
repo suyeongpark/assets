@@ -18,6 +18,7 @@ G1 = lambda x, y: float(T.ground(np.array([float(x)]), np.array([float(y)]))[0])
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 from mathutils.geometry import tessellate_polygon
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene; SC.unit_settings.system = 'METRIC'
 def coll(n): c = bpy.data.collections.new(n); SC.collection.children.link(c); return c
@@ -330,7 +331,7 @@ def export():
     L += [bpy.data.objects[n] for n in ('Stairs', 'RestDecks', 'RockingStone', 'StoneSlab', 'GyejoamRock', 'Temples', 'TempleRoofs', 'BronzeBuddha', 'BuddhaBase', 'Buildings', 'Hikers', 'Lakes')]; bpy.ops.object.select_all(action='DESELECT')
     for o in L: o.select_set(True)
     tri = {o.name.strip('_'): sum(len(p.vertices)-2 for p in o.data.polygons) for o in L}
-    bpy.ops.export_scene.gltf(filepath=OUT+'/ulsanbawi.glb', use_selection=True, export_texcoords=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_draco_mesh_compression_enable=False)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT+'/ulsanbawi.glb', use_selection=True, export_texcoords=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_draco_mesh_compression_enable=False)
     for o, n in zip(L[:4], (52000, 11000, 16000, 9000)):       # 맥의 바로 보기용은 더 가볍게
         m = o.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, n/len(o.data.polygons)); bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()), preserve_all_data_layers=True, depsgraph=bpy.context.evaluated_depsgraph_get()); o.modifiers.remove(m); o.data = me
     for o in L[:-1]:                    # 맥의 바로 보기는 꼭짓점 색을 읽지 않는다. 색의 두 주성분을 UV로 삼아 64x64 색상표에서 찾게 한다
@@ -339,7 +340,7 @@ def export():
         me.uv_layers.new(name='st').data.foreach_set('uv', uv.astype(np.float32).ravel()); g = np.arange(64)/63; a, b = np.meshgrid(lo[0]+g*(hi[0]-lo[0]), lo[1]+g*(hi[1]-lo[1])); lin = np.clip(mu+a[..., None]*ax[0]+b[..., None]*ax[1], 0, 1)**2; srgb = np.where(lin < .0031308, lin*12.92, 1.055*np.maximum(lin, 1e-9)**(1/2.4)-.055)
         nm = 'palette_'+o.name.strip('_').lower(); im = bpy.data.images.new(nm, 64, 64); im.pixels.foreach_set(np.dstack([srgb, np.ones((64, 64))]).astype(np.float32).ravel()); im.update(); im.pack(); M_ = mat(nm, (1, 1, 1), vcol=False); nt = M_.node_tree; tx_ = nt.nodes.new('ShaderNodeTexImage'); tx_.image = im; um = nt.nodes.new('ShaderNodeUVMap'); um.uv_map = 'st'; nt.links.new(um.outputs[0], tx_.inputs[0]); nt.links.new(tx_.outputs[0], nt.nodes['Principled BSDF'].inputs['Base Color']); me.materials[0] = M_; o['keep'] = old.name
     bpy.data.objects['Hikers'].select_set(False)      # 용량을 줄이려고 등산객은 뺀다
-    bpy.ops.wm.usd_export(filepath=OUT+'/ulsanbawi.usdz', selected_objects_only=True, export_uvmaps=True, export_textures_mode='NEW', export_custom_properties=False)
+    outward.fix(); bpy.ops.wm.usd_export(filepath=OUT+'/ulsanbawi.usdz', selected_objects_only=True, export_uvmaps=True, export_textures_mode='NEW', export_custom_properties=False)
     for o in L[4:-1]: o.data = bpy.data.meshes[o['keep']]; del o['keep']
     for o in list(tmp.objects): bpy.data.objects.remove(o)
     bpy.data.collections.remove(tmp)
@@ -367,4 +368,4 @@ def shot(n, p, t, lens, w=1000, h=570):  # 모델을 살펴보는 그림. README
 shot('stone', (SX+7, SY-9, SZ+3.4), (SX, SY, SZ+1.6), 30); shot('buddha', (bx_+34, by_-40, bz+9), (bx_, by_, bz+9), 35); shot('temple', (1330, -2420, G1(1330, -2420)+40), (1235, -2305, G1(1235, -2305)), 35); q = on(CS[-1]*.3); shot('stairs', (q[0]+12, q[1]-26, q[2]+12), tuple(q+[0, 0, 4]), 26); shot('gye', (400, -775, G1(400, -775)+10), (392, -728, G1(392, -728)+4), 30); shot('summit', (tx+3.4, ty-1.0, 786.6), (100, -60, 775), 24); shot('day', (1750, -1500, 1000), (-40, -60, 660), 34)
 SC.render.filepath = '//'                # 내 컴퓨터의 경로를 파일에 남기지 않는다
 for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'
-if not PV: bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=OUT+'/ulsanbawi.blend', compress=True); log('saved')
+if not PV: bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/ulsanbawi.blend', compress=True); log('saved')

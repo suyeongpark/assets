@@ -7,6 +7,7 @@ import bpy, numpy as np
 from mathutils import Vector
 import kit, shape
 from kit import mat, group, part, PARTS, ROOT, MAT, OBJ, IMG
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 t0 = time.time(); HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.environ.get('OUT', HERE); os.makedirs(HERE+'/web/src', exist_ok=True); shape.export()
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene; SC.unit_settings.system = 'METRIC'
 kit.pictures(); import mural; mural.atlas()
@@ -25,7 +26,7 @@ for o in OBJ: tri[o.name.split('.')[0]] = tri.get(o.name.split('.')[0], 0)+sum(l
 print('물체', len(OBJ), '삼각형', sum(tri.values()), sorted(tri.items(), key=lambda k: -k[1])[:22], round(time.time()-t0), '초', flush=True)
 def save():
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in OBJ+list(ROOT.values())]; bpy.context.view_layer.objects.active = root
-    bpy.ops.export_scene.gltf(filepath=OUT+'/cheonggyecheon.glb', use_selection=True, export_apply=True, export_vertex_color='MATERIAL'); bpy.ops.wm.usd_export(filepath=OUT+'/cheonggyecheon.usdz', selected_objects_only=True); print('내보냄', [(n, os.path.getsize(f'{OUT}/cheonggyecheon.{n}')) for n in ('glb', 'usdz')], flush=True)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT+'/cheonggyecheon.glb', use_selection=True, export_apply=True, export_vertex_color='MATERIAL'); bpy.ops.wm.usd_export(filepath=OUT+'/cheonggyecheon.usdz', selected_objects_only=True); print('내보냄', [(n, os.path.getsize(f'{OUT}/cheonggyecheon.{n}')) for n in ('glb', 'usdz')], flush=True)
 if os.environ.get('EXPORT') != '0': save()
 # ── .blend에만 있는 주변: 땅, 물, 가까운 건물, 하늘과 카메라 (모델 파일에는 들어가지 않는다)
 from canyon import W, sweep
@@ -43,4 +44,4 @@ look = lambda p, t, lens: (setattr(cam, 'location', p), setattr(cam, 'rotation_e
 r = SC.render; r.engine = 'BLENDER_EEVEE_NEXT'; SC.eevee.taa_render_samples = 16; SC.view_settings.view_transform = 'AgX'; SC.view_settings.look = 'AgX - Medium High Contrast'; r.resolution_x, r.resolution_y = 1200, 800; look(*V0)
 for i, s in enumerate(os.environ.get('SHOT', '').split(';')):
     if s: v = [float(x) for x in s.split(',')]; look(v[:3], v[3:6], v[6]); r.filepath = f'{OUT}/shot{i}.png'; bpy.ops.render.render(write_still=True)
-if os.environ.get('EXPORT') != '0': look(*V0); bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=OUT+'/cheonggyecheon.blend', compress=True); print('blend', os.path.getsize(OUT+'/cheonggyecheon.blend'))
+if os.environ.get('EXPORT') != '0': look(*V0); bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/cheonggyecheon.blend', compress=True); print('blend', os.path.getsize(OUT+'/cheonggyecheon.blend'))

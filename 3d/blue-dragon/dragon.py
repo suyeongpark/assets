@@ -6,6 +6,7 @@ from mathutils import Vector
 from scipy.interpolate import CubicSpline
 from scipy.spatial import cKDTree
 from skimage.measure import marching_cubes
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../shared')); import outward      # 뒤집힌 면 바로잡기
 HERE = os.path.dirname(os.path.abspath(__file__)); R = np.random.default_rng(12); T0 = time.time(); A = np.array
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene; COL = bpy.data.collections.new('Dragon'); SC.collection.children.link(COL)
 nz = lambda v: v/(np.linalg.norm(v, axis=-1, keepdims=True)+1e-12)
@@ -273,8 +274,8 @@ FAST = 'head' in sys.argv
 if not FAST: shot('preview_full', (1.5, -29, 6.4), (.1, 0, 6.0), 41, 1700, 1300)
 shot('preview_head', hd(4.6, -4.6, .9), hd(-.3, 0, .5), 40, 1200, 1000); shot('preview_profile', hd(-.3, -9, 0), hd(-.7, 0, .25), 48, 1000, 1000)
 if not FAST: shot('preview_back', (-17, 21, 12.5), (0, 0, 6.0), 38, 1700, 1300)
-bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=HERE+'/blue_dragon.blend', compress=True)
+bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=HERE+'/blue_dragon.blend', compress=True)
 if 'draft' not in sys.argv and not FAST:
     bpy.ops.object.select_all(action='DESELECT'); root = bpy.data.objects.new('BlueDragon', None); COL.objects.link(root); [setattr(q, 'parent', root) for q in objs]; [q.select_set(True) for q in objs+[root]]
-    bpy.ops.export_scene.gltf(filepath=HERE+'/blue_dragon.glb', use_selection=True); bpy.ops.wm.usd_export(filepath=HERE+'/blue_dragon.usdz', selected_objects_only=True, convert_world_material=False)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=HERE+'/blue_dragon.glb', use_selection=True); bpy.ops.wm.usd_export(filepath=HERE+'/blue_dragon.usdz', selected_objects_only=True, convert_world_material=False)
 print('done', round(time.time()-T0, 1))

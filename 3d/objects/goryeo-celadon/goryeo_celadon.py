@@ -14,6 +14,7 @@ sys.path.insert(0, HERE)
 import pattern                                                     # noqa: E402
 from pottery import cracks, fbm                                    # noqa: E402
 from shape import POT                                              # noqa: E402
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 
 OUT, FAST = os.environ.get('OUT', HERE), bool(os.environ.get('FAST'))
 TMP, TAU = tempfile.mkdtemp(), 2 * math.pi
@@ -241,8 +242,8 @@ if os.environ.get('EXPORT') != '0':
         b = m.node_tree.nodes['Principled BSDF']
         b.inputs['Coat Weight'].default_value = .5 if m.name != 'Celadon_Foot' else 0
         b.inputs['Coat Roughness'].default_value = .06
-    bpy.ops.export_scene.gltf(filepath=OUT + '/goryeo-celadon.glb', use_selection=True, export_image_format='AUTO')
-    bpy.ops.wm.usd_export(filepath=OUT + '/goryeo-celadon.usdz', selected_objects_only=True)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT + '/goryeo-celadon.glb', use_selection=True, export_image_format='AUTO')
+    outward.fix(); bpy.ops.wm.usd_export(filepath=OUT + '/goryeo-celadon.usdz', selected_objects_only=True)
 
 # ── .blend에만: 탁자, 부드러운 조명, 카메라
 stage = bpy.data.collections.new('Stage')
@@ -282,7 +283,7 @@ SC.render.filepath = '//'
 SC.view_settings.view_transform = 'AgX'
 bpy.context.preferences.filepaths.save_version = 0
 if os.environ.get('EXPORT') != '0':
-    bpy.ops.wm.save_as_mainfile(filepath=OUT + '/goryeo-celadon.blend', compress=True)
+    outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT + '/goryeo-celadon.blend', compress=True)
 if os.environ.get('SHOT'):
     SC.cycles.samples = 24
     SC.render.filepath = os.environ['SHOT']

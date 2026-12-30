@@ -7,6 +7,7 @@ import gate, monuments, plaza, landmarks, cast, slim, garden
 from kit import *
 from site_plan import *
 from gate import lhall
+import sys; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 SQUARE, NEAR = coll('Square'), coll('Landmarks')
 def put(g, name, c=SQUARE, at=(0, 0, 0), sc=1.): return place(g.mesh(name), (*sq(at[0], at[1]), at[2]), TILT, sc, c, name)
 gate.build_gate()
@@ -30,7 +31,7 @@ print('삼각형', {c.name: tris(c.objects) for c in (PALACE, SQUARE, NEAR)}, ro
 # ── 내보내기
 def export():
     for o in SC.objects: o.select_set(o.name in PALACE.objects or o.name in SQUARE.objects or o.name in NEAR.objects)
-    bpy.ops.export_scene.gltf(filepath=f'{OUT}/gwanghwamun_square.glb', use_selection=True, export_image_format='AUTO', export_apply=False, export_extras=False, export_vertex_color='MATERIAL'); slim.slim(f'{OUT}/gwanghwamun_square.glb', lambda n: n.startswith('Win') or n == 'RoofGlass'); bpy.ops.wm.usd_export(filepath=f'{OUT}/gwanghwamun_square.usdz', selected_objects_only=True, use_instancing=True, export_materials=True); slim.slim_usd(f'{OUT}/gwanghwamun_square.usdz', {n for n, m in MAT.items() if not any(x.type == 'TEX_IMAGE' for x in m.node_tree.nodes)}, dict(YiCast=(.13, .108, .083), SejongCast=(.46, .31, .145))); print('내보냄', [(f, os.path.getsize(f'{OUT}/gwanghwamun_square.{f}')) for f in ('glb', 'usdz')], flush=True)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=f'{OUT}/gwanghwamun_square.glb', use_selection=True, export_image_format='AUTO', export_apply=False, export_extras=False, export_vertex_color='MATERIAL'); slim.slim(f'{OUT}/gwanghwamun_square.glb', lambda n: n.startswith('Win') or n == 'RoofGlass'); bpy.ops.wm.usd_export(filepath=f'{OUT}/gwanghwamun_square.usdz', selected_objects_only=True, use_instancing=True, export_materials=True); slim.slim_usd(f'{OUT}/gwanghwamun_square.usdz', {n for n, m in MAT.items() if not any(x.type == 'TEX_IMAGE' for x in m.node_tree.nodes)}, dict(YiCast=(.13, .108, .083), SejongCast=(.46, .31, .145))); print('내보냄', [(f, os.path.getsize(f'{OUT}/gwanghwamun_square.{f}')) for f in ('glb', 'usdz')], flush=True)
 def plan():      # 화면(web)이 함께 쓰는 자리: 화분과 분수 구멍, 물길
     import json
     f = lambda L: [[round(float(c), 2) if not isinstance(c, str) else c for c in p] for p in L]
@@ -67,5 +68,5 @@ else:      # 내 컴퓨터의 경로를 .blend에 남기지 않는다. 앞의 �
         for o in [im, *im.packed_files]:
             for v in ('/'*1000, '//'+im.name+'.jpg'): o.filepath = v
     for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'
-    bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=OUT+'/gwanghwamun_square.blend', compress=True)
+    bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/gwanghwamun_square.blend', compress=True)
 print('끝', round(time.time()-T0, 1), flush=True)

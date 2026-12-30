@@ -7,6 +7,7 @@ import bpy, bmesh, sys, os, tempfile, time, json, struct, numpy as np
 from math import pi, cos, sin, atan2, hypot, exp, sqrt
 from mathutils import Vector
 from mathutils.geometry import delaunay_2d_cdt
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else HERE)
 ONLY, SCALE, SAMPLES, EXPORT = os.environ.get('PREVIEW', 'all'), int(os.environ.get('SCALE', 100)), int(os.environ.get('SAMPLES', 80)), os.environ.get('EXPORT', '1') == '1'
 VT = 1.5; T0 = time.time(); D = np.load(HERE+'/hangang_data.npz'); X0, X1, Y0, Y1 = D['box']
@@ -543,8 +544,8 @@ if EXPORT:
     bpy.ops.object.select_all(action='DESELECT'); root = bpy.data.objects.new('HangangSeoul', None); MODEL.objects.link(root); objs = [o for o in MODEL.objects if o is not root]
     for o in objs: o.parent = root; o.select_set(True)
     root.select_set(True); bpy.context.view_layer.objects.active = root; n = sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in objs)
-    bpy.ops.export_scene.gltf(filepath=OUT+'/hangang.glb', use_selection=True, export_apply=False, export_texcoords=False, export_attributes=True); back = [flat(o, n, k) for o, n, k in ((bpy.data.objects['Terrain'], 'Land', 20), (CITY, 'Building', 8))]
-    bpy.ops.wm.usd_export(filepath=OUT+'/hangang.usdz', selected_objects_only=True, export_uvmaps=False); [f() for f in back]; say('exported tris', n, [(f, os.path.getsize(OUT+'/'+f)//1024) for f in ('hangang.glb', 'hangang.usdz')])
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT+'/hangang.glb', use_selection=True, export_apply=False, export_texcoords=False, export_attributes=True); back = [flat(o, n, k) for o, n, k in ((bpy.data.objects['Terrain'], 'Land', 20), (CITY, 'Building', 8))]
+    outward.fix(); bpy.ops.wm.usd_export(filepath=OUT+'/hangang.usdz', selected_objects_only=True, export_uvmaps=False); [f() for f in back]; say('exported tris', n, [(f, os.path.getsize(OUT+'/'+f)//1024) for f in ('hangang.glb', 'hangang.usdz')])
 
 # ── 하늘, 해, 조명, 카메라, 미리보기 ─────────────────────────────────────
 for n, m in MAT.items():   # 다리와 랜드마크는 꼭짓점에 적힌 조명 색으로 빛난다
@@ -596,5 +597,5 @@ def shot(n, p, t, lens, w, h, night=False):
 shot('whole', (6, -205, 165), (4, 2, 0), 36, 1500, 850); shot('night', (-20, -42, 10), (-47, -13, .8), 36, 1500, 850, True); shot('banpo', (3.5, -25.6, 1.6), (10.5, -27.7, .2), 32, 1500, 850, True); shot('jamsil', (90, -3, 5), (102, -26, 1.6), 34, 1500, 850)
 bpy.context.preferences.filepaths.save_version = 0; r.filepath = '//'   # 내 컴퓨터의 경로를 파일에 남기지 않는다
 for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'
-if EXPORT: mood(False); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/hangang.blend', compress=True)
+if EXPORT: mood(False); outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/hangang.blend', compress=True)
 say('done')

@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.dont_write_bytecode = Tru
 import shape as S, inside as I
 from inside import fill
 from shape import g1, ss, sdf, smooth_ring, resample, lerp, DATA, B2
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 FAST = '--fast' in sys.argv; R = random.Random(7); say = lambda *a: print(*a, flush=True); A = np.array
 
 # ── 재질별로 모으는 그릇
@@ -272,7 +273,7 @@ hi = np.where(col.any(-1), zz[col.shape[-1] - 1 - col[..., ::-1].argmax(-1)], -9
 NAV = I.nav(EDGES); NAV.tofile(os.path.join(HERE, 'web/src/nav.bin')); say('걸을 수 있는 칸', [int((n > 0).sum()) for n in NAV]); t_ = np.arange(-I.E0 + .004, 2.996, .01); ring = np.c_[I.rpos(t_, np.maximum(I.gap(t_), 0) / I.rwid(t_), I.rampz(t_))[:, :2], I.rpos(t_, np.ones(len(t_)), I.rampz(t_))]   # 둘레길: 바깥 가장자리 x y, 안쪽 가장자리 x y, 높이
 json.dump({'nav': I.NAV, 'ringFrom': round(I.E0 - .004, 4), 'ring': r1(ring), 'stairs': [r1(np.c_[q['at'](e), q['z'](e)]) for q in I.ST for e in [np.linspace(0, q['L'], 24)]], 'steps': [r1(I.steps(q)) for q in I.ST], 'blocks': r1(I.NAVB), 'grid': [-120, -124, 2, *gx_.shape], 'ground': enc(groundz(gx_, gy_), 16, 9), 'top': enc(hi, 6, 9), 'low': enc(np.minimum(lo, 32), 6, 9), 'trees': r1(TREES), 'spots': r1(spot), 'dots': r1(dots), 'poles': r1(POLES), 'towers': r1(TOW), 'site': r1(SITE[::2]), 'holes': [r1(HN), r1(HS)], 'pit': r1(PIT), 'bed': r1(BED), 'plaza': r1(PLZ), 'terrace': r1(S.TERRACE), 'deck': [r1(dn), r1(ds)], 'ramp': r1(np.c_[rc, rz]), 'doors': [[round(float(v), 2) for v in (*c, *n, z, w, h)] for c, n, z, w, h in DOORS], 'wall': r1(WL)}, open(os.path.join(HERE, 'web/src/site.json'), 'w'), separators=(',', ':'))
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in site.objects]; out = lambda e: os.path.join(HERE, 'ddp.' + e)
-bpy.ops.export_scene.gltf(filepath=out('glb'), use_selection=True, export_format='GLB', export_yup=True, export_image_format='JPEG', export_jpeg_quality=82, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_tangents=False, export_animations=False, export_cameras=False, export_lights=False)
+outward.fix(); bpy.ops.export_scene.gltf(filepath=out('glb'), use_selection=True, export_format='GLB', export_yup=True, export_image_format='JPEG', export_jpeg_quality=82, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_tangents=False, export_animations=False, export_cameras=False, export_lights=False)
 say('glb', os.path.getsize(out('glb')))
 if FAST: sys.exit()
 for o in site.objects:                                         # 웹에서만 쓰는 값(이음, 구운 빛)이라 usdz와 .blend에서는 뺀다
@@ -298,7 +299,7 @@ bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=2.6); src = bpy.con
 for x, y, z, k, _ in TREES: o = bpy.data.objects.new('Tree', src.data); o.location = (x, y, z + 4.6 * k); o.scale = (k, k, k * 1.15); o.rotation_euler[2] = R.uniform(0, 6); ar_.objects.link(o)
 bpy.data.objects.remove(src); w = bpy.data.worlds.new('Sky'); sc.world = w; w.use_nodes = True; sk = w.node_tree.nodes.new('ShaderNodeTexSky'); sk.sun_elevation = math.radians(38); sk.sun_rotation = math.radians(215); sk.sun_intensity = .3; w.node_tree.links.new(sk.outputs[0], w.node_tree.nodes['Background'].inputs[0]); w.node_tree.nodes['Background'].inputs[1].default_value = .16
 l = bpy.data.lights.new('Sun', 'SUN'); l.energy = 3; l.angle = .01; o = bpy.data.objects.new('Sun', l); o.rotation_euler = (math.radians(50), 0, math.radians(-35)); sc.collection.objects.link(o); c = bpy.data.cameras.new('Camera'); c.lens = 32; c.clip_end = 5000; o = bpy.data.objects.new('Camera', c); o.location = (-215, -165, 82); o.rotation_euler = (math.radians(70.5), 0, math.radians(-49)); sc.collection.objects.link(o); sc.camera = o
-sc.render.engine = 'CYCLES'; sc.cycles.samples = 64; sc.render.filepath = '//'; bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=out('blend'), compress=True); say('blend', os.path.getsize(out('blend')))
+sc.render.engine = 'CYCLES'; sc.cycles.samples = 64; sc.render.filepath = '//'; bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=out('blend'), compress=True); say('blend', os.path.getsize(out('blend')))
 
 # ── usdz: 법선을 면의 모서리마다 적는 형식이라 파일이 크다. 촘촘한 곡면의 점을 조금 줄이고 삼각형 둘을 사각형 하나로 합친다
 import bmesh
@@ -309,4 +310,4 @@ for o in site.objects:
         d = o.modifiers.new('d', 'DECIMATE'); d.ratio = k; bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='d')
     bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.join_triangles(bm, faces=[f for f in bm.faces if len(f.verts) == 3], cmp_sharp=True, cmp_uvs=o.name == 'Skin', angle_face_threshold=math.radians(12), angle_shape_threshold=math.radians(60)); bm.to_mesh(o.data); bm.free()
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in site.objects]
-bpy.ops.wm.usd_export(filepath=out('usdz'), selected_objects_only=True, export_materials=True, generate_preview_surface=True, export_textures_mode='NEW', convert_world_material=False, root_prim_path='/DDP'); say('usdz', os.path.getsize(out('usdz')))
+outward.fix(); bpy.ops.wm.usd_export(filepath=out('usdz'), selected_objects_only=True, export_materials=True, generate_preview_surface=True, export_textures_mode='NEW', convert_world_material=False, root_prim_path='/DDP'); say('usdz', os.path.getsize(out('usdz')))

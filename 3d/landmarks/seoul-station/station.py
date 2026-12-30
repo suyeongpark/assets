@@ -7,6 +7,7 @@ import bpy, numpy as np
 from mathutils import Vector
 import kit
 from kit import mat, group, part, PARTS, ROOT, OBJ, FLOOR, WALL
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 t0 = time.time(); HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.environ.get('OUT', HERE); os.makedirs(HERE+'/web/src', exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene; SC.unit_settings.system = 'METRIC'; kit.pictures()
 glow = (1, .78, .48)
@@ -31,7 +32,7 @@ print('물체', len(OBJ), '삼각형', sum(tri.values()), '저장되는 삼각�
 N = 'seoul_station'
 if os.environ.get('EXPORT') != '0':
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in OBJ+list(ROOT.values())]; bpy.context.view_layer.objects.active = root
-    bpy.ops.export_scene.gltf(filepath=f'{OUT}/{N}.glb', use_selection=True, export_apply=True, export_vertex_color='MATERIAL'); bpy.ops.wm.usd_export(filepath=f'{OUT}/{N}.usdz', selected_objects_only=True); print('내보냄', [(e, os.path.getsize(f'{OUT}/{N}.{e}')) for e in ('glb', 'usdz')], flush=True)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=f'{OUT}/{N}.glb', use_selection=True, export_apply=True, export_vertex_color='MATERIAL'); bpy.ops.wm.usd_export(filepath=f'{OUT}/{N}.usdz', selected_objects_only=True); print('내보냄', [(e, os.path.getsize(f'{OUT}/{N}.{e}')) for e in ('glb', 'usdz')], flush=True)
 # ── .blend에만 있는 하늘, 해, 땅, 카메라 (모델 파일에는 들어가지 않는다)
 C = bpy.data.collections.new('Surroundings'); SC.collection.children.link(C)
 w = bpy.data.worlds.new('Sky'); SC.world = w; w.use_nodes = True; nt = w.node_tree; bg = nt.nodes['Background']; tc = nt.nodes.new('ShaderNodeTexCoord'); sp = nt.nodes.new('ShaderNodeSeparateXYZ'); ramp = nt.nodes.new('ShaderNodeValToRGB'); nt.links.new(tc.outputs['Generated'], sp.inputs[0]); nt.links.new(sp.outputs[2], ramp.inputs[0]); nt.links.new(ramp.outputs[0], bg.inputs[0]); ramp.color_ramp.elements[0].color = (.62, .74, .86, 1); ramp.color_ramp.elements[1].color = (.10, .25, .55, 1); ramp.color_ramp.elements[1].position = .7; bg.inputs[1].default_value = .9
@@ -44,4 +45,4 @@ look = lambda p, t, lens: (setattr(cam, 'location', p), setattr(cam, 'rotation_e
 r = SC.render; r.engine = 'BLENDER_EEVEE_NEXT'; SC.eevee.taa_render_samples = 12; SC.view_settings.view_transform = 'AgX'; SC.view_settings.look = 'AgX - Medium High Contrast'; r.resolution_x, r.resolution_y = 1200, 800; look(*V0)
 for i, s in enumerate(os.environ.get('SHOT', '').split(';')):
     if s: v = [float(x) for x in s.split(',')]; look(v[:3], v[3:6], v[6]); r.filepath = f'{OUT}/shot{i}.png'; bpy.ops.render.render(write_still=True)
-if os.environ.get('EXPORT') != '0': look(*V0); bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{N}.blend', compress=True); print('blend', os.path.getsize(f'{OUT}/{N}.blend'))
+if os.environ.get('EXPORT') != '0': look(*V0); bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{N}.blend', compress=True); print('blend', os.path.getsize(f'{OUT}/{N}.blend'))

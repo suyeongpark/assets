@@ -9,6 +9,7 @@ import numpy as np
 import terrain as T
 from terrain import ss, noise, fbm, ridge, poly, line
 from mesher import nets
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.environ.get('OUT', HERE); PV = [s for s in os.environ.get('PREVIEW', '').split(',') if s]; VOX = float(os.environ.get('VOX', 1.)); T0 = time.time(); FINE = VOX <= 1.2
 def log(*a): print(f'[{time.time()-T0:5.0f}s]', *a, flush=True)
 
@@ -274,7 +275,7 @@ def export():
     tmp = coll('Export'); plate = mesh('SeaPlate', SEAPLATE, [[0, 1, 2, 3]], 'SeaPlate', smooth=False, to=tmp); L = [o for o in MODEL.objects]; bpy.ops.object.select_all(action='DESELECT')
     for o in L: o.select_set(True)
     bpy.context.view_layer.objects.active = L[0]
-    bpy.ops.export_scene.gltf(filepath=OUT+'/dokdo.glb', use_selection=True, export_texcoords=False, export_vertex_color='ACTIVE', export_all_vertex_colors=True, export_active_vertex_color_when_no_material=False, export_draco_mesh_compression_enable=False)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT+'/dokdo.glb', use_selection=True, export_texcoords=False, export_vertex_color='ACTIVE', export_all_vertex_colors=True, export_active_vertex_color_when_no_material=False, export_draco_mesh_compression_enable=False)
     # 맥의 바로 보기는 꼭짓점 색을 읽지 않는다. 색의 두 주성분을 UV로 삼아 64x64 색상표에서 찾게 한다. 바닷속은 빼고 납작한 해수면을 넣는다
     keep = []; bpy.data.objects['Seabed'].select_set(False); plate.select_set(True)
     for n in ('Islands', 'Rocks'):
@@ -282,7 +283,7 @@ def export():
         g = np.arange(64)/63; a, b = np.meshgrid(lo[0]+g*(hi[0]-lo[0]), lo[1]+g*(hi[1]-lo[1])); lin = np.clip(mu+a[..., None]*ax[0]+b[..., None]*ax[1], 0, 1)**2; srgb = np.where(lin < .0031308, lin*12.92, 1.055*lin**(1/2.4)-.055); nm = 'palette_'+n.lower(); im = bpy.data.images.new(nm, 64, 64); im.pixels.foreach_set(np.dstack([srgb, np.ones((64, 64))]).astype(np.float32).ravel()); im.update(); im.pack(); M_ = mat(nm, (1, 1, 1)); nt = M_.node_tree; tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = im; um = nt.nodes.new('ShaderNodeUVMap'); um.uv_map = 'st'; nt.links.new(um.outputs[0], tx.inputs[0]); nt.links.new(tx.outputs[0], nt.nodes['Principled BSDF'].inputs['Base Color'])
         masks = np.empty(len(c)*4, np.float32); me.color_attributes['Mask'].data.foreach_get('color', masks); me.color_attributes.remove(me.color_attributes['Mask']); me.materials[0] = M_; keep.append((me, masks))
     for n in ('Islands', 'Rocks'): m = bpy.data.objects[n].modifiers.new('usd', 'DECIMATE'); m.ratio = .32          # usdz는 압축되지 않아 면을 줄여 넣는다
-    bpy.ops.wm.usd_export(filepath=OUT+'/dokdo.usdz', selected_objects_only=True, export_uvmaps=True, export_textures_mode='NEW')
+    outward.fix(); bpy.ops.wm.usd_export(filepath=OUT+'/dokdo.usdz', selected_objects_only=True, export_uvmaps=True, export_textures_mode='NEW')
     for n in ('Islands', 'Rocks'): o = bpy.data.objects[n]; o.modifiers.remove(o.modifiers['usd'])
     for me, masks in keep: me.materials[0] = MAT['Rock']; me.uv_layers.remove(me.uv_layers['st']); me.color_attributes.new('Mask', 'BYTE_COLOR', 'POINT').data.foreach_set('color', masks); me.color_attributes.active_color_index = 0
     bpy.data.objects.remove(plate); bpy.data.collections.remove(tmp)
@@ -319,4 +320,4 @@ def shot(n, m, p, t, lens, ex=0., w=1500, h=850):
 shot('day', 'day', (560, -760, 270), (10, -40, 66), 32); shot('night', 'night', (560, -760, 270), (10, -40, 66), 32, 2.2); shot('seodo', 'day', (184, -225, 113), (-60, 70, 52), 30); shot('dongdo', 'day', (250, -560, 9), (228, -300, 47), 28, .1)
 SC.render.filepath = '/'*900; SC.render.filepath = '//'          # 내 컴퓨터의 경로를 파일에 남기지 않는다
 for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'
-if not PV: mood('day'); SC.view_settings.exposure = 0; bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=OUT+'/dokdo.blend', compress=True); log('saved')
+if not PV: mood('day'); SC.view_settings.exposure = 0; bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/dokdo.blend', compress=True); log('saved')

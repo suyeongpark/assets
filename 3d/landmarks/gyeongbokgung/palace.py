@@ -6,6 +6,7 @@ from kit import *
 from folk import folk_museum, terrace
 from halls import *
 from inside import throne_hall, pavilion_upper, pavilion_stairs
+import os, sys; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 
 
 # ───────────────────────────── 6. 광화문
@@ -378,10 +379,10 @@ def export():
     root = bpy.data.objects.new('Gyeongbokgung', None); PALACE.objects.link(root); root['plan'] = json.dumps(dict(lawn=LAWN, keep=YARD+PLAZA+ROADS+[HYANG], halls=[h[:5] for L in LITE.values() for h in L]+[h[:5] for _, h, _ in HALLS]+[(-168, 64, 92, 84, 4), (158, 598, 44, 84, 0), (170, 660, 116, 98, 0), (-1.5, 466, 28, 15, 0)], solid=SOLID))      # 화면이 나무 심을 자리를 고를 때 읽는다
     for o in objs: o.parent = root
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in objs]; root.select_set(True); bpy.context.view_layer.objects.active = root
-    bpy.ops.export_scene.gltf(filepath=OUT+'/gyeongbokgung.glb', use_selection=True, export_apply=False, export_image_format='AUTO', export_tangents=False, export_extras=True)
-    if ONLY != 'glb': bpy.ops.wm.usd_export(filepath=OUT+'/gyeongbokgung.usdz', selected_objects_only=True, use_instancing=True, export_textures=True)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT+'/gyeongbokgung.glb', use_selection=True, export_apply=False, export_image_format='AUTO', export_tangents=False, export_extras=True)
+    if ONLY != 'glb': outward.fix(); bpy.ops.wm.usd_export(filepath=OUT+'/gyeongbokgung.usdz', selected_objects_only=True, use_instancing=True, export_textures=True)
     if ONLY != 'main':
-        F = [o for o in FAR.objects]; bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in F]; bpy.ops.export_scene.gltf(filepath=OUT+'/web/src/data/far.glb', use_selection=True, export_apply=False, export_image_format='NONE', export_tangents=False)
+        F = [o for o in FAR.objects]; bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in F]; outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT+'/web/src/data/far.glb', use_selection=True, export_apply=False, export_image_format='NONE', export_tangents=False)
     print('export', round(time.time()-T0, 1), [(f, os.path.getsize(f'{OUT}/{f}')//1024) for f in ('gyeongbokgung.glb', 'gyeongbokgung.usdz') if os.path.exists(f'{OUT}/{f}')], flush=True)
 if not NOEXPORT: export()
 if ONLY == 'glb': sys.exit()
@@ -473,5 +474,5 @@ shot('geunjeongjeon', (-19, 226, 3.2), (1, 291, 10.5), 30); shot('detail', (-10.
 if PREVIEW: shot('day', (-38, -92, 22), (3, 20, 9), 30); shot('north', (60, 560, 150), (-60, 760, 0), 26); shot('east', (250, 60, 160), (60, 350, 0), 26); shot('west', (-130, 100, 130), (-200, 280, 0), 26); shot('folk', (150, 480, 60), (160, 640, 8), 26); shot('taewon', (-200, 610, 60), (-262, 716, 3), 30); shot('hyang', (-60, 660, 22), (-10, 722, 3), 30); shot('gyotae', (0, 330, 90), (0, 430, 0), 26); shot('front', (0, -120, 2.5), (0, 0, 9), 62); shot('sky', (-170, -150, 190), (-15, 215, 0), 34); shot('pond', (-168, 372, 3), (-95, 418, 8), 30); shot('hallfront', (0, 185, 8), (0, 291, 12), 62); shot('court', (-30, 215, 14), (6, 291, 6), 26); shot('corner', (22, -16, 9), (13, 2, 13.5), 40); shot('haetae', (-19, -58, 1.4), (-24, -50, 1.4), 40); shot('gate2', (-14, 88, 5), (0, 115, 7), 30); shot('side', (75, 291, 8), (0, 291, 11), 50); shot('roofcorner', (-30, 262, 6), (-17, 280, 12), 45)
 mood(True)
 if PREVIEW: shot('night', (-166, 370, 3.0), (-98, 418, 8), 30); shot('gatenight', (-20, -60, 2.5), (0, 0, 10), 32); shot('hallnight', (-22, 226, 3.2), (1, 291, 10.5), 30)
-else: mood(False); bpy.context.preferences.filepaths.save_version = 0; blank(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/gyeongbokgung.blend', compress=True)
+else: mood(False); bpy.context.preferences.filepaths.save_version = 0; blank(); outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/gyeongbokgung.blend', compress=True)
 print('done', round(time.time()-T0, 1), flush=True)

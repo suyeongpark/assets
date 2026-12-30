@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.path.dirname(os.path.abspath(__file__)); FAST = os.environ.get('FAST') == '1'; TMP = tempfile.mkdtemp(); RD = math.pi / 180
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene; rng = np.random.default_rng(1434); ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 
@@ -109,7 +110,7 @@ for nm, s, c in (('North', -1, (.36, .025, .01)), ('South', 1, (.016, .02, .026)
 
 for o in bpy.data.objects: o.select_set(True)
 if os.environ.get('EXPORT') != '0':
-    bpy.ops.export_scene.gltf(filepath=OUT + '/angbuilgu.glb', use_selection=True, export_image_format='AUTO'); bpy.ops.wm.usd_export(filepath=OUT + '/angbuilgu.usdz', selected_objects_only=True)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT + '/angbuilgu.glb', use_selection=True, export_image_format='AUTO'); bpy.ops.wm.usd_export(filepath=OUT + '/angbuilgu.usdz', selected_objects_only=True)
 
 # ── .blend에만: 돌 받침대, 햇빛(춘분 무렵 서울의 오전), 카메라
 col = bpy.data.collections.new('Yard'); SC.collection.children.link(col); n = 1024; Y, X = np.meshgrid(np.arange(n) / n, np.arange(n) / n, indexing='ij'); a, b, c = tap(N1, X, Y), tap(N2, X, Y), tap(N3, X, Y); C = np.stack([.44 + .06 * a, .425 + .05 * a, .39 + .04 * a], -1) * (.8 + .4 * b)[..., None]; C = lerp(C, (.17, .165, .16), ss(.62, .72, c) * .6); gran = mat('Granite', tex=(save('Granite_color', C), save('Granite_orm', orm(.78 + .1 * b, b * 0), True))); p, nn, _, T = js(K['stand']); o = mesh('Stand', p * [1.35, 1, 1.35], nn, T, boxuv(p, nn, 2.2), gran, col); o.location = (0, 0, -K['STAND']['top'])
@@ -117,6 +118,6 @@ v = np.array([[-6, 0, -6], [6, 0, -6], [6, 0, 6], [-6, 0, 6.]]); o = mesh('Groun
 ph, H, de = 37.571 * RD, -25 * RD, 8 * RD; s = Vector((-math.cos(de) * math.sin(H), math.sin(de) * math.cos(ph) - math.cos(de) * math.cos(H) * math.sin(ph), math.sin(de) * math.sin(ph) + math.cos(de) * math.cos(H) * math.cos(ph))); li = bpy.data.lights.new('Sun', 'SUN'); li.energy = 4.2; li.angle = .53 * RD; li.color = (1, .94, .85); o = bpy.data.objects.new('Sun', li); o.rotation_euler = s.to_track_quat('Z', 'Y').to_euler(); o.location = s * 2; col.objects.link(o)
 wd = bpy.data.worlds.new('World'); SC.world = wd; wd.use_nodes = True; wd.node_tree.nodes['Background'].inputs[0].default_value = (.30, .42, .60, 1); wd.node_tree.nodes['Background'].inputs[1].default_value = .8; cam = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); col.objects.link(cam); cam.location = (.16, -.78, .74); cam.rotation_euler = (Vector((.02, -.01, .09)) - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 46; cam.data.clip_start = .01
 SC.camera = cam; SC.render.engine = 'CYCLES'; SC.cycles.samples = 64; SC.render.resolution_x, SC.render.resolution_y = 1280, 800; SC.render.filepath = '//'; SC.view_settings.view_transform = 'AgX'; bpy.context.preferences.filepaths.save_version = 0
-if os.environ.get('EXPORT') != '0': bpy.ops.wm.save_as_mainfile(filepath=OUT + '/angbuilgu.blend', compress=True)
+if os.environ.get('EXPORT') != '0': outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT + '/angbuilgu.blend', compress=True)
 if os.environ.get('SHOT'): SC.cycles.samples = 24; SC.render.filepath = os.environ['SHOT']; bpy.ops.render.render(write_still=True)
 print('폴리곤', sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'), [(e, os.path.getsize(f'{OUT}/angbuilgu.{e}')) for e in ('glb', 'usdz', 'blend') if os.path.exists(f'{OUT}/angbuilgu.{e}')])

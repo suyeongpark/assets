@@ -6,6 +6,7 @@ import bpy, json, math, os, subprocess, sys, tempfile
 import numpy as np
 from PIL import Image
 from mathutils import Vector
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, OUT); import inlay as N
 FAST = os.environ.get('FAST') == '1'; TMP = tempfile.mkdtemp(); PX = 3. if FAST else 9.5; bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene; ss = N.ss
 
@@ -55,7 +56,7 @@ for name, y in G['y'].items():
     B = lambda v: np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1); d = bpy.data.meshes.new(name); d.from_pydata((B(p) * .001).tolist(), [], T.tolist()); sl = [inl, plain] if name != 'Tray' else [plain]; [d.materials.append(x) for x in sl]; l = d.uv_layers.new(name='UVMap'); ids = np.empty(len(d.loops), 'i4'); d.loops.foreach_get('vertex_index', ids); l.data.foreach_set('uv', uv.astype('f4')[ids].ravel()); d.polygons.foreach_set('use_smooth', [True] * len(d.polygons)); d.polygons.foreach_set('material_index', ((f[T[:, 0]] > 8) & (len(sl) > 1)).astype(int).tolist()); d.normals_split_custom_set_from_vertices(B(n).tolist()); o = bpy.data.objects.new(name, d); o.location.z = y * .001; col.objects.link(o); objs.append(o)
 for o in objs: o.select_set(True)
 if os.environ.get('EXPORT') != '0':
-    bpy.ops.export_scene.gltf(filepath=OUT + '/najeonchilgi.glb', use_selection=True, export_image_format='AUTO'); bpy.ops.wm.usd_export(filepath=OUT + '/najeonchilgi.usdz', selected_objects_only=True)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT + '/najeonchilgi.glb', use_selection=True, export_image_format='AUTO'); bpy.ops.wm.usd_export(filepath=OUT + '/najeonchilgi.usdz', selected_objects_only=True)
 
 # ── .blend에만: 받침, 조명, 카메라
 st = bpy.data.collections.new('Stage'); SC.collection.children.link(st); d = bpy.data.meshes.new('Plinth'); d.from_pydata([(x, y, z) for z in (-.1, 0) for x, y in ((-.65, -.42), (.65, -.42), (.65, .42), (-.65, .42))], [], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]); m = bpy.data.materials.new('Felt'); m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs[0].default_value = (.045, .041, .040, 1); m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .95; d.materials.append(m); st.objects.link(bpy.data.objects.new('Plinth', d))
@@ -63,6 +64,6 @@ look = lambda o, t: setattr(o, 'rotation_euler', (Vector(t) - o.location).to_tra
 for nm, loc, e, s, c in (('Key', (-.55, -.65, .95), 16, .35, (1, .93, .84)), ('Fill', (.9, -.3, .55), 5, .5, (.75, .85, 1)), ('Back', (-.5, .75, 1.1), 7, .4, (1, .9, .8))): li = bpy.data.lights.new(nm, 'AREA'); li.energy = e; li.size = s; li.color = c; o = bpy.data.objects.new(nm, li); o.location = loc; look(o, (0, 0, .09)); st.objects.link(o)
 wd = bpy.data.worlds.new('World'); SC.world = wd; wd.use_nodes = True; wd.node_tree.nodes['Background'].inputs[0].default_value = (.03, .028, .028, 1); cam = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); st.objects.link(cam); cam.location = (-.40, -.78, .46); cam.data.lens = 55; cam.data.clip_start = .01; look(cam, (0, 0, .088))
 SC.camera = cam; SC.render.engine = 'CYCLES'; SC.cycles.samples = 64; SC.render.resolution_x, SC.render.resolution_y = 1280, 800; SC.render.filepath = '//'; SC.view_settings.view_transform = 'AgX'; bpy.context.preferences.filepaths.save_version = 0
-if os.environ.get('EXPORT') != '0': bpy.ops.wm.save_as_mainfile(filepath=OUT + '/najeonchilgi.blend', compress=True)
+if os.environ.get('EXPORT') != '0': outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT + '/najeonchilgi.blend', compress=True)
 if os.environ.get('SHOT'): SC.cycles.samples = 24; SC.render.filepath = os.environ['SHOT']; bpy.ops.render.render(write_still=True)
 print('폴리곤', sum(len(o.data.polygons) for o in objs), [(e, os.path.getsize(f'{OUT}/najeonchilgi.{e}')) for e in ('glb', 'usdz', 'blend') if os.path.exists(f'{OUT}/najeonchilgi.{e}')])

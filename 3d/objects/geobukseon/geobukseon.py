@@ -7,6 +7,7 @@ import bpy, numpy as np
 bpy.ops.wm.read_factory_settings(use_empty=True)
 from kit import *
 import hull, upper, carve, gear, panok, skin
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 t0 = time.time(); MAT = {}
 def mat(n, img=None, c=(1, 1, 1), rough=.75, metal=0., scale=1., emit=0.):
     m = bpy.data.materials.new(n); m.use_nodes = True; T = m.node_tree; b = T.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = rough; b.inputs['Metallic'].default_value = metal; m.use_backface_culling = n not in ('sail', 'flag'); MAT[n] = m; vc = T.nodes.new('ShaderNodeVertexColor'); vc.layer_name = 'Col'
@@ -57,7 +58,7 @@ for n, r in (('Head_A', .21), ('Head_B', .23), ('Ghost', .30)):
 main = bpy.context.scene; main.name = 'Geobukseon'; alt = bpy.data.scenes.new('Variants'); B.parent = O['Deck3'].parent = None
 for o in [B, *B.children, O['Deck3']]: main.collection.objects.unlink(o); alt.collection.objects.link(o)
 bpy.context.view_layer.update(); print('만들기', round(time.time()-t0), '초, 면', sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'), '메시', len(bpy.data.meshes))
-bpy.ops.export_scene.gltf(filepath=f'{OUT}/geobukseon.glb', export_apply=False, export_animations=False, export_yup=True, export_image_format='JPEG', export_jpeg_quality=86, export_vertex_color='ACTIVE', export_all_vertex_colors=False, use_active_scene=False)
+outward.fix(); bpy.ops.export_scene.gltf(filepath=f'{OUT}/geobukseon.glb', export_apply=False, export_animations=False, export_yup=True, export_image_format='JPEG', export_jpeg_quality=86, export_vertex_color='ACTIVE', export_all_vertex_colors=False, use_active_scene=False)
 def pack(path):
     """점의 빛깔을 32비트 실수에서 16비트 정수로 바꿔 파일을 줄인다"""
     import struct
@@ -77,7 +78,7 @@ from mathutils import Vector
 bpy.ops.outliner.orphans_purge(do_recursive=True); w = bpy.data.worlds.new('하늘'); w.use_nodes = True; w.node_tree.nodes['Background'].inputs['Color'].default_value = (.45, .62, .85, 1); w.node_tree.nodes['Background'].inputs['Strength'].default_value = .7
 l = bpy.data.lights.new('해', 'SUN'); l.energy = 3.2; l.angle = .01; so = bpy.data.objects.new('해', l); so.rotation_euler = (.75, .15, .6); c = bpy.data.cameras.new('카메라'); c.lens = 40; c.clip_end = 2000; co = bpy.data.objects.new('카메라', c); co.location = to_bpy((27, 10, 34)); co.rotation_euler = (Vector(to_bpy((0, 4.5, 0)))-co.location).to_track_quat('-Z', 'Y').to_euler()
 for q in (main, alt): q.world = w; q.camera = co; q.collection.objects.link(so); q.collection.objects.link(co); q.render.resolution_x, q.render.resolution_y = 1600, 1000
-bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/geobukseon.blend', compress=True)
+bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/geobukseon.blend', compress=True)
 # ── .usdz: 전라좌수영 귀선 한 척만 담는다. usdz의 재질은 점의 빛깔을 곱하지 못하므로, 나무는 짙고 옅은 세 가지 그림으로 나누고 칠한 조각은 색표 그림에서 빛깔을 읽는다
 for o in [so, co, pk, *pk.children, O['Target']]: main.collection.objects.unlink(o)
 LEV = (.62, .82, 1.02); N8 = 12; TINT = ('wood', 'wood2', 'grain_end', 'panel', 'oar'); PAL = ('paint', 'flag', 'cloth')
@@ -107,5 +108,5 @@ for me in {o.data for o in main.collection.objects if o.type == 'MESH'}:
         if n in PAL: q = np.clip((np.sqrt(np.clip(fc, 0, 1))*N8).astype(int), 0, N8-1); u = np.c_[((q[:, 0]*N8+q[:, 1])*4+2)/(N8*N8*4), (q[:, 2]*4+2)/(N8*4)]; e = s[fi]; uv[e] = u[fi][e]
         base_ += len(L)
     me.polygons.foreach_set('material_index', out); me.uv_layers['UVMap'].data.foreach_set('uv', uv.ravel()); me.uv_layers.remove(me.uv_layers['Edge']); me.color_attributes.remove(me.color_attributes['Col'])
-bpy.context.view_layer.update(); bpy.ops.wm.usd_export(filepath=f'{OUT}/geobukseon.usdz', export_materials=True, export_animation=False, export_custom_properties=False, convert_world_material=False)
+bpy.context.view_layer.update(); outward.fix(); bpy.ops.wm.usd_export(filepath=f'{OUT}/geobukseon.usdz', export_materials=True, export_animation=False, export_custom_properties=False, convert_world_material=False)
 print({e: os.path.getsize(f'{OUT}/geobukseon.{e}') for e in ('glb', 'blend', 'usdz')})

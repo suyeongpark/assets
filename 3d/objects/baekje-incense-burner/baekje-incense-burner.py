@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image
 from mathutils import Vector
 from forge import slim, raster, unit, ss
+import sys; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.path.dirname(os.path.abspath(__file__)); NAME = 'baekje-incense-burner'; TMP = tempfile.mkdtemp(); f32 = 'f4'
 # 부분: (물체 이름, glb의 면 수, usdz의 면 수, 색 그림 크기)
 PARTS = dict(phoenix=('Phoenix', 42000, 26000, 2048), lid=('Lid_Mountains', 126000, 80000, 4096), bowl=('Bowl_Lotus', 46000, 34000, 3072), dragon=('Dragon_Base', 54000, 36000, 2048))
@@ -97,14 +98,14 @@ def build(which, coll):                                                 # which:
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene; bpy.context.preferences.filepaths.save_version = 0; DATA = load(); exp = os.environ.get('EXPORT') != '0'
     if exp:
-        c = bpy.data.collections.new('USD'); SC.collection.children.link(c); build(2, c); [o.select_set(o.name in c.objects) for o in bpy.data.objects]; bpy.ops.wm.usd_export(filepath=f'{OUT}/{NAME}.usdz', selected_objects_only=True); bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene
+        c = bpy.data.collections.new('USD'); SC.collection.children.link(c); build(2, c); [o.select_set(o.name in c.objects) for o in bpy.data.objects]; outward.fix(); bpy.ops.wm.usd_export(filepath=f'{OUT}/{NAME}.usdz', selected_objects_only=True); bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene
     c = bpy.data.collections.new('Baekje_Incense_Burner'); SC.collection.children.link(c); build(1, c); [o.select_set(True) for o in c.objects]
-    if exp: bpy.ops.export_scene.gltf(filepath=f'{OUT}/{NAME}.glb', use_selection=True, export_image_format='AUTO')
+    if exp: outward.fix(); bpy.ops.export_scene.gltf(filepath=f'{OUT}/{NAME}.glb', use_selection=True, export_image_format='AUTO')
     # ── .blend에만: 받침대, 빛 셋, 카메라
     k = bpy.data.collections.new('Display'); SC.collection.children.link(k); m = bpy.data.materials.new('Plinth'); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (.055, .016, .013, 1); b.inputs['Roughness'].default_value = .8; bpy.ops.mesh.primitive_cylinder_add(vertices=128, radius=.3, depth=.04, location=(0, 0, -.0201)); o = bpy.context.object; o.name = o.data.name = 'Plinth'; o.data.materials.append(m); [x.objects.unlink(o) for x in o.users_collection]; k.objects.link(o)
     for n, p, e, s, col in (('Key', (.62, -1.05, 1.55), 26, .35, (1, .88, .72)), ('Rim_Warm', (-1.0, .75, 1.0), 16, .4, (1, .80, .60)), ('Rim_Cool', (1.05, .85, .55), 8, .4, (.82, .88, 1))): l = bpy.data.lights.new(n, 'AREA'); l.energy = e; l.size = s; l.color = col; o = bpy.data.objects.new(n, l); o.location = p; o.rotation_euler = (Vector((0, 0, .32)) - o.location).to_track_quat('-Z', 'Y').to_euler(); k.objects.link(o)
     wd = bpy.data.worlds.new('World'); SC.world = wd; wd.use_nodes = True; wd.node_tree.nodes['Background'].inputs[0].default_value = (.10, .085, .07, 1); cam = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); k.objects.link(cam); cam.location = (.38, -1.32, .46); cam.rotation_euler = (Vector((0, 0, .305)) - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 62; cam.data.clip_start = .01
     SC.camera = cam; SC.render.engine = 'CYCLES'; SC.cycles.samples = 64; SC.render.resolution_x, SC.render.resolution_y = 900, 1200; SC.render.filepath = '//'; SC.view_settings.view_transform = 'AgX'
-    if exp: bpy.ops.outliner.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{NAME}.blend', compress=True)
+    if exp: bpy.ops.outliner.orphans_purge(do_recursive=True); outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{NAME}.blend', compress=True)
     if os.environ.get('SHOT'): SC.cycles.samples = 24; SC.render.filepath = os.environ['SHOT']; bpy.ops.render.render(write_still=True)
     print('폴리곤', sum(len(o.data.polygons) for o in c.objects), [(e, os.path.getsize(f'{OUT}/{NAME}.{e}')) for e in ('glb', 'usdz', 'blend') if os.path.exists(f'{OUT}/{NAME}.{e}')])

@@ -1,5 +1,6 @@
 import bpy, gzip, json, os, sys
 import numpy as np
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../3d/shared')); import outward      # 뒤집힌 면 바로잡기
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else HERE)
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene
 
@@ -22,6 +23,6 @@ def pack(path, arrays, **info):                 # 화면의 readPack이 읽는 �
 pack(OUT+'/scene.bin.gz', {'posts': ('f4', [o.location for o in model[1:]])}, name='예제')
 
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in model]; bpy.context.view_layer.objects.active = model[0]
-bpy.ops.export_scene.gltf(filepath=OUT+'/sample.glb', use_selection=True, export_apply=True)
-bpy.ops.wm.usd_export(filepath=OUT+'/sample.usdz', selected_objects_only=True)
-bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=OUT+'/sample.blend', compress=True)
+outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT+'/sample.glb', use_selection=True, export_apply=True)
+outward.fix(); bpy.ops.wm.usd_export(filepath=OUT+'/sample.usdz', selected_objects_only=True)
+bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/sample.blend', compress=True)

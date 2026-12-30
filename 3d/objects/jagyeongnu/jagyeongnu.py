@@ -4,6 +4,7 @@ bpy 4.5와 numpy, Pillow가 있는 Python 3.11, Node.js가 필요하다. 도형�
 import bpy, json, math, os, subprocess, tempfile
 import numpy as np
 from PIL import Image
+import sys; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.path.dirname(os.path.abspath(__file__)); TMP = tempfile.mkdtemp(); WEB = OUT + '/web'; EXPORT = os.environ.get('EXPORT') != '0'
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene; rng = np.random.default_rng(1434); ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); mix = lambda a, b, t: a + (b - a) * t
 hexc = lambda h: np.array([(lambda c: c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4)(int(h[i:i + 2], 16) / 255) for i in (1, 3, 5)]); srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 0, None) ** (1 / 2.4) - .055)
@@ -74,7 +75,7 @@ MAT['paint'] = MAT['paintP'] = material('Paint', im, .56, 0)
 # ── 물체
 def usdz():                                                                       # 모서리마다 적힌 법선과 자리표를 꼭짓점으로 묶어 용량을 줄인다
     bpy.utils.expose_bundled_modules(); from pxr import Usd, UsdGeom, UsdUtils, Vt, Sdf
-    d = TMP + '/usd'; os.makedirs(d); f = d + '/jagyeongnu.usdc'; bpy.ops.wm.usd_export(filepath=f, selected_objects_only=True, use_instancing=True, export_textures_mode='NEW', relative_paths=True); st = Usd.Stage.Open(f)
+    d = TMP + '/usd'; os.makedirs(d); f = d + '/jagyeongnu.usdc'; outward.fix(); bpy.ops.wm.usd_export(filepath=f, selected_objects_only=True, use_instancing=True, export_textures_mode='NEW', relative_paths=True); st = Usd.Stage.Open(f)
     for p in st.TraverseAll():
         if not p.IsA(UsdGeom.Mesh): continue
         g = UsdGeom.Mesh(p); uv = UsdGeom.PrimvarsAPI(p).GetPrimvar('st') or UsdGeom.PrimvarsAPI(p).GetPrimvar('UVMap'); P = np.array(g.GetPointsAttr().Get(), 'f4'); F = np.array(g.GetFaceVertexIndicesAttr().Get()); N = np.array(g.GetNormalsAttr().Get(), 'f4'); T = np.array(uv.ComputeFlattened(), 'f4')
@@ -106,7 +107,7 @@ bpy.context.view_layer.update(); print('무리', {k: len(v.children) for k, v in
 bpy.ops.object.select_all(action='DESELECT'); live = [o for o in bpy.data.objects if o is not panels and o.parent is not panels]
 for o in live: o.select_set(True)
 if EXPORT:
-    bpy.ops.export_scene.gltf(filepath=OUT + '/jagyeongnu.glb', use_selection=True, export_image_format='AUTO', export_apply=False); usdz()
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT + '/jagyeongnu.glb', use_selection=True, export_image_format='AUTO', export_apply=False); usdz()
 
 # ── .blend에만: 앞판(숨겨 둠), 마루와 벽, 조명, 카메라
 if panels: c = bpy.data.collections.new('Seat_Panels (hidden)'); SC.collection.children.link(c); [(SC.collection.objects.unlink(o), c.objects.link(o)) for o in [panels, *panels.children]]; c.hide_render = True; bpy.context.view_layer.layer_collection.children[c.name].hide_viewport = True
@@ -117,6 +118,6 @@ def area(name, e, p, to, col, size): from mathutils import Vector; l = bpy.data.
 area('Window', 520, (-4.4, -5.4, 5.6), (.5, .8, 1.4), (1, .90, .74), 1.2); area('Fill', 160, (4.6, -4.6, 3.2), (.8, .6, 1.5), (1, .84, .66), 3); w = bpy.data.worlds.new('World'); SC.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.10, .09, .075, 1)
 from mathutils import Vector
 cam = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera')); c.objects.link(cam); cam.location = (-.55, -9.2, 3.1); cam.rotation_euler = (Vector((.38, .7, 2.05)) - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 38; SC.camera = cam; SC.render.engine = 'CYCLES'; SC.cycles.samples = 64; SC.render.resolution_x, SC.render.resolution_y = 1280, 800; SC.render.filepath = '//'; SC.view_settings.view_transform = 'AgX'; bpy.context.preferences.filepaths.save_version = 0; bpy.ops.object.select_all(action='DESELECT')
-if EXPORT: bpy.ops.wm.save_as_mainfile(filepath=OUT + '/jagyeongnu.blend', compress=True)
+if EXPORT: outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT + '/jagyeongnu.blend', compress=True)
 if os.environ.get('SHOT'): SC.cycles.samples = 20; SC.cycles.use_denoising = False; SC.render.filepath = os.environ['SHOT']; bpy.ops.render.render(write_still=True)
 print('삼각형', sum(len(o.data.polygons) for o in live if o.type == 'MESH'), {e: os.path.getsize(f'{OUT}/jagyeongnu.{e}') for e in ('glb', 'usdz', 'blend') if os.path.exists(f'{OUT}/jagyeongnu.{e}')})

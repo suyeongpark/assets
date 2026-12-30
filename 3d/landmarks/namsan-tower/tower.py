@@ -9,6 +9,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import HERE, MAT, PARTS, ROOT, SITE, Part, arr, circ, group, gz, height, mat, part, pol
 import deck, summit
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 OUT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else HERE; SC = bpy.context.scene; t0 = time.time()
 root = group('NamsanTower', 'Tower')
 for n, c in (('Tower', 'Tower'), ('Deck', 'Deck'), ('Summit', 'Summit'), ('Cabin', 'Cable car')): group(n, c, 'NamsanTower')
@@ -137,7 +138,7 @@ for o in objs: tri[o.name] = sum(len(p.vertices)-2 for p in o.data.polygons)
 T = [o for o in objs if o.name.startswith('Tower')]; zs = [v.co for o in T for v in o.data.vertices]; print('꼭대기', round(max(v.z for v in zs), 2), '전망대 지름', round(2*max(d for v in zs if 101.4 < v.z < 114 and (d := (v.x**2+v.y**2)**.5) < 30), 1), '삼각형', sum(tri.values()), sorted(tri.items(), key=lambda k: -k[1])[:14], '자물쇠', len(K), round(time.time()-t0), '초', flush=True)
 def save(sel=True):
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in objs+list(ROOT.values())]; bpy.context.view_layer.objects.active = root
-    bpy.ops.export_scene.gltf(filepath=OUT+'/namsan_tower.glb', use_selection=True, export_apply=True, export_vertex_color='MATERIAL'); bpy.ops.wm.usd_export(filepath=OUT+'/namsan_tower.usdz', selected_objects_only=True); print('내보냄', [(n, os.path.getsize(f'{OUT}/namsan_tower.{n}')) for n in ('glb', 'usdz')], flush=True)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT+'/namsan_tower.glb', use_selection=True, export_apply=True, export_vertex_color='MATERIAL'); bpy.ops.wm.usd_export(filepath=OUT+'/namsan_tower.usdz', selected_objects_only=True); print('내보냄', [(n, os.path.getsize(f'{OUT}/namsan_tower.{n}')) for n in ('glb', 'usdz')], flush=True)
 if os.environ.get('EXPORT') != '0': save()
 
 # ── .blend에만 있는 주변: 산, 숲, 가까운 시가지, 하늘과 카메라 (모델 파일에는 들어가지 않음)
@@ -164,4 +165,4 @@ look = lambda p, t, lens: (setattr(cam, 'location', p), setattr(cam, 'rotation_e
 r = SC.render; r.engine = 'BLENDER_EEVEE_NEXT'; SC.eevee.taa_render_samples = 16; SC.view_settings.view_transform = 'AgX'; SC.view_settings.look = 'AgX - Medium High Contrast'; r.resolution_x, r.resolution_y = 1200, 800; look((235, -385, 60), (0, 0, 100), 38)
 for i, s in enumerate(os.environ.get('SHOT', '').split(';')):
     if s: v = [float(x) for x in s.split(',')]; look(v[:3], v[3:6], v[6]); r.filepath = f'{OUT}/shot{i}.png'; bpy.ops.render.render(write_still=True)
-if os.environ.get('EXPORT') != '0': look((235, -385, 60), (0, 0, 100), 38); bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=OUT+'/namsan_tower.blend', compress=True); print('blend', os.path.getsize(OUT+'/namsan_tower.blend'))
+if os.environ.get('EXPORT') != '0': look((235, -385, 60), (0, 0, 100), 38); bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/namsan_tower.blend', compress=True); print('blend', os.path.getsize(OUT+'/namsan_tower.blend'))

@@ -5,6 +5,7 @@
 import bpy, bmesh, sys, os, time, json, tempfile, numpy as np
 from math import pi, cos, sin, hypot, radians, sqrt
 from mathutils import Vector
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else HERE)
 ONLY, SCALE, SAMPLES, EXPORT = os.environ.get('PREVIEW', 'all'), int(os.environ.get('SCALE', 100)), int(os.environ.get('SAMPLES', 96)), {'0': 0, 'glb': 2}.get(os.environ.get('EXPORT'), 1)
@@ -270,8 +271,8 @@ OBJ = [o for o in TOWER.objects]; print('면', {o.name: len(o.data.polygons) for
 if EXPORT:
     for o in OBJ: o.select_set(True)
     bpy.context.view_layer.objects.active = OBJ[0]
-    bpy.ops.export_scene.gltf(filepath=OUT+'/lotte_tower.glb', use_selection=True, export_apply=True, export_animations=False)
-    if EXPORT == 1: bpy.ops.wm.usd_export(filepath=OUT+'/lotte_tower.usdz', selected_objects_only=True, export_materials=True, export_animation=False)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=OUT+'/lotte_tower.glb', use_selection=True, export_apply=True, export_animations=False)
+    if EXPORT == 1: outward.fix(); bpy.ops.wm.usd_export(filepath=OUT+'/lotte_tower.usdz', selected_objects_only=True, export_materials=True, export_animation=False)
 if EXPORT != 1 and ONLY == 'none': sys.exit()
 
 # ── 주변: OpenStreetMap을 줄인 자료(web/src/city.json)로 만든 땅, 물, 길, 건물. .blend와 그림에만 쓴다 ────────────
@@ -366,5 +367,5 @@ shot('day', (-560, -900, 190), (30, -10, 235), 30, 1300, 1000); shot('night', (-
 bpy.context.preferences.filepaths.save_version = 0
 r.filepath = '//'+'_'*1000; r.filepath = '//'   # 내 컴퓨터의 경로를 파일에 남기지 않는다
 for sp in [sp for sc in bpy.data.screens for ar in sc.areas for sp in ar.spaces if sp.type == 'FILE_BROWSER' and sp.params]: sp.params.directory = b'/'*400; sp.params.directory = b'//'   # 앞의 긴 값은 버퍼에 남은 글자를 덮는다
-if EXPORT == 1: mood(False); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/lotte_tower.blend', compress=True)
+if EXPORT == 1: mood(False); outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=OUT+'/lotte_tower.blend', compress=True)
 print('done', flush=True)
