@@ -9,6 +9,7 @@
     "language": "언어",
     "get": "{name} 내려받기. 인터넷 없이 여는 HTML 파일, {size}MB",
     "groups": "묶음",
+    "report": "모델에서 잘못된 곳을 발견하면 <a href=\"mailto:me@suyeongpark.net\">me@suyeongpark.net</a>으로 알려 주세요.",
     "size": "제목 옆의 숫자는 여는 데 내려받는 크기입니다. 3D 화면은 보는 기기에서 그리므로 최근 컴퓨터에서 가장 매끄럽습니다.",
     "count": "방문 수는 <a href=\"https://www.goatcounter.com\">GoatCounter</a>로 셉니다. 쿠키는 쓰지 않고, 본 페이지와 쓴 기능, 들어온 곳, 브라우저와 화면 크기, 나라 같은 통계만 남깁니다.",
     "source": "모델과 소스는 <a href=\"{repo}\">GitHub</a>에 있습니다. 모델은 <a href=\"{repo}/blob/main/LICENSE-MODELS\">CC BY 4.0</a>, 코드는 <a href=\"{repo}/blob/main/LICENSE\">MIT</a>로 쓸 수 있습니다. 지도와 지형 자료의 출처는 <a href=\"{repo}/blob/main/THIRD-PARTY-NOTICES.md\">자료 안내</a>에 적었습니다.",

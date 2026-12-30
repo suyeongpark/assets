@@ -86,7 +86,8 @@ const KST = new Date(Date.now() + 9 * 36e5), HM = [KST.getUTCHours(), KST.getUTC
 ${LANGS.length > 1 ? `<div id="lang" role="group" data-say-label="site.language">${LANGS.map(l => `<button lang="${l}">${esc(T[l].lang.name)}</button>`).join('')}</div>` : ''}</header>
 <nav data-say-label="site.groups"><div class="wrap">${groups.map((g, i) => `<a href="#g${i}" data-say="group.${g.group}"></a>`).join('')}</div></nav>
 <main class="wrap">${groups.map((g, i) => `<section id="g${i}"><h2 data-say="group.${g.group}"></h2><ul>${g.pages.map(card).join('\n')}</ul></section>`).join('\n')}</main>
-<footer><div class="wrap"><p data-say="site.size"></p>
+<footer><div class="wrap"><p data-say-html="site.report"></p>
+<p data-say="site.size"></p>
 ${COUNT && '<p data-say-html="site.count"></p>'}
 <p data-say-html="site.source"></p>
 <p data-say="site.rights"></p></div></footer>

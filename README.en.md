@@ -86,6 +86,10 @@ Press `P` or the camera button on a web page to save what you see as an image (P
 
 The code shared by the web pages is in [`3d/shared/`](3d/shared/). [`docs/`](docs/README.md) explains, in Korean, how to make a new model, the coding rules and how to use the shared modules.
 
+## Reporting a problem
+
+If you find a mistake in a model, such as a hole, a misplaced part or something that differs from the real place, please email [me@suyeongpark.net](mailto:me@suyeongpark.net). The name of the model and a screenshot make it easier to find. Press `P` on a web page to save one.
+
 ## License
 
 | What | License |
