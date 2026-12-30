@@ -18,7 +18,7 @@ import { Drops } from './weather/drops.js';
 //   surface(재질): 바닥의 성질 { puddle, reflect, snow, slush }. 적지 않은 것은 기본값을 쓴다. 셰이더를 나눠 쓰는 재질끼리는 puddle만 다르게 할 수 있다
 //     puddle: 웅덩이의 양 0~1(기본 .5, 0이면 젖기만 한다)   reflect: 둘레의 모습이 비칠지(기본 true). 지붕과 벽은 false로 두면 가볍다
 //     winter: 공용 나무(Trees)가 아닌 풀과 나무에 준다. 눈이 쌓이면 겨울 빛깔로 옮긴다. 나무인 정도를 나타낸 GLSL 식('0.' 풀, '1.' 나무)   ever: true면 늘푸른나무의 잎을 겨울에 옅고 어둡게 한다(move와 함께)   move: true면 젖기만 하고 눈은 쌓이지 않는다(탈것, 사람). snow 식을 함께 주면 위를 보는 면에 무늬 없이 얇게 얹는다(세워 둔 차)   flip: 뒤집힌 길을 바로 세울지(기본은 slush가 있으면)
-//     move: false면 화면마다 자리를 다시 적는 묶음(InstancedMesh)이어도 제자리에 있는 것으로 보고 눈을 쌓는다(거리에 따라 골라 그리는 난간과 바위). 적지 않으면 그런 묶음은 움직이는 것으로 본다
+//     move: false면 화면마다 자리를 다시 적는 묶음(InstancedMesh)이어도 제자리에 있는 것으로 보고 눈을 쌓는다(거리에 따라 골라 그리는 난간과 바위). 적지 않으면 그런 묶음과 꼭짓점을 화면마다 다시 적는 것(새의 날개)은 움직이는 것으로 본다
 //     water: true면 기본 재질(MeshStandardMaterial)로 만든 못과 개울. 젖거나 쌓이지 않고 빗방울의 동그라미만 인다
 //     객체 대신 null을 돌려주면 그 재질은 그대로 둔다(물거품, 가는 난간)
 //     snow: 쌓이는 눈에 곱할 GLSL 식. '0.'이면 쌓지 않는다(페이지가 스스로 눈을 그릴 때. 그때는 weather.v.cover를 따른다). vW(자리)와 재질의 varying, z1과 z2(얼룩)를 쓸 수 있다. 치운 길과 사람이 다녀 옅어진 곳에 쓴다   slush: 눈이 올 때 젖는 정도(치운 길, '.75'처럼)
@@ -91,23 +91,31 @@ export class Weather {
   set(n) {
     const to = this.find(n) ?? 'clear', was = this.name; if (to === was) return; this.name = to; this.show();
     if (this.season) { if (to === 'snow') { this.back = this.season.get(); this.season.set('겨울'); } else if (was === 'snow' && this.back) { this.season.set(this.back); this.back = null; } }
-    this.aim = null; if (to === 'rainbow' && !this.stand(cutTo)) { this.toBow(); this.aim = { u: -1 }; } if (!this.calm && !this.live) this.open();
+    this.stay(to === 'rainbow'); this.aim = null; if (to === 'rainbow' && !this.stand(cutTo)) { this.toBow(); this.aim = { u: -1 }; } if (!this.calm && !this.live) this.open();
   }
   // 페이지의 다른 단추(계절)가 이 날씨와 맞지 않을 때 맑음으로 돌린다. 계절은 되돌리지 않는다. 페이지를 여는 동안에는 주소의 날씨가 앞선다
   leave(n) { if (!this.first && this.name === n) { this.back = null; this.set('clear'); } }
   // 명장면처럼 맑은 날에 맞춘 화면으로 들어갈 때 맑음으로 걷고, 되돌리는 함수를 준다. 그 안에서 서서히 바뀌는 값을 끝까지 바꾸려면 jump()
-  aside() { const n = this.name; this.set('clear'); return () => { if (this.name === 'clear') this.set(n); this.aim = null; }; }
+  aside() { const n = this.name; this.held = false; this.set('clear'); return () => { if (this.name === 'clear') this.set(n); this.aim = null; }; }
   // 페이지가 정한 자리(bow)로 옮긴다. 옮겼으면 true
   stand(cut) {
-    if (!this.bow || !this.look?.()) return false; const go = this.bow(); if (!go) return false; const { eye, to, hour } = go, { ctl, camera, day } = this;
-    cut(() => { const h = hour ?? this.bowHour(eye, to); if (h !== null) day?.set(h); camera.position.set(...eye); ctl.target.set(...to); const d = camera.position.distanceTo(ctl.target); ctl.minDistance = Math.min(ctl.minDistance, d); ctl.maxDistance = Math.max(ctl.maxDistance, d); ctl.update?.(); }); return true;
+    if (!this.bow || !this.look?.()) return false; const go = this.bow(); if (!go) return false; const { eye, to, hour } = go, { ctl, camera } = this;
+    cut(() => { const h = hour ?? this.bowHour(eye, to); if (h !== null) this.hourTo(h); camera.position.set(...eye); ctl.target.set(...to); const d = camera.position.distanceTo(ctl.target); ctl.minDistance = Math.min(ctl.minDistance, d); ctl.maxDistance = Math.max(ctl.maxDistance, d); ctl.update?.(); }); return true;
   }
   // 해의 반대쪽이 바라보는 쪽과 가장 가까운 때. 해가 8~34도로 떠 있을 때만 찾고, 20도에서 멀수록 덜 고른다
   bowHour(eye, to) {
     const d = this.day, sun = this.U.uSun.value; if (!d) return null; const h = d.get(), A = Math.atan2(to[0] - eye[0], to[2] - eye[2]); let best = null; for (let t = 0; t < 24; t += .1) { const e = d.elevation(t); if (e < 8 || e > 34) continue; const a = Math.atan2(-sun.x, -sun.z) - A, m = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) / RAD + Math.abs(e - 20) * .5; if (!best || m < best[0]) best = [m, t]; } d.elevation(h); return best && best[1];
   }
   // 무지개는 해의 고도가 0~42도일 때만 땅에서 보인다. 해가 알맞은 높이(약 20도)인 아침과 저녁 가운데 지금에 가까운 쪽으로 옮긴다
-  toBow() { const d = this.day; if (!d) return; const h = d.get(), e = d.elevation(h); if (e > 6 && e < 34) return; let best = null; for (let t = 0; t < 24; t += .05) if (Math.abs(d.elevation(t) - 20) < 1.2) { const far = Math.min(Math.abs(t - h), 24 - Math.abs(t - h)); if (!best || far < best[0]) best = [far, t]; } d.elevation(h); if (best) d.set(best[1]); }
+  toBow() { const d = this.day; if (!d) return; const h = d.get(), e = d.elevation(h); if (e > 6 && e < 34) return; let best = null; for (let t = 0; t < 24; t += .05) if (Math.abs(d.elevation(t) - 20) < 1.2) { const far = Math.min(Math.abs(t - h), 24 - Math.abs(t - h)); if (!best || far < best[0]) best = [far, t]; } d.elevation(h); if (best) this.hourTo(best[1]); }
+  // 무지개는 해가 낮을 때만 서므로, 시간이 흐르면 몇 초 만에 사라진다. 고르면 시간을 멈추고(페이지의 #play), 다른 날씨로 바꾸면 다시 흐르게 한다. 그 사이에 사람이 시간 막대나 재생 단추를 만졌으면 그대로 둔다
+  stay(on) {
+    const b = document.getElementById('play'), runs = b?.getAttribute('aria-pressed') === 'true'; if (!b) return;
+    if (on) { if (!runs) return; b.click(); this.held = true; const off = () => { this.held = false; }; b.addEventListener('click', off, { once: true }); document.getElementById('hour')?.addEventListener('input', off, { once: true }); }
+    else if (this.held) { this.held = false; if (!runs) b.click(); }
+  }
+  // 시각을 옮긴다. update 안에서 옮기면 페이지는 그 화면의 나머지를 새 시각과 옛 하늘로 셈한다. 해의 자리는 곧바로 맞추고(그림자), 하늘빛은 다음 화면에서 다시 굽는다
+  hourTo(h) { this.day?.set(h); this.day?.elevation(h); this.rebake = true; }
 
   // ── 재질. 날씨 셰이더는 본디 셰이더를 고친 것이고, on을 켜고 끄는 것으로 둘을 오간다
   edit(s, m, { how }) {
@@ -125,7 +133,7 @@ export class Weather {
     const L = [], see = o => {
       if (!(o.isMesh || o.isPoints) || o.userData.wx) return; for (const m of [o.material].flat()) {
         const kinds = [!!o.isInstancedMesh, !!o.instanceColor, !!o.isBatchedMesh, !!o.isSkinnedMesh, !!o.receiveShadow, Object.keys(o.geometry.attributes)].join(); let e = this.seen.get(m); if (e === null) continue;
-        if (!e) { const bed = this.bed ? this.bed(m) : {}, how = !bed ? null : m.isMeshStandardMaterial ? bed.water ? { pool: true } : bed.move ?? (o.isSkinnedMesh || o.isInstancedMesh && o.instanceMatrix.usage === THREE.DynamicDrawUsage) ? { move: true, winter: bed.winter, ever: bed.ever, snow: bed.snow } : { reflect: bed.reflect ?? true, snow: bed.snow, slush: bed.slush, flip: bed.flip ?? !!bed.slush, winter: bed.winter, ...this.wide && { wide: true } } : m.isShaderMaterial && /varying vec3 vD;/.test(m.fragmentShader) && m.side === THREE.BackSide ? { sky: true } : this.water && m.isShaderMaterial && /varying vec3 vW;/.test(m.fragmentShader) && this.water(m.fragmentShader) !== m.fragmentShader ? { water: true } : null; if (!how) { this.seen.set(m, null); continue; }
+        if (!e) { const bed = this.bed ? this.bed(m) : {}, how = !bed ? null : m.isMeshStandardMaterial ? bed.water ? { pool: true } : bed.move ?? (o.isSkinnedMesh || o.isInstancedMesh && o.instanceMatrix.usage === THREE.DynamicDrawUsage || o.geometry.attributes.position?.usage === THREE.DynamicDrawUsage) ? { move: true, winter: bed.winter, ever: bed.ever, snow: bed.snow } : { reflect: bed.reflect ?? true, snow: bed.snow, slush: bed.slush, flip: bed.flip ?? !!bed.slush, winter: bed.winter, ...this.wide && { wide: true } } : m.isShaderMaterial && /varying vec3 vD;/.test(m.fragmentShader) && m.side === THREE.BackSide ? { sky: true } : this.water && m.isShaderMaterial && /varying vec3 vW;/.test(m.fragmentShader) && this.water(m.fragmentShader) !== m.fragmentShader ? { water: true } : null; if (!how) { this.seen.set(m, null); continue; }
           e = { m, how, k: { value: bed.puddle ?? .5 }, on: false, kinds: new Set() }; this.seen.set(m, e); const old = m.onBeforeCompile, own = m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey && m.customProgramCacheKey, key = own ? () => own.call(m) : () => old.toString(), tag = 'wx' + JSON.stringify(how);
           m.onBeforeCompile = (s, r) => { old.call(m, s, r); if (e.on) this.edit(s, m, e); if (this.W) this.give(s, e); }; m.customProgramCacheKey = () => (e.on ? tag : '') + key(); }
         if (!e.kinds.has(kinds)) { e.kinds.add(kinds); L.push([e, o]); if (this.first) this.born.push([e, o]); } } }; for (const r of roots) r?.traverse(see); return L;
@@ -192,7 +200,8 @@ export class Weather {
 
   // ── 화면마다. S(시각의 하늘빛)를 날씨에 맞게 고친다
   update(dt, S) {
-    if (this.first) { this.first = false; if (!this.calm) { this.first = true; if (!this.W) this.make(); this.open(); if (this.name === 'snow' && this.season) { this.back = this.season.get(); this.season.set('겨울'); } this.jump(); this.first = false; if (this.name === 'rainbow') { const free = !q.has('v') && !q.has('ch'); if (!free || !this.stand(f => f())) { this.toBow(); if (!q.has('ch')) this.aim = { u: -1, now: true }; } if (free && this.bow) this.seat = this.camera.position.clone(); } } }      // 주소로 연 무지개는 처음부터 그쪽을 본다
+    if (this.rebake) { this.rebake = false; this.sky?.reset(); }
+    if (this.first) { this.first = false; if (!this.calm) { this.first = true; if (!this.W) this.make(); this.open(); if (this.name === 'snow' && this.season) { this.back = this.season.get(); this.season.set('겨울'); } this.jump(); this.first = false; if (this.name === 'rainbow') { this.stay(true); const free = !q.has('v') && !q.has('ch'); if (!free || !this.stand(f => f())) { this.toBow(); if (!q.has('ch')) this.aim = { u: -1, now: true }; } if (free && this.bow) this.seat = this.camera.position.clone(); } } }      // 주소로 연 무지개는 처음부터 그쪽을 본다
     else if (this.seat) { if (this.name === 'rainbow' && this.camera.position.distanceTo(this.seat) * this.unit > .5 && this.stand(f => f())) { this.aim = null; this.seat.copy(this.camera.position); } if (document.getElementById('msg')?.classList.contains('done') ?? true) this.seat = null; }      // 페이지가 그 뒤에 제 첫 시점으로 옮겼으면 다시 간다. 여는 동안에만 본다
     else if (this.aim?.now) this.turn(dt, S);
     if (!this.live && !this.early) return; const v = this.v, to = this.goal(this.name); this.t += dt;
