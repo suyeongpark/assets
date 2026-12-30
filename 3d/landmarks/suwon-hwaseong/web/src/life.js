@@ -2,14 +2,15 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise } from '../../../../shared/noise.js';
 import { SEC, FACS, X0, Y0, height, onWall, wallAt, inGap } from './data.js';
-import { std } from './look.js';
+import { std as plain } from './look.js';
 import { ROADS, PATHS, along, roofs } from './land.js';
 import { Cars, traffic, flow } from '../../../../shared/cars.js';
 import { People, crowd } from '../../../../shared/people.js';
+const std = (o, p) => plain({ name: 'Life', ...o }, p);      // 움직이는 것은 날씨에 젖기만 하고 눈은 쌓이지 않는다(weather.js)
 // 움직이는 것들: 차, 걷는 사람, 깃발, 플라잉수원 열기구, 연
 const R = rng(21), o = new THREE.Object3D(), PI2 = Math.PI * 2, add = (scene, m, l = 1) => { m.layers.set(l); m.frustumCulled = false; scene.add(m); return m; };
 // 물에 비치지 않는 1번 층에 넣고, 밤에는 가로등과 성곽등의 빛을 받게 한다
-const lay = P => P.root.traverse(m => m.layers.set(1)), lit = k => (o, p = {}) => std(o, { ...p, emit: `vec2 lm=lamps(vW); totalEmissiveRadiance+=diffuseColor.rgb*uLamp*(${k});` });
+const lay = P => P.root.traverse(m => m.layers.set(1)), lit = (k, name = 'Life') => (o, p = {}) => std({ ...o, name }, { ...p, emit: `vec2 lm=lamps(vW); totalEmissiveRadiance+=diffuseColor.rgb*uLamp*(${k});` });
 const flat = (P, s0 = P[0]) => Math.hypot(P.at(-1)[0] - s0[0], P.at(-1)[1] - s0[1]);
 // 다리 위: 땅보다 높이 지나는 길의 토막. 나머지는 땅의 높이를 따른다
 const decks = (L, w) => L.flatMap(r => r.p.slice(1).flatMap((b, i) => { const a = r.p[i]; return a[2] - height(a[0], a[1]) > .25 || b[2] - height(b[0], b[1]) > .25 ? [[a, b, w ?? r.w / 2 + 1]] : []; }));
@@ -109,7 +110,7 @@ class Kites {
 export class Life {
   constructor(scene, sun) {
     const roads = streets(), len = roads.reduce((a, r) => a + r.lanes * (r.two ? 2 : 1) * r.path.reduce((t, p, i, P) => i ? t + Math.hypot(p[0] - P[i - 1][0], p[2] - P[i - 1][2]) : 0, 0), 0), D = decks(ROADS);
-    this.cars = new Cars(scene, lit('vec3(1.,.80,.56)*(lm.g*1.4+.12)'), traffic(roads, { gap: len / 330, seed: 21 }), { sun, ground: (x, z) => over(D, x, -z), haze: 6000 }); lay(this.cars);
+    this.cars = new Cars(scene, lit('vec3(1.,.80,.56)*(lm.g*1.4+.12)', 'Vehicle'), traffic(roads, { gap: len / 330, seed: 21 }), { sun, ground: (x, z) => over(D, x, -z), haze: 6000 }); lay(this.cars);
     this.people = new Walkers(scene); flags(scene); this.balloon = new Balloon(scene); this.kites = new Kites(scene);
   }
   // 카메라가 자리를 잡은 뒤에 부른다

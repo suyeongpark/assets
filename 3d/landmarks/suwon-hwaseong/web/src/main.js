@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { S, setHour, phase } from './day.js';
+import { S, setHour, phase, elevation } from './day.js';
+import { makeWeather } from './weather.js';
 import { FACS, X0, Y0, ML, height, wallAt, inGap, VIEWS } from './data.js';
 import { U, sky, std, envMat } from './look.js';
 import { parts, roofs, buildLamps, buildFar, buildCity, buildTrees } from './land.js';
-import { buildModel, solids, showPond, drawPond } from './model.js';
+import { buildModel, solids, showPond, drawPond, mirror } from './model.js';
 import { Life } from './life.js';
 import { shapes, rounds, floorAt, ban, LIMIT } from './solid.js';
 import { walkAt, flyAt, ahead, nearest, buildMap } from './tour.js';
@@ -27,7 +28,7 @@ buildFar(scene); buildCity(scene); buildTrees(scene); buildLamps(scene); const l
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .5, .9), ctl = orbit(camera, renderer, { minDistance: 14, maxDistance: 3600, rotateSpeed: .5 }), style = new Style({ comp, camera }); let hero;
 const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => hero?.on ? hero.fov : tall ? 60 : 38, after: (w, h, r) => { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r); }, draw: () => draw() });
 const v3 = a => new THREE.Vector3(a[0], a[1], -a[2]), w1 = new THREE.Vector3(), w2 = new THREE.Vector3(); let fly = null, view = '전체', V = VIEWS[view], tour = null, auto = true, base = 0, dir = -1, u = 0, yaw = 0, pitch = 0, drag = null, T = 0;
-const start = () => { hero?.leave(); keys.stop(); yaw = pitch = 0; tour = null; };
+const start = () => { ctl.minDistance = 14; hero?.leave(); keys.stop(); yaw = pitch = 0; tour = null; };
 function to(X, instant) { V = X; const p = v3(X.p), t = v3(X.t); if (camera.aspect < 1) p.sub(t).multiplyScalar(X.p[1] > 400 ? 1.05 : 1.2).add(t); const f = () => { camera.position.copy(p); ctl.target.copy(t); fly = null; ctl.enabled = true; ctl.update(); }; base = Math.atan2(p.x - t.x, p.z - t.z); if (instant) f(); else fly = flight(camera, ctl.target, p, t); }
 function go(n, instant) {
   const X = VIEWS[n]; start(); view = n; markView(n); if (!X.tour) return to(X, instant);
@@ -46,6 +47,10 @@ const SHOW = { 은은하게: [0, 0], 물결: [1, 0], 미디어아트: [0, 1] }, 
 const press = () => { mark('#shows button', b => b.textContent === show); want.set(...SHOW[show]); }; for (const n in SHOW) btn('#shows', n, () => { show = n; press(); if (S.lamp < .5) hour = 20; }); press(); U.uShow.value.copy(want);
 btn('#lift', '열기구 타기', () => { start(); markView(''); view = '열기구'; cutTo(() => { V = {}; fly = null; tour = 'balloon'; ctl.enabled = false; if (life.balloon.h < 60) life.balloon.t = .17; }); }); toggle('#lift', '멈추기', false, () => hold = !hold);
 let hour = q.has('t') ? +q.get('t') : 9.6, playing; timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
+// 날씨. 무지개를 볼 때는 가까운 곳을 바라보게 해서 고개만 돌린다
+const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, mirror: () => mirror, day: { get: () => hour, set: h => { hour = h; }, elevation },
+  bow: () => ({ eye: [304, 77, -261], to: [370, 75, -297] }),      // 방화수류정과 용연 위로 저녁 무지개가 선다
+  look: () => { if (hero.on || tour || fly) return false; noAuto(); ctl.minDistance = .1; ctl.target.sub(camera.position).setLength(3).add(camera.position); return true; } });
 renderer.domElement.addEventListener('pointerdown', e => drag = [e.clientX, e.clientY]); addEventListener('pointerup', () => drag = null); addEventListener('pointermove', e => { if (!drag) return; if (tour) { yaw += (e.clientX - drag[0]) * .003; pitch = Math.max(-.8, Math.min(.8, pitch + (e.clientY - drag[1]) * .002)); } drag = [e.clientX, e.clientY]; });
 
 // ── 자유 이동: 성벽 위와 땅을 딛고, 건물과 누각에 막힌다
@@ -80,14 +85,14 @@ function move(dt) {
 function sortParts() { for (const { im, c, R, r, lod } of parts) { const d = Math.max(1, camera.position.distanceTo(c) - R); if (lod) { const k = d < 45 ? 0 : d < 420 ? 1 : 2; lod.forEach((m, i) => { m.visible = i === k; }); continue; } im.visible = r / (d * U.uPx.value) > 1.6; } }
 const shC = new THREE.Vector3(1e9, 0, 0); let shR = 0, shH = -9;
 function apply(dt) {
-  setHour(hour); follow(U, S, sun); U.uDay.value = S.day; sortParts(); showPond(camera); batch.update(camera); const n = S.night;
+  setHour(hour); weather.update(dt, S); S.day *= 1 - weather.v.cloud; follow(U, S, sun); U.uDay.value = S.day; sortParts(); showPond(camera); batch.update(camera); const n = S.night;
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const D = hero.on ? 46 : tour ? (tour === 'walk' ? 110 : tour === 'fly' ? 260 : 700) : Math.min(1500, Math.max(60, camera.position.distanceTo(ctl.target) * .95)); w1.copy(ctl.target); if (tour === 'fly') w1.lerp(camera.position, -1); if (keys.free && !hero.on) w1.y = height(w1.x, -w1.z);
   if (Math.abs(D - shR) > shR * .2 || shC.distanceTo(w1) > shR * .22 || Math.abs(hour - shH) > (shR > 400 ? .14 : .06)) { if (Math.abs(D - shR) > shR * .2) shR = D; shC.copy(w1); shH = hour; const c = sun.shadow.camera; c.left = c.bottom = -shR; c.right = c.top = shR; c.near = 100; c.far = 4600; c.updateProjectionMatrix(); sun.shadow.bias = -.0002 - shR * 4e-7; sun.shadow.normalBias = shR * .0009; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(2200).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; }
-  sun.intensity = S.power * (.98 + .12 * S.day); moon.intensity = .30 * n; renderer.toneMappingExposure = .95 + n * (.16 + .35 * smooth(120, 500, camera.position.y)); bloom.strength = .04 + .22 * S.lamp; envLight(hour, .92 + .10 * S.day);
+  sun.intensity = S.power * (.98 + .12 * S.day); moon.intensity = .30 * n * weather.through; renderer.toneMappingExposure = .95 + n * (.16 + .35 * smooth(120, 500, camera.position.y)); bloom.strength = .04 + .22 * S.lamp; envLight(hour, (.92 + .10 * S.day) * weather.air);
   U.uShow.value.lerp(want, 1 - Math.exp(-dt * 2.5)); camera.getWorldDirection(w2); map(camera.position.x, -camera.position.z, Math.atan2(w2.x, -w2.z), camera.position.y > 330); showTime(hour, phase(hour));
 }
-if (import.meta.env.VITE_TEST) window.__scene = { hero, ban, floorAt, shapes, style, keys, walkAt, wallAt, FACS, THREE, renderer, scene, camera, comp, ctl, sun, U, px, parts, life, solids, height, tick, get batch() { return batch; } }; if (import.meta.env.VITE_TEST) window.__hs = { THREE, parts, scene, camera, ctl, life, walkAt, flyAt, renderer, px, at: v => { u = v; ctl.target.copy(camera.position); }, get u() { return u; }, get tour() { return tour; } };
+if (import.meta.env.VITE_TEST) window.__scene = { hero, weather, ban, floorAt, shapes, style, keys, walkAt, wallAt, FACS, THREE, renderer, scene, camera, comp, ctl, sun, U, px, parts, life, solids, height, tick, get batch() { return batch; } }; if (import.meta.env.VITE_TEST) window.__hs = { THREE, parts, scene, camera, ctl, life, walkAt, flyAt, renderer, px, at: v => { u = v; ctl.target.copy(camera.position); }, get u() { return u; }, get tour() { return tour; } };
 size(); let last = 0;
 function tick(dt) { T += dt; U.uT.value += dt; life.fly(dt, T, 1 - S.night, hold); move(dt); apply(dt); U.uCat.value = hero.on ? 1 : 0; life.update(dt, hour, camera, S.lamp, tour === 'walk', hero.on ? hero.pos : null); }
 function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shH = -9; } comp.render(); }      // 해가 진 뒤에는 나무가 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다

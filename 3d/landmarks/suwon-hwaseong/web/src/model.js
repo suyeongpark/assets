@@ -33,7 +33,7 @@ TINT.Brick = '{ float a0=texture2D(uN,vW.xz*.017+vW.y*.02).r, a1=texture2D(uN,ve
 const KITS = [['Deco', 'Door', 'Wall', 'Tile', 'TileF'], ['Stone', 'Brick', 'Seong', 'Granite', 'Paving', 'Sago'], ['Plaster', 'Slab', 'Asphalt', 'Reed', 'Grass', 'Dark']];
 const which = L => '(' + L.map(i => 'uPart==' + i).join('||') + ')', pick = (kit, code) => { const by = new Map(); kit.forEach((n, i) => { const c = code(n); if (c) by.set(c, [...by.get(c) ?? [], i]); }); return kit.length < 2 ? [...by.keys()][0] ?? '' : [...by].map(([c, L]) => `if${which(L)}{ ${c} }`).join(' else '); };
 export const solids = [];      // 고양이가 부딪힐 모양을 고르는 데 쓰는 [이름, 재질, 도형, 행렬들]. 고르는 일은 solid.js가 한다
-let pond = null, pondFlat = null; export let drawPond = null;
+let pond = null, pondFlat = null; export let drawPond = null, mirror = null;      // mirror: 용연의 거울(날씨 셰이더를 그 판에도 준비한다)
 export async function buildModel(scene) {
   const [g, ground] = await Promise.all([loadGlb(glb, true), groundMaterial()]), groups = new Map(), mats = new Map(), flip = new THREE.Matrix4().makeScale(-1, 1, 1), p = new THREE.Vector3(); g.scene.updateMatrixWorld(true);
   g.scene.traverse(m => { if (!m.isMesh) return; const neg = m.matrixWorld.determinant() < 0, e = m.matrixWorld.elements, nm = m.parent.name + '|' + m.name, k = m.geometry.uuid + m.material.uuid + neg + Math.round(e[12] / 120) + ',' + Math.round(e[14] / 120); if (!groups.has(k)) groups.set(k, { m, neg, nm, list: [] }); groups.get(k).list.push(neg ? m.matrixWorld.clone().multiply(flip) : m.matrixWorld.clone()); });
@@ -67,7 +67,7 @@ export async function buildModel(scene) {
       void main(){ vec3 V=cameraPosition-vW; float dist=length(V); V/=dist; vec2 p=vW.xz; float a=texture2D(uN,p*vec2(.05,.11)+vec2(uT*.006,uT*.004)).r-.5, b=texture2D(uN,p*vec2(.23,.31)-vec2(uT*.010,-uT*.013)).g-.5;
         vec2 rp=(vec2(a,b)*.9+vec2(b,a)*.6)*mix(.030,.012,smoothstep(10.,120.,dist)); vec3 r=texture2D(tDiffuse,vU.xy/vU.w+vec2(rp.x*.6,rp.y*1.6)).rgb; float f=.14+.80*pow(1.-max(V.y,0.),3.2);
         float day=clamp(uHor.g*1.5,.03,1.); vec3 body=vec3(.030,.050,.030)*day*(.8+.8*texture2D(uN,p*.02).b); gl_FragColor=vec4(hazed(mix(body,r*vec3(.88,.94,.90),clamp(f,0.,.88)),vW),1.); }` } });
-  const mirror = pond.onBeforeRender; let k = 0; drawPond = (...a) => mirror.apply(pond, a); pond.onBeforeRender = (...a) => { if (k++ % 2 === 0) drawPond(...a); };      // 비친 모습은 두 번에 한 번만 다시 그린다
+  const reflect = pond.onBeforeRender; let k = 0; drawPond = (...a) => reflect.apply(pond, a); mirror = { mesh: pond, rt: pond.getRenderTarget(), hidden: [] }; pond.onBeforeRender = (...a) => { if (k++ % 2 === 0) drawPond(...a); };      // 비친 모습은 두 번에 한 번만 다시 그린다
   pond.rotation.x = -Math.PI / 2; pond.position.set(POND[0], POND[4] + .02, -POND[1]); scene.add(pond);
 }
 export function showPond(camera) { pond.visible = camera.position.distanceTo(pond.position) < 330; pondFlat.visible = !pond.visible; }
