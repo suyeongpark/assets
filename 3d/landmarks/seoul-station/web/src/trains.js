@@ -17,7 +17,7 @@ const LOOK = {
 };
 export class Trains {
   constructor(scene, cars) {
-    this.root = new THREE.Group(); scene.add(this.root); this.set = {}; const n = {}; for (const r of runs) { const [a, b] = CARS[r.kind]; n[a] = (n[a] ?? 0) + 2; n[b] = (n[b] ?? 0) + r.cars.length - 2; } const M = {}, mt = m => M[m.name] ??= (() => { const L = LOOK[m.name]; return L ? std({ color: L[0].vertexColors || m.name === 'TLight' ? 0xffffff : m.color, ...L[0] }, L[1]) : std({ color: m.color, roughness: m.roughness, metalness: m.metalness * .7 }); })();
+    this.root = new THREE.Group(); scene.add(this.root); this.set = {}; const n = {}; for (const r of runs) { const [a, b] = CARS[r.kind]; n[a] = (n[a] ?? 0) + 2; n[b] = (n[b] ?? 0) + r.cars.length - 2; } const M = {}, mt = m => M[m.name] ??= (() => { const L = LOOK[m.name]; return Object.assign(L ? std({ color: L[0].vertexColors || m.name === 'TLight' ? 0xffffff : m.color, ...L[0] }, L[1]) : std({ color: m.color, roughness: m.roughness, metalness: m.metalness * .7 }), { name: 'Train' }); })();
     for (const k in cars) if (n[k]) { this.set[k] = { n: 0, L: [] }; for (const { geo, m } of Object.values(cars[k])) { const o = new THREE.InstancedMesh(geo, mt(m), n[k]); o.frustumCulled = false; o.receiveShadow = true; o.castShadow = m.name === 'TBody'; o.name = 'car' + k; if (m.name === 'TLight') { o.setColorAt(0, new THREE.Color()); this.set[k].lamp = o; } this.set[k].L.push(o); this.root.add(o); } }
     this.R = runs.map(r => ({ ...r, a: line(r.arr), d: line(r.dep) })); this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.last = -1; this.near = []; this.state = [];
   }
@@ -34,7 +34,7 @@ export class Trains {
 const hm = m => String(Math.floor(mod(m, DAY) / 60)).padStart(2, '0') + ':' + String(Math.floor(mod(m, DAY) % 60)).padStart(2, '0'), FONT = '"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
 export class Boards {
   constructor(scene) {
-    const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { c, g: c.getContext('2d'), t }; }, mat = t => { const m = std({ color: 0x050608, roughness: .3, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1 }); return m; };
+    const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { c, g: c.getContext('2d'), t }; }, mat = t => { const m = std({ color: 0x050608, roughness: .3, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1 }); m.name = 'Board'; return m; };
     this.main = cv(1536, 404); this.side = cv(768, 280); this.gate = cv(1024, 512); this.plat = cv(1024, 1024); this.root = new THREE.Group(); scene.add(this.root); const add = (b, m, u) => { const g = new THREE.PlaneGeometry(b.w, b.h); if (u) { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, u[0] + a.getX(i) * u[2], u[1] + a.getY(i) * u[3]); } const o = new THREE.Mesh(g, m); o.position.set(b.p[0], b.p[2], -b.p[1]); o.rotation.y = b.a + Math.PI / 2 * 0; this.root.add(o); return o; };
     // a는 바깥쪽이 보는 방향. 판의 앞은 +z이므로 90도 돌린다
     const face = b => ({ ...b, a: b.a + Math.PI / 2 }), M = mat(this.main.t), Sd = mat(this.side.t), Gt = mat(this.gate.t), Pl = mat(this.plat.t); this.gates = nav.gates.map(q => q[0]); this.objs = [];

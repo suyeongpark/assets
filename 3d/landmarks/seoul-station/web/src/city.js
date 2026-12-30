@@ -14,7 +14,7 @@ const PLAZA = [[60, -75], [135, -75], [135, 0], [146, 175], [146, 262], [60, 262
 export class City {
   constructor(scene, sun) {
     const root = this.root = new THREE.Group(); scene.add(root);
-    const S = this.S = new Streets(root, road, MAIN, { ground: bed, light, lamps: { kind: 'road', step: 33 }, haze: 6200 }), S2 = this.S2 = new Streets(root, road, [...BUS, ...TAXI], { ground: bed, light, lamps: false, signals: false, haze: 6200 }); void S2;
+    const S = this.S = new Streets(root, road, MAIN, { ground: bed, light, lamps: { kind: 'road', step: 33 }, haze: 6200 }), S2 = this.S2 = new Streets(root, road, [...BUS, ...TAXI], { ground: bed, light, lamps: false, signals: false, haze: 6200 }); for (const s of [S, S2]) { s.road.material.name = 'Road'; s.walkway.material.name = 'Walk'; }
     const gy = (x, z) => bed(x, z) + .03, MIX = { sedan: 6, hatch: 1.6, suv: 5, taxi: 2.4, van: 1.2, minitruck: 1, truck: .2, bus: 1.0, coach: .3, bike: .8 };
     this.cars = new Cars(root, std, traffic(S.roads, { gap: 40, mix: MIX }), { ground: gy, sun, haze: 6200 });
     // 버스환승센터: 정류장마다 14초쯤 섰다가 떠난다

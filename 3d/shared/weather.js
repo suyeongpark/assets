@@ -9,7 +9,7 @@ import { Drops } from './weather/drops.js';
 //   envLight(시각, .92 * weather.air);  moon.intensity = 세기 * weather.through;      맑으면 둘 다 1이다
 //   weather.set('비' 또는 'rain')   지금 고른 것은 weather.name. 주소의 ?wx=비 나 ?wx=rain 으로도 연다
 // 꼭 줄 것   U: 모든 재질이 함께 쓰는 유니폼(baseUniforms)   ctl: 조작기(바라보는 곳을 읽는다)   sky: skyLight가 돌려준 함수(간접광을 다시 굽게 한다)
-// 골라 줄 것   unit: 장면의 길이 1이 몇 미터인지(기본 1)   layer: 비와 눈을 둘 층   buttons: 단추를 붙일지(기본 true)
+// 골라 줄 것   unit: 장면의 길이 1이 몇 미터인지(기본 1)   layer: 비와 눈을 둘 층(카메라가 그 층을 보아야 한다)   buttons: 단추를 붙일지(기본 true)
 //   glow: 페이지의 밤 조명이 떠 있는 알갱이를 비추는 빛 { uniforms, code: 'vec3 wxGlow(vec3 w){ ... }' }   lamps(): 가로등과 등불 [[x, y, z, 세기], ...]   lampColor: 등빛(기본 노란빛)
 //   water(코드): 물 셰이더(ShaderMaterial, varying vec3 vW)에 물결을 더하는 함수. RAINY(자리)를 쓰면 빗방울 동그라미의 기울기를 얻는다. 돌려준 코드를 쓴다. 물이 아닌 코드는 그대로 돌려준다
 //   trees(): 공용 나무(Trees)의 목록. 눈이 오면 겨울 모습으로 바꾸고 눈을 얹는다   leaf: 그 나무의 본디 계절(기본 '여름')

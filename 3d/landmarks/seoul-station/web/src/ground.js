@@ -17,5 +17,5 @@ export function buildGround(scene) {
     vec3 wood=mix(vec3(.026,.050,.016),vec3(.075,.108,.032),c*.6+e*.5)*(.42+.55*c+.55*e); wood=mix(wood,mix(vec3(.17,.075,.025),vec3(.19,.13,.035),c)*(.4+.55*c+.5*e),uDry.y*.62); wood=mix(wood,vec3(.105,.09,.07)*(.45+.55*c+.45*e),uDry.z*.8);
     vec3 park=mix(vec3(.055,.095,.025),vec3(.125,.155,.05),b*.6+e*.5)*(.62+.5*e); park=mix(park,vec3(.20,.165,.09)*(.6+.5*e),max(uDry.x,uDry.z));
     col=mix(col,vec3(.085,.087,.092)*(.76+.3*c+.22*e),smoothstep(.3,.7,mk.b)); col=mix(col,park,smoothstep(.35,.65,mk.g+(e-.5)*.3)); col=mix(col,wood,smoothstep(.35,.65,mk.r+(c-.5)*.5)); diffuseColor.rgb=col; }`, emit: 'totalEmissiveRadiance+=(diffuseColor.rgb+.01)*vec3(1.,.76,.50)*uLamp*.20*(1.-mk.r);' });
-  const o3 = new THREE.Mesh(g, m); o3.receiveShadow = true; o3.name = 'Ground'; scene.add(o3); return o3;
+  const o3 = new THREE.Mesh(g, m); o3.receiveShadow = true; o3.name = m.name = 'Ground'; scene.add(o3); return o3;
 }

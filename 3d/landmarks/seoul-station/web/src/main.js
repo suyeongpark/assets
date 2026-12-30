@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { S, setHour, phase } from './day.js';
+import { S, setHour, phase, elevation } from './day.js';
 import { U, HEAD, light, folk } from './look.js';
 import { nav, W, floorAt, wallHit, massHit, inYard, inHall, inOld, above, below, hill, DROP } from './geo.js';
 import { loadModel } from './model.js';
@@ -7,6 +7,7 @@ import { Trains, Boards } from './trains.js';
 import { buildGround } from './ground.js';
 import { City } from './city.js';
 import { Life } from './life.js';
+import { makeWeather } from './weather.js';
 import { makeRenderer, orbit, makeComposer, cleanPass, fitWindow, skyLight, flight, glide, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
@@ -44,14 +45,21 @@ for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n; const spin =
 const evening = () => { if (S.lamp < .5) setClock(20.3); }, setClock = h => { hour = h; tmin = h * 60; };
 // 서울스퀘어 벽의 영상, 계절, 서울로의 조명 색
 const SHOW = ['끄기', '물결', '기차', '꽃', '도시']; let show = Math.max(0, SHOW.indexOf(q.get('m') ?? '기차')); const pickShow = (i, user) => { if (i !== show) { U.uShowA.value = show; U.uShow.value = i; U.uMixS.value = 0; } show = i; mark('#media button', b => b.textContent === SHOW[i]); if (user && i) evening(); }; SHOW.forEach((n, i) => btn('#media', n, () => pickShow(i, true))); U.uShow.value = U.uShowA.value = show; pickShow(show);
-const SEAS = { 봄: [0, 0, 0], 여름: [0, 0, 0], 가을: [.3, 1, 0], 겨울: [.9, 0, 1] }, dry = new THREE.Vector3(); let season = q.get('s') in SEAS ? q.get('s') : '봄'; const pickS = n => { season = n; city.trees.setSeason(n); dry.set(...SEAS[n]); mark('#season button', b => b.textContent === n); renderer.shadowMap.needsUpdate = true; }; for (const n in SEAS) btn('#season', n, () => pickS(n)); pickS(season);
+const SEAS = { 봄: [0, 0, 0], 여름: [0, 0, 0], 가을: [.3, 1, 0], 겨울: [.9, 0, 1] }, dry = new THREE.Vector3(); let season = q.get('s') in SEAS ? q.get('s') : '봄'; const dress = n => { season = n; dry.set(...SEAS[n]); mark('#season button', b => b.textContent === n); renderer.shadowMap.needsUpdate = true; };
+// 날씨. 눈을 고르면 단추와 풀은 겨울이 되고, 나무는 날씨 모듈이 지금 계절(leaf)에서 겨울로 조금씩 옮긴다. 역 안에서 무지개를 고르면 밖으로 나온다
+const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, dome: [sky.geometry, envMat], lamps: () => light.heads.map(h => [h.x, h.y, h.z, 1]), trees: () => [city.trees], season: { get: () => season, set: n => { if (n !== season) dress(n); } }, day: { get: () => hour, set: setClock, elevation }, mist: () => indoor(camera.position) % 2 || indoor(camera.position) === 4 ? 0 : 1,
+  picked: k => { if (k === 'rainbow' && !hero.on && indoor(camera.position)) go('전체', true); }, look: () => { if (hero.on || fly || indoor(camera.position)) return false; auto = false; spin.setAttribute('aria-pressed', false); keys.stop(); return true; },
+  bow: () => { go('옛 역사 앞', true); return { eye: [162.3, 21.5, -105.1], to: [90, 22, -131.4], hour: 7.2 }; } });      // 무지개는 아침에 옛 역사 뒤의 서쪽 하늘에 선다
+const pickS = n => { dress(n); weather.leaf = n; if (weather.name === 'snow') weather.back = n; if (!weather.leafed.get(city.trees)) city.trees.setSeason(n); }; for (const n in SEAS) btn('#season', n, () => { if (n !== '겨울') weather.leave('snow'); pickS(n); }); pickS(season);
 const REAL = [.06, .26, 1], COL = { 파랑: [.04, .22, 1], 보라: [.50, .16, 1], 초록: [.05, .90, .42], 노랑: [1, .56, .12], 분홍: [1, .16, .46] }; let color = COL[q.get('c')] ? q.get('c') : null; const want = new THREE.Vector3(); colorChips(COL, n => { color = n; markColor(n); if (n) evening(); }, { auto: '실제', autoTitle: '서울로의 푸른 조명' }); markColor(color);
 let playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => setClock(h) }); toggle('#fast', '하루 빨리', fast, () => { fast = !fast; if (!fast) tmin = hour * 60; return fast; }).title = '하늘만 빨리 흐르고 열차는 제 빠르기로 다닌다';
 
 const sh = { x: 1e9, z: 0, r: 0, h: -9, t: 0 };
+// 승강장의 채광창과 정류장의 유리 지붕은 그림자를 드리우지 않는다. 비나 눈이 있을 때만 드리우게 해서 그 밑이 젖지 않게 한다
+const panes = model.all.filter(o => o.userData.n === 'GlassRoof'); function shelter() { const v = weather.v, on = v.rain + v.snow + v.wet + v.cover > 0; if (panes[0].castShadow === on) return; for (const o of panes) o.castShadow = on; weather.lidR = 0; sh.h = -9; }
 function apply(dt) {
-  setHour(hour); follow(U, S, sun); const n = S.night; sun.intensity = S.power; moon.intensity = .13 * n; U.uSunC.value.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(S.power); const room = indoor(camera.position);
-  renderer.toneMappingExposure = .90 + .30 * n; bloom.strength = .03 + .22 * S.lamp; envLight(hour, .92 + .8 * S.lamp); city.lamp = [S.lamp, S.city]; for (const P of life.all) P.keep = hero?.on ? .92 : keys.free ? 1.1 : 2.6;
+  setHour(hour); weather.update(dt, S); shelter(); follow(U, S, sun); const n = S.night; sun.intensity = S.power; moon.intensity = .13 * n * weather.through; U.uSunC.value.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(S.power); const room = indoor(camera.position);
+  renderer.toneMappingExposure = .90 + .30 * n; bloom.strength = .03 + .22 * S.lamp; envLight(hour, (.92 + .8 * S.lamp) * weather.air); city.lamp = [S.lamp, S.city]; for (const P of life.all) P.keep = hero?.on ? .92 : keys.free ? 1.1 : 2.6;
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const p = camera.position, r = hero?.on ? 60 : keys.free ? p.y > 70 ? 360 : p.y > 26 ? 170 : 85 : VIEWS[view].r; let x = ctl.target.x, z = ctl.target.z; if (hero?.on) { x = hero.pos.x; z = hero.pos.z; } else if (keys.free) { camera.getWorldDirection(want); const l = Math.hypot(want.x, want.z) || 1; x = p.x + want.x / l * r * .6; z = p.z + want.z / l * r * .6; } else { x += (p.x - x) * .3; z += (p.z - z) * .3; }
   if (S.power > .02 && (Math.abs(hour - sh.h) > .055 || Math.hypot(x - sh.x, z - sh.z) > r * .22 || sh.r !== r)) { Object.assign(sh, { x, z, r, h: hour }); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 40, far: 1700 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = Math.max(.02, r * .0006); sun.target.position.set(x, 0, z); sun.position.copy(S.sun).multiplyScalar(800).add(sun.target.position); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; }
@@ -93,4 +101,4 @@ go(VIEWS[q.get('v')] ? q.get('v') : '전체', true);
 const spec = c => { fly = null; auto = false; camera.position.copy(V(c[0], c[1], c[2])); ctl.target.copy(V(c[3], c[4], c[5])); if (c[6]) { VIEWS[view] = { ...VIEWS[view], f: c[6], r: c[7] ?? 90, in: 1 }; size(); } }; if (import.meta.env.VITE_TEST && q.has('spec')) spec(q.get('spec').split(',').map(Number));
 U.uT.value = 5; for (let i = 0; i < 40; i++) { city.S.update(.2, camera); city.cars.update(.2, camera); city.bus.update(.2, camera); } trains.update(tmin); boards.update(tmin); step(.016); apply(9); const w = await warm(renderer, scene, camera, comp); w.rest.then(() => hero.prepare()); step(.016); draw(.016); renderer.getContext().finish(); T = 0;
 ready(); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
-if (import.meta.env.VITE_TEST) window.__scene = window.__ss = { hero, style, scene, renderer, camera, ctl, model, trains, boards, city, life, comp, px, VIEWS, keys, U, solid, foot, spec, go, light, step, draw, clock: setClock, get T() { return T; }, set T(v) { T = v; }, hill, DROP, nav };
+if (import.meta.env.VITE_TEST) window.__scene = window.__ss = { hero, style, weather, S, scene, renderer, camera, ctl, model, trains, boards, city, life, comp, px, VIEWS, keys, U, solid, foot, spec, go, light, step, draw, clock: setClock, get T() { return T; }, set T(v) { T = v; }, hill, DROP, nav };
