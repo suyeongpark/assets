@@ -70,7 +70,7 @@ const keys = moveKeys({ camera, ctl, ground: (x, z) => GY(x, z) + .9, box: [-70,
 // 고양이 모드. 부딪힐 것과 다닐 곳은 solid.js에 있다. '전체'에서 켜면 남쪽 산책로에서 창이 난 쪽을 보고 시작한다
 const HOME = { at: [0, .3, 32], yaw: Math.PI / 2, op: -.17 }, whole = () => views.view === '전체' && !keys.free;
 hero = new Character({ Hero: Cat, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun: lights.sun, std: fur, comp,
-  solid: { chunks: () => chunks(land, model.hard), roofs: () => roofs(model.tile), cell: CELL, area: RIM, round: rounds() }, limit: AREA, ban, paths: () => paths(camera.position), climb, low: .7, fall: -3, rise: .17,
+  solid: { chunks: () => chunks(land, model.hard), roofs: () => roofs(model.tile), cell: CELL, area: RIM, round: rounds() }, limit: AREA, ban, cat: { paths: () => paths(camera.position), climb, low: .7, fall: -3, rise: .17 },
   start: () => HOME, home: () => whole() ? HOME : null, before: () => whole() ? undefined : views.outside(), onStart: () => { views.fly = null; keys.stop(); }, onStop: () => views.back() });
 const swap = () => lights.swap(); let last = 0;
 function frame(now) {

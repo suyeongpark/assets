@@ -14,9 +14,10 @@ import { $, q, btn, markView, toggle, timeBar, showTime, cutTo, ready } from '..
 import { follow } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
+import { Character } from '../../../../shared/character/index.js';
 import { Gull } from '../../../../shared/hero/index.js';
 import { LIMIT, enter, shore, ground as soil, water, chunks, rounds, wires, perches } from './solid.js';
-import { Traffic, Bird } from './traffic.js';
+import { Traffic } from './traffic.js';
 import { makeWeather } from './weather.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 1, 30000); scene.add(sky);
@@ -144,7 +145,7 @@ const beach = shore(scene), SPAN = [60, 160, 420], seats = perches({ by, trees: 
 // 나갈 때는 켜기 전의 화면으로 돌아간다. 따라가던 비행기는 그사이 움직였으므로 지금 자리에서 다시 따라가고, 활주로 시점은 다음 비행기부터 다시 본다
 function home() { low(); const k = kept; kept = null; if (!k) return; view = k.view; shadowR = k.shadowR; minD = k.minD; markView(view); camera.position.copy(k.p); ctl.target.copy(k.t); if (k.pass) { due(VIEWS[view]); place(VIEWS[view]); } if (k.inside) { inside = true; ctl.enabled = false; yaw = k.yaw; pitch = k.pitch; } if (k.chase !== null) { track(k.chase); nose = k.nose; nb.setAttribute('aria-pressed', nose); } }
 function low() { shH = -9; U.uVeil.value = U.uFly.value = 0; beach.visible = false; }      // 끄거나 다른 시점으로 갈 때 날기에만 쓰는 것을 거둔다
-hero = new Bird({ traffic, Hero: Gull, label: '갈매기 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std, comp, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*vec3(.30,.26,.235);', clip: 1, swift: 40, top: 190, solid: { chunks: chunks({ by, bld: life.bld, shore: beach, roads: life.roads, gse: life.gse, traffic }, seats), ground: soil, water, gap: .3, round: rounds(life), wires: wires(life) }, perch: seats, limit: LIMIT, ban: (x, z, y) => !!traffic.near(x, y ?? 0, z, 20), zone: (x, z) => traffic.zone(x, hero.pos.y, z), flee: (x, y, z) => !!traffic.near(x, y, z, 14),
+hero = new Character({ Hero: Gull, label: '갈매기 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std, comp, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*vec3(.30,.26,.235);', clip: 1, bird: { swift: 40, top: 190, perch: seats, zone: (x, z) => traffic.zone(x, hero.pos.y, z), flee: (x, y, z) => !!traffic.near(x, y, z, 14), evade: traffic }, solid: { chunks: chunks({ by, bld: life.bld, shore: beach, roads: life.roads, gse: life.gse, traffic }, seats), ground: soil, water, gap: .3, round: rounds(life), wires: wires(life) }, limit: LIMIT, ban: (x, z, y) => !!traffic.near(x, y ?? 0, z, 20),
   start: () => ({ at: [-150, 70, -330], yaw: -.9 }), home: was => (kept?.p ?? was.position).y > 300 ? { at: [100, 80, -470], yaw: -1.8, op: .08 } : null, before: gate, onStart: () => { fly = null; keys.stop(); shH = -9; U.uFly.value = 1; beach.visible = true; }, onStop: home });
 // 멀리 떨어진 바닷가와 터미널 사이를 단추로 빨리 오간다. 나가기를 누르면 처음 켜기 전의 화면으로 돌아간다
 const jump = $('#jump'); jump.onclick = () => { jump.blur(); cutTo(() => { const { back, eyes } = hero, k = kept, [p, t] = hero.pos.z > -1700 ? [[40, 26, 3290], [-30, 14, 3390]] : [[-70, 48, 400], [-30, 34, 300]]; hero.leave(); camera.position.copy(v3(p)); ctl.target.copy(v3(t)); camera.lookAt(ctl.target); camera.updateMatrixWorld(); hero.start(eyes); hero.back = back; kept = k; }); };

@@ -241,7 +241,7 @@ const GULL = {
 export class Gull extends Bird {
   static FORM = GULL;
   static KIND = {
-    mode: 'fly', name: '괭이갈매기', r: .56, high: .142, dist: 2.7, near: .45, fov: 46, tilt: .1, look: .28, cast: .8, shade: .62,
+    name: '괭이갈매기', r: .56, high: .142, dist: 2.7, near: .45, fov: 46, tilt: .1, look: .28, cast: .8, shade: .62,
     walk: true, float: .034, blob: [.4, .55],
   };
 }

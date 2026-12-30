@@ -83,7 +83,7 @@ function life(dt, calm) {
   if (wood.update(calm ? 0 : dt, camera)) renderer.shadowMap.needsUpdate = true; people.update(dt, camera, temple.inner, hero.on);
 }
 // 고양이 모드. 부딪힐 것과 다닐 곳은 solid.js에 있다
-hero = new Character({ Hero: Cat, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std, comp, dim: () => within >= 0, climb: climber(temple.holy), off: onHoly(temple.holy), low: .7, fall: -30,
+hero = new Character({ Hero: Cat, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std, comp, cat: { dim: () => within >= 0, climb: climber(temple.holy), off: onHoly(temple.holy), low: .7, fall: -30 },
   solid: { meshes: () => shapes(temple.walls), roofs: () => temple.tiles, cell: 8, area: AREA, round: rounds(people.folk) }, limit: LIMIT,
   home: was => was.position.z > 34 || was.position.y > 40 ? YARD : null, start: () => YARD, onStart: () => { still.leave('hero'); views.fly = null; keys.stop(); } });
 const keys = moveKeys({ camera, ctl, ground: (x, z) => ground(x, -z), box: [-120, 70, -120, 120, 90], walk: 1.3, max: 30, reach: 25, can: () => !views.fly, onStart: () => { still.leave('camera'); turn(false); }, solid: blocked });

@@ -100,9 +100,9 @@ const lowest = (x, z) => floorAt(x, -z, camera.position.y - .5) + 1.1;
 let hard; const forms = () => hard ??= shapes(land);
 // 본관을 멀리서 보다가 켜면 대정원의 잔디에서 본관과 북악산을 바라보며 시작한다
 const LAWN = { at: [8, 10.15, 140], yaw: 1.61, op: -.2 };
-hero = new Character({ Hero: Mackerel, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: folkStd, comp, dim: () => inside >= 0,
-  solid: { meshes: () => forms().walls, roofs: () => forms().tiles, chunks: () => parts(pieces), cell: CELL, area: RIM, round: rounds(wood, folk) }, limit: [AREA[0] + 2, AREA[1] - 2, AREA[2] + 2, AREA[3] - 2], ban: keepOut, low: .7, climb, fall: -30,
-  home: was => was.position.y > 150 || Math.abs(was.position.x - 8) < 60 && was.position.z > 125 && was.position.z < 320 ? LAWN : null, start: () => LAWN, paths, onStart: () => { stopRide(); if (fly) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } keys.stop(); } });
+hero = new Character({ Hero: Mackerel, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: folkStd, comp, cat: { dim: () => inside >= 0, low: .7, climb, fall: -30, paths },
+  solid: { meshes: () => forms().walls, roofs: () => forms().tiles, chunks: () => parts(pieces), cell: CELL, area: RIM, round: rounds(wood, folk) }, limit: [AREA[0] + 2, AREA[1] - 2, AREA[2] + 2, AREA[3] - 2], ban: keepOut,
+  home: was => was.position.y > 150 || Math.abs(was.position.x - 8) < 60 && was.position.z > 125 && was.position.z < 320 ? LAWN : null, start: () => LAWN, onStart: () => { stopRide(); if (fly) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } keys.stop(); } });
 keys = moveKeys({ camera, ctl, ground: lowest, box: [-1100, 1300, -720, 1700, 460], look: [-700, 900, -520, 1300], walk: 1.6, max: 46, reach: 30, can: () => !fly && !ride, onStart: () => { stopRide(); ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }, solid: v => blocked(v) || inside < 0 && ban.hit(v) });
 let zoom = 1; const snap = () => { inside = roomAt(camera.position); camera.fov = fovOf(); camera.updateProjectionMatrix(); pxUp(); zoom = Math.tan(18 * D2) / Math.tan(camera.fov * D2 / 2); cull(true); };
 function cull(force) {

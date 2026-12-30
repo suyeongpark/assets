@@ -36,7 +36,7 @@ export function sit(C, I, dt) {
     s.dip = s.lift = 0;
     s.goal = null;
     if (tree) {
-      C.perch.push(tree, -Math.cos(C.yaw) * .5, Math.sin(C.yaw) * .5);
+      C.bird.perch.push(tree, -Math.cos(C.yaw) * .5, Math.sin(C.yaw) * .5);
       s.spot = null;
     }
     s.swim = false;
@@ -49,11 +49,11 @@ export function sit(C, I, dt) {
     (s.dash && (s.dash -= dt) <= 0) ||
     (tree && fwd) ||
     near(C, p.x, p.y, p.z, s.swim ? 12 : 3) ||
-    (!s.swim && C.flee?.(p.x, p.y, p.z))
+    (!s.swim && C.bird.flee?.(p.x, p.y, p.z))
   )
     return fly(3.4);
   if (tree) {
-    C.perch.at(tree, p);
+    C.bird.perch.at(tree, p);
     s.tilt = damp(s.tilt ?? 0, 0, dt, .1);
     if (!I.down) s.hold = false;
     if (I.down && !s.hold) {

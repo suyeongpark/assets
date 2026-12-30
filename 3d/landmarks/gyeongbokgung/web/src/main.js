@@ -86,7 +86,7 @@ function apply(dt) {
 size();
 const walk = buildPeople({ std, scene, floor: (x, y) => floorAt(x, y, 0, base(x, -y)) }); city.park(base);
 // 고양이 모드. 부딪힐 것과 다닐 곳은 solid.js에 있다
-let round; hero = new Character({ Hero: Mackerel, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun: lights.sun, std: fur, comp, dim: () => room === 'hall', climb, fall: -8, ban, limit: LIMIT,
+let round; hero = new Character({ Hero: Mackerel, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun: lights.sun, std: fur, comp, cat: { dim: () => room === 'hall', climb, fall: -8 }, ban, limit: LIMIT,
   solid: { meshes: () => palace.walls, roofs: () => palace.tiles, cell: 8, area: AREA, ground: floor, round: (x, z, r) => round(x, z, r) },
   start: () => startAt(views.view), home: was => was.position.y > 30 ? homeAt(walk.near) : null, onStart: () => { lens ||= still.on; still.leave('hero'); views.fly = null; keys.stop(); } });
 const keys = moveKeys({ camera, ctl, ground: (x, z) => views.ground(x, z), solid: p => blocked(p.x, -p.z, p.y) || city.solid(p.x, p.y, p.z) || woods.some(w => w.hit(p)), box: [-780, 890, -1100, 600, 600], walk: 3.5, max: 120, reach: 110, can: () => !views.fly, onStart: () => { still.leave('camera'); turn(false); } });

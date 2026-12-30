@@ -68,6 +68,7 @@
 import * as THREE from 'three';
 import { rng } from '../noise.js';
 import { V, damp as ease, mix, clamp, TAU, wrap, step01 } from '../character/maths.js';
+import { flying } from '../character/move/flying.js';
 import { birdMat, PLUMEV, PLUME, ROWS, TOPQ, LOWQ, sheetMat } from './bird-mat.js';
 import { rig, hull, flesh, hardMat, skinned, Parts, girth } from './mesh.js';
 
@@ -84,6 +85,7 @@ const turnZ = (v, r) => {
 };
 
 export class Bird {
+  static MOVE = flying;
   constructor(std, { emit = '' } = {}) {
     this.std = std;
     this.emit = emit;

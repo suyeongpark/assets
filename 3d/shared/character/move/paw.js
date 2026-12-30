@@ -8,7 +8,7 @@ const W0 = V(), W1 = V();
 
 // ── 오를 수 없는 벽. 계속 밀면 앞발로 벽을 짚고 서고, 오를 수 없다고 잠깐 알린다. 밀기를 멈추거나 다른 쪽으로 가면 내려선다
 export function nope(C, s) {
-  if (!C.climb) return false;
+  if (!C.cat.climb) return false;
   const p = C.pos, c = Math.cos(s.aim), k = -Math.sin(s.aim),
     hit = (y, o) => C.solid.ray(W0.set(p.x - k * o, p.y + y, p.z + c * o), W1.set(c, 0, k), .55, false);
   let h = null;
@@ -94,7 +94,7 @@ export function paw(C, I, dt) {
   Object.assign(pose, {
     speed: 0, turn: 0, air: false, vy: 0, sit: 0, ready: 0, land: 0, jumped: false, hf: .245 * e, hb: -.02 * e, hold: e > .35 ? k.H : null,
     at: p, yaw: C.yaw, look: [Math.sin(k.t * 1.3) * .3 * k.u, (k.tall ? .12 : .45) * k.u],
-    light: clamp(C.sun.intensity * .9, 0, 1) * (C.dim?.() ? .45 : 1),
+    light: clamp(C.sun.intensity * .9, 0, 1) * (C.cat.dim?.() ? .45 : 1),
   });
   const f = pose.foot, r = C.body.root;
   pose.foot = foot;

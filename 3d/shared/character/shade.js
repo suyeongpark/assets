@@ -108,8 +108,8 @@ export class Shade {
     this.cast.visible = false;
     const c = (this.cc ??= V());
     c.copy(C.pos);
-    const wall = C.S.climb;
-    if (wall) c.addScaledVector(wall.n, K.high);
+    const { move: M, wall } = C;
+    if (wall) c.addScaledVector(wall, K.high);
     else c.y += K.high;
     const lit = C.sunless?.() ? 0 : 1;
     this.lit = (this.lit ?? lit) + (lit - (this.lit ?? lit)) * .15;
@@ -118,18 +118,15 @@ export class Shade {
     const D = (this.dd ??= V());
     D.copy(dir);
     const high = C.high;
-    this.U.uB.value =
-      C.mode === 'fly'
-        ? .55 * step01(1.0, .05, high)
-        : .62 * step01(.8, .05, high) * (wall ? (wall.ph === 'up' ? Math.min(1, wall.t * 4) : 0) : 1);
+    this.U.uB.value = M.blob(C, high);
     this.blob.visible = this.U.uB.value > .01 && !C.over;
     if (this.blob.visible) {
-      this.lay(this.blob, solid, c, wall ? this.nn.copy(wall.n).negate() : DOWN, K.blob?.[0] ?? .3, wall ? .4 : 2, 0);
+      this.lay(this.blob, solid, c, wall ? this.nn.copy(wall).negate() : DOWN, K.blob?.[0] ?? .3, wall ? .4 : 2, 0);
       this.U.uY.value.set(wall ? 0 : Math.cos(C.yaw), wall ? 1 : Math.sin(C.yaw), 1, K.blob?.[1] ?? .55);
     }
     if (bright <= 0 || D.y > -.04 || high > 45) return;
     // 낮게 있으면 판의 아래쪽이 땅속에서 시작하지 않게 해 쪽으로 물러나 내려간다
-    const mid = this.lay(this.cast, solid, c, D, this.size, 60, C.mode === 'fly' && high < .8 ? this.size * 1.4 : 0);
+    const mid = this.lay(this.cast, solid, c, D, this.size, 60, high < .8 ? this.size * (M.back ?? 0) : 0);
     if (mid > 58) return;
     this.U.uD.value = this.dark * bright * step01(45, 18, mid);
     this.U.uW.value = clamp((mid * .0095) / (2 * this.size), .004, .12);

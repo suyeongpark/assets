@@ -41,7 +41,7 @@ function ahead(C, d, hold, x) {
     Q1.set(Q0.x + Math.cos(q.yaw) * c, Q0.y + Math.sin(q.g) * q.v * h, Q0.z - Math.sin(q.yaw) * c);
     const g = S.ground?.(Q1.x, Q1.z);
     if (g !== undefined && Q1.y < g + 1) return false;
-    const e = C.zone?.(Q1.x, Q1.z);
+    const e = C.bird.zone?.(Q1.x, Q1.z);
     if (e && Math.hypot(e[0], e[1]) > 15) return false;
     const l = Q2.subVectors(Q1, Q0).length();
     if (S.wires?.(Q1.x, Q1.z, l + 3).some(w => graze(Q0, Q2.x, Q2.y, Q2.z, w, 1, GZ)[0] < 1)) return false;
@@ -97,7 +97,7 @@ export function stoop(C, I, dt) {
   return true;
 }
 const outside = C => {
-  const L = C.limit, p = C.pos, z = C.zone?.(p.x, p.z);
+  const L = C.limit, p = C.pos, z = C.bird.zone?.(p.x, p.z);
   return Math.max(
     z ? Math.hypot(z[0], z[1]) + 20 : 0,
     L ? Math.hypot(Math.max(L[0] - p.x, 0, p.x - L[1]), Math.max(L[2] - p.z, 0, p.z - L[3])) : 0,

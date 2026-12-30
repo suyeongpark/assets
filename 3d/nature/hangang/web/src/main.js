@@ -121,7 +121,7 @@ const SPAN = [400, 700, 1200, 2200], shAt = new THREE.Vector3(), top = (x, z) =>
 const cap = () => { if (frames % 6) return; let best = null, m = 49; const x = hero.pos.x / 100 + Math.cos(hero.yaw) * 2, y = -hero.pos.z / 100 + Math.sin(hero.yaw) * 2; for (const b of BR) { const { q, n } = b.path; for (let i = 0; i < n; i += 4) { const d = (q[i * 3] - x) ** 2 + (q[i * 3 + 1] - y) ** 2; if (d < m) { m = d; best = b; } } } if (best !== info) { caption(best); hero.place(); } };
 // 도시 전체를 내려다보다가 켜면 노들섬 위에서 시작한다
 const NODEUL = { at: [-1900, 70, 2500], yaw: 3.05, op: .25 };
-let before = null; hero = new Character({ Hero: Gull, label: '갈매기 모드', box: '#opts', scene, camera, renderer, ctl, sun, std, comp, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*vec3(.30,.26,.235);', unit: 100, clip: .8, swift: 50, top: 260, solid: { chunks, water: level(U.uT), round: rounds(boats) }, perch, limit: LIMIT,
+let before = null; hero = new Character({ Hero: Gull, label: '갈매기 모드', box: '#opts', scene, camera, renderer, ctl, sun, std, comp, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*vec3(.30,.26,.235);', unit: 100, clip: .8, bird: { swift: 50, top: 260, perch }, solid: { chunks, water: level(U.uT), round: rounds(boats) }, limit: LIMIT,
   start: () => NODEUL, home: was => was.position.y > 3000 ? NODEUL : null, onStart: () => { fly = null; keys.stop(); shH = -9; before = info; U.uFly.value = 1; }, onStop: () => { rest_(); caption(before); ctl.enabled = !V.fly; U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / H; } });
 // 끄거나 다른 시점으로 갈 때 날기에만 쓰는 것을 거둔다
 function rest_() { shH = -9; U.uFly.value = 0; tufts.hide(); }

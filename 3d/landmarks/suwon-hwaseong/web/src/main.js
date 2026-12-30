@@ -63,7 +63,7 @@ const keys = moveKeys({ camera, ctl, ground, solid, box: [X0 + 60, X0 + ML - 60,
 const START = { '전체': [20, 58.7, -394, 1.72], '팔달문': [226, 53, 838, .4] }, furry = (o, p) => std(o, { ...p, emit: (p.emit ?? '') + 'vec2 lm=lamps(vW); totalEmissiveRadiance+=diffuseColor.rgb*uLamp*(wl(0.)*lm.r*1.2+vec3(1.,.74,.46)*lm.g*1.2+vec3(.10,.10,.13));' });
 const work = shapes(); let shape = null; const some = () => { const r = work.next(); if (r.done) shape = r.value; }, hard = () => { while (!shape) some(); return shape; };
 hero = new Character({ Hero: Calico, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: furry, comp,
-  solid: { meshes: () => hard().walls, roofs: () => hard().tiles, cell: 10, ground: floorAt, round: rounds(life.people) }, limit: LIMIT, ban, low: .7, climb: () => true,
+  solid: { meshes: () => hard().walls, roofs: () => hard().tiles, cell: 10, ground: floorAt, round: rounds(life.people) }, limit: LIMIT, ban, cat: { low: .7, climb: () => true },
   start: () => { const [x, y, z, yaw] = START[view] ?? START['전체']; return { at: [x, y, z], yaw }; },
   home: was => { const [x, y, z, yaw] = START['전체']; return was.position.y > 200 ? { at: [x, y, z], yaw, op: -.25 } : null; },      // 멀리서 켜면 성 안쪽에서 장안문을 바라보며 시작한다
   onStart: () => { fly = null; tour = null; keys.stop(); markView(''); } }); life.people.floor = floorAt;

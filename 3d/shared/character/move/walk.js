@@ -8,7 +8,8 @@ import { climb, grab } from './climb.js';
 import { paw, nope } from './paw.js';
 import { BODY } from './route.js';
 import { say } from '../panel.js';
-import { UP, first, walkable } from '../spot.js';
+import { first } from '../spot.js';
+import { UP, walkable } from './stand.js';
 
 // 셈에 쓰는 그릇. 화면마다 새로 만들지 않는다
 const F1 = V(), N1 = V(), P0 = V(), P1 = V(), P2 = V(), QA = new THREE.Quaternion(), T3 = V(), W1 = V();
@@ -95,7 +96,7 @@ export function walk(C, I, dt) {
     if (!hop) {
       let y = 0;
       const F = (h, d) => solid.ray(P1.set(p.x, p.y + h, p.z), T3.set(c, 0, k), d, false);
-      for (let h = .26; h < (C.vault ?? .66); h += .05)
+      for (let h = .26; h < (C.cat.vault ?? .66); h += .05)
         if (!F(h, .75) && !F(h + .12, .75) && !F(h + .3, .75)) {
           y = h;
           break;
@@ -119,7 +120,7 @@ export function walk(C, I, dt) {
   if (s.air && !s.leap && mag && Math.abs(err) < .6 && s.vy > -3 && s.fell < .9 && grab(C, s)) return climb(C, I, dt);      // 벽으로 뛰어올랐으면 붙잡는다
   s.rub = (s.rub ?? 0) + dt;
   // 바깥에서 기둥으로 다가가면 조금 비껴 있어도 붙잡는다
-  if (C.climb && mag && !s.skid && !s.air && s.wait <= 0 && !back && Math.abs(err) < .5 && s.speed > .3 && s.rub > .07) {
+  if (C.cat.climb && mag && !s.skid && !s.air && s.wait <= 0 && !back && Math.abs(err) < .5 && s.speed > .3 && s.rub > .07) {
     s.rub = 0;
     if (grab(C, s, true)) return climb(C, I, dt);
   }
@@ -196,7 +197,7 @@ export function walk(C, I, dt) {
       const none = g === -Infinity || (!ok(mid) && !(ok(a, U) && ok(b))) || s.over > .16;
       if (
         none &&
-        C.climb &&
+        C.cat.climb &&
         s.firm &&
         solid.floor(p.x, p.y + .1, p.z, 1.7) < -1e8 &&
         (P1.copy(p), p.copy(P0), [0, .115, -.135].some(q => ok(F(q))) || (p.copy(P1), false))
@@ -244,7 +245,7 @@ export function walk(C, I, dt) {
       }
       if (p.y <= g + .004) {
         // 끝에 걸쳐 내려앉았으면 몸을 디딜 수 있는 쪽으로 옮긴다. 거듭 걸치면 그냥 떨어진다
-        if (C.climb && mid < g - .3) {
+        if (C.cat.climb && mid < g - .3) {
           p.x += c * at;
           p.z += k * at;
           s.tip = (s.tip ?? 0) + 1;
@@ -352,7 +353,7 @@ export function walk(C, I, dt) {
     }
   }
   // 높은 가장자리에서는 멈춰 선다. 계속 밀면 뛰어내린다
-  if (C.climb && s.x0 !== undefined && !s.air) {
+  if (C.cat.climb && s.x0 !== undefined && !s.air) {
     const c = Math.cos(C.yaw) * Math.sign(s.speed || 1), k = -Math.sin(C.yaw) * Math.sign(s.speed || 1),
       open = (x, z) =>
         solid.floor(x + c * .13, p.y + .35, z + k * .13, 2) < -1e8 &&
@@ -480,7 +481,7 @@ export function walk(C, I, dt) {
     s.mark = 0;
   }
   if (
-    p.y < C.fall ||
+    p.y < (C.cat.fall ?? -Infinity) ||
     solid.ground?.(p.x, p.z) > p.y + .4 ||
     s.fell > 8 ||
     (s.air && (s.fell > 6 || s.hang > 2.5)) ||
@@ -519,7 +520,7 @@ export function walk(C, I, dt) {
   pose.look = Math.abs(s.speed) > .1 ? [clamp(s.turn * .14, -.45, .45), 0] : s.lk;
   pose.at = p;
   pose.yaw = C.yaw;
-  pose.light = clamp(C.sun.intensity * .9, 0, 1) * (C.dim?.() ? .45 : 1);
+  pose.light = clamp(C.sun.intensity * .9, 0, 1) * (C.cat.dim?.() ? .45 : 1);
   pose.foot ??= (x, z, y) => {
     const q = C.solid.floor(x, y + .38, z, .85);
     return q > -1e9 ? q : null;
@@ -527,7 +528,7 @@ export function walk(C, I, dt) {
   const r = C.body.root;
   r.position.copy(p);
   r.quaternion.setFromAxisAngle(Y, C.yaw);
-  if (C.climb) {
+  if (C.cat.climb) {
     let a = 0;
     if (!s.air && solid.floor(p.x, p.y + .2, p.z, .6) > -1e8) {
       const n = solid.hit.n;

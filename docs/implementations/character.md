@@ -14,21 +14,24 @@
 
 ### 파일
 
-움직임과 화면은 `character/`에, 동물의 모양과 몸짓은 `hero/`에 있습니다. 옵션의 뜻은 `character/index.js`의 맨 위에 적혀 있습니다.
+움직임과 화면은 `character/`에, 동물의 모양과 몸짓은 `hero/`에 있습니다. 옵션의 뜻은 `character/index.js`의 맨 위에 적혀 있습니다. 새에게만 쓰는 옵션은 `bird`, 고양이에게만 쓰는 옵션은 `cat`으로 묶어 넘깁니다.
 
 | `character/` | 맡은 일 |
 |---|---|
 | [`index.js`](../../3d/shared/character/index.js) | `Character`. 옵션을 읽고, 준비하고(`prepare`), 켜고 끄고(`start`, `stop`, `leave`), 화면마다 움직인다(`update`, `step`). 새에게 길을 내주는 사람(`giveWay`) |
 | [`solid.js`](../../3d/shared/character/solid.js) | `Solid`. 부딪히는 것을 묻는 함수 |
 | [`chunks.js`](../../3d/shared/character/chunks.js) | 페이지의 도형을 부딪힐 것으로 바꾸는 도구. 페이지의 `solid.js`가 쓴다 |
-| [`spot.js`](../../3d/shared/character/spot.js) | 켤 때 설 자리 찾기 |
+| [`spot.js`](../../3d/shared/character/spot.js) | 켤 때 설 자리. 페이지가 정한 자리를 쓰거나 움직임에게 찾게 한다 |
 | [`camera.js`](../../3d/shared/character/camera.js) | 따라가는 카메라(`film`), 뒤가 막혔을 때 비킬 자리(`dodge`), 켤 때 옮겨 가기(`settle`) |
 | [`input.js`](../../3d/shared/character/input.js), [`panel.js`](../../3d/shared/character/panel.js) | 키보드와 포인터, 화면의 단추와 조이스틱과 안내 |
 | [`shade.js`](../../3d/shared/character/shade.js) | 발밑의 그림자 |
+| [`check.js`](../../3d/shared/character/check.js) | 이름이나 묶음을 잘못 적은 옵션 알리기. 시험 판에만 들어간다 |
+| [`move/flying.js`](../../3d/shared/character/move/flying.js), [`move/walking.js`](../../3d/shared/character/move/walking.js) | 나는 움직임과 걷는 움직임. 시작할 자리, 한 걸음, 안내, 그림자, 카메라 가운데 서로 다른 부분을 모은 객체 |
 | [`move/fly.js`](../../3d/shared/character/move/fly.js) | 날기. 먼 빈터 찾기(`haven`), 막힌 데서 빠져나가기(`wayOut`) |
 | [`move/wires.js`](../../3d/shared/character/move/wires.js), [`move/stoop.js`](../../3d/shared/character/move/stoop.js) | 가는 줄 비켜 가기, 내리꽂기 |
 | [`move/land.js`](../../3d/shared/character/move/land.js), [`move/sit.js`](../../3d/shared/character/move/sit.js) | 자리를 골라 내려앉기, 앉은 새의 걷기와 헤엄 |
 | [`move/walk.js`](../../3d/shared/character/move/walk.js) | 걷기, 뛰어오르기, 비켜 걷기 |
+| [`move/stand.js`](../../3d/shared/character/move/stand.js) | 걷는 동물이 설 바닥과 길 찾기 |
 | [`move/climb.js`](../../3d/shared/character/move/climb.js), [`move/route.js`](../../3d/shared/character/move/route.js), [`move/paw.js`](../../3d/shared/character/move/paw.js) | 벽 타기, 올라설 길 찾기, 오를 수 없는 벽 짚기 |
 | [`maths.js`](../../3d/shared/character/maths.js) | 함께 쓰는 셈(`damp`, `step01`, `wrap`) |
 
@@ -57,7 +60,8 @@
 
 | 이름 | 어디에 | 담긴 것 |
 |---|---|---|
-| `KIND` | 동물의 클래스 | 움직임의 종류(`mode`: `walk`, `fly`), 부딪힘 반지름, 카메라 거리와 화각, 그림자의 넓이, 할 줄 아는 일(`stoop`, `walk`, `float`, `wade`, `dance`, `dash`) |
+| `MOVE` | 동물의 클래스 | 움직임. `flying`이나 `walking` |
+| `KIND` | 동물의 클래스 | 이름, 부딪힘 반지름, 카메라 거리와 화각, 그림자의 넓이, 할 줄 아는 일(`stoop`, `walk`, `float`, `wade`, `dance`, `dash`) |
 | `FORM` | 새의 클래스(`KESTREL`, `GULL`) | 관절의 자리, 몸의 굵기, 날개 뼈의 길이와 각, 날개와 꼬리의 막(`vane`), 색과 무늬, 부리와 발, 앉은 자세, 1초의 날갯짓 |
 | `COAT` | 고양이의 클래스(`CHEESE`, `MACKEREL`, `CALICO`) | 바탕색, 줄무늬의 색과 세기, 줄이 끊어지는 정도, 흰 털의 넓이, 홍채의 색, 얼룩의 셰이더 코드 |
 | `SKULL` | `skull` | 고양이 머리의 단면. 코끝에서 뒤통수까지 자리마다 윗선, 아랫선, 너비, 둥근 정도 |
@@ -83,12 +87,43 @@
 | 단계 | 함수(`character/`) | 하는 일 |
 |---|---|---|
 | 준비 | `prepare` | 몸과 셰이더, 둘레의 부딪힐 것을 첫 화면 뒤에 만든다 |
-| 시작 | `start`, `here` | 지금 화면에서 자리를 찾는다. 새는 카메라 앞의 빈 공중, 고양이는 화면 가운데의 바닥. 멀리서 보고 있으면 가까운 길이나 트인 땅(`lane`). 페이지가 `home`으로 자리를 정해 주면 거기에서 시작한다 |
+| 시작 | `start`, `here` | 지금 화면에서 자리를 찾는다. 새는 카메라 앞의 빈 공중(`air`), 고양이는 화면 가운데의 바닥(`floorOf`). 멀리서 보고 있으면 가까운 길이나 트인 땅(`lane`). 페이지가 `home`으로 자리를 정해 주면 거기에서 시작한다 |
 | 화면마다 | `update` → `read` → `step` → `film` | 키를 읽고, 몸을 옮기고, 카메라를 맞춘다 |
-| 보여 주기 | `gaze` 이벤트 | 무지개처럼 보여 줄 것이 있는 방위를 받으면 `film`이 9초 동안 카메라만 그쪽으로 돌린다. 걸을 때는 카메라가 땅에 막혀 더 내려가지 못하므로 바라보는 점을 올려 하늘을 보인다(`C.rise`). 끌거나 방향을 틀면 그만둔다 |
+| 보여 주기 | `gaze` 이벤트 | 무지개처럼 보여 줄 것이 있는 방위를 받으면 `film`이 9초 동안 카메라만 그쪽으로 돌린다. 걸을 때는 카메라가 땅에 막혀 더 내려가지 못하므로 바라보는 점을 올려 하늘을 보인다(`cam.rise`). 끌거나 방향을 틀면 그만둔다 |
 | 끝 | `stop`, `leave` | 카메라, 화각, 조작판을 켜기 전으로 돌린다. `leave`는 카메라를 되돌리지 않는다 |
 
-`step`은 `mode`에 따라 `walk`나 `fly`를 부릅니다. 그 안에서 `climb`(벽 타기), `stoop`(내리꽂기), `alight`(내려앉기), `sit`(앉기, 걷기, 헤엄)로 갈라집니다.
+`step`은 그 동물의 움직임(`C.move.step`)을 부릅니다. 걷기(`walk`)에서는 `climb`(벽 타기)과 `paw`(벽 짚기)로, 날기(`fly`)에서는 `stoop`(내리꽂기), `alight`(내려앉기), `sit`(앉기, 걷기, 헤엄)로 갈라집니다.
+
+### 움직임이 끼워지는 자리
+
+`index.js`, `spot.js`, `camera.js`, `panel.js`, `shade.js`는 동물이 나는지 걷는지 모릅니다. 다른 부분은 `C.move`에 묻습니다. 움직임은 다음을 갖춘 객체입니다. 앉아 있는지, 벽을 타는지 같은 상태(`C.S`)는 움직임만 읽고 씁니다.
+
+| 이름 | 부르는 곳 | 하는 일 |
+|---|---|---|
+| `group`, `names` | `index.js`, `check.js` | 옵션 묶음의 이름과 그 안에 둘 수 있는 이름. 묶음은 `C[group]`이 된다 |
+| `make(C)`* | `prepare` | 처음 한 번 할 준비. 장면에 더할 것이 있으면 목록으로 돌려준다(내려앉을 자리의 고리) |
+| `here(C, was, dir, yaw)` | `spot.js` | 보던 화면에서 설 자리를 찾아 `C.pos`에 놓고 `{ yaw, op }`를 돌려준다. 없으면 `null` |
+| `first(C, s)` | `spot.js` | 페이지의 `start` 자리를 바닥에 맞추고 `s`를 돌려준다 |
+| `stand(C, x, y, z)`* | `spot.js` | 페이지의 `home` 자리에서 디딜 바닥의 높이 |
+| `begin(C, s)`*, `end(C)`* | `start`, `leave` | 켤 때 상태의 처음 값, 끌 때의 뒷정리 |
+| `step(C, I, dt)` | `step` | 한 걸음. `C.pos`, `C.vel`, `C.yaw`, `C.high`와 몸의 자리와 자세를 정한다. 벽에 붙으면 `C.wall`에 벽의 바깥쪽을 적는다 |
+| `pads`, `tip(C, touch)` | `panel.js` | 단추 둘의 글과 조작 안내 |
+| `blob(C, high)`, `back`* | `shade.js` | 발밑 그늘의 진하기. `back`은 낮게 있을 때 그림자 판을 해 쪽으로 물릴 정도(판 반쪽의 배) |
+| `cam` | `camera.js` | 카메라에서 다른 부분. 아래 표 |
+
+| `cam`의 이름 | 하는 일 |
+|---|---|
+| `behind`* | 켜면 카메라가 몸의 뒤에 붙어 함께 돈다. 끄면 둘레를 마음대로 돌려 볼 수 있다 |
+| `round`* | 나무와 바위 같은 둥근 것에도 카메라가 막힌다 |
+| `over`, `slim`* | 땅에서 띄울 높이. 좁은 데서 양옆을 얼마나 덜 볼지 |
+| `view(C, cam, dt)` | 화각(`want`), 몸의 기울기(`pitch`, `roll`), 돌려 보일 각(`turn`), 내려다볼 각(`dip`), 거리의 배수(`far`), 땅을 딛고 있는지(`foot`)를 `cam`에 적는다 |
+| `follow(C, look, dt)` | 뒤에서 따라가는 점(`cam.at`)을 옮기고 바라볼 점(`look`)을 적는다 |
+| `eye(C, e, yaw, dt)` | 동물의 눈으로 볼 때 눈의 높이를 따라가고, 내려다볼 각을 돌려준다 |
+| `stop(d, edge)` | 거리 `d`에 막힌 것이 있을 때 카메라가 물러날 수 있는 거리. `edge`는 화면의 양옆을 볼 때 |
+| `lens(C, c, dt)` | 몸을 보일지와 `C.veil`을 정하고 카메라의 `near`를 돌려준다 |
+| `head(C, out)`* | 가려지면 안 되는 머리의 자리 |
+
+별표는 없어도 되는 것입니다.
 
 ### 부딪힘
 
@@ -108,12 +143,14 @@
 | `solid.meshes` 또는 `solid.chunks` | 부딪힐 도형. 넓은 도시는 칸으로 나누어 가까이 갔을 때 만든다 |
 | `solid.ground`, `solid.water` | 자리마다의 땅과 물 높이 |
 | `solid.round`, `solid.wires` | 나무줄기, 바위, 배 같은 둥근 것과 케이블 |
-| `solid.roofs`, `climb` | 올라설 지붕과 탈 수 있는 벽 |
-| `limit`, `ban`, `zone`, `roof`, `low` | 다닐 수 있는 범위와 막는 곳. `low`는 천장이 이보다 낮은 틈을 막는다 |
-| `start`, `home`, `off`, `paths` | 시작할 자리와 시작하지 않을 자리. `start`는 화면에서 자리를 못 찾았을 때, `home`은 멀리서 켰을 때, `paths`는 걷는 동물이 설 길이다 |
+| `solid.roofs`, `cat.climb` | 올라설 지붕과 탈 수 있는 벽 |
+| `limit`, `ban`, `bird.zone`, `bird.roof`, `cat.low` | 다닐 수 있는 범위와 막는 곳. `low`는 천장이 이보다 낮은 틈을 막는다 |
+| `bird.perch`, `bird.shun`, `bird.flee` | 앉을 나무와 난간, 내려앉기를 꺼릴 곳, 앉아 있다가 날아올라야 할 때 |
+| `bird.evade` | 스스로 움직이는 큰 것을 비키는 일. 새가 움직이기 전과 뒤에 불린다 |
+| `start`, `home`, `cat.off`, `cat.paths` | 시작할 자리와 시작하지 않을 자리. `start`는 화면에서 자리를 못 찾았을 때, `home`은 멀리서 켰을 때, `paths`는 걷는 동물이 설 길이다 |
 | `before`, `onStart`, `onStop` | 켜고 끌 때 페이지가 할 일 |
 
-**한 페이지에 동물 둘**: 둘째 `Character`에 `mate`로 첫째를 넘기면 옵션과 부딪힐 것을 함께 쓰고, 한쪽을 켜면 다른 쪽이 꺼집니다. **무리에 끼기**: `join`이 가까운 빈자리와 그 빠르기를 돌려주면 부드럽게 끌려가고, 다른 키를 누르면 바로 풀립니다. 본보기는 순천만의 `life.js`(`tail`)입니다.
+**한 페이지에 동물 둘**: 둘째 `Character`에 `mate`로 첫째를 넘기면 옵션과 부딪힐 것을 함께 쓰고, 한쪽을 켜면 다른 쪽이 꺼집니다. `bird`와 `cat`도 안의 것을 하나씩 물려받으며, 물려받지 않을 것은 `undefined`로 적습니다. **무리에 끼기**: `bird.join`이 가까운 빈자리와 그 빠르기를 돌려주면 부드럽게 끌려가고, 다른 키를 누르면 바로 풀립니다. 본보기는 순천만의 `life.js`(`tail`)입니다.
 
 도형을 칸으로 바꾸는 도구는 `split`, `herd`, `cover`, `gather`, `pack`, `grove`입니다.
 
@@ -140,9 +177,13 @@
 - 페이지의 `std`가 동물의 셰이더 코드를 덮어쓰지 않고 이어 붙여야 합니다.
 - 페이지의 CSS가 모든 `button`의 높이를 정해 두면 동물의 단추가 납작해집니다.
 
-### 새 동물 더하기
+### 새 동물이나 움직임 더하기
 
-새는 `Bird`를 이어받아 `FORM`과 `KIND`만 적습니다. 고양이는 `Cat`을 이어받아 `COAT`만 적습니다. 다른 동물은 `build`, `root`, `pose`, `eye`, `KIND`를 갖춘 클래스를 만듭니다. 생김새의 기준은 [여기](../requirements/character/pc.md#생김새)에 있습니다.
+**동물**: `hero/`에 파일을 하나 만들고 `hero/index.js`에 이름을 더합니다. 새는 `Bird`를 이어받아 `FORM`과 `KIND`만 적습니다. 고양이는 `Cat`을 이어받아 `COAT`만 적습니다. 다른 동물은 `build`, `root`, `pose`, `eye`, `KIND`, `MOVE`를 갖춘 클래스를 만듭니다.
+
+**움직임**(헤엄치기처럼 날기도 걷기도 아닌 것): `move/`에 객체를 하나 만들고 동물의 클래스에 `static MOVE`로 적습니다. 다른 파일은 고치지 않습니다. 카메라나 그림자가 이미 있는 것과 같으면 그대로 가져다 씁니다(`cam: { ...walking.cam, over: .2 }`). 페이지가 가져다 쓴 동물의 움직임만 HTML에 들어갑니다.
+
+움직임을 고친 뒤에는 새와 고양이 페이지를 하나씩 열어 확인합니다. `camera.js`와 `shade.js`는 둘이 함께 씁니다. 생김새의 기준은 [여기](../requirements/character/pc.md#생김새)에 있습니다.
 
 ## 사람
 

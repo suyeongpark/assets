@@ -68,10 +68,10 @@ export function scout(C, low, go) {
     h = Math.min(C.high, 14), f = low ? 1.6 : Math.max(sp * .95, h * .5), X = p.x + c * f, Z = p.z + k * f,
     late = Math.min(1, Math.max(0, (s.q ?? 0) - .8)), w = 1 + late * .8, A = [];
 
-  if (!low && C.perch)
-    for (const t of C.perch.near(X, Z, 9 * w))
+  if (!low && C.bird.perch)
+    for (const t of C.bird.perch.near(X, Z, 9 * w))
       if (t.y < p.y + .5 && t.y > p.y - 24)
-        A.push({ tree: t, x: t.x, y: t.y, z: t.z, s: Math.hypot(t.x - X, t.z - Z) + (C.perch.cost ?? 1.5) });
+        A.push({ tree: t, x: t.x, y: t.y, z: t.z, s: Math.hypot(t.x - X, t.z - Z) + (C.bird.perch.cost ?? 1.5) });
   // 둘레의 나무보다 낮은 나무는 뒤로 미룬다
   {
     const T = A.slice();
@@ -88,7 +88,7 @@ export function scout(C, low, go) {
       const wet = S.wet;
       if (near(C, x, g, z, wet ? 30 : 3.4)) continue;
       A.push({
-        x, y: g, z, wet, n: S.hit.n.clone(), s: Math.hypot(x - X, z - Z) + (1 - S.hit.n.y) * 12 + (wet ? 3 : (C.shun?.(x, z) ?? 0)),
+        x, y: g, z, wet, n: S.hit.n.clone(), s: Math.hypot(x - X, z - Z) + (1 - S.hit.n.y) * 12 + (wet ? 3 : (C.bird.shun?.(x, z) ?? 0)),
       });
     }
   });
@@ -179,7 +179,7 @@ export function alight(C, I, dt) {
   path(L, u, L1);
   if (L.tree)
     L1.add(
-      C.perch
+      C.bird.perch
         .at(L.tree, L2)
         .sub(L.to)
         .multiplyScalar(u * u * u),
@@ -207,7 +207,7 @@ export function alight(C, I, dt) {
     s.dip = -.012;
     s.rest = .3;
     s.hold = I.down;
-    if (L.tree) C.perch.push(L.tree, L.v1.x * 1.1, L.v1.z * 1.1);
+    if (L.tree) C.bird.perch.push(L.tree, L.v1.x * 1.1, L.v1.z * 1.1);
     else if (!C.told) {
       C.told = true;
       const K = C.K, go = s.swim ? '헤엄치고' : K.walk ? '걷고' : '깡충 뛰고';

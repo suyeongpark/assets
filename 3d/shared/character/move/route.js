@@ -38,9 +38,9 @@ export const touch = (C, x, y, z, n) => {
 export const lean = d => Math.min(0, d + .2);
 
 export function route(C, w, n, from = 0) {
-  const S = C.solid, o = V(), b = V(), y0 = w.y,
+  const S = C.solid, o = V(), b = V(), y0 = w.y, tall = C.cat.tall ?? 17,
     up = (d, y) => {
-      const h = S.ray(o.set(w.x + n.x * d, y, w.z + n.z * d), Y, C.tall + 1, false);
+      const h = S.ray(o.set(w.x + n.x * d, y, w.z + n.z * d), Y, tall + 1, false);
       return h ? y + h.d : Infinity;
     },
     top = (d, y, far) => S.floor(w.x + n.x * d, y, w.z + n.z * d, far),
@@ -53,7 +53,7 @@ export function route(C, w, n, from = 0) {
     };
   const land = (d, t, q) => fits(C, V(w.x + n.x * d, t, w.z + n.z * d), Math.atan2(n.z, -n.x), Math.tan(q), .03);
   let end = null, last = lean(from) ? from : 0, jut = false;
-  for (let y = y0 + .15; y < y0 + C.tall; y += .15) {
+  for (let y = y0 + .15; y < y0 + tall; y += .15) {
     const k = skin(C, w.x, y, w.z, n, .5, .45 - lean(last));
     if (k === null || k < last - .4) {
       end = y;
@@ -185,7 +185,7 @@ export function aside(C, w, n, high, pole) {
       m = [H[i - 1], H[i + 1]].some(e => e && Math.abs(e.t - h.t) < .12 && e.n.dot(h.n) > .995) ? h.n : out;
       if (C.ban?.(h.p.x + m.x * .4, h.p.z + m.z * .4, S.floor(h.p.x + m.x * .4, y + .5, h.p.z + m.z * .4, 30))) continue;
       const B = V(h.p.x, y + .75, h.p.z);
-      if (!C.climb(B.x, B.y, B.z, m)) continue;
+      if (!C.cat.climb(B.x, B.y, B.z, m)) continue;
       const ledge = !C.S.air && S.floor(C.pos.x + m.x * .45, C.pos.y + .1, C.pos.z + m.z * .45, .5) < -1e8,
         near = (C.pos.x - B.x) * m.x + (C.pos.z - B.z) * m.z > (ledge ? -.35 : .12) && Math.hypot(C.pos.x - B.x, C.pos.z - B.z) < 1;
       if (near) B.y = y;      // 창턱에 서 있으면 창 옆의 벽으로 비켜 붙는다

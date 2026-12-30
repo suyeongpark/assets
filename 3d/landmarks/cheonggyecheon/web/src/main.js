@@ -105,7 +105,7 @@ function move(dt) {
 // 고양이 모드. 부딪힐 것과 다닐 곳은 solid.js에 있다. 석축과 난간은 타고, 다리와 조형물은 타지 않는다
 // 거리 위에서 켜면 산책로에서 폭포를 바라보며 시작한다
 const FALL = { at: [115.8, -4.1, -4.6], yaw: -3.06, op: -.1 };
-hero = new Character({ Hero: Cat, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, solid: { meshes: () => steps, chunks: () => chunks(stream, city), cell: CELL, area: RIM, round: rounds(city.trees, life) }, limit: [AREA[0] + 1, AREA[1] - 1, AREA[2] + 1, AREA[3] - 1], ban, low: .7, climb, paths, fall: -9,
+hero = new Character({ Hero: Cat, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, solid: { meshes: () => steps, chunks: () => chunks(stream, city), cell: CELL, area: RIM, round: rounds(city.trees, life) }, limit: [AREA[0] + 1, AREA[1] - 1, AREA[2] + 1, AREA[3] - 1], ban, cat: { low: .7, climb, paths, fall: -9 },
   home: was => was.position.y > 3.5 ? FALL : null, start: () => FALL, onStart: () => { fly = null; keys.stop(); queueMicrotask(() => { const t = hero.tip; t.innerHTML = t.innerHTML.replace('벽 앞에서 계속 밀면 지붕까지', '석축 앞에서 계속 밀면 거리까지'); }); } });      // 안내 글은 켠 바로 뒤에 만들어진다
 // ── 그리기. 물에 비친 모습은 세 장에 한 번만(turn이 2이면 이번에) 다시 그린다
 const reach = stream.all.filter(o => o.parent.name !== 'x'), eyeS = () => ST(camera.position.x, camera.position.z);

@@ -1,6 +1,8 @@
-// 카메라. C는 Character이고, 카메라의 상태는 C.cam에 있다
+// 카메라. C는 Character이고, 카메라의 상태는 C.cam에 있다. 움직임마다 다른 부분은 C.move.cam에 있다(move/flying.js, move/walking.js)
 //   at 따라가는 점   yaw pitch roll 방향   oy op 끌어서 돌린 각   zoom 당긴 정도   free 벽에 막히지 않는 거리   side lift 막혔을 때 비킨 각
 //   idle 끌지 않은 시간   gaze 보여 줄 방위   glide 켤 때 옮겨 가는 길   first 이번 화면에 새로 놓는다
+//   움직임의 view가 적는 것: want 화각   pitch 몸이 기운 각   turn 옆으로 돌려 보일 각   roll   dip 더 내려다볼 각   far 거리에 곱할 값
+//     foot 땅을 딛고 있어, 뒤가 막히면 비킬 자리를 찾는다(dodge)
 import * as THREE from 'three';
 import { wrap, clamp, step01, damp, V } from './maths.js';
 
@@ -9,8 +11,7 @@ const B = V(), E = V(), HD = V(), LK = V(), N2 = V(), Q9 = new THREE.Quaternion(
 
 // ── 카메라: 뒤에서 따라가거나 동물의 눈으로 본다
 export function film(C, dt) {
-  const c = C.camera, cam = C.cam, K = C.K, S = C.S, fly = C.mode === 'fly', moving = Math.hypot(C.vel.x, C.vel.z) > .15,
-    calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const c = C.camera, { cam, K } = C, M = C.move.cam, behind = M.behind || C.eyes, moving = Math.hypot(C.vel.x, C.vel.z) > .15;
   cam.idle += cam.drag ? 0 : dt;
   if (cam.first) {
     cam.at.copy(C.pos);
@@ -18,7 +19,7 @@ export function film(C, dt) {
     cam.roll = 0;
     cam.free = K.dist * cam.zoom;
   }
-  if (fly || C.eyes) {
+  if (behind) {
     cam.yaw += wrap(C.yaw - cam.yaw) * (1 - Math.exp(-dt / (C.eyes ? .09 : .26)));
     if ((moving && cam.idle > 1.2) || (C.eyes && moving && cam.idle > .5)) {
       const k = Math.exp(-dt / .7);
@@ -40,159 +41,31 @@ export function film(C, dt) {
     if (cam.drag || Math.abs(C.I.x) > .3 || (g.t -= dt) < 0) cam.gaze = null;
     else {
       cam.idle = 0;
-      if (fly || C.eyes) cam.oy += wrap(g.yaw - cam.yaw - cam.oy) * k;
+      if (behind) cam.oy += wrap(g.yaw - cam.yaw - cam.oy) * k;
       else cam.yaw += wrap(g.yaw - cam.yaw) * k;
       cam.op += (-.12 - cam.op) * k;
     }
   }
-  const want = C.eyes ? (fly ? 58 : 62) : K.fov + (fly ? 8 * step01(14, 34, S.stoop?.v ?? S.speed ?? 0) : 0),
-    tall = innerWidth < innerHeight ? 12 : 0;
-  C.fov = cam.first && !cam.glide ? want + tall : damp(cam.first ? cam.glide.fov : C.fov, want + tall, dt, .5);
+  M.view(C, cam, dt);
+  const want = cam.want + (innerWidth < innerHeight ? 12 : 0);
+  C.fov = cam.first && !cam.glide ? want : damp(cam.first ? cam.glide.fov : C.fov, want, dt, .5);
   if (Math.abs(c.fov - C.fov) > .01) c.fov = C.fov;
-  const pitch = fly ? (S.stoop ? S.stoop.g : clamp((C.vel.y ?? 0) * .028, -.5, .4)) : 0;
-  cam.pitch = cam.first ? pitch : damp(cam.pitch, pitch, dt, .35);
-  cam.mate = cam.first ? 0 : damp(cam.mate ?? 0, S.mate && !C.eyes ? (S.mate.look ?? 0) * S.row : 0, dt, 1);
-  const yaw = cam.yaw + cam.oy + cam.mate;
+  const yaw = cam.yaw + cam.oy + cam.turn;
   C.body.root.visible = !C.eyes;
-  if (C.eyes) {
-    const e = C.body.eye(E);
-    toWorld(C, e);
-    if (cam.first) cam.at.copy(e);
-    cam.at.x = damp(cam.at.x, e.x, dt, .02);
-    cam.at.z = damp(cam.at.z, e.z, dt, .02);
-    cam.at.addScaledVector(C.vel, dt * .0);
-    cam.at.y = damp(cam.at.y, e.y, dt, fly ? .05 : .12);
-    const far = cam.at.distanceTo(e);
-    if (far > .12) cam.at.lerp(e, 1 - .12 / far);
-    peek(C, cam.at, fly ? Math.max(K.high, .12) : .18, fly ? .2 : .05);
-    // 가파른 물결에서 눈이 물에 잠기지 않게 한다
-    if (S.swim)
-      for (const k of [0, .3])
-        cam.at.y = Math.max(cam.at.y, C.solid.water(cam.at.x + Math.cos(yaw) * k, cam.at.z - Math.sin(yaw) * k) + .085);
-    C.veil = S.perch ? 0 : .9;
-    const a = clamp(cam.pitch * .8 - cam.op * 1 - (fly ? .1 : S.climb ? -.9 : .02), -1.35, 1.35);
-    c.position.copy(cam.at);
-    LK.set(Math.cos(yaw) * Math.cos(a), Math.sin(a), -Math.sin(yaw) * Math.cos(a)).add(c.position);
-    cam.roll = damp(cam.roll, fly && !calm ? (S.bank ?? 0) * .3 : 0, dt, .2);
-  } else {
-    // 몸을 조금 늦게 따라간다. 높이는 더 천천히 따라가 계단에서 덜컥거리지 않는다
-    const hgt = K.look ?? .1, k = 1 - Math.exp(-dt / (fly ? .05 : .07));
-    if (S.climb && !cam.first) {
-      cam.at.x += C.pos.x - cam.pp.x;
-      cam.at.z += C.pos.z - cam.pp.z;
-    } else cam.at.addScaledVector(C.vel, dt);
-    (cam.pp ??= V()).copy(C.pos);
-    cam.at.x += (C.pos.x - cam.at.x) * k;
-    cam.at.z += (C.pos.z - cam.at.z) * k;
-    if (!fly) {
-      cam.vy = cam.first ? 0 : damp(cam.vy, clamp((C.pos.y - cam.py) / Math.max(dt, .001), -6, 6), dt, .14);
-      cam.py = C.pos.y;
-      cam.at.y += (cam.vy - C.vel.y) * dt;
-    }
-    cam.at.y += (C.pos.y - cam.at.y) * (1 - Math.exp(-dt / (fly ? .06 : .16)));
-    if (!fly) cam.at.y = clamp(cam.at.y, C.pos.y - .12, C.pos.y + .02 + .3 * cam.free);
-    if (cam.at.distanceTo(C.pos) > .6) cam.at.lerp(C.pos, 1 - .6 / cam.at.distanceTo(C.pos));
-    const to = S.land?.to,
-      dip =
-        fly && !S.perch
-          ? Math.max(
-              to ? .62 * Math.atan2(C.pos.y - to.y, Math.hypot(to.x - C.pos.x, to.z - C.pos.z) + .8) : 0,
-              -(S.pitch ?? 0) * 1.1,
-              S.stoop ? -S.stoop.g * 1.12 : 0,
-              0,
-            )
-          : 0;
-    cam.dip = cam.first ? dip : damp(cam.dip, dip, dt, S.stoop && !S.stoop.out ? .17 : .3);      // 내려갈 때는 위로 올라가, 배가 아니라 등과 내려앉을 곳이 보이게 한다
-    const a = clamp((K.tilt ?? .2) + cam.op - Math.max(0, cam.pitch) * .55 + cam.dip, -1.0, 1.35),
-      dist =
-        K.dist *
-        cam.zoom *
-        (fly
-          ? (1 + .35 * step01(10, 34, S.speed ?? 0)) *
-            (cam.near_ = cam.first ? 1 : damp(cam.near_ ?? 1, S.stoop && !S.stoop.out ? .72 : 1, dt, .35)) *
-            (1 - .5 * (cam.leaf = cam.first ? 0 : damp(cam.leaf ?? 0, S.land?.under && S.land.high > 2.5 ? 1 : 0, dt, .22)))
-          : 1 + .25 * (cam.wall ?? 0));
-    LK.copy(cam.at);
-    LK.y += hgt;
-    if (S.climb) {
-      cam.wn ??= V();
-      (cam.wall ?? 0) < .02 ? cam.wn.copy(S.climb.n) : cam.wn.lerp(S.climb.n, 1 - Math.exp(-dt / .15));
-    }
-    cam.wall = cam.first ? 0 : damp(cam.wall ?? 0, S.climb ? 1 : 0, dt, .18);
-    if (cam.wall > .001) LK.addScaledVector(cam.wn, cam.wall * .17).y -= cam.wall * .1;
-    B.set(-Math.cos(yaw) * Math.cos(a), Math.sin(a), Math.sin(yaw) * Math.cos(a));
-    cam.roll = damp(cam.roll, fly && !calm ? (S.bank ?? 0) * .1 : 0, dt, .3);
-    // 사이에 벽이 있으면 당긴다(지나가는 사람과 나무줄기에는 당기지 않는다). 네 귀퉁이까지 보아 모서리가 화면을 가리지 않게 한다
-    let face = yaw, p = a;
-    const foot = !fly || (S.perch && !S.spot);
-    if (fly && (cam.first || cam.see === undefined)) {
-      cam.side = cam.lift = cam.vs = cam.vl = cam.see = cam.hold = 0;
-      cam.to = null;
-      cam.lost = false;
-    }
-    if (!fly) peek(C, LK, .18, .05);
-    if (foot) dodge(C, dt, yaw, a, dist);
-    else if (cam.side || cam.lift) {
-      cam.to = null;
-      cam.vs = cam.vl = 0;
-      cam.side = Math.abs(cam.side) < .002 ? 0 : damp(cam.side, 0, dt, .4);
-      cam.lift = Math.abs(cam.lift) < .002 ? 0 : damp(cam.lift, 0, dt, .4);
-    }
-    if (foot || cam.side || cam.lift) {
-      face += cam.side;
-      p = Math.min(1.45, a + cam.lift);
-    }
-    B.set(-Math.cos(face) * Math.cos(p), Math.sin(p), Math.sin(face) * Math.cos(p));
-    const see = (d, far, gap) => {
-        const h = C.solid.ray(LK, d, far, fly);
-        return h ? (fly ? Math.max(.12, h.d - gap) : Math.max(h.d * .5, h.d - gap)) : Infinity;
-      },
-      hd = see(B, dist + .25, fly ? .22 : .1);
-    R1.set(Math.sin(face), 0, Math.cos(face));
-    const beside = w => {
-      let f = Math.min(dist, hd);
-      for (const s of [-w, w]) {
-        T1.copy(B)
-          .multiplyScalar(dist)
-          .addScaledVector(R1, s * dist);
-        const l = T1.length();
-        f = Math.min(f, see(T1.multiplyScalar(1 / l), l, .12));
-      }
-      return f;
-    };
-    let free = beside(.16);
-    if (!fly && free < .5) free = Math.max(free, Math.min(.5, beside(.05)));
-    cam.free = cam.first ? free : free < cam.free ? damp(cam.free, free, dt, .045) : damp(cam.free, free, dt, cam.gone ? .12 : .55);
-    if (cam.free > hd) cam.free = hd;      // 좁은 틈에서는 양옆이 화면에 들어와도 몸이 보이는 쪽이 낫다
-    C.veil = fly
-      ? cam.free * (S.perch ? .6 : 1) + (cam.veil = damp(cam.veil ?? 0, S.perch ? 0 : S.land || S.under ? 1.7 : .4, dt, .25))
-      : 0;
-    c.position.copy(LK).addScaledVector(B, cam.free);
-    const g = C.solid.ground?.(c.position.x, c.position.z);
-    const lo = g + (fly ? .25 : .06);
-    if (g !== undefined && c.position.y < lo) c.position.y = lo;
-    C.body.root.visible = fly ? cam.free > (K.near ?? .3) : !within(C, c.position, K.hide);
-    cam.gone = foot && !C.body.root.visible;
-  }
+  if (C.eyes) inside(C, dt, yaw);
+  else chase(C, dt, yaw);
   c.up.set(0, 1, 0);
   if (Math.abs(cam.roll) > 1e-4) {
     T1.subVectors(LK, c.position).normalize();
     c.up.applyAxisAngle(T1, cam.roll);
   }
-  cam.rise = damp(cam.rise ?? 0, cam.gaze && !fly && !C.eyes ? .3 : 0, dt, .9);
+  cam.rise = damp(cam.rise ?? 0, cam.gaze && !behind ? .3 : 0, dt, .9);
   if (cam.rise > .002) LK.y += cam.rise * LK.distanceTo(c.position);      // 걷는 동물의 뒤에서는 카메라가 땅에 막혀 더 내려가지 못하므로 바라보는 점을 올린다
   c.lookAt(LK);
-  c.near = C.eyes
-    ? fly && !tight(C, c, .24) && !(S.swim && shut(C, c, .16))
-      ? .12
-      : .03
-    : fly
-      ? S.perch
-        ? .08
-        : .2
-      : clamp(cam.free * .15, .03, .12);
+  c.near = M.lens(C, c, dt);
+  if (!C.eyes) cam.gone = cam.foot && !C.body.root.visible;
   if (C.clip) {
-    const m = C.eyes ? (fly ? C.clip : 0) : Math.min(C.clip, cam.free * .4);
+    const m = C.eyes ? C.clip : Math.min(C.clip, cam.free * .4);
     if (!(m > c.near)) cam.clip = c.near;
     else {
       cam.clip = shut(C, c, m * 1.3) ? c.near : damp(cam.clip ?? c.near, m, dt, .3);
@@ -204,6 +77,72 @@ export function film(C, dt) {
   c.updateMatrixWorld();
   cam.first = false;
   if (cam.glide) settle(C, dt);
+}
+
+// 동물의 눈으로 본다. 카메라의 자리(cam.at)는 눈을 조금 늦게 따라간다
+function inside(C, dt, yaw) {
+  const { cam, camera: c } = C, at = cam.at, e = C.body.eye(E).applyQuaternion(C.body.root.quaternion).add(C.body.root.position);
+  if (cam.first) at.copy(e);
+  at.x = damp(at.x, e.x, dt, .02);
+  at.z = damp(at.z, e.z, dt, .02);
+  const down = C.move.cam.eye(C, e, yaw, dt), a = clamp(cam.pitch * .8 - cam.op - down, -1.35, 1.35);
+  c.position.copy(at);
+  LK.set(Math.cos(yaw) * Math.cos(a), Math.sin(a), -Math.sin(yaw) * Math.cos(a)).add(c.position);
+}
+
+// 뒤에서 따라간다. 사이에 벽이 있으면 당기고, 땅을 딛고 있으면 비켜 볼 자리도 찾는다
+function chase(C, dt, yaw) {
+  const { cam, K, camera: c } = C, M = C.move.cam, dist = K.dist * cam.zoom * cam.far,
+    a = clamp((K.tilt ?? .2) + cam.op - Math.max(0, cam.pitch) * .55 + cam.dip, -1.0, 1.35);
+  M.follow(C, LK, dt);
+  let face = yaw, p = a;
+  if (cam.first) {
+    cam.side = cam.lift = cam.vs = cam.vl = cam.see = cam.hold = 0;
+    cam.to = null;
+  }
+  if (cam.foot) dodge(C, dt, yaw, a, dist);
+  else if (cam.side || cam.lift) {
+    cam.to = null;
+    cam.vs = cam.vl = 0;
+    cam.side = Math.abs(cam.side) < .002 ? 0 : damp(cam.side, 0, dt, .4);
+    cam.lift = Math.abs(cam.lift) < .002 ? 0 : damp(cam.lift, 0, dt, .4);
+  }
+  if (cam.foot || cam.side || cam.lift) {
+    face += cam.side;
+    p = Math.min(1.45, a + cam.lift);
+  }
+  B.set(-Math.cos(face) * Math.cos(p), Math.sin(p), Math.sin(face) * Math.cos(p));
+  // 사이에 벽이 있으면 당긴다(지나가는 사람과 나무줄기에는 당기지 않는다). 네 귀퉁이까지 보아 모서리가 화면을 가리지 않게 한다
+  const see = (d, far, edge) => {
+      const h = C.solid.ray(LK, d, far, !!M.round);
+      return h ? M.stop(h.d, edge) : Infinity;
+    },
+    hd = see(B, dist + .25, false);
+  R1.set(Math.sin(face), 0, Math.cos(face));
+  const beside = w => {
+    let f = Math.min(dist, hd);
+    for (const s of [-w, w]) {
+      T1.copy(B)
+        .multiplyScalar(dist)
+        .addScaledVector(R1, s * dist);
+      const l = T1.length();
+      f = Math.min(f, see(T1.multiplyScalar(1 / l), l, true));
+    }
+    return f;
+  };
+  let free = beside(.16);
+  if (M.slim && free < .5) free = Math.max(free, Math.min(.5, beside(M.slim)));
+  cam.free = cam.first ? free : free < cam.free ? damp(cam.free, free, dt, .045) : damp(cam.free, free, dt, cam.gone ? .12 : .55);
+  if (cam.free > hd) cam.free = hd;      // 좁은 틈에서는 양옆이 화면에 들어와도 몸이 보이는 쪽이 낫다
+  c.position.copy(LK).addScaledVector(B, cam.free);
+  const g = C.solid.ground?.(c.position.x, c.position.z);
+  if (g !== undefined && c.position.y < g + M.over) c.position.y = g + M.over;
+}
+
+// 따라가는 점 a가 p에서 r보다 멀어지지 않게 한다
+export function tether(a, p, r) {
+  const d = a.distanceTo(p);
+  if (d > r) a.lerp(p, 1 - r / d);
 }
 
 // 켜기 전의 화면에서 따라가는 화면으로 짧게 옮겨 간다. 사이에 벽이 있으면 돌아가는 길(m)로 가고, 그것도 막혔으면 벽을 지난 데서 시작한다
@@ -274,14 +213,9 @@ const TURNS = [0, .45, -.45, .9, -.9, 1.4, -1.4, 2, -2, 2.7, -2.7];
 
 // 걷거나 땅에 내려앉은 동물의 뒤가 막혔을 때 카메라를 둘 자리를 고른다. 위로 들거나(C.lift) 옆으로 돌려(C.side), 멀리서 볼 수 있으면서 덜 옮기는
 //   쪽으로 간다
-// 낮은 기단 옆에 붙어 서면 등은 보여도 머리가 돌에 가린다. 머리가 가리는 쪽은 그만큼 덜 고른다(veiled)
+//   낮은 기단 옆에 붙어 서면 등은 보여도 머리가 돌에 가린다. 머리(head)가 가리는 쪽은 그만큼 덜 고른다(veiled)
 function dodge(C, dt, yaw, a, dist) {
-  const cam = C.cam, S = C.solid, up = !!C.S.climb, bird = C.mode === 'fly';
-  if (cam.first) {
-    cam.side = cam.lift = 0;
-    cam.to = null;
-    cam.see = cam.hold = 0;
-  }
+  const cam = C.cam, S = C.solid, M = C.move.cam, up = !!C.wall;
   cam.see -= dt;
   cam.hold -= dt;
   if (cam.see <= 0 || (cam.gone && !cam.lost)) {
@@ -289,10 +223,10 @@ function dodge(C, dt, yaw, a, dist) {
     const m = Math.min(.25, S.ray(LK, T2.copy(C.vel).normalize(), .4, false)?.d ?? 1),
       next = C.vel.lengthSq() > .1 && m === .25 ? N2.copy(LK).addScaledVector(C.vel, .25) : null;
     const at = (o, y, p, far) => {
-        const h = S.ray(o, T1.set(-Math.cos(y) * Math.cos(p), Math.sin(p), Math.sin(y) * Math.cos(p)), far, bird);
+        const h = S.ray(o, T1.set(-Math.cos(y) * Math.cos(p), Math.sin(p), Math.sin(y) * Math.cos(p)), far, !!M.round);
         return h ? h.d : far;
       },
-      face_ = bird || up ? null : HD.set(C.pos.x + Math.cos(C.yaw) * .25, C.pos.y + .3 + (C.S.hf ?? 0), C.pos.z - Math.sin(C.yaw) * .25),
+      face_ = up || !M.head ? null : M.head(C, HD),
       veiled = (y, p) => {
         T3.set(-Math.cos(y) * Math.cos(p), Math.sin(p), Math.sin(y) * Math.cos(p))
           .multiplyScalar(dist)
@@ -370,33 +304,8 @@ export function steer(C, I) {
   if (a === 9) cam.key = 9;
 }
 
-// 점 e가 몸(꼬리뿌리에서 머리까지) 둘레 r 안인지
-function within(C, e, r) {
-  const b = C.body.root;
-  T1.copy(e).sub(b.position).applyQuaternion(Q9.copy(b.quaternion).invert());
-  T1.x -= clamp(T1.x, -.2, .25);
-  T1.y -= .2;
-  return T1.lengthSq() < r * r;
-}
-
-// 카메라 앞 r 안에, 화면 네 귀퉁이와 가운데 쪽으로 벽이 있는지
-function tight(C, c, r) {
-  c.updateMatrixWorld();
-  const t = Math.tan((c.fov * Math.PI) / 360);
-  return [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].some(([x, y]) =>
-    C.solid.ray(
-      c.position,
-      T1.set(x * t * c.aspect, y * t, -1)
-        .normalize()
-        .transformDirection(c.matrixWorld),
-      r,
-      false,
-    ),
-  );
-}
-
-// tight와 같되 둥근 것과 수면, 땅까지 본다
-function shut(C, c, r) {
+// 카메라 앞 r 안에, 화면 네 귀퉁이와 가운데 쪽으로 무엇이 있는지. 벽뿐 아니라 둥근 것과 수면, 땅까지 본다
+export function shut(C, c, r) {
   c.updateMatrixWorld();
   const t = Math.tan((c.fov * Math.PI) / 360), S = C.solid, o = c.position;
   return [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].some(([x, y]) => {
@@ -407,9 +316,9 @@ function shut(C, c, r) {
 }
 
 // 눈이 벽을 뚫지 않게 한다: 몸 가운데(높이 h)에서 눈까지 훑어 벽 앞에서 멈추고, 벽에서 r만큼 뗀다
-function peek(C, e, h, r) {
+export function peek(C, e, h, r) {
   const o = T1.set(0, h, 0), s = C.solid;
-  if (C.S.climb) o.applyQuaternion(C.body.root.quaternion);
+  if (C.wall) o.applyQuaternion(C.body.root.quaternion);
   o.add(C.pos);
   for (let i = 0; i < 2; i++) {
     const l = T2.subVectors(e, o).length();
@@ -418,10 +327,6 @@ function peek(C, e, h, r) {
     if (q) e.copy(o).addScaledVector(T2, Math.max(0, q.d - (i && r > .1 ? .07 : .02)));
     if (!i) s.push(e, r);
   }
-}
-
-function toWorld(C, v) {
-  return v.applyQuaternion(C.body.root.quaternion).add(C.body.root.position);
 }
 
 export function toggleEyes(C) {

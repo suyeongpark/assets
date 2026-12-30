@@ -205,5 +205,5 @@ const KESTREL = {
 
 export class Kestrel extends Bird {
   static FORM = KESTREL;
-  static KIND = { mode: 'fly', name: '새', r: .4, high: .085, dist: 1.75, fov: 46, tilt: .1, look: .2, shade: .62, stoop: true };
+  static KIND = { name: '새', r: .4, high: .085, dist: 1.75, fov: 46, tilt: .1, look: .2, shade: .62, stoop: true };
 }

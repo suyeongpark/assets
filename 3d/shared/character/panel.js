@@ -24,8 +24,7 @@ export function ui(C) {
     place(C);
     return;
   }
-  const box = (C.box_ = el('div', 'hero-pad', document.body)), st = el('div', 'hero-stick', box), k = el('i', '', st),
-    fly = C.mode === 'fly';
+  const box = (C.box_ = el('div', 'hero-pad', document.body)), st = el('div', 'hero-stick', box), k = el('i', '', st), M = C.move;
   let id = null;
   const move = e => {
     const r = st.getBoundingClientRect(), x = (e.clientX - r.left - 59) / 48, y = (e.clientY - r.top - 59) / 48,
@@ -68,7 +67,7 @@ export function ui(C) {
       });
     return b;
   };
-  C.pads = [hold(fly ? '오르기' : '뛰기', 'up'), hold(fly ? '내려가기' : '앉기', 'down')];
+  C.pads = [hold(M.pads[0], 'up'), hold(M.pads[1], 'down')];
   const e = (C.eyeBtn = el('button', '', box));
   e.type = 'button';
   e.textContent = '눈';
@@ -76,31 +75,7 @@ export function ui(C) {
   e.onclick = () => toggleEyes(C);
   C.pads.push(e);
   const touch = matchMedia('(pointer:coarse)').matches, tip = (C.tip = el('div', 'hero-tip', box));
-  tip.innerHTML = touch
-    ? fly
-      ? '왼쪽 원을 밀어 날기 · 끝까지 밀면 빠르게<br>' +
-        (C.K.stoop ? '끝까지 민 채 내려가기를 누르면 내리꽂기<br>' : '') +
-        '내려가기를 누르고 있으면 ' +
-        (C.K.float ? '땅이나 물에 ' : C.K.wade ? '땅이나 얕은 물에 ' : '') +
-        '내려앉기<br>' +
-        (C.K.dance ? '앉아서 내려가기를 누르고 있으면 춤추기<br>' : '') +
-        '화면을 끌면 둘러보기'
-      : '왼쪽 원을 밀어 걷기 · 끝까지 밀면 달리기<br>' +
-        (C.climb && C.tops !== false ? '벽 앞에서 계속 밀면 지붕까지 오르기<br>' : '') +
-        '화면을 끌면 둘러보기'
-    : fly
-      ? 'W 날갯짓 · A D 방향 · S 제자리 날기<br>Space 오르기 · Shift 빠르게 · V 새의 눈<br>' +
-        (C.K.stoop ? 'Shift+Q 내리꽂기 · ' : '') +
-        'Q를 누르고 있으면 ' +
-        (C.K.float ? '땅이나 물에 ' : C.K.wade ? '땅이나 얕은 물에 ' : '') +
-        '내려앉기<br>앉아서 W ' +
-        (C.K.walk ? '걷기' : '깡충 뛰기') +
-        (C.K.float ? '나 헤엄치기' : '') +
-        (C.K.dance ? ' · Q 춤추기' : '') +
-        ' · Space 날아오르기<br>끌면 둘러보기 · H 이 안내 · Esc 나가기'
-      : 'W A S D 걷기 · Shift 달리기 · Space 뛰어오르기<br>C 앉기 · V 고양이의 눈 · 끌면 둘러보기<br>' +
-        (C.climb && C.tops !== false ? '벽 앞에서 계속 밀면 지붕까지 오르기<br>' : '') +
-        'H 이 안내 · Esc 나가기';
+  tip.innerHTML = M.tip(C, touch);
   // 조작판은 첫 줄(시각과 화풍)만 남기고 접는다. 그 끝에 안내, 펴기, 나가기 단추를 둔다. 끄면 뺀다(줄에 든 것의 수에 따라 모양이 바뀌는 화면이 있다)
   const panel = document.getElementById('panel'), bar = (C.bar = el('div', 'hero-bar', (C.row = panel.querySelector('.row') ?? panel))),
     add = (t, id, title, f) => {

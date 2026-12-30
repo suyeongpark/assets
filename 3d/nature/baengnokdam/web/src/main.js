@@ -79,7 +79,7 @@ const hut = D.hutAt, solidAt = p => Math.hypot(p.x - hut[0], p.z + hut[1]) < 3.6
 const keys = moveKeys({ camera, ctl, ground: (x, z) => floor(x, z) + 1.7, solid: solidAt, box: [-2600, 2600, -2600, 2600, 6000], look: [-9e9, 9e9, -9e9, 9e9], walk: 7, max: 190, reach: 500, can: () => !fly && view !== '제주 전체', onStart: () => { auto = false; spin.setAttribute('aria-pressed', false); } });
 // 황조롱이 모드. 땅과 바위, 데크는 그리는 도형으로, 나무와 덤불, 사람, 노루는 둥근 모양으로 부딪힘을 본다
 const SPAN = [380, 620, 900], top = (x, z) => height(x, -z), seats = perches(solid, life);
-hero = new Character({ Hero: Kestrel, label: '황조롱이 모드', box: '#scenes', scene, camera, renderer, ctl, sun, std, comp, emit: NIGHTL, clip: .8, top: 2300, solid: { meshes: () => meshes(solid), chunks: () => chunks(solid, seats), ground, water: pool, gap, round: rounds(solid, life) }, perch: seats,
+hero = new Character({ Hero: Kestrel, label: '황조롱이 모드', box: '#scenes', scene, camera, renderer, ctl, sun, std, comp, emit: NIGHTL, clip: .8, bird: { top: 2300, perch: seats }, solid: { meshes: () => meshes(solid), chunks: () => chunks(solid, seats), ground, water: pool, gap, round: rounds(solid, life) },
   start: () => ({ at: [330, 2010, 330], yaw: 2.62 }), limit: LIMIT, onStart: () => { fly = null; keys.stop(); shH = -99; U.uFly.value = 1; }, onStop: () => { shH = -99; grain(); } });
 function move(dt) {
   if (hero.on) { hero.update(dt); U.uVeil.value = hero.veil; return grain(); } U.uVeil.value = U.uFly.value = 0;

@@ -255,7 +255,7 @@ const QB = new THREE.Quaternion(), QC = new THREE.Quaternion(), AY = V(0, 1, 0),
 export class Crane extends Bird {
   static FORM = CRANE;
   static KIND = {
-    mode: 'fly', name: '흑두루미', r: .62, high: .53, dist: 3.7, near: .7, fov: 46, tilt: .34, look: .2, cast: 1.1, shade: .62,
+    name: '흑두루미', r: .62, high: .53, dist: 3.7, near: .7, fov: 46, tilt: .34, look: .2, cast: 1.1, shade: .62,
     walk: { pace: [.8, 2.4], ease: .3, reach: [.34, .55], room: [.45, .56], step: [.34, .4] }, wade: .18, wary: true, dash: .75,
     dance: true, blob: [.55, .8],
   };

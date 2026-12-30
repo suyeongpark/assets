@@ -38,7 +38,7 @@ export function fly(C, I, dt) {
     T1.set(Math.cos(C.yaw), 0, -Math.sin(C.yaw));
     const low = solid.floor(p.x, p.y + .1, p.z, 40, true);
     C.high = low > -1e9 ? p.y - low : 99;
-    const drop = Math.min(C.high, C.perch?.peak?.(p.x, p.y, p.z) ?? 99);
+    const drop = Math.min(C.high, C.bird.perch?.peak?.(p.x, p.y, p.z) ?? 99);
     C.over = low > -1e9 && !!(solid.hit.shut || (solid.hit.ball && solid.bar?.(p.x, p.z)));
     const n = N1.copy(solid.hit.n), pool = solid.wet && !K.float,
       leafy = solid.hit.ball || C.over || pool || (!!K.wary && low > -1e9 && (C.over = !!C.ban?.(p.x, p.z, low))),
@@ -86,14 +86,14 @@ export function fly(C, I, dt) {
         !solid.ray(T3.set(p.x, p.y + .05, p.z), Y, .7, false);
       // 곁을 나는 무리의 빈자리에 낀다. 다른 키를 누르면 바로 풀리고, 2초 동안은 다시 끌리지 않는다
       s.loose = Math.abs(I.x) > .15 || I.y < -.1 || I.up || I.down || I.run ? 2 : Math.max(0, (s.loose ?? 0) - dt);
-      const row = (s.mate = C.join && !settle && s.loose <= 0 ? C.join(p, C.yaw) : null);
+      const row = (s.mate = C.bird.join && !settle && s.loose <= 0 ? C.bird.join(p, C.yaw) : null);
       s.row = row ? damp(s.row ?? 0, 1, dt, .9) : 0;
       if (row) T3.set(row.x, row.y, row.z).sub(p);
       let go = hover
         ? 1.2
         : fast
-          ? C.swift
-            ? mix(27, C.swift, step01(30, 99, C.high))
+          ? C.bird.swift
+            ? mix(27, C.bird.swift, step01(30, 99, C.high))
             : 27
           : I.y > .2
             ? 15
@@ -153,10 +153,10 @@ export function fly(C, I, dt) {
             p.z += dz * dt;
           }
         }
-        up = Math.min(up, clamp((Math.min(L[4], C.roof?.(p.x, p.z) ?? L[4]) - p.y) / 12, -3, 9));
+        up = Math.min(up, clamp((Math.min(L[4], C.bird.roof?.(p.x, p.z) ?? L[4]) - p.y) / 12, -3, 9));
       }
-      if (C.zone) {
-        const k = 4 + s.speed * 1.7, q = C.zone(p.x, p.z), z = q ?? C.zone(p.x + T1.x * k, p.z + T1.z * k);
+      if (C.bird.zone) {
+        const k = 4 + s.speed * 1.7, q = C.bird.zone(p.x, p.z), z = q ?? C.bird.zone(p.x + T1.x * k, p.z + T1.z * k);
         if (z) {
           const o = Math.hypot(z[0], z[1]);
           turn = mix(turn, clamp(wrap(Math.atan2(-z[1], z[0]) - C.yaw) * 2, -1.7, 1.7), q ? 1 : Math.min(1, o / (k * .35)));
@@ -178,7 +178,7 @@ export function fly(C, I, dt) {
     }
     v.set(Math.cos(C.yaw) * s.speed, s.vy, -Math.sin(C.yaw) * s.speed);
     {
-      const e = C.zone?.(p.x, p.z);
+      const e = C.bird.zone?.(p.x, p.z);
       if (e && Math.hypot(e[0], e[1]) > 25) {
         v.x += e[0];
         v.z += e[1];
@@ -286,8 +286,8 @@ export function fly(C, I, dt) {
   pose.stand = s.perch
     ? { h: K.high + (s.swim ? 0 : (s.dip ?? 0)), q, tilt: s.tilt ?? 0, up: s.lift ?? 0, walk: s.feet, step: s.step, go: s.go }
     : null;
-  if (C.perch) {
-    C.perch.hold(s.spot ?? s.land?.tree ?? s.goal?.tree, dt);
+  if (C.bird.perch) {
+    C.bird.perch.hold(s.spot ?? s.land?.tree ?? s.goal?.tree, dt);
   }
   sign(C, s.land ?? s.goal, dt);
   C.body.pose(dt, pose);

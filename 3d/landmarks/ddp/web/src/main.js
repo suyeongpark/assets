@@ -98,7 +98,7 @@ function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; 
 // 고양이 모드. 부딪힐 것과 다닐 곳은 solid.js에 있다. 휘어진 외피는 타지 않는다
 // 건물을 내려다보다가 켜면 남쪽 보도에서 햇빛을 받는 외피를 보고 시작한다. 앞으로 가면 어울림광장으로 이어진다
 const HOME = { at: [-6, .5, -140], yaw: -1.9, op: -.25 };
-hero = new Character({ Hero: Mackerel, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, solid: { chunks: () => chunks(scene, rooms, town, bed), cell: CELL, area: RIM, round: rounds(town.trees, [town.people, rooms.people]) }, limit: AREA, ban, paths, climb: () => false, tops: false, fall: -14, low: .7, sunless: () => room,
+hero = new Character({ Hero: Mackerel, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, solid: { chunks: () => chunks(scene, rooms, town, bed), cell: CELL, area: RIM, round: rounds(town.trees, [town.people, rooms.people]) }, limit: AREA, ban, cat: { paths, climb: () => false, tops: false, fall: -14, low: .7 }, sunless: () => room,
   start: () => HOME, home: was => was.position.y > 60 ? HOME : null, onStart: () => { fly = goal = null; keys.stop(); } });
 size(); let last = 0;
 function frame(now) {

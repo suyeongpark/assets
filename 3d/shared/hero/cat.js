@@ -2,6 +2,7 @@
 //   무늬는 coat.js, 머리의 모양은 skull.js
 import * as THREE from 'three';
 import { V, mix, step01, clamp, TAU, damp as ease } from '../character/maths.js';
+import { walking } from '../character/move/walking.js';
 import { CHEESE, HX, HY, FURV, FUR, COAT, MACKEREL, CALICO } from './coat.js';
 import { rig, flesh, field, normals, skinned, Parts, ball, hardMat } from './mesh.js';
 import { skull } from './skull.js';
@@ -35,8 +36,9 @@ function aim(a, b, to, root) {
 }
 
 export class Cat {
+  static MOVE = walking;
   static KIND = {
-    mode: 'walk', name: '고양이', high: .2, look: .2, tilt: .24, dist: 1.25, fov: 46, hide: .15, cast: .42, grid: 20, blob: [.3, .5],
+    name: '고양이', high: .2, look: .2, tilt: .24, dist: 1.25, fov: 46, hide: .15, cast: .42, grid: 20, blob: [.3, .5],
     shade: .6, layers: 12,
   };
   static COAT = CHEESE;

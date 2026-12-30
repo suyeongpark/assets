@@ -76,7 +76,7 @@ const keys = moveKeys({ camera, ctl, ground, solid, box: [-1100, 1500, -1100, 11
 let down = false; function walkDown(dt) { const y0 = camera.position.y; keys.move(dt); if (!keys.free) { down = false; return; } const p = camera.position, f = foot(p.x, p.z); if (f === null) return; const g = p.y - f - EYE; if (p.y > y0 + .001 && g > .02 && !(down && g < .02)) down = false; else if (g < .05) down = true; if (!down || g < .002 || g > 1.4) return; const d = Math.min(g, dt * Math.max(1.8, g * 18)); p.y -= d; ctl.target.y -= d; }
 // ── 고양이 모드. 멀리서 보고 있었으면 광장에서 옛 역사를 보며 시작한다. 역 안이나 승강장, 서울로를 보고 있었으면 거기서 시작한다
 const HOME = { at: [120, .1, -166], yaw: 4.05, op: -.28 };
-hero = new Character({ Hero: Calico, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: folk, comp, solid: { chunks: () => chunks(model, city), cell: CELL, area: RIM, ground: earth, round: rounds(city.trees, life.all) }, limit: AREA, ban, off, paths, climb, fall: -5.5, low: .7, sunless: () => indoor(camera.position) === 4,
+hero = new Character({ Hero: Calico, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: folk, comp, solid: { chunks: () => chunks(model, city), cell: CELL, area: RIM, ground: earth, round: rounds(city.trees, life.all) }, limit: AREA, ban, cat: { off, paths, climb, fall: -5.5, low: .7 }, sunless: () => indoor(camera.position) === 4,
   start: () => HOME, home: was => indoor(was.position) || was.position.y < 14 && was.position.x < 160 && view !== '서울스퀘어' ? null : HOME, onStart: () => { fly = null; keys.stop(); } });
 function move(dt) {
   if (fly) { glide(fly, dt, 2.6, camera, ctl.target, d => Math.min(50, d * .14)); if (fly.u >= 1) fly = null; } const v = VIEWS[view], p = camera.position;

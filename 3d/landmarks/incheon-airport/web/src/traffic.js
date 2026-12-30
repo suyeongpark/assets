@@ -3,15 +3,15 @@ import { site } from './geo.js';
 import { ST, PERIOD } from './ops.js';
 import { BR } from './tower.js';
 import { LIMIT } from './solid.js';
-import { Character } from '../../../../shared/character/index.js';
 // 새와 비행기. 서 있는 비행기는 부딪히고 내려앉을 수 있는 도형이고, 움직이는 비행기에서는 새가 스스로 비킨다. 자리는 three의 (x, 높이, z)다
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, soup = P => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: P.length / 3 }, (_, i) => i), 1)); return g; };
 
 // ── 움직이는 비행기에서 떨어질 거리. 시간표가 정해져 있으므로 앞으로 있을 자리를 안다. 지금은 비행기를 감싼 상자에서 GAP만큼, t초 뒤의 자리에서는 GAP - EASE * t만큼 떨어지게 한다.
 //    그러면 비행기 앞의 비울 곳이 뾰족하게 뻗고, 길 한가운데에 있던 새도 EASE의 빠르기로 옆으로 비키기만 하면 비행기가 닿기 전에 벗어난다
 const EASE = 9, TICK = .5, SLOTS = PERIOD / TICK, GAP = v => 14 + 17 * ss(2.2, 6, v) + 14 * ss(12, 40, v), REACH = 10;      // GAP: 날개 끝에서 떨어질 거리[m], v는 비행기의 빠르기. 견인차가 천천히 밀 때는 기수와 터미널 사이가 좁아 14m만 띄운다
+const T = V(), P0 = V(), W = V(), Q = [];
 export class Traffic {
-  constructor(planes, ops, bridges, side, clock) { Object.assign(this, { planes, ops, clock }); this.memo = ops.P.map(() => new Array(SLOTS)); this.side = ops.P.map(() => 0); this.stand = planes.live.map((q, i) => ({ q, i, on: false, items: null })); this.lane = jetty(bridges, side); }
+  constructor(planes, ops, bridges, side, clock) { Object.assign(this, { planes, ops, clock, waft: V() }); this.memo = ops.P.map(() => new Array(SLOTS)); this.side = ops.P.map(() => 0); this.stand = planes.live.map((q, i) => ({ q, i, on: false, items: null })); this.lane = jetty(bridges, side); }
   // i번째 비행기가 시각 t에 새를 비키게 하는 상자. 엔진까지 끄고 서 있거나 하늘에 없으면 null
   box(i, t) {
     const o = {}; if (!this.ops.at(i, (t % PERIOD + PERIOD) % PERIOD, o) || o.st === ST.PARK && o.thr < .01) return null; const s = site.spec[this.ops.P[i].k], c = Math.cos(o.h), n = Math.sin(o.h), m = s.xm - s.L / 2;
@@ -36,7 +36,7 @@ export class Traffic {
     } return L;
   }
   near(x, y, z, far) { let g = null; for (const q of this.list(x, y, z, far)) if (!g || q.gap < g.gap) g = q; return g; }
-  // Character의 zone: 가려는 데가 비킬 곳 안이면 밖으로 나가는 [dx, dz]. 머리를 돌리는 데에만 쓰고, 밀어내는 것은 Bird가 부드럽게 한다
+  // Character의 zone: 가려는 데가 비킬 곳 안이면 밖으로 나가는 [dx, dz]. 머리를 돌리는 데에만 쓰고, 밀어내는 것은 after가 부드럽게 한다
   zone(x, y, z) { const g = this.near(x, y, z, 0); if (!g) return null; const l = Math.hypot(g.x, g.z), e = Math.min(20, -g.gap); return l < .3 ? null : [g.x / l * e, g.z / l * e]; }
   // 새를 켤 때 비행기 곁이면 비킨 자리로 옮긴다. 옮겼으면 true
   clear(p) { let moved = false; for (let i = 0; i < 24; i++) { const g = this.near(p.x, p.y, p.z, 8); if (!g) break; p.x += g.x * (10 - g.gap); p.y += Math.max(0, g.y) * (10 - g.gap); p.z += g.z * (10 - g.gap); moved = true; } return moved; }
@@ -46,6 +46,17 @@ export class Traffic {
   swap(solid) {
     if (!solid.items) return; const out = new Set(), add = []; for (const s of this.stand) { const on = s.q.on && s.q.st === ST.PARK && s.q.thr < .01; if (on === s.on) continue; s.on = on; if (on) add.push(...s.items ??= [...hull(this.planes.sets, s.q)]); else for (const o of s.items) out.add(o); }
     this.lane.forEach((b, k) => { const g = BR.uBr.value[k].w > -2.7 ? 1 : 0; if (g === b.g) return; if (b.g !== undefined) out.add(b.at[b.g]); b.g = g; add.push(b.at[g]); }); if (out.size || add.length) { solid.items = solid.items.filter(o => !out.has(o)).concat(add); solid.lists = null; }
+  }
+
+  // ── Character의 evade. 새가 비행기를 비킨다. 비울 곳에 가까워지면 다가가는 빠르기만 덜어 내므로 옆에서 나란히 날 수 있고, 비행기가 다가오면 그만큼 옆으로 흘러간다
+  before(C) { this.swap(C.solid); P0.copy(C.pos); }
+  after(C, dt) {
+    const p = C.pos, s = C.S, w = this.waft; if (!(dt > 0)) return; if (s.perch) { w.set(0, 0, 0); return; } const L = this.list(p.x, p.y, p.z, 60, Q); if (!L.length && w.lengthSq() < 1e-4) return; T.subVectors(p, P0).divideScalar(dt); if (T.length() > 200) return w.set(0, 0, 0); let min = 1e9; W.set(0, 0, 0); this.side.fill(0);
+    for (const q of L) { min = Math.min(min, q.gap); if (q.gap < 30) this.side[q.i] = Math.sign(-(q.x * q.n + q.z * q.c)); } if (min < 26) { s.wait = Math.max(s.wait ?? 0, .3); s.goal = null; if (min < 6) s.land = null; }
+    for (let k = 0; k < 4; k++) for (const q of L) { const want = Math.min(26, -q.gap * (q.gap > 0 ? 1.1 : 1.7)), have = (T.x + W.x) * q.x + (T.y + W.y) * q.y + (T.z + W.z) * q.z; if (have < want) { W.x += q.x * (want - have); W.y += q.y * (want - have); W.z += q.z * (want - have); } }
+    if (min < -9) W.y = Math.max(W.y, Math.min(9, -min - 9)); if (C.high < 2) W.y = Math.max(0, W.y);      // 좁은 데서 더 비킬 데가 없으면 위로 오른다
+    W.sub(w).multiplyScalar(1 - Math.exp(-dt / .16)); w.add(W.clampLength(0, 45 * dt)); if (w.lengthSq() < 1e-4) return;      // 밀리는 느낌이 튀지 않게 빠르기를 조금씩 바꾼다
+    T.copy(p); p.addScaledVector(w, dt); p.y += C.K.high; C.solid.push(p, Math.min(s.r ?? C.K.r, C.K.r)); p.y -= C.K.high; p.y = Math.min(p.y, Math.max(T.y, LIMIT[4])); const g = C.solid.ground(p.x, p.z) + .02; if (p.y < g) p.y = g; T.subVectors(p, T); C.vel.addScaledVector(T, 1 / dt); C.body.root.position.add(T);
   }
 }
 // 비행기 한 대를 20m 칸으로 나눈 도형. 기종마다 한 번만 고르고, 놓는 것은 새가 가까이 갔을 때 한다. 먼 모양을 쓰되, 발이 닿는 윗면은 보이는 모양 그대로 쓴다. 바퀴다리는 뺀다
@@ -60,17 +71,4 @@ function* hull(sets, q) { const M = new THREE.Matrix4().makeRotationY(q.h).setPo
 function jetty(mesh, side) {
   const p = mesh.geometry.attributes.position, B = mesh.geometry.attributes.aB, ix = mesh.geometry.index;
   return BR.uBr.value.map((b, k) => { const T = []; for (let t = 0; t < ix.count; t++) if (B.getX(ix.getX(t)) === k) T.push(ix.getX(t)); const d = BR.uBd.value[k]; return { at: [0, 1].map(g => { const P = new Float32Array(T.length * 3), a = -.38 * (1 - g) * side[k], w = -5.5 * (1 - g), c = Math.cos(a), s = Math.sin(a); T.forEach((i, j) => { const x = p.getX(i) - b.x - d.x * w * B.getY(i), z = p.getZ(i) - b.y - d.y * w * B.getY(i); P.set([b.x + x * c + z * s, p.getY(i), b.y - x * s + z * c], j * 3); }); return { bar: 1, box: new THREE.Box3().setFromArray(P), make: () => soup(P) }; }) }; });
-}
-
-// ── 비행기를 비키는 새. 비울 곳에 가까워지면 다가가는 빠르기만 덜어 내므로 옆에서 나란히 날 수 있고, 비행기가 다가오면 그만큼 옆으로 흘러간다
-const T = V(), P0 = V(), W = V(), Q = [];
-export class Bird extends Character {
-  step(dt, I) {
-    const p = this.pos, s = this.S, F = this.traffic, w = this.waft ??= V(); F.swap(this.solid); P0.copy(p); super.step(dt, I); if (!(dt > 0)) return; if (s.perch) { w.set(0, 0, 0); return; } const L = F.list(p.x, p.y, p.z, 60, Q); if (!L.length && w.lengthSq() < 1e-4) return; T.subVectors(p, P0).divideScalar(dt); if (T.length() > 200) return w.set(0, 0, 0); let min = 1e9; W.set(0, 0, 0); F.side.fill(0);
-    for (const q of L) { min = Math.min(min, q.gap); if (q.gap < 30) F.side[q.i] = Math.sign(-(q.x * q.n + q.z * q.c)); } if (min < 26) { s.wait = Math.max(s.wait ?? 0, .3); s.goal = null; if (min < 6) s.land = null; }
-    for (let k = 0; k < 4; k++) for (const q of L) { const want = Math.min(26, -q.gap * (q.gap > 0 ? 1.1 : 1.7)), have = (T.x + W.x) * q.x + (T.y + W.y) * q.y + (T.z + W.z) * q.z; if (have < want) { W.x += q.x * (want - have); W.y += q.y * (want - have); W.z += q.z * (want - have); } }
-    if (min < -9) W.y = Math.max(W.y, Math.min(9, -min - 9)); if (this.high < 2) W.y = Math.max(0, W.y);      // 좁은 데서 더 비킬 데가 없으면 위로 오른다
-    W.sub(w).multiplyScalar(1 - Math.exp(-dt / .16)); w.add(W.clampLength(0, 45 * dt)); if (w.lengthSq() < 1e-4) return;      // 밀리는 느낌이 튀지 않게 빠르기를 조금씩 바꾼다
-    T.copy(p); p.addScaledVector(w, dt); p.y += this.K.high; this.solid.push(p, Math.min(s.r ?? this.K.r, this.K.r)); p.y -= this.K.high; p.y = Math.min(p.y, Math.max(T.y, LIMIT[4])); const g = this.solid.ground(p.x, p.z) + .02; if (p.y < g) p.y = g; T.subVectors(p, T); this.vel.addScaledVector(T, 1 / dt); this.body.root.position.add(T); this.ctl.target.copy(p);
-  }
 }

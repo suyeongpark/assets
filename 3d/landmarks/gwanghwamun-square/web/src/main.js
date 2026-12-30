@@ -76,7 +76,7 @@ const small = () => innerWidth < 700 || innerHeight < 500;      // 휴대폰에�
 // 고양이 모드. 부딪힐 것과 다닐 곳은 solid.js에 있다. 동상과 조형물은 타지 않는다
 // 광장을 내려다보다가 켜면 바닥 분수 옆에서 이순신 장군상을 올려다보며 시작한다
 const HOME = (() => { const [x, , z] = sq(-9.6, -46), [a, , b] = sq(-6, 0); return { at: [x, .3, z], yaw: Math.atan2(z - b, a - x), op: -.24 }; })();
-hero = new Character({ Hero: Calico, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, solid: { chunks: () => chunks(model, city, life), roofs: () => roofs(model), cell: CELL, area: RIM, round: rounds(life.trees, life.people) }, limit: AREA, ban, off, climb, low: .7, paths, fall: -9, dim: () => { const p = hero.pos; return p.y < -4 && hall(...uv(p.x, p.z), p.y); },
+hero = new Character({ Hero: Calico, label: '고양이 모드', box: '#views', float: true, scene, camera, renderer, ctl, sun, std: fur, comp, solid: { chunks: () => chunks(model, city, life), roofs: () => roofs(model), cell: CELL, area: RIM, round: rounds(life.trees, life.people) }, limit: AREA, ban, cat: { off, climb, low: .7, paths, fall: -9, dim: () => { const p = hero.pos; return p.y < -4 && hall(...uv(p.x, p.z), p.y); } },
   start: () => HOME, home: was => was.position.y > 25 ? HOME : null, onStart: () => { fly = null; keys.stop(); if (small()) garden.show(null); } });
 let last = 0;
 function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; box.h = -9; } comp.render(); }      // 해가 진 뒤에는 나무와 차가 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다

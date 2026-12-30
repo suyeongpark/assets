@@ -1,11 +1,12 @@
 // 동물이 되어 돌아다니기. 움직임, 부딪힘, 따라가는 카메라, 키보드와 조이스틱, 발밑 그림자를 맡는다. 모두 미터로 셈한다
-// 동물의 모양은 ../hero/에 있다. Hero의 KIND.mode가 'fly'면 날고 'walk'면 걷는다. 흐름은 docs/implementations/character.md
+// 동물의 모양은 ../hero/에, 움직임은 move/에 있다. 동물의 클래스가 자기의 움직임을 고른다(static MOVE = flying | walking)
+// 흐름과, 동물이나 움직임을 더하는 법은 docs/implementations/character.md
 //
 // ── 쓰는 법. three-mesh-bvh를 페이지에 설치하고 vite.config.js의 dedupe에 더한다
 //   import { Character } from '../../../../shared/character/index.js';      부딪힐 도형을 만드는 도구는 chunks.js에 있다
 //   import { Kestrel } from '../../../../shared/hero/index.js';
 //   const hero = new Character({ Hero: Kestrel, label: '황조롱이 모드', box: '#scenes', scene, camera, renderer, ctl, sun, std, comp,
-//     solid: { meshes, ground, round }, start, limit, onStart, onStop });
+//     solid: { meshes, ground, round }, start, limit, onStart, onStop, bird: { perch, swift } });      고양이면 bird 대신 cat
 //   첫 화면 뒤에 한 번   hero.prepare()
 //   화면마다             if (hero.on) hero.update(dt); else 원래의 카메라 움직임
 //   시점 단추에서        hero.leave()
@@ -14,7 +15,7 @@
 //   주소에 ch를 붙이면 켠 채로 연다(?ch=1, 동물의 눈으로 보려면 ?ch=2)
 //   켜 있는 동안 hero.veil은 카메라에서 이만큼[m] 안의 잎을 그리지 말라는 값. 페이지가 잎의 재질에 넘긴다(나는 동물만)
 //
-// ── 옵션: 모두
+// ── 옵션: 모두. 묶음을 틀리거나 이름을 잘못 적으면 시험 판(VITE_TEST)의 콘솔에 알린다
 //   Hero      동물의 모양(../hero/의 클래스)
 //   label     단추의 글
 //   box       단추를 붙일 곳
@@ -27,6 +28,7 @@
 //   clip      카메라의 가장 가까운 거리(near)를 둘레가 트였을 때 이만큼[m]까지 늘린다. 아주 먼 데까지 그리는 장면에서 깊이의 자릿수를 아낀다
 //   sunless() 햇빛이 들지 않는 방 안이면 true(해의 그림자를 드리우지 않는다)
 //   mate      한 페이지에 동물을 둘 둘 때, 둘째를 만들며 첫째 Character를 넘긴다. 옵션과 부딪힐 것(solid)을 물려받으므로 다른 것만 적는다.
+//             bird와 cat도 그 안의 것을 하나씩 물려받는다. 물려받지 않을 것은 undefined로 적는다.
 //             한쪽을 켜면 다른 쪽은 꺼지고, 나가면 처음 켜기 전의 화면으로 돌아간다. 모델은 처음 누를 때 만든다.
 //             페이지는 onStart()에서 this를 지금의 hero로 적어 둔다
 //   before()  켜기 바로 전에 할 일. 물속처럼 새가 날 수 없는 화면에서 카메라를 옮겨 두고 true를 돌려주면, 켜기 전의 화면에서 옮겨 가지 않고
@@ -37,7 +39,6 @@
 //   start()   처음 자리 { at: [x, y, z], yaw }. yaw는 0이 +x, 양수가 -z 쪽
 //   home(was) 보던 화면(카메라 was) 대신 정해 둔 데서 시작할 때 그 자리 { at, yaw, op }를 돌려준다. op는 카메라가 더 내려다보는 각(음수면
 //             올려다본다). 그 밖에는 null. 걷는 동물은 그 자리의 바닥에 맞춘다
-//   off(x, y, z)     처음 자리로 삼지 않을 곳이면 true(석탑 위)
 //   limit     [x0, x1, z0, z1, 천장]. 가까워지면 부드럽게 돌려세운다
 //   ban(x, z, y)     걷는 동물이 가지 않을 곳, 새가 내려앉지 않을 곳이면 true(물, 바깥, 파도가 덮칠 바위)
 //
@@ -64,7 +65,7 @@
 //   bar(x, z)        셈한 땅이 우거진 갈대밭의 윗면이나 숲처럼 그 위로 날기만 할 곳이면 true. 새가 내려앉거나 걸어 들어가지 않고,
 //             내려가기를 누르고 있으면 560m 안의 빈터 쪽으로 돌아간다
 //
-// ── 옵션: 새
+// ── 옵션: 새(bird 묶음)
 //   roof(x, z)       자리마다 다른 천장이 있으면 준다(비행기가 내려오는 길 밑)
 //   zone(x, z)       limit 안에도 새가 들어가지 못하는 넓은 곳이 있으면 준다(활주로와 유도로). 날아도 되면 null, 안 되면 가장 가까운 날아도
 //             되는 데까지의 [dx, dz]. 1.7초 앞의 길을 미리 보고 부드럽게 돌아선다. 그 안의 땅과 나무에 앉지 않게 하는 것은 페이지의
@@ -84,9 +85,13 @@
 //             틀거나 오르기, 내려가기, 빠르게를 누르면 바로 풀린다
 //             beat   날갯짓의 때[라디안]
 //             look   무리가 보이게 카메라를 돌릴 각도[라디안]
+//   evade     스스로 움직이는 큰 것(비행기)을 비키게 할 때 { before(C), after(C, dt) }. C는 Character
+//             before    새가 움직이기 전. 부딪힐 것을 바꿔 넣는다
+//             after     새가 움직인 뒤. 비킨 만큼 자리(C.pos)와 몸(C.body.root.position)을 함께 옮기고 C.vel에 더한다
 //
-// ── 옵션: 고양이
+// ── 옵션: 고양이(cat 묶음)
 //   paths     90m 넘게 멀리서 보다가 켤 때 설 길 [[x, y, z], …]의 목록이나 그것을 돌려주는 함수. 없으면 화면 가운데에 가까운 트인 바닥을 찾는다
+//   off(x, y, z)     처음 자리로 삼지 않을 곳이면 true(석탑 위)
 //   rise      처음 서는 화면을 이만큼[라디안] 올려다보게 한다(높은 것이 하나 서 있는 곳). 걸으면 제자리로 돌아온다
 //   climb(x, y, z, n)   벽을 타게 하려면 준다. 그 자리의 벽(n은 벽에서 바깥쪽)을 타도 되면 true(집 안, 석탑은 false)
 //   tops      어디서도 벽을 타지 않으면 climb은 늘 false를 돌려주고 tops: false를 함께 준다(안내에서 벽 타기를 뺀다)
@@ -105,38 +110,28 @@
 //   dance     땅에서 내려가기를 누르고 있으면 춤춘다
 //   걸음의 폭과 발의 자리는 Hero.gait { stride(v), feet(step, v) }
 import * as THREE from 'three';
-import { film, steer } from './camera.js';
+import { film } from './camera.js';
+import { check } from './check.js';
 import { listen, read } from './input.js';
-import { V, Y } from './maths.js';
-import { fly } from './move/fly.js';
-import { ring } from './move/land.js';
-import { STRUT } from './move/sit.js';
-import { halt, walk } from './move/walk.js';
+import { V } from './maths.js';
 import { CSS, ui, hint, say, place } from './panel.js';
 import { LAYER, Shade } from './shade.js';
 import { Solid } from './solid.js';
 import { here, first } from './spot.js';
 
-// 셈에 쓰는 그릇. 화면마다 새로 만들지 않는다
-const LK = V();
-
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
 export class Character {
   constructor(given) {
-    const { start, ...o } = (this.given = { ...given.mate?.given, ...given });
-    Object.assign(this, { fall: -Infinity, emit: '', unit: 1, tall: 17 }, o);
+    const old = given.mate?.given, Hero = given.Hero ?? old.Hero, { group } = Hero.MOVE;
+    if (import.meta.env.VITE_TEST) check(given, Hero);
+    const { start, ...o } = (this.given = { ...old, ...given, [group]: { ...old?.[group], ...given[group] } });
+    Object.assign(this, { emit: '', unit: 1 }, o);
     this.from = start;
-    if (this.low) {
-      const no = this.ban, a = V();
-      this.ban = (x, z, y) => !!no?.(x, z, y) || (y > -1e8 && !!this.solid.ray(a.set(x, y + .06, z), Y, this.low - .06, false));
-    }
     this.base = this.scene;
     if (this.unit !== 1) this.twin();
-    this.K = o.Hero.KIND;
-    this.mode = this.K.mode;
-    this.legs = { ...STRUT, ...this.K.walk };
-    this.gait = o.Hero.gait;
+    this.K = Hero.KIND;
+    this.move = Hero.MOVE;
     this.solid = o.mate?.solid ?? new Solid(o.solid);
     if (o.mate) o.mate.mate = this;
     this.on = false;
@@ -153,7 +148,7 @@ export class Character {
     this.st = { x: 0, y: 0 };
     this.pad = {};
     this.cam = { yaw: 0, pitch: 0, oy: 0, op: 0, idle: 9, dist: this.K.dist, free: this.K.dist, at: V(), look: V(), roll: 0, zoom: 1 };
-    this.body = new o.Hero(o.std, { emit: o.emit ?? '' });
+    this.body = new Hero(o.std, { emit: o.emit ?? '' });
     document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
     const b = document.createElement('button');
     b.className = o.float ? 'hero-btn up' : 'hero-btn';
@@ -240,7 +235,7 @@ export class Character {
       });
       this.shade = new Shade(this.K.cast ?? .5, this.K.shade, this.K.grid, this.unit);
       this.body.root.visible = this.shade.root.visible = false;
-      const more = this.mode === 'fly' ? [(this.mark = ring())] : [];
+      const more = this.move.make?.(this) ?? [];
       this.base.add(this.body.root, this.shade.root, ...more);
       const r = this.renderer, T = [this.comp.renderTarget1, this.comp.renderTarget2];
       for (const o of [this.body.root, this.shade.root, ...more]) {
@@ -333,12 +328,7 @@ export class Character {
     this.held.clear();
     this.pad = {};
     this.eyes = eyes;
-    if (s.perch) this.S.perch = this.mode === 'fly';
-    if (this.mode === 'fly' && !s.perch) {
-      this.S.speed = this.K.speed?.[0] ?? 8;
-      this.S.under = !!s.under;
-      this.S.wait = s.at ? 0 : 2;
-    }
+    this.move.begin?.(this, s);
     Object.assign(this.cam, {
       yaw: this.yaw, pitch: 0, oy: 0, gaze: null, op: s.op ?? 0, idle: s.at ? 9 : 0, free: this.K.dist, roll: 0, zoom: 1, first: true,
       glide: s.at || cut ? null : { p: was.position, q: was.quaternion, fov: was.fov, t: 0, T: 0 },
@@ -376,8 +366,7 @@ export class Character {
     this.on = false;
     const { camera: c, ctl, back: b } = this;
     this.body.root.visible = this.shade.root.visible = false;
-    if (this.mark) this.mark.visible = false;
-    this.perch?.hold(null, 0);
+    this.move.end?.(this);
     c.near = b.near;
     c.fov = b.fov;
     c.up.set(0, 1, 0);
@@ -409,15 +398,8 @@ export class Character {
     const I = read(this);
     if (this.tipOn && (I.x || I.y || I.up || I.down) && (this.told -= dt) < 0) hint(this, false);
     this.step(dt, I);
-    if (this.mode === 'walk') halt(this, I, dt);
     if (this.note && this.t - this.said > 1.8) this.note.classList.remove('on');
-    const w = !!this.S.climb;
-    if (this.pads && w !== !!this.wallOn) {
-      this.wallOn = w;
-      this.pads[1].textContent = w ? '놓기' : this.mode === 'fly' ? '내려가기' : '앉기';
-    }
     this.solid.free = true;
-    this.solid.fine = !!this.S.perch;
     film(this, dt);
     this.shade.update(this, this.solid);
     this.solid.free = false;
@@ -427,12 +409,7 @@ export class Character {
   step(dt, I) {
     this.t += dt;
     this.tick = (this.tick ?? 0) + 1;
-    if (this.mode === 'walk' && !this.eyes) steer(this, I);
-    this.solid.near(this.pos, this.tick % 6 ? 0 : this.mode === 'fly' ? 400 : 60, this.S.stoop && LK.copy(this.vel));
-    (this.mode === 'fly' ? fly : walk)(this, I, dt);
-    const b = this.body.root;
-    b.position.copy(this.pos);
-    if (this.mode === 'fly') b.position.y += this.K.high + (this.S.perch ? (this.S.dip ?? 0) : 0);
+    this.move.step(this, I, dt);
     this.ctl.target.copy(this.pos);
   }
   // 나는 동안 해의 그림자 지도를 맞출 곳. 몸이 아니라 내려다보는 앞쪽 땅이고, 높이 날수록 넓다. ground: 땅의 높이, S: 고를 반지름 [m]의 작은 것부터.

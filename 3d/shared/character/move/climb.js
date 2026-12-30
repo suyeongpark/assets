@@ -13,7 +13,7 @@ const GRIP = [-.125, .1];      // 벽을 탈 때 발이 닿는 높이
 
 // 앞의 벽을 잡는다. 올라설 길이 있을 때만. pole: 스친 기둥일 때(조금 비껴 있어도 잡는다)
 export function grab(C, s, pole) {
-  if (!C.climb) return false;
+  if (!C.cat.climb) return false;
   if (s.late > 0) return null;
   if (!pole) s.late = .3;
   const p = C.pos, S = C.solid, c = Math.cos(s.aim), k = -Math.sin(s.aim),
@@ -38,7 +38,7 @@ export function grab(C, s, pole) {
   }
   if (!h || Math.abs(h.n.y) > .45) return false;
   const n = V(h.n.x, 0, h.n.z).normalize(), w = V(h.p.x, p.y + .2, h.p.z);
-  if ((!pole && n.x * c + n.z * k > -.6) || !C.climb(w.x, w.y, w.z, n)) return false;
+  if ((!pole && n.x * c + n.z * k > -.6) || !C.cat.climb(w.x, w.y, w.z, n)) return false;
   if (pole) n.set(-c, 0, -k);
   let r = null;
   if (pole) {
