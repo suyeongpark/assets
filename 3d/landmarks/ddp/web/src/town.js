@@ -39,7 +39,7 @@ export const groundY = (x, z) => { const y = -z; return inside(G.site, x, y) ? l
 export class Town {
   constructor(scene, sun) {
     const r = rng(23); this.root = new THREE.Group(); scene.add(this.root); const root = this.root;
-    this.streets = new Streets(root, laid, ROADS, { light, haze: 4500, lamps: { kind: 'road', step: 34 } }); this.cars = new Cars(root, L, traffic(ROADS, { gap: 46, mix: { sedan: 5, hatch: 2, suv: 4, taxi: 2, van: 1, minitruck: 1, bus: 1.4, truck: .3, bike: .8 } }), { sun });
+    this.streets = new Streets(root, laid, ROADS, { light, haze: 4500, lamps: { kind: 'road', step: 34 } }); this.streets.road.material.name = 'Road'; this.streets.walkway.material.name = 'Walk'; this.cars = new Cars(root, L, traffic(ROADS, { gap: 46, mix: { sedan: 5, hatch: 2, suv: 4, taxi: 2, van: 1, minitruck: 1, bus: 1.4, truck: .3, bike: .8 } }), { sun });
     this.buildings = new Buildings(root, L, BLOCKS, { roads: ROADS, seed: 5, haze: 4500 }); this.apron();
     // 거리의 물건: 보도에 늘어놓은 것과 광장의 안내판, 벤치, 자전거
     const S = this.streets, out = (x, y) => !inside(G.site, x, y) || edgeD(G.site, x, y) < 4, P = [], put = (kind, x, y, face, z = landY(x, y), o = {}) => P.push({ kind, at: [x, z, -y], face, ...o }), W = this.wall = G.plaza;

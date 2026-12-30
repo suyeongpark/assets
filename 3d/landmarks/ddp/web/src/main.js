@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { S, setHour, phase } from './day.js';
+import { S, setHour, phase, elevation } from './day.js';
 import { U, HEAD } from './look.js';
 import { landY, roofY, underY, G } from './site.js';
 import { loadBuilding } from './building.js';
 import { buildCity, buildGround, buildGate, buildGlows } from './city.js';
 import { Town, near } from './town.js';
 import { Roses } from './life.js';
+import { makeWeather } from './weather.js';
 import { Inside, EYE, light, floorAt, indoors, doorway, past, fur } from './inside.js';
 import { AREA, RIM, CELL, chunks, ban, paths, rounds } from './solid.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
@@ -55,11 +56,18 @@ const PAT = ['은은하게', '물결', '빛의 비', '오로라', '피는 꽃', 
 let pat = q.has('p') ? +q.get('p') : null, color = COL[q.get('c')] ? q.get('c') : null, curP = -1, curK = 0; const press = () => { markColor(color); mark('#shows button[data-p]', b => (b.dataset.p === '' ? null : +b.dataset.p) === pat); }, toNight = () => { if (S.lamp < .5) hour = 20.5; };
 btn('#shows', '자동', () => { pat = null; press(); }).dataset.p = ''; PAT.forEach((n, i) => { btn('#shows', n, () => { pat = i; press(); toNight(); }).dataset.p = i; }); colorChips(COL, n => { color = n; press(); if (n) toNight(); }, { rgb: c => c[0] }); press();
 let hour = q.has('t') ? +q.get('t') : 17.0, playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
+// 날씨. 계절 단추가 없으므로 눈이 오면 날씨 모듈이 나무를 겨울로 옮긴다. 배움터 안에서 무지개를 고르면 밖으로 나온다
+const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, dome: [sky.geometry, envMat], town, day: { get: () => hour, set: h => { hour = h; }, elevation }, mist: () => room ? 0 : 1,
+  picked: k => { if (k === 'rainbow' && room && !hero.on) go('전체', true); }, look: () => { if (hero.on || fly || room) return false; auto = false; spin.setAttribute('aria-pressed', false); keys.stop(); return true; },
+  bow: () => { go('전체', true); return { eye: [223.8, 40, 98], to: [16, 34, -22], hour: 8.6 }; } });      // 무지개는 아침에 잔디 지붕 너머의 서쪽 하늘에 선다
+// 잔디 지붕은 맑을 때 그림자를 드리우지 않는다. 날씨가 있을 때만 드리워 그 아래의 로비에 비와 눈이 들지 않게 한다. 바깥이 보이지 않는 방에서는 비와 눈을 그리지 않는다
+const turf = []; scene.traverse(o => { if (o.isMesh && o.material.name?.startsWith('Grass')) turf.push(o); });
+function shelter(out) { const on = weather.v.rain + weather.v.snow + weather.v.cover > 0; if (turf[0].castShadow !== on) { for (const m of turf) m.castShadow = on; weather.lidR = 0; shH = -9; } const rain = weather.drops?.root; if (rain && rain.visible !== out) { rain.visible = out; weather.lidR = 0; } }
 let drag = false; renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
 
 const w1 = new THREE.Vector3(); let init = true, room = false;
 function apply(dt) {
-  setHour(hour); follow(U, S, sun); light(hero.on && room ? 1 : 0, dt); town.lamp = [S.lamp, S.city ?? S.lamp]; const n = S.night; sun.intensity = S.power * 1.0; moon.intensity = .14 * n; renderer.toneMappingExposure = room ? 1.0 : 1.0 + .10 * n; bloom.strength = room ? .10 : .03 + .20 * S.lamp; envLight(hour, .80 + .2 * S.lamp);
+  setHour(hour); weather.update(dt, S); follow(U, S, sun); light(hero.on && room ? 1 : 0, dt); town.lamp = [S.lamp, S.city ?? S.lamp]; const n = S.night; sun.intensity = S.power * 1.0; moon.intensity = .14 * n * weather.through; renderer.toneMappingExposure = room ? 1.0 : 1.0 + .10 * n; bloom.strength = room ? .10 : .03 + .20 * S.lamp; envLight(hour, (.80 + .2 * S.lamp) * weather.air);
   const c = hero.on ? hero.pos : ctl.target, r = hero.on ? 60 : Math.max(shadowR, Math.min(420, camera.position.distanceTo(c) * .8)); if (Math.abs(hour - shH) > .02 || c.distanceTo(shC) > r * .25 || Math.abs(sun.shadow.camera.right - r) > r * .2) { shC.copy(c); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 2200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0011; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(1000).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   const k = (hour + 6) % 24, ci = COL[color ?? names[Math.floor(k / 1.1) % 6]], pi = pat ?? [1, 3, 4, 2, 5, 6, 0][Math.floor(k / .85) % 7], e = init ? 1 : 1 - Math.exp(-dt * 2); U.uC1.value.lerp(w1.set(...ci[0]), e); U.uC2.value.lerp(w1.set(...ci[1]), e); U.uC3.value.lerp(w1.set(...ci[2]), e);
   if (pi !== curP && U.uPatMix.value >= 1 || init) { U.uPatA.value = init ? pi : curP; U.uPatB.value = curP = pi; U.uPatMix.value = init ? 1 : 0; } U.uPatMix.value = Math.min(1, U.uPatMix.value + dt / 1.6); const sh = curP ? 1 : 0; U.uShow.value += (sh - U.uShow.value) * (init ? 1 : 1 - Math.exp(-dt * 1.6)); if (U.uShow.value < .002) U.uShow.value = 0; init = false; showTime(hour, phase(hour));
@@ -94,9 +102,9 @@ hero = new Character({ Hero: Mackerel, label: '고양이 모드', box: '#views',
   start: () => HOME, home: was => was.position.y > 60 ? HOME : null, onStart: () => { fly = goal = null; keys.stop(); } });
 size(); let last = 0;
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .30) % 24; if (hero.on) { hero.update(dt); after(); } else move(dt); town.people.keep = hero.on ? .92 : 2.6; rooms.people.keep = hero.on ? .92 : 1.9; const v = look(), cat = hero.on ? hero.pos : null; if (v.out && town.update(dt, hour, camera, cat)) renderer.shadowMap.needsUpdate = true; if (v.inn) rooms.update(dt, hour, camera.position, cat); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; T += dt; U.uT.value += dt; if (playing) hour = (hour + dt * .30) % 24; if (hero.on) { hero.update(dt); after(); } else move(dt); town.people.keep = hero.on ? .92 : 2.6; rooms.people.keep = hero.on ? .92 : 1.9; const v = look(); shelter(v.out); const cat = hero.on ? hero.pos : null; if (v.out && town.update(dt, hour, camera, cat)) renderer.shadowMap.needsUpdate = true; if (v.inn) rooms.update(dt, hour, camera.position, cat); apply(dt); draw(); px.tick(dt); requestAnimationFrame(frame);
 }
-go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); T = U.uT.value = 6; if (import.meta.env.VITE_TEST) { window.__scene = { hero, style, keys, U, go, set hour(h) { hour = h; }, scene, renderer, camera, ctl, town, rooms, life: town }; if (q.has('cam')) { const a = q.get('cam').split(',').map(Number); camera.position.copy(v3(a)); ctl.target.copy(v3(a.slice(3))); } }
+go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); T = U.uT.value = 6; if (import.meta.env.VITE_TEST) { window.__scene = { hero, style, weather, VIEWS, px, S, comp, keys, U, go, set hour(h) { hour = h; }, scene, renderer, camera, ctl, town, rooms, life: town }; if (q.has('cam')) { const a = q.get('cam').split(',').map(Number); camera.position.copy(v3(a)); ctl.target.copy(v3(a.slice(3))); } }
 move(.016); town.update(.016, hour, camera); rooms.update(.016, hour, camera.position); apply(.016); open = room; look();
 w = await warm(renderer, scene, camera, comp, { later: open ? [] : [rooms.root] }); w.rest.then(() => { early(); hero.prepare(); }); look(); draw(); renderer.getContext().finish();
 ready(); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);

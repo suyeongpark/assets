@@ -60,7 +60,7 @@ const PARTS = {
   door: { emit: 'totalEmissiveRadiance+=vec3(1.,.86,.64)*(.10+.42*uLamp)*(.6+.5*texture2D(uN,vW.xy*.13).r);' }
 };
 const flat = kit(PARTS, { vpars: 'attribute float aQ; varying vec3 vQ;', vert: 'vQ=vec3(uv,aQ);', pars: 'varying vec3 vQ;' });
-export const paint = (o, n) => flat(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o }), n);
+export const paint = (o, n) => flat(new THREE.MeshStandardMaterial({ name: n === 'ground' ? 'CityGround' : 'City', side: THREE.DoubleSide, ...o }), n);
 export function buildCity(scene) {
   // 전광판: 색면이 천천히 흐르는 추상 영상
   const sg = SCREENS.map((s, i) => { const w = Math.min(s.l * .5, 17), h = Math.min(s.h * .34, w * .72), g = new THREE.PlaneGeometry(w, h); g.rotateY(Math.atan2(s.n[0], -s.n[1])).translate(s.m[0] + s.n[0] * .4, s.h * .60, -(s.m[1] + s.n[1] * .4)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(new Float32Array(4).fill(s.q * 9 + i), 1)); return g; });
@@ -84,7 +84,7 @@ export function buildGround(scene, near) {   // near(x, y): 공용 거리 모듈
   const FAR = ROADS.filter(r => r.k > 2 ? !r.L.every(p => near(...p) < 4) : !r.L.some(p => near(...p) < 14));
   const jn = new Map(); ROADS.forEach(r => { if (r.k < 4) for (const p of [r.L[0], r.L.at(-1)]) { const k = p.join(); jn.set(k, (jn.get(k) ?? 0) + 1); } });
   FAR.sort((a, b) => b.k - a.k); const O = { p: [], u: [], i: [], r: [] }; for (const r of FAR) { const w = (r.n * 3.2 + (r.k < 3 ? 2.4 : .6)) / 2, len = ribbon(r.L, w, -.145 + .004 * (5 - r.k), O), J = p => (jn.get(p.join()) ?? 0) > 2 ? 1 : 0; while (O.r.length < O.p.length / 3 * 4) O.r.push(r.n + (r.one ? 0 : 100), w, r.k + J(r.L[0]) * 10 + J(r.L.at(-1)) * 20, len); }
-  const rg = geom({ position: [O.p, 3], uv: [O.u, 2], aR: [O.r, 4] }, O.i); rg.computeVertexNormals(); const rm = new THREE.Mesh(rg, std({ roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }, { vpars: 'attribute vec4 aR; varying vec2 vS; varying vec4 vR;', vert: 'vS=uv; vR=aR; vN0=vec3(0.,1.,0.);', pars: 'varying vec2 vS; varying vec4 vR;',
+  const rg = geom({ position: [O.p, 3], uv: [O.u, 2], aR: [O.r, 4] }, O.i); rg.computeVertexNormals(); const rm = new THREE.Mesh(rg, std({ name: 'Alley', roughness: .9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }, { vpars: 'attribute vec4 aR; varying vec2 vS; varying vec4 vR;', vert: 'vS=uv; vR=aR; vN0=vec3(0.,1.,0.);', pars: 'varying vec2 vS; varying vec4 vR;',
     albedo: `float n0=texture2D(uN,vW.xz*.03).r, n1=texture2D(uN,vW.xz*.9).g, x=vS.x, s=vS.y, two=step(50.,vR.x), n=mod(vR.x,100.), W=n*3.2, kk=mod(vR.z,10.), px=length(fwidth(vS)), ja=step(9.5,mod(vR.z,20.)), jb=step(19.5,vR.z); diffuseColor.rgb=vec3(.052,.052,.055)*(.75+.35*n0+.35*n1); float t=(x+W*.5)/3.2, ln=abs(fract(t+.5)-.5)*3.2, in_=step(.4,t)*step(t,n-.4); float clr=step(ja*17.,s)*step(jb*17.,vR.w-s); float lw=max(.075,px*.6), k0=min(1.,.09/lw+.15);
       float dash=smoothstep(lw*1.4,lw*.7,ln)*in_*step(fract(s/8.),.42)*k0, side=smoothstep(lw*1.4,lw*.7,abs(abs(x)-W*.5))*k0, mid=two*smoothstep(lw*1.4,lw*.7,min(abs(x-.16),abs(x+.16)))*k0; if(two>.5) dash*=step(.8,abs(x)); vec3 mk=vec3(.62); float a=max(dash,side*step(kk,2.5))*clr; if(kk<3.5) diffuseColor.rgb=mix(mix(diffuseColor.rgb,mk,a*.85),vec3(.60,.42,.08),mid*clr*.85);
       float st=smoothstep(14.4,14.5,vR.w-s)*smoothstep(15.1,15.,vR.w-s)*jb*step(abs(x),W*.5); if(kk<1.5) diffuseColor.rgb=mix(diffuseColor.rgb,mk,st*.8);`, rough: 'roughnessFactor=.86-.22*n0;',
