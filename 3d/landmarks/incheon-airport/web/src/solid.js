@@ -34,7 +34,7 @@ export function shore(scene) {
       diffuseColor.rgb=mix(vec3(.092,.080,.060),vec3(.178,.158,.122),dry)*(.74+.30*m1+.22*m2*exp(-cd*.003))*mix(1.,.55,wet); float hole=0.; if(cd<40.){ vec2 q=vW.xz*2.6, id=floor(q); float r=h21(id); hole=step(.62,r)*smoothstep(.13,.06,length(fract(q)-.5-(vec2(fract(r*17.),fract(r*43.))-.5)*.5))*exp(-cd*.07)*(1.-pud)*(1.-rock); diffuseColor.rgb*=(1.+grain(vW.xz,cd)*1.2)*(1.-.72*hole); }
       float sh=0.; if(rock>0.){ vec2 q=vW.xz*.85, c=floor(q); float a=9., b=9., s=0.; for(int i=-1;i<2;i++) for(int j=-1;j<2;j++){ vec2 o=vec2(float(i),float(j)), e=c+o; float l=length(o+vec2(h21(e),h21(e+7.3))*.9-fract(q)); if(l<a){ b=a; a=l; s=h21(e+3.1); } else b=min(b,l); } vec3 st=mix(vec3(.150,.143,.130),vec3(.25,.238,.212),s)*(.75+.5*m2)*mix(.25,1.,smoothstep(.0,.09,b-a)); sh=rock*(smoothstep(0.,.45,b-a)*.22+s*.10); st*=mix(vec3(.50,.52,.44),vec3(1.),smoothstep(-2.5,-1.7,vW.y+m1-.5)); if(cd<40.) st*=1.+grain(vW.xz,cd); diffuseColor.rgb=mix(diffuseColor.rgb,st,rock); }`,
     rough: 'roughnessFactor=mix(mix(mix(.62,.95,dry),.12,max(pud,smoothstep(.25,.0,up)*.8)),.95,rock);', bump: 'hg=mudH(vW.xz,cd)*(1.-pud)*.8*(1.-rock); if(cd<40.) hg+=((texture2D(uN,vW.xz*3.3).g-.5)*.05+(texture2D(uN,vW.xz*9.7).b-.5)*.016)*exp(-cd*.16)-hole*.02; hg+=sh;' }));
-  m.receiveShadow = true; m.visible = false; scene.add(m); return m;
+  m.material.name = 'Mud'; m.receiveShadow = true; m.visible = false; scene.add(m); return m;
 }
 
 // ── 칸. W: main.js가 넘기는 { by: 모델의 부품, bld: 건물, shore: 바닷가, roads: 차가 달리는 길, gse: 지상 장비, traffic: 비행기(traffic.js) }

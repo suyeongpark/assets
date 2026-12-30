@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { D, site, F3, wallY, roofZ, mass, inYard, onDeck, hillH, onLand } from './geo.js';
-import { S, setHour, phase } from './day.js';
+import { S, setHour, phase, elevation } from './day.js';
 import { U, std } from './look.js';
 import { sky, skyMat } from './sky.js';
 import { buildGround, fieldLights } from './ground.js';
@@ -17,6 +17,7 @@ import { moveKeys } from '../../../../shared/move-keys.js';
 import { Gull } from '../../../../shared/hero.js';
 import { LIMIT, enter, shore, ground as soil, water, chunks, rounds, wires, perches } from './solid.js';
 import { Traffic, Bird } from './traffic.js';
+import { makeWeather } from './weather.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 1, 30000); scene.add(sky);
 // 반사와 간접광용 하늘: 지평선 아래는 풀과 포장의 빛깔
@@ -83,9 +84,12 @@ let hour = q.has('t') ? +q.get('t') : 15.4, playing; timeBar({ playing: !still, 
 let drag = null; renderer.domElement.addEventListener('pointerdown', e => drag = [e.clientX, e.clientY]); addEventListener('pointerup', () => drag = null); addEventListener('pointermove', e => { if (!drag || !inside || keys.free) return; yaw += (e.clientX - drag[0]) * .0032; pitch = Math.max(-1.05, Math.min(.9, pitch + (e.clientY - drag[1]) * .0022)); drag = [e.clientX, e.clientY]; });
 
 const w1 = new THREE.Vector3();
-function apply() {
-  setHour(hour); follow(U, S, sun); const n = S.night; U.uBeacon.value = S.lamp * (1.2 + 9 * Math.pow(Math.max(0, Math.sin(T * 2.1)), 6)); sun.intensity = S.power; U.uSunC.value.copy(S.col).multiplyScalar(S.power); moon.intensity = .14 * n;
-  renderer.toneMappingExposure = 1.07 + .08 * n; bloom.strength = .04 + .22 * S.lamp; envLight(hour, .80 + .20 * S.lamp);
+// 비나 눈이 오는 동안에는 유리 천장도 그림자를 드리워, 하늘을 가리는 깊이 맵에 들게 한다. 그러지 않으면 터미널 안에 비가 든다. 그때는 해가 구름에 가려 있다
+const skylight = []; for (const n in by) by[n].traverse(m => { if (m.isMesh && m.material.name === 'RoofGlass') skylight.push(m); });
+function roof(on) { if (skylight[0].castShadow === on) return; for (const m of skylight) m.castShadow = on; weather.lidR = 0; shH = -9; }
+function apply(dt) {
+  setHour(hour); weather.update(dt, S); roof(weather.v.rain + weather.v.snow + weather.v.cover > 0); follow(U, S, sun); const n = S.night; U.uBeacon.value = S.lamp * (1.2 + 9 * Math.pow(Math.max(0, Math.sin(T * 2.1)), 6)); sun.intensity = S.power; U.uSunC.value.copy(S.col).multiplyScalar(S.power); moon.intensity = .14 * n * weather.through;
+  renderer.toneMappingExposure = 1.07 + .08 * n; bloom.strength = .04 + .22 * S.lamp; envLight(hour, (.80 + .20 * S.lamp) * weather.air);
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const air = hero?.on && hero.aim(soil, SPAN), c = air ? air.at : inside ? camera.position : ctl.target, r = air ? air.r : shadowR; if (S.power > .02 && (Math.abs(hour - shH) > .035 || (air ? c.distanceTo(shC) : Math.hypot(c.x - shC.x, c.z - shC.z)) > r * .3 || sun.shadow.camera.right !== r)) { shC.set(c.x, air ? c.y : 0, c.z); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 4600 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0009; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(2300).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   init = false; showTime(hour, phase(hour), 10);
@@ -127,7 +131,7 @@ const now = $('#now'); let said = '', wait = 0; const tell = dt => { if ((wait -
 
 const HB = new THREE.Box3(new THREE.Vector3(-195, F3, -20), new THREE.Vector3(195, 40, 193)); let turn = 0;
 function step(dt) {
-  clock = wrap(clock + dt); if (playing) hour = (hour + dt * .06) % 24; move(dt); apply(); bridges(); if (chase !== null) planes.live[chase].hide = nose; for (const l of planes.live) if (l.hide && !(nose && l.i === chase)) l.hide = false;
+  clock = wrap(clock + dt); if (playing) hour = (hour + dt * .06) % 24; move(dt); apply(dt); bridges(); if (chase !== null) planes.live[chase].hide = nose; for (const l of planes.live) if (l.hide && !(nose && l.i === chase)) l.hide = false;
   planes.update(dt, clock, camera, S, sun); if (life.update(dt, clock, hour, S, camera)) renderer.shadowMap.needsUpdate = true; hall.update(dt, hour, camera, HB.distanceToPoint(camera.position), inside); tell(dt);
 }
 // 해가 진 뒤에는 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다. 바닥에 비친 모습은 두 장에 한 번 그린다
@@ -144,9 +148,14 @@ hero = new Bird({ traffic, Hero: Gull, label: '갈매기 모드', box: '#views',
   start: () => ({ at: [-150, 70, -330], yaw: -.9 }), home: was => (kept?.p ?? was.position).y > 300 ? { at: [100, 80, -470], yaw: -1.8, op: .08 } : null, before: gate, onStart: () => { fly = null; keys.stop(); shH = -9; U.uFly.value = 1; beach.visible = true; }, onStop: home });
 // 멀리 떨어진 바닷가와 터미널 사이를 단추로 빨리 오간다. 나가기를 누르면 처음 켜기 전의 화면으로 돌아간다
 const jump = $('#jump'); jump.onclick = () => { jump.blur(); cutTo(() => { const { back, eyes } = hero, k = kept, [p, t] = hero.pos.z > -1700 ? [[40, 26, 3290], [-30, 14, 3390]] : [[-70, 48, 400], [-30, 34, 300]]; hero.leave(); camera.position.copy(v3(p)); ctl.target.copy(v3(t)); camera.lookAt(ctl.target); camera.updateMatrixWorld(); hero.start(eyes); hero.back = back; kept = k; }); };
+// 가로등과 계류장의 높은 등. 비와 눈이 그 둘레에서 빛난다
+const LAMPS = [...life.post.map(([x, y, z, a]) => [x - Math.sin(a) * 1.7, z + 9, -(y + Math.cos(a) * 1.7), 1]), ...life.mast.map(([x, y, h]) => [x, h, -y, 2.4])];
+const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, dome: [sky.geometry, envMat], grove: life.trees, lamps: () => LAMPS, mist: () => inside ? 0 : 1, mirror: () => hall.mirror, day: { get: () => hour, set: h => { hour = h; }, elevation },
+  picked: k => { if (k === 'rainbow' && !hero.on && (inside || chase !== null || VIEWS[view].ev)) go('전체', true); }, look: () => { if (hero.on || fly || inside || chase !== null) return false; stopSpin(); keys.stop(); return true; },
+  bow: () => { go('T2 정면', true); return { eye: [176.9, 52.4, 271.9], to: [-16, 50, 42], hour: 7.5 }; } });      // 무지개는 아침에 관제탑과 터미널 위에 선다
 size(); setHour(hour); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (import.meta.env.VITE_TEST && q.has('cam')) { const c = q.get('cam').split(',').map(Number); chase = null; if (c[7]) { inside = true; ctl.enabled = false; const a = v3(c.slice(3, 6)).sub(v3(c)); yaw = Math.atan2(-a.z, a.x); pitch = Math.atan2(a.y, Math.hypot(a.x, a.z)); } else inside = false; camera.position.copy(v3(c)); ctl.target.copy(v3(c.slice(3))); minD = 1; if (c[6]) VIEWS[view] = { ...VIEWS[view], f: c[6], chase: 0 }; }
 T = U.uT.value = 3; step(.016); // 출국장 바닥에 비친 모습도 첫 화면 뒤에 준비한다. 멀어서 숨겨 둔 물건과 사람까지 보이게 하고 적는다
 const floor = () => { const L = [hall.root, hall.far, hall.people.root], was = L.map(o => o.visible); for (const o of L) o.visible = true; hall.reflect(renderer, camera); L.forEach((o, i) => o.visible = was[i]); };
 const { rest } = await warm(renderer, scene, camera, comp, { draw, more: [floor] }); turn = 0; draw(); renderer.getContext().finish();
-if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, frame, by, planes, life, hall, ops, hero, beach, style, S, VIEWS, go, act, track, soil, water, traffic, set hour(h) { hour = h; }, get inside() { return inside; }, get clock() { return clock; }, set clock(v) { clock = v; } };
+if (import.meta.env.VITE_TEST) window.__scene = { weather, THREE, renderer, scene, camera, comp, ctl, sun, U, px, frame, by, planes, life, hall, ops, hero, beach, style, S, VIEWS, go, act, track, soil, water, traffic, set hour(h) { hour = h; }, get inside() { return inside; }, get clock() { return clock; }, set clock(v) { clock = v; } };
 ready(); rest.then(() => renderer.compileAsync(beach, camera, scene)).then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);

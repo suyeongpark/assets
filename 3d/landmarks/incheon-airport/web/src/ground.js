@@ -54,7 +54,7 @@ const HILLS = { albedo: 'float n0=texture2D(uN,vW.xz*.0011).r, n1=texture2D(uN,v
 const FLAT = { Wood: { albedo: 'float n0=texture2D(uN,vW.xz*.05).g; diffuseColor.rgb=vec3(.045,.066,.024)*(.6+.8*n0);' }, Water: { rough: .06 }, LOT, APRON, SHOULDER, PAVE, RUNWAY, ROAD, Edge: { albedo: 'float a=max(clamp((.10-abs(abs(vQ.x)-11.70))/max(fwidth(vQ.x),1e-4)+.5,0.,1.),0.); diffuseColor.rgb=mix(vec3(.150,.146,.138),vec3(.66,.42,.03),a*clamp(.3/max(fwidth(vQ.x),1e-4),0.,1.));' }, Under: { albedo: ASPH + 'diffuseColor.rgb=vec3(.078,.080,.084)*tone*mix(.10,1.,smoothstep(2.,30.,vQ.y));' } };
 const MARK = { LINE, Name: { albedo: 'float a=texture2D(uNum,vec2(.5+vQ.x/vL.x,1.-vQ.y/vL.y)).r; diffuseColor=vec4(vec3(.80,.80,.78),a);' } };
 const flat = (n, k, tex, o) => { const C = MARK[n] ? MARK : FLAT, m = give(std({ roughness: C[n].rough ?? .92, transparent: C === MARK, ...o }, { ...VU, pars: VU.pars + 'uniform sampler2D uNum; uniform int uPart;\n', albedo: parts(C, 'albedo'), emit: 'totalEmissiveRadiance+=pow(diffuseColor.rgb,vec3(.6))*vec3(.1,.12,.15)*uNight;' }), { uPart: { value: Object.keys(C).indexOf(n) }, uNum: tex ?? U.uN });      // 달빛에 땅의 결이 조금 보이게 한다
-  return Object.assign(m, { depthWrite: false, polygonOffset: true, polygonOffsetFactor: -k * .5, polygonOffsetUnits: -k * 6 }); };
+  return Object.assign(m, { name: MARK[n] || n === 'Wood' || n === 'Water' ? n : 'Flat', depthWrite: false, polygonOffset: true, polygonOffsetFactor: -k * .5, polygonOffsetUnits: -k * 6 }); };
 
 // ── 활주로 번호 그림: 줄마다 활주로 하나, 왼쪽 반이 남쪽 끝(33L 따위), 오른쪽 반이 북쪽 끝
 function numbers() {
@@ -69,7 +69,7 @@ const XY = pairs(D.node), taxi = D.way.filter(w => !w[0]).map(w => w.slice(1).ma
 const letters = () => { const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 160); g.fillStyle = '#fff'; g.font = '700 150px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('INCHEON', 512, 86, 1000); const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t; };
 
 export function buildGround(scene) {
-  const root = new THREE.Group(); scene.add(root); const base = std({ roughness: 1 }, GRASS), B = shape(land, base, -20); root.add(B);
+  const root = new THREE.Group(); scene.add(root); const base = Object.assign(std({ roughness: 1 }, GRASS), { name: 'Grass' }), B = shape(land, base, -20); root.add(B);
   root.add(shape(D.wood.map(pairs), flat('Wood', 1), -19));
   root.add(shape(D.park.map(pairs), flat('LOT', 1), -18), shape(D.water.map(pairs), flat('Water', 1, null, { color: 0x0c1a1c }), -18));
   root.add(shape(aprons, flat('APRON', 2), -17));
@@ -96,7 +96,7 @@ export function buildGround(scene) {
   // 하늘에서 읽는 공항 이름 표지. 자리는 항공 사진에서 활주로 네 귀퉁이를 맞춰 잰 값
   { const S = new Strips(); S.add([[-1240, 2045], [-1240, 2076]], 100, [200, 31, 0, 0]); root.add(S.mesh(flat('Name', 6, { value: letters() }), -9)); }
   // ── 산
-  { const { n, m, s, x, y } = HILL, p = [], id = [], ix = new Int32Array(n * m).fill(-1); const v = (i, j) => { const k = j * n + i; if (ix[k] < 0) { ix[k] = p.length / 3; const h = hillAt(i, j); p.push(x + i * s, h > 0 ? h : -6, -(y + j * s)); } return ix[k]; }; for (let j = 0; j < m - 1; j++) for (let i = 0; i < n - 1; i++) if (hillAt(i, j) + hillAt(i + 1, j) + hillAt(i, j + 1) + hillAt(i + 1, j + 1) > 3) { const a = v(i, j), b = v(i + 1, j), c = v(i, j + 1), d = v(i + 1, j + 1); id.push(a, b, c, b, d, c); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); g.computeVertexNormals(); const M = new THREE.Mesh(g, std({ roughness: 1 }, HILLS)); M.frustumCulled = false; root.add(M); }
+  { const { n, m, s, x, y } = HILL, p = [], id = [], ix = new Int32Array(n * m).fill(-1); const v = (i, j) => { const k = j * n + i; if (ix[k] < 0) { ix[k] = p.length / 3; const h = hillAt(i, j); p.push(x + i * s, h > 0 ? h : -6, -(y + j * s)); } return ix[k]; }; for (let j = 0; j < m - 1; j++) for (let i = 0; i < n - 1; i++) if (hillAt(i, j) + hillAt(i + 1, j) + hillAt(i, j + 1) + hillAt(i + 1, j + 1) > 3) { const a = v(i, j), b = v(i + 1, j), c = v(i, j + 1), d = v(i + 1, j + 1); id.push(a, b, c, b, d, c); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); g.computeVertexNormals(); const M = new THREE.Mesh(g, Object.assign(std({ roughness: 1 }, HILLS), { name: 'Hills' })); M.frustumCulled = false; root.add(M); }
   root.add(sea()); return root;
 }
 // ── 바다: 물결의 기울기로 하늘을 비추고 해의 반짝임을 더한다
