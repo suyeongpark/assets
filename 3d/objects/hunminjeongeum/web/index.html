@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>훈민정음 해례본과 언해본</title>
+<title data-say="page.title"></title>
 <style>
 :root{--panel-w:1276px}#credit{text-align:right;color:#fff;text-shadow:0 0 3px #000c,0 1px 8px #000b}
 #clock b{font-size:38px;font-weight:400;letter-spacing:-.03em}
@@ -14,21 +14,22 @@ input[type=range]{background:linear-gradient(90deg,#8c6a3a,#e2cf9f 6% 94%,#8c6a3
 #card .dif{display:grid;grid-template-columns:auto 1fr 1fr;font-size:13px;line-height:1.45;word-break:keep-all}#card .dif>*{padding:6px 8px 6px 0;border-top:1px solid var(--line)}#card .dif>b{font-weight:600;color:var(--dim);white-space:nowrap}#card .dif>:nth-child(-n+3){border-top:0;padding-top:0;font-weight:600;color:#e9cf96}
 #fold{height:26px;padding:0 8px;font-size:12px}#card.fold>*:not(h2){display:none}
 @media(max-width:640px){#clock b{font-size:24px}#clock span{margin-top:4px;font-size:13px}#card{left:10px;right:10px;width:auto;top:auto;bottom:calc(var(--ph,190px) + 16px);max-height:30vh;padding:10px 12px 12px}#card p{font-size:14px;margin-top:6px}.row:first-child{flex-wrap:wrap}#track{flex:1 1 100%;order:9}#toc{flex:1;min-width:0}.compact #credit{max-width:150px;font-size:9px}#play{width:auto}}
+/* 언어 단추는 세운 휴대폰에서 설명 카드 위에 띄운다. --card는 카드의 높이(main.js) */
+@media(max-width:640px){#lang{top:calc(-52px - var(--card,0px))}}
+/* 영어는 단추가 길어 눕힌 휴대폰에서 조작판이 높아진다. 줄마다 옆으로 밀게 한다 */
+@media(max-height:500px){:root:not([lang=ko]) #panel .row{flex-wrap:nowrap}:root:not([lang=ko]) #panel .group{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;min-width:0}:root:not([lang=ko]) #panel .group>*{flex:none}}
+/* 영어 제목은 길어 글자를 줄인다 */
+@media(max-width:640px){:root:not([lang=ko]) #clock b{display:block;font-size:18px;line-height:1.25;max-width:225px}:root:not([lang=ko]) #clock span{max-width:225px;display:inline-block}:root:not([lang=ko]) #credit{max-width:120px}}
 </style></head><body>
-<div id="credit">한자 글꼴 TW-Kai(전자해서체) © 臺灣 數位發展部, SIL OFL 1.1<br>원문 대조: 위키문헌</div>
+<div id="credit" data-say-html="page.credit"></div>
 <div id="cut"></div>
-<div id="clock" aria-live="polite"><b>훈민정음</b><span>겉표지</span></div>
+<div id="clock" aria-live="polite"><b data-say="page.name"></b><span data-say="cover.front"></span></div>
 <div id="card" aria-live="polite"></div>
 <div id="panel">
-  <div class="row" id="turn"><button id="play" aria-pressed="false">재생</button><button id="prev" title="앞 장">앞 장</button><div id="track"><input id="hour" type="range" min="0" max="34" step="1" value="0" aria-label="장 고르기"></div><button id="next" title="다음 장">다음 장</button><select id="toc" aria-label="차례"></select></div>
-  <div class="row"><div class="group" id="modes"><span>보기</span></div><div class="group" id="views"><span>시점</span></div><div class="group" id="lights"><span>조명</span></div></div>
+  <div class="row" id="turn"><button id="play" aria-pressed="false" data-say="ui.play"></button><button id="prev" data-say="turn.prev" data-say-title="turn.prevTip"></button><div id="track"><input id="hour" type="range" min="0" max="34" step="1" value="0" data-say-label="turn.pick"></div><button id="next" data-say="turn.next" data-say-title="turn.nextTip"></button><select id="toc" data-say-label="turn.toc"></select></div>
+  <div class="row"><div class="group" id="modes"><span data-say="word.보기"></span></div><div class="group" id="views"><span data-say="ui.views"></span></div><div class="group" id="lights"><span data-say="word.조명"></span></div></div>
 </div>
-<div id="msg">종이를 뜨고 먹을 묻히는 중입니다</div>
-<script>
-const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
-addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
-addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason).replace(/</g,'&lt;')));
-if(location.protocol==='file:'&&document.querySelector('script[src^="/src"]')||location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../hunminjeongeum.html">hunminjeongeum.html</a>을 열어주세요.');
-</script>
+<div id="msg" data-say="page.wait">이 파일은 개발용입니다. 저장소에서 node site/pages.mjs hunminjeongeum 를 실행하면 hunminjeongeum.html이 만들어집니다.</div>
+<script>LOCALE.guard()</script>
 <script type="module" src="/src/main.js"></script>
 </body></html>

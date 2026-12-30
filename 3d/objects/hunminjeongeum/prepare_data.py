@@ -154,3 +154,7 @@ for n, a in {'atlas': atlas, 'cells': cells, 'eonRec': rec, 'eonGrid': grid}.ite
     blob += b'\0' * (-len(blob) % 4); D[n] = [a.dtype.str[1:], len(blob), int(a.size)]; blob += a.tobytes()
 j = json.dumps(D, ensure_ascii=False).encode(); j += b' ' * (-len(j) % 4); out = f'{HERE}/web/src/book.bin.gz'
 open(out, 'wb').write(gzip.compress(struct.pack('<I', len(j)) + j + blob, 9, mtime=0)); print(out.split('/')[-1], os.path.getsize(out))
+# 화면에 보이는 한국어 풀이도 같은 글로 맞춘다. 다른 언어(en.json)의 hae·eon·haeNote·eonNote는 손으로 고친다
+KO = f'{HERE}/web/locales/ko.json'; L = json.load(open(KO)); old = json.dumps(L)
+for g, S in (('hae', segs), ('eon', esegs)): L[g] = {str(i): s[2] for i, s in enumerate(S)}; L[g + 'Note'] = {str(i): s[3] for i, s in enumerate(S) if s[3]}
+if json.dumps(L) != old: open(KO, 'w').write(json.dumps(L, ensure_ascii=False, indent=2) + '\n'); print('ko.json')
