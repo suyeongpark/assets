@@ -1,0 +1,28 @@
+{
+  "page": {
+    "title": "인천대교의 하루",
+    "credit": "노선·해안선·갯벌·건물 © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> 기여자<br>표고: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+    "wait": "바다 위로 다리를 놓는 중입니다"
+  },
+  "view": {
+    "주탑": "주탑", "주행": "주행", "다리 밑": "다리 밑", "배에서": "배에서", "비행기에서": "비행기에서", "갯벌에서": "갯벌에서", "송도에서": "송도에서"
+  },
+  "word": {
+    "중간": "중간"
+  },
+  "clock": {
+    "tide": "{phase}, {tide}"
+  },
+  "tide": {
+    "밀물": "밀물", "썰물": "썰물", "들물": "들물", "날물": "날물", "중간 물": "중간 물"
+  },
+  "weather": {
+    "해무": "해무"
+  },
+  "color": {
+    "초록": "주탑 조명 초록", "파랑": "주탑 조명 파랑", "보라": "주탑 조명 보라", "노랑": "주탑 조명 노랑", "하양": "주탑 조명 하양"
+  },
+  "light": {
+    "auto": "색이 차례로 바뀜"
+  }
+}

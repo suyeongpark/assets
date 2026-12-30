@@ -1,0 +1,17 @@
+{
+  "page": {
+    "title": "A Day at Lotte World Tower",
+    "credit": "Road, building and waterway data © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors · The amusement park on the island is newly designed for copyright reasons",
+    "wait": "Raising the tower"
+  },
+  "view": {
+    "석촌호수": "Seokchonhosu Lake", "올려다보기": "Look up", "꼭대기 랜턴": "Lantern at the top", "전망대에서": "From the observatory", "유리 바닥": "Glass floor",
+    "거리": "Street", "놀이섬": "Amusement island"
+  },
+  "pattern": {
+    "무지개": "Rainbow", "나선": "Spiral"
+  },
+  "newYear": {
+    "button": "New Year countdown", "left": "{n} s to New Year", "now": "New Year"
+  }
+}

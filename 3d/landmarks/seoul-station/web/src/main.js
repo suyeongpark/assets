@@ -10,6 +10,7 @@ import { Life } from './life.js';
 import { makeWeather } from './weather.js';
 import { makeRenderer, orbit, makeComposer, cleanPass, fitWindow, skyLight, flight, glide, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
+import { say } from '../../../../shared/locale.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -41,18 +42,18 @@ function go(n, instant) {
   const v = VIEWS[n], cut = instant || indoor(camera.position) || v.in || camera.position.distanceTo(v.p) > 520; const start = () => { view = n; keys.stop(); size(); const p1 = v.p.clone(), t1 = v.t.clone(); if (innerWidth < innerHeight && v.r > 200) p1.sub(t1).multiplyScalar(1.14).add(t1); fly = flight(camera, ctl.target, p1, t1, false); if (cut) { camera.position.copy(p1); ctl.target.copy(t1); fly = null; } T = 0; };
   instant ? start() : cut ? cutTo(start) : start(); markView(n);
 }
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n; const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n; const spin = toggle('#views', 'ui.spin', true, () => auto = !auto);
 const evening = () => { if (S.lamp < .5) setClock(20.3); }, setClock = h => { hour = h; tmin = h * 60; };
 // 서울스퀘어 벽의 영상, 계절, 서울로의 조명 색
-const SHOW = ['끄기', '물결', '기차', '꽃', '도시']; let show = Math.max(0, SHOW.indexOf(q.get('m') ?? '기차')); const pickShow = (i, user) => { if (i !== show) { U.uShowA.value = show; U.uShow.value = i; U.uMixS.value = 0; } show = i; mark('#media button', b => b.textContent === SHOW[i]); if (user && i) evening(); }; SHOW.forEach((n, i) => btn('#media', n, () => pickShow(i, true))); U.uShow.value = U.uShowA.value = show; pickShow(show);
-const SEAS = { 봄: [0, 0, 0], 여름: [0, 0, 0], 가을: [.3, 1, 0], 겨울: [.9, 0, 1] }, dry = new THREE.Vector3(); let season = q.get('s') in SEAS ? q.get('s') : '봄'; const dress = n => { season = n; dry.set(...SEAS[n]); mark('#season button', b => b.textContent === n); renderer.shadowMap.needsUpdate = true; };
+const SHOW = ['끄기', '물결', '기차', '꽃', '도시']; let show = Math.max(0, SHOW.indexOf(q.get('m') ?? '기차')); const pickShow = (i, user) => { if (i !== show) { U.uShowA.value = show; U.uShow.value = i; U.uMixS.value = 0; } show = i; mark('#media button', b => b.dataset.m === SHOW[i]); if (user && i) evening(); }; SHOW.forEach((n, i) => btn('#media', i ? 'pattern.' + n : 'word.끄기', () => pickShow(i, true)).dataset.m = n); U.uShow.value = U.uShowA.value = show; pickShow(show);
+const SEAS = { 봄: [0, 0, 0], 여름: [0, 0, 0], 가을: [.3, 1, 0], 겨울: [.9, 0, 1] }, dry = new THREE.Vector3(); let season = q.get('s') in SEAS ? q.get('s') : '봄'; const dress = n => { season = n; dry.set(...SEAS[n]); mark('#season button', b => b.dataset.s === n); renderer.shadowMap.needsUpdate = true; };
 // 날씨. 눈을 고르면 단추와 풀은 겨울이 되고, 나무는 날씨 모듈이 지금 계절(leaf)에서 겨울로 조금씩 옮긴다. 역 안에서 무지개를 고르면 밖으로 나온다
 const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, dome: [sky.geometry, envMat], lamps: () => light.heads.map(h => [h.x, h.y, h.z, 1]), trees: () => [city.trees], season: { get: () => season, set: n => { if (n !== season) dress(n); } }, day: { get: () => hour, set: setClock, elevation }, mist: () => indoor(camera.position) % 2 || indoor(camera.position) === 4 ? 0 : 1,
   picked: k => { if (k === 'rainbow' && !hero.on && indoor(camera.position)) go('전체', true); }, look: () => { if (hero.on || fly || indoor(camera.position)) return false; auto = false; spin.setAttribute('aria-pressed', false); keys.stop(); return true; },
   bow: () => { go('옛 역사 앞', true); return { eye: [162.3, 21.5, -105.1], to: [90, 22, -131.4], hour: 7.2 }; } });      // 무지개는 아침에 옛 역사 뒤의 서쪽 하늘에 선다
-const pickS = n => { dress(n); weather.leaf = n; if (weather.name === 'snow') weather.back = n; if (!weather.leafed.get(city.trees)) city.trees.setSeason(n); }; for (const n in SEAS) btn('#season', n, () => { if (n !== '겨울') weather.leave('snow'); pickS(n); }); pickS(season);
-const REAL = [.06, .26, 1], COL = { 파랑: [.04, .22, 1], 보라: [.50, .16, 1], 초록: [.05, .90, .42], 노랑: [1, .56, .12], 분홍: [1, .16, .46] }; let color = COL[q.get('c')] ? q.get('c') : null; const want = new THREE.Vector3(); colorChips(COL, n => { color = n; markColor(n); if (n) evening(); }, { auto: '실제', autoTitle: '서울로의 푸른 조명' }); markColor(color);
-let playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => setClock(h) }); toggle('#fast', '하루 빨리', fast, () => { fast = !fast; if (!fast) tmin = hour * 60; return fast; }).title = '하늘만 빨리 흐르고 열차는 제 빠르기로 다닌다';
+const pickS = n => { dress(n); weather.leaf = n; if (weather.name === 'snow') weather.back = n; if (!weather.leafed.get(city.trees)) city.trees.setSeason(n); }; for (const n in SEAS) btn('#season', 'season.' + n, () => { if (n !== '겨울') weather.leave('snow'); pickS(n); }).dataset.s = n; pickS(season);
+const REAL = [.06, .26, 1], COL = { 파랑: [.04, .22, 1], 보라: [.50, .16, 1], 초록: [.05, .90, .42], 노랑: [1, .56, .12], 분홍: [1, .16, .46] }; let color = COL[q.get('c')] ? q.get('c') : null; const want = new THREE.Vector3(); colorChips(COL, n => { color = n; markColor(n); if (n) evening(); }, { auto: 'light.real', autoTitle: 'light.realTip' }); markColor(color);
+let playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => setClock(h) }); say(toggle('#fast', 'fast.button', fast, () => { fast = !fast; if (!fast) tmin = hour * 60; return fast; }), 'fast.tip', null, 'title');
 
 const sh = { x: 1e9, z: 0, r: 0, h: -9, t: 0 };
 // 승강장의 채광창과 정류장의 유리 지붕은 그림자를 드리우지 않는다. 비나 눈이 있을 때만 드리우게 해서 그 밑이 젖지 않게 한다
@@ -63,7 +64,7 @@ function apply(dt) {
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const p = camera.position, r = hero?.on ? 60 : keys.free ? p.y > 70 ? 360 : p.y > 26 ? 170 : 85 : VIEWS[view].r; let x = ctl.target.x, z = ctl.target.z; if (hero?.on) { x = hero.pos.x; z = hero.pos.z; } else if (keys.free) { camera.getWorldDirection(want); const l = Math.hypot(want.x, want.z) || 1; x = p.x + want.x / l * r * .6; z = p.z + want.z / l * r * .6; } else { x += (p.x - x) * .3; z += (p.z - z) * .3; }
   if (S.power > .02 && (Math.abs(hour - sh.h) > .055 || Math.hypot(x - sh.x, z - sh.z) > r * .22 || sh.r !== r)) { Object.assign(sh, { x, z, r, h: hour }); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 40, far: 1700 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = Math.max(.02, r * .0006); sun.target.position.set(x, 0, z); sun.position.copy(S.sun).multiplyScalar(800).add(sun.target.position); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; }
-  const e = dt > 1 ? 1 : 1 - Math.exp(-dt * 2.2); U.uTw.value.lerp(want.set(...(COL[color] ?? REAL)), e); U.uDry.value.lerp(dry, dt > 1 ? 1 : e * .5); U.uMixS.value = Math.min(1, U.uMixS.value + dt * .8); showTime(hour, phase(hour)); return room;
+  const e = dt > 1 ? 1 : 1 - Math.exp(-dt * 2.2); U.uTw.value.lerp(want.set(...(COL[color] ?? REAL)), e); U.uDry.value.lerp(dry, dt > 1 ? 1 : e * .5); U.uMixS.value = Math.min(1, U.uMixS.value + dt * .8); showTime(hour, 'phase.' + phase(hour)); return room;
 }
 // ── 걸어 다니기. 발의 높이로 광장, 맞이방, 승강장, 서울로를 가른다
 const EYE = 1.62, feet = () => camera.position.y - EYE, foot = (x, z) => floorAt(x, -z, feet()), ground = (x, z) => { const f = foot(x, z); return f === null ? camera.position.y > .15 && camera.position.y < 1.9 ? camera.position.y : camera.position.y >= 1.9 ? 1.4 : -4.75 + EYE : f + EYE; };

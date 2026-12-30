@@ -92,10 +92,10 @@ function go(n, instant) {
   const p1 = v3(V.p), t1 = v3(V.t); if (camera.aspect < 1 && V.r > 500) p1.sub(t1).multiplyScalar(V.tall ?? 1.15).add(t1); const f = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; if (instant) return f(); if (was.ride || camera.position.distanceTo(p1) > 2600) return cutTo(f);
   fly = flight(camera, ctl.target, p1, t1);
 }
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n; const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n; const spin = toggle('#views', 'ui.spin', true, () => auto = !auto);
 // 물때: 자동이면 약 12시간마다 한 번씩 밀물과 썰물이 든다(5시와 17시에 만조). 인천의 큰 조차에 맞춰 평균해수면 ±4m
-const TI = { 자동: null, 썰물: -4, 중간: 0, 밀물: 4 }; let tide = q.get('tide') in TI ? q.get('tide') : '자동'; const tideAt = h => TI[tide] ?? 4 * Math.cos((h - 5) / 12 * Math.PI * 2), pressT = () => mark('#tides button', b => b.dataset.k === tide); for (const n in TI) btn('#tides', n, () => { tide = n; pressT(); }).dataset.k = n; pressT();
-const COL = { 초록: [.10, .95, .48], 파랑: [.12, .42, 1], 보라: [.58, .22, 1], 노랑: [1, .66, .16], 하양: [.95, .92, .86] }, names = Object.keys(COL); let color = COL[q.get('c')] ? q.get('c') : null; colorChips(COL, n => { color = n; markColor(color); if (n && S.lamp < .5) hour = 20.5; }, { title: n => '주탑 조명 ' + n, autoTitle: '색이 차례로 바뀜' }); markColor(color);
+const TI = { 자동: null, 썰물: -4, 중간: 0, 밀물: 4 }; let tide = q.get('tide') in TI ? q.get('tide') : '자동'; const tideAt = h => TI[tide] ?? 4 * Math.cos((h - 5) / 12 * Math.PI * 2), pressT = () => mark('#tides button', b => b.dataset.k === tide); for (const n in TI) btn('#tides', n === '자동' ? 'ui.auto' : 'word.' + n, () => { tide = n; pressT(); }).dataset.k = n; pressT();
+const COL = { 초록: [.10, .95, .48], 파랑: [.12, .42, 1], 보라: [.58, .22, 1], 노랑: [1, .66, .16], 하양: [.95, .92, .86] }, names = Object.keys(COL); let color = COL[q.get('c')] ? q.get('c') : null; colorChips(COL, n => { color = n; markColor(color); if (n && S.lamp < .5) hour = 20.5; }, { autoTitle: 'light.auto' }); markColor(color);
 let hour = q.has('t') ? +q.get('t') : 15, playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 let drag = null; renderer.domElement.addEventListener('pointerdown', e => drag = [e.clientX, e.clientY]); addEventListener('pointerup', () => drag = null); addEventListener('pointermove', e => { if (!drag || !VIEWS[view].ride) return; yaw += (e.clientX - drag[0]) * .003; pitch = Math.max(-.6, Math.min(.9, pitch + (e.clientY - drag[1]) * .002)); drag = [e.clientX, e.clientY]; });
 
@@ -115,7 +115,7 @@ function apply(dt) {
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const air = hero.on && hero.aim(top, SPAN), c = air ? air.at : VIEWS[view].ride || keys.free ? camera.position : ctl.target, r = air ? air.r : shadowR; if (Math.abs(hour - shH) > .02 || c.distanceTo(shC) > r * .3 || sun.shadow.camera.right !== r) { shC.copy(c); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 4200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0009; sun.target.position.copy(shC); sun.position.copy(S.sun); sun.position.y = Math.max(.02, sun.position.y); sun.position.multiplyScalar(2100).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   U.uC1.value.lerp(w1.set(...COL[color ?? names[Math.floor((hour + 6) % 24 / 1.2) % 5]]), e); U.uC2.value.lerp(w2.set(.80, .92, 1).lerp(w1, .22), e); { const k = Math.pow(Math.max(0, Math.cos(U.uT.value * Math.PI / 5)), 60); setGlow(lhG, 0, lh[0], lh[1], -lh[2], 1 + 9 * k, .9 + 8 * k, .7 + 6 * k, 0, 3 + 5 * k); for (const a in lhG.geometry.attributes) lhG.geometry.attributes[a].needsUpdate = true; } init = false;
-  const t = U.uTide.value; showTime(hour, `${phase(hour)}, ${t > 2 ? '밀물' : t < -2 ? '썰물' : tide === '자동' ? (tideAt(hour + .1) > tideAt(hour) ? '들물' : '날물') : '중간 물'}`);
+  const t = U.uTide.value; showTime(hour, 'clock.tide', 10, { phase: 'phase.' + phase(hour), tide: 'tide.' + (t > 2 ? '밀물' : t < -2 ? '썰물' : tide === '자동' ? (tideAt(hour + .1) > tideAt(hour) ? '들물' : '날물') : '중간 물') });
 }
 // 키보드 이동 때 막힌 곳: 다리 상판, 주탑, 교각, 돌핀, 건물
 function solid(p) {

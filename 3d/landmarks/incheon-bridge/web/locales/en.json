@@ -1,0 +1,30 @@
+{
+  "page": {
+    "title": "A Day at Incheon Bridge",
+    "credit": "Route, coastline, mudflats and buildings © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors<br>Elevation: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+    "wait": "Building the bridge over the sea"
+  },
+  "view": {
+    "주탑": "Main tower", "주행": "Drive across", "다리 밑": "Under the bridge", "배에서": "From a ship", "비행기에서": "From a plane",
+    "갯벌에서": "From the mudflats", "송도에서": "From Songdo"
+  },
+  "word": {
+    "중간": "Mid tide"
+  },
+  "clock": {
+    "tide": "{phase}, {tide}"
+  },
+  "tide": {
+    "밀물": "high tide", "썰물": "low tide", "들물": "rising tide", "날물": "falling tide", "중간 물": "mid tide"
+  },
+  "weather": {
+    "해무": "Sea fog"
+  },
+  "color": {
+    "초록": "Tower lights: green", "파랑": "Tower lights: blue", "보라": "Tower lights: purple", "노랑": "Tower lights: yellow",
+    "하양": "Tower lights: white"
+  },
+  "light": {
+    "auto": "The colors change in turn"
+  }
+}

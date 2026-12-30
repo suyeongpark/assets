@@ -60,18 +60,18 @@ function go(n, instant) {
     view = n; keys.stop(); size(); fly = flight(camera, ctl.target, new THREE.Vector3(...p), new THREE.Vector3(...t), instant || cut); if (innerWidth < innerHeight && (!lim || n === '정면')) { fly.p1.sub(fly.t1).multiplyScalar(1.45).add(fly.t1); if (lim) fly.p1.y = 30; }      // 세로 화면의 '정면'은 큰길 건너까지 물러나므로 가로수 위로 올린다
     if (room) { fly.t1.sub(fly.p1).normalize().multiplyScalar(.4).add(fly.p1); } az0 = n === '정면' ? 0 : Math.atan2(fly.p1.x - fly.t1.x, fly.p1.z - fly.t1.z); if (instant || cut) { camera.position.copy(fly.p1); ctl.target.copy(fly.t1); fly = null; } }; cut ? cutTo(start) : start(); markView(n);
 }
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
-const spin = toggle('#views', '자동 회전', true, () => ctl.autoRotate = !ctl.autoRotate);
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n;
+const spin = toggle('#views', 'ui.spin', true, () => ctl.autoRotate = !ctl.autoRotate);
 // 본회의장: 회의가 없을 때, 회의가 열릴 때, 표결할 때
-const SHOW = ['빈 때', '회의', '표결']; let show = Math.max(0, SHOW.indexOf(q.get('m') ?? '회의')), vote = q.has('m') ? 1 : 0; const pickShow = (i, move) => { show = i; vote = 0; mark('#show button', b => b.textContent === SHOW[i]); if (move && zone() !== 'chamber') go('본회의장'); }; SHOW.forEach((n, i) => btn('#show', n, () => pickShow(i, true))); mark('#show button', b => b.textContent === SHOW[show]);
+const SHOW = ['빈 때', '회의', '표결']; let show = Math.max(0, SHOW.indexOf(q.get('m') ?? '회의')), vote = q.has('m') ? 1 : 0; const pickShow = (i, move) => { show = i; vote = 0; mark('#show button', b => b.dataset.m === SHOW[i]); if (move && zone() !== 'chamber') go('본회의장'); }; SHOW.forEach((n, i) => btn('#show', 'show.' + n, () => pickShow(i, true)).dataset.m = n); mark('#show button', b => b.dataset.m === SHOW[show]);
 const SEAS = { 벚꽃: [1, 0, 0], 여름: [0, 1, 0], 가을: [0, 0, 1] }; let season = SEAS[q.get('s')] ? q.get('s') : '벚꽃';
 // 날씨. 겨울 단추가 없으므로 눈이 오면 날씨 모듈이 나무를 지금 계절(leaf)에서 겨울로 옮긴다. 본관 안에서 무지개를 고르면 앞마당으로 나온다
 const LEAF = { 벚꽃: '봄', 여름: '여름', 가을: '가을' }, weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, lamps: () => [...heads.map(([x, y, z]) => [x, y, z, 1]), ...LAMPS.map(([x, z]) => [x, 4, z, .8])], trees: () => [trees], leaf: LEAF[season], day: { get: () => hour, set: h => { hour = h; }, elevation }, mirror: () => river, mist: () => zone() === 'out' ? 1 : 0,
   picked: k => { if (k === 'rainbow' && !hero.on && zone() !== 'out') go('정면', true); }, look: () => { if (hero.on || fly || zone() !== 'out') return false; ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); keys.stop(); return true; },
   bow: () => { go('정면', true); return { eye: [118.3, 14, 283.8], to: [0, 44, 30], hour: 8.5 }; } });      // 무지개는 아침에 돔을 감싸고 선다
-const pickS = n => { season = n; weather.leaf = LEAF[n]; if (weather.leafed.get(trees)) { treeS.set(...SEAS[n]); weather.leafed.delete(trees); } mark('#season button', b => b.textContent === n); }; for (const n in SEAS) btn('#season', n, () => pickS(n)); pickS(season); U.uSeason.value.set(...SEAS[season]);
+const pickS = n => { season = n; weather.leaf = LEAF[n]; if (weather.leafed.get(trees)) { treeS.set(...SEAS[n]); weather.leafed.delete(trees); } mark('#season button', b => b.dataset.s === n); }; for (const n in SEAS) btn('#season', 'season.' + n, () => pickS(n)).dataset.s = n; pickS(season); U.uSeason.value.set(...SEAS[season]);
 const REAL = [.80, 1, .90], COL = { 청록: [.05, .95, .62], 파랑: [.05, .28, 1], 보라: [.55, .14, 1], 분홍: [1, .22, .46], 노랑: [1, .62, .10] }; let color = COL[q.get('c')] ? q.get('c') : null; const tw = U.uTw.value, want = new THREE.Vector3(...REAL); tw.set(...(COL[color] ?? REAL));
-colorChips(COL, n => { color = n; markColor(n); if (n && S.lamp < .5) hour = 20.5; }, { auto: '실제', autoTitle: '실제와 비슷한 흰 조명' }); markColor(color);
+colorChips(COL, n => { color = n; markColor(n); if (n && S.lamp < .5) hour = 20.5; }, { auto: 'light.real', autoTitle: 'light.realTip' }); markColor(color);
 let hour = q.has('t') ? +q.get('t') : 10.2, playing; timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 
 // 해의 그림자를 그리는 둘레. 고양이로 다닐 때는 고양이를 따라다니며 좁게 그린다
@@ -85,7 +85,7 @@ function apply(dt) {
   envLight(hour, .82 * weather.air);   // 반사와 간접광
   const k = 1 - Math.exp(-dt * 3); want.set(...(COL[color] ?? REAL)); tw.lerp(want, k); U.uSeason.value.lerp(want.set(...SEAS[season]), k); const [s0, s1] = [U.uSeason.value, treeS]; if (!weather.leafed.get(trees) && (Math.abs(s0.x - s1.x) + Math.abs(s0.z - s1.z) > .06 || s0.distanceTo(want) < .01 && !s1.equals(want))) { s0.distanceTo(want) < .01 ? s1.copy(want) : s1.copy(s0); trees.setSeason([s1.x, s1.y, s1.z, 0]); }
   meet += ((show ? 1 : 0) - meet) * (dt > 1 ? 1 : 1 - Math.exp(-dt * 1.6)); U.uMeet.value = meet; U.uHouse.value = .30 + .70 * meet; if (show === 2) vote = Math.min(1, vote + dt / 14); rooms.show(show, vote);
-  showTime(hour, phase(hour));
+  showTime(hour, 'phase.' + phase(hour));
 }
 // ── 어디에 있는지: 바깥, 현관부터 로텐더홀까지, 본회의장
 const inHall = p => p.y < 14.4 && Math.abs(p.x) < 7.6 && Math.abs(p.z) < H.DOOR || Math.max(Math.abs(p.x), Math.abs(p.z)) < 20.2 && p.y > 9 && p.y < 40 || Math.hypot(p.x, p.z) < 28 && p.y > 39 && p.y < 64 || p.y > 9 && p.y < 13.4 && p.x > -31.2 && p.x < -19 && Math.abs(p.z) < 2.6, inChamber = p => p.y > 8 && p.y < 23 && (p.x <= -30.7 || p.y > 13.6) && H.inShell(p.x, p.z);

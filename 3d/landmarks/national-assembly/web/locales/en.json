@@ -1,0 +1,23 @@
+{
+  "page": {
+    "title": "A Day at the National Assembly Building",
+    "credit": "Map data © <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a> contributors · The sculptures in the front yard are newly designed for copyright reasons",
+    "wait": "Building Yeouido"
+  },
+  "row": {
+    "본회의장": "Plenary Chamber"
+  },
+  "view": {
+    "정면": "Front", "기둥 아래": "Under the columns", "돔 가까이": "Dome close up", "강변에서": "From the riverside", "해태": "Haetae", "로텐더홀": "Rotunda Hall",
+    "본회의장": "Plenary Chamber"
+  },
+  "show": {
+    "빈 때": "Empty", "회의": "In session", "표결": "Vote"
+  },
+  "season": {
+    "벚꽃": "Cherry blossoms"
+  },
+  "light": {
+    "real": "Real", "realTip": "White light, close to the real one"
+  }
+}

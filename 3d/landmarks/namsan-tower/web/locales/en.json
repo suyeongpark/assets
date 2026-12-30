@@ -1,0 +1,14 @@
+{
+  "page": {
+    "title": "A Day at N Seoul Tower",
+    "credit": "Map © <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap contributors</a> · Terrain Copernicus DEM GLO-30<br>© DLR e.V. 2010–2014, © Airbus Defence and Space GmbH 2014–2018, provided by the European Union and ESA",
+    "wait": "Building Namsan Mountain"
+  },
+  "row": {
+    "숲": "Forest"
+  },
+  "view": {
+    "전망대 앞": "Observatory", "올려다보기": "Look up", "전망대에서": "From the observatory", "자물쇠 데크": "Love locks", "팔각정": "Palgakjeong Pavilion",
+    "케이블카 타기": "Ride the cable car"
+  }
+}

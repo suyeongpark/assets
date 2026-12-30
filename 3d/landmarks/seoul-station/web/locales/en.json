@@ -1,0 +1,23 @@
+{
+  "page": {
+    "title": "A Day at Seoul Station",
+    "credit": "Map data © <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a> contributors (ODbL) · Elevation Copernicus DEM © DLR, Airbus<br>The statue, stained glass and wall video are newly designed for copyright reasons",
+    "wait": "Building Seoul Station"
+  },
+  "row": {
+    "벽 영상": "Wall video", "서울로 조명": "Seoullo lights"
+  },
+  "view": {
+    "옛 역사 앞": "Old station", "중앙홀": "Central Hall", "맞이방": "Concourse", "승강장": "Platform", "서울로7017": "Seoullo 7017",
+    "버스환승센터": "Bus transfer center", "서울스퀘어": "Seoul Square"
+  },
+  "pattern": {
+    "기차": "Train", "꽃": "Flowers", "도시": "City"
+  },
+  "light": {
+    "real": "Real", "realTip": "The blue lights of Seoullo"
+  },
+  "fast": {
+    "button": "Fast day", "tip": "Only the sky speeds up. The trains keep their normal speed"
+  }
+}

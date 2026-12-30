@@ -57,8 +57,8 @@ function go(n, instant) {
   const p1 = V.p && v3(V.p), t1 = V.t && v3(V.t); if (p1 && camera.aspect < 1 && !V.near) p1.sub(t1).multiplyScalar(1.12).add(t1);
   if (instant) return f(); if (cut) return cutTo(f); fly = flight(camera, ctl.target, p1, t1);
 }
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
-const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n;
+const spin = toggle('#views', 'ui.spin', true, () => auto = !auto);
 const COL = { 파랑: [.03, .22, 1], 초록: [.02, 1, .36], 노랑: [1, .62, .06], 빨강: [1, .05, .03], 보라: [.62, .10, 1], 하양: [1, .84, .66] }, names = Object.keys(COL); let color = COL[q.get('c')] ? q.get('c') : null; const tw = U.uTw.value, want = new THREE.Vector3(...COL.파랑);
 colorChips(COL, n => { color = n; markColor(n); if (n && S.lamp < .5) hour = 20.5; }); markColor(color);
 // 날씨. 겨울 단추가 없으므로 눈이 오면 날씨 모듈이 숲을 지금 철(leaf)에서 겨울로 옮긴다. base: 안개는 산 아래에 깔리고, 정상의 광장에 서 있을 때만 그 자리에도 깔린다. 전망층이나 케이블카에서 무지개를 고르면 밖으로 나온다
@@ -66,7 +66,7 @@ const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight,
   picked: k => { if (k === 'rainbow' && mode && !hero.on) go('전체', true); }, look: () => { if (hero.on || fly || mode) return false; stopSpin(); keys.stop(); return true; },
   bow: () => { go('전체', true); return { eye: [210, 55, 363.7], to: [0, 125, 0], hour: 8.8 }; } });      // 무지개는 아침에 탑 뒤의 서쪽 하늘에 선다
 // 숲의 철
-for (const n in SEA) btn('#season', n, () => { season = weather.leaf = n; for (const t of forest.all) weather.leafed.delete(t); sea.set(...SEA[n]); mark('#season button', b => b.textContent === n); }); mark('#season button', b => b.textContent === season);
+for (const n in SEA) btn('#season', 'season.' + n, () => { season = weather.leaf = n; for (const t of forest.all) weather.leafed.delete(t); sea.set(...SEA[n]); mark('#season button', b => b.dataset.s === n); }).dataset.s = n; mark('#season button', b => b.dataset.s === season);
 let hour = q.has('t') ? +q.get('t') : 16.4, playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 let drag = null; renderer.domElement.addEventListener('pointerdown', e => drag = [e.clientX, e.clientY]); addEventListener('pointerup', () => drag = null); addEventListener('pointermove', e => { if (!drag || !mode || keys.free) return; const k = camera.fov * Math.PI / 180 / innerHeight; yaw += (e.clientX - drag[0]) * k; pitch = Math.max(-1.1, Math.min(.7, pitch + (e.clientY - drag[1]) * k)); drag = [e.clientX, e.clientY]; });
 
@@ -75,7 +75,7 @@ function apply(dt) {
   sun.intensity = S.power * .95; moon.intensity = .16 * n * weather.through; renderer.toneMappingExposure = (1 + .10 * n) * (mode === 'deck' ? 1.12 : 1); bloom.strength = (.05 + .23 * S.lamp) * (mode === 'deck' ? .6 : 1); envLight(hour, weather.air);
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const air = hero?.on && hero.aim(soil, SPAN), r = air ? air.r : shadowR, c = air ? air.at : mode === 'deck' ? shT.set(0, DECK, 0) : mode === 'ride' ? camera.position : ctl.target, step = playing ? .05 : .02; if (S.power > .02 && (Math.abs(hour - shH) > step || c.distanceTo(shC) > r * .3 || sun.shadow.camera.right !== r)) { shC.copy(c); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 2600 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = Math.min(.5, r * .0011); sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(1300).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
-  want.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2.4) % 5]]); tw.lerp(want, init ? 1 : 1 - Math.exp(-dt * 3)); U.uSea.value.lerp(sea, init ? 1 : 1 - Math.exp(-dt * 1.6)); showTime(hour, phase(hour));
+  want.set(...COL[color ?? names[Math.floor(((hour + 6) % 24) / 2.4) % 5]]); tw.lerp(want, init ? 1 : 1 - Math.exp(-dt * 3)); U.uSea.value.lerp(sea, init ? 1 : 1 - Math.exp(-dt * 1.6)); showTime(hour, 'phase.' + phase(hour));
 }
 const shT = new THREE.Vector3(), SPAN = [60, 140, 330];
 // ── 걸을 수 있는 곳과 막힌 곳

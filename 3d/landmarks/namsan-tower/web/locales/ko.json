@@ -1,0 +1,13 @@
+{
+  "page": {
+    "title": "남산타워의 하루",
+    "credit": "지도 © <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap 기여자</a> · 지형 Copernicus DEM GLO-30<br>© DLR e.V. 2010–2014, © Airbus Defence and Space GmbH 2014–2018, 유럽연합과 ESA 제공",
+    "wait": "남산을 짓는 중입니다"
+  },
+  "row": {
+    "숲": "숲"
+  },
+  "view": {
+    "전망대 앞": "전망대 앞", "올려다보기": "올려다보기", "전망대에서": "전망대에서", "자물쇠 데크": "자물쇠 데크", "팔각정": "팔각정", "케이블카 타기": "케이블카 타기"
+  }
+}
