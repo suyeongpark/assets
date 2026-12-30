@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { U } from './look.js';
-import { tiles } from '../../../../shared/character.js';
+import { tiles } from '../../../../shared/character/chunks.js';
 // 새가 되었을 때 부딪힐 것. S는 land.js의 build가 돌려준 solid, life는 사람과 배
 export const LIMIT = [-2350, 1500, -1150, 1150, 600], AREA = [-2650, 1800, -1450, 1450];      // 나는 범위와 부딪힘을 보는 범위 [x0, x1, z0, z1, 천장]
 // 큰 땅은 칸으로 나누고, 너덜은 하나씩 넣는다

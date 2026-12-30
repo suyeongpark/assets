@@ -6,11 +6,41 @@
 
 | 캐릭터 | 코드 | 만드는 방식 |
 |---|---|---|
-| 내가 되어 다니는 고양이와 새 | [`hero.js`](../../3d/shared/hero.js), [`character.js`](../../3d/shared/character.js) | 한 마리를 가까이에서 보므로 뼈대, 털, 깃까지 만든다 |
+| 내가 되어 다니는 고양이와 새 | [`hero/`](../../3d/shared/hero/index.js), [`character/`](../../3d/shared/character/index.js) | 한 마리를 가까이에서 보므로 뼈대, 털, 깃까지 만든다 |
 | 사람 | [`people.js`](../../3d/shared/people.js) | 종류마다 몸을 한 번 만들고 수십, 수백 명으로 복사한다 |
 | 배경의 새, 개, 고양이 | [`animals.js`](../../3d/shared/animals.js) | 사람과 같은 방식. 가까이에서 볼 만큼 자세하지 않다 |
 
 ## 내가 되어 다니는 동물
+
+### 파일
+
+움직임과 화면은 `character/`에, 동물의 모양과 몸짓은 `hero/`에 있습니다. 옵션의 뜻은 `character/index.js`의 맨 위에 적혀 있습니다.
+
+| `character/` | 맡은 일 |
+|---|---|
+| [`index.js`](../../3d/shared/character/index.js) | `Character`. 옵션을 읽고, 준비하고(`prepare`), 켜고 끄고(`start`, `stop`, `leave`), 화면마다 움직인다(`update`, `step`). 새에게 길을 내주는 사람(`giveWay`) |
+| [`solid.js`](../../3d/shared/character/solid.js) | `Solid`. 부딪히는 것을 묻는 함수 |
+| [`chunks.js`](../../3d/shared/character/chunks.js) | 페이지의 도형을 부딪힐 것으로 바꾸는 도구. 페이지의 `solid.js`가 쓴다 |
+| [`spot.js`](../../3d/shared/character/spot.js) | 켤 때 설 자리 찾기 |
+| [`camera.js`](../../3d/shared/character/camera.js) | 따라가는 카메라(`film`), 뒤가 막혔을 때 비킬 자리(`dodge`), 켤 때 옮겨 가기(`settle`) |
+| [`input.js`](../../3d/shared/character/input.js), [`panel.js`](../../3d/shared/character/panel.js) | 키보드와 포인터, 화면의 단추와 조이스틱과 안내 |
+| [`shade.js`](../../3d/shared/character/shade.js) | 발밑의 그림자 |
+| [`move/fly.js`](../../3d/shared/character/move/fly.js) | 날기. 먼 빈터 찾기(`haven`), 막힌 데서 빠져나가기(`wayOut`) |
+| [`move/wires.js`](../../3d/shared/character/move/wires.js), [`move/stoop.js`](../../3d/shared/character/move/stoop.js) | 가는 줄 비켜 가기, 내리꽂기 |
+| [`move/land.js`](../../3d/shared/character/move/land.js), [`move/sit.js`](../../3d/shared/character/move/sit.js) | 자리를 골라 내려앉기, 앉은 새의 걷기와 헤엄 |
+| [`move/walk.js`](../../3d/shared/character/move/walk.js) | 걷기, 뛰어오르기, 비켜 걷기 |
+| [`move/climb.js`](../../3d/shared/character/move/climb.js), [`move/route.js`](../../3d/shared/character/move/route.js), [`move/paw.js`](../../3d/shared/character/move/paw.js) | 벽 타기, 올라설 길 찾기, 오를 수 없는 벽 짚기 |
+| [`maths.js`](../../3d/shared/character/maths.js) | 함께 쓰는 셈(`damp`, `step01`, `wrap`) |
+
+| `hero/` | 맡은 일 |
+|---|---|
+| [`index.js`](../../3d/shared/hero/index.js) | 페이지가 가져다 쓰는 동물의 목록. 쓰지 않는 동물은 HTML에 들어가지 않는다 |
+| [`mesh.js`](../../3d/shared/hero/mesh.js) | 몸을 만드는 도구(`flesh`, `hull`, `Parts`, `rig`) |
+| [`bird.js`](../../3d/shared/hero/bird.js), [`bird-mat.js`](../../3d/shared/hero/bird-mat.js) | 새가 함께 쓰는 몸짓과 셰이더 |
+| [`kestrel.js`](../../3d/shared/hero/kestrel.js), [`gull.js`](../../3d/shared/hero/gull.js), [`crane.js`](../../3d/shared/hero/crane.js) | 새마다의 표(`FORM`)와 `KIND` |
+| [`cat.js`](../../3d/shared/hero/cat.js), [`coat.js`](../../3d/shared/hero/coat.js), [`skull.js`](../../3d/shared/hero/skull.js) | 고양이의 몸과 몸짓, 털과 무늬, 머리 |
+
+움직임의 함수는 모두 `Character`를 첫째 인자 `C`로 받습니다(`fly(C, I, dt)`). 화면마다 바뀌는 상태는 `C.S`에, 누른 키는 `I`에 있습니다.
 
 ### 종류
 
@@ -31,8 +61,8 @@
 | `FORM` | 새의 클래스(`KESTREL`, `GULL`) | 관절의 자리, 몸의 굵기, 날개 뼈의 길이와 각, 날개와 꼬리의 막(`vane`), 색과 무늬, 부리와 발, 앉은 자세, 1초의 날갯짓 |
 | `COAT` | 고양이의 클래스(`CHEESE`, `MACKEREL`, `CALICO`) | 바탕색, 줄무늬의 색과 세기, 줄이 끊어지는 정도, 흰 털의 넓이, 홍채의 색, 얼룩의 셰이더 코드 |
 | `SKULL` | `skull` | 고양이 머리의 단면. 코끝에서 뒤통수까지 자리마다 윗선, 아랫선, 너비, 둥근 정도 |
-| `BODY` | `character.js` | 고양이의 부딪힘에 쓰는 공 넷(머리, 가슴, 배, 엉덩이)의 자리와 반지름 |
-| `S` | `character.js` → `body.pose` | 그 순간의 상태. 빠르기, 도는 빠르기, 떠 있는지, 기울기, 날갯짓의 세기, 발 디딜 높이를 알려 주는 함수 |
+| `BODY` | `move/route.js` | 고양이의 부딪힘에 쓰는 공 넷(머리, 가슴, 배, 엉덩이)의 자리와 반지름 |
+| `S` | `character/` → `body.pose` | 그 순간의 상태. 빠르기, 도는 빠르기, 떠 있는지, 기울기, 날갯짓의 세기, 발 디딜 높이를 알려 주는 함수 |
 
 ### 모양이 만들어지는 차례
 
@@ -50,11 +80,11 @@
 
 ### 켜서 끌 때까지
 
-| 단계 | 함수(`character.js`) | 하는 일 |
+| 단계 | 함수(`character/`) | 하는 일 |
 |---|---|---|
 | 준비 | `prepare` | 몸과 셰이더, 둘레의 부딪힐 것을 첫 화면 뒤에 만든다 |
 | 시작 | `start`, `here` | 지금 화면에서 자리를 찾는다. 새는 카메라 앞의 빈 공중, 고양이는 화면 가운데의 바닥. 멀리서 보고 있으면 가까운 길이나 트인 땅(`lane`). 페이지가 `home`으로 자리를 정해 주면 거기에서 시작한다 |
-| 화면마다 | `update` → `input` → `step` → `film` | 키를 읽고, 몸을 옮기고, 카메라를 맞춘다 |
+| 화면마다 | `update` → `read` → `step` → `film` | 키를 읽고, 몸을 옮기고, 카메라를 맞춘다 |
 | 보여 주기 | `gaze` 이벤트 | 무지개처럼 보여 줄 것이 있는 방위를 받으면 `film`이 9초 동안 카메라만 그쪽으로 돌린다. 걸을 때는 카메라가 땅에 막혀 더 내려가지 못하므로 바라보는 점을 올려 하늘을 보인다(`C.rise`). 끌거나 방향을 틀면 그만둔다 |
 | 끝 | `stop`, `leave` | 카메라, 화각, 조작판을 켜기 전으로 돌린다. `leave`는 카메라를 되돌리지 않는다 |
 
@@ -91,7 +121,7 @@
 
 | 이런 장면이면 | 볼 페이지의 `solid.js` |
 |---|---|
-| 전각과 담, 지붕 | 불국사, 경복궁(`main.js`) |
+| 전각과 담, 지붕 | 불국사, 경복궁 |
 | 넓은 도시 속의 긴 길 | 수원화성 |
 | 비탈을 오르는 길 | 구인사 |
 | 물가와 징검다리 | 청계천 |

@@ -2,7 +2,7 @@ import { rng } from '../../../../shared/noise.js';
 import { People, crowd } from '../../../../shared/people.js';
 import { Animals, around } from '../../../../shared/animals.js';
 import { Cars, traffic, flow } from '../../../../shared/cars.js';
-import { giveWay } from '../../../../shared/character.js';
+import { giveWay } from '../../../../shared/character/index.js';
 import { std } from './look.js';
 import { LS } from './city.js';
 import { D, P, at, EN, ES, TN, TS, FN, FS, HN, PATH, WATER, step, face, lowY, streetY, ST, inCanyon, inPlaza } from './geo.js';

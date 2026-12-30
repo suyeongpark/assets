@@ -5,8 +5,8 @@ import { q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, cut
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Character, giveWay } from '../../../../shared/character.js';
-import { Cat } from '../../../../shared/hero.js';
+import { Character, giveWay } from '../../../../shared/character/index.js';
+import { Cat } from '../../../../shared/hero/index.js';
 import { U, HEAD, V3, night, RINGF } from './look.js';
 import { loadGate } from './gate.js';
 import { inUpper, inLower, ROOM, RIN, ROCC } from './room.js';

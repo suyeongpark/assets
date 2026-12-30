@@ -37,7 +37,7 @@
 - 화풍: `유화`, `인상파`, `수채화`, `연필 스케치`, `수묵화`, `청록산수`, `목판화`, `애니`, `카툰`, `그림책`, `픽셀`, `실사`, `옛 사진`, `미니어처`, `설계도`를 고르면 화면을 그 화풍으로 다시 칠합니다. `원래대로`를 누르면 돌아옵니다.
 - 주소 끝에 `?t=18.7&play=0&v=노을`처럼 붙이면 그 시각과 시점으로 열립니다. `w`(잔잔한, 보통, 높은), `hex=1`(각 세기), `wx=눈`(날씨)도 쓸 수 있습니다. `st=유화`처럼 화풍도 정할 수 있습니다. `ch=1`을 붙이면 갈매기가 된 채로, `ch=2`면 갈매기의 눈으로 열립니다.
 - 소스는 `web/`에 있습니다. 하늘과 빛, 조작판, 키보드 이동처럼 다른 페이지와 같은 부분은 [`3d/shared/`](../../shared/)에 있습니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `jusangjeolli.html`이 갱신됩니다. 이때 `jusangjeolli.glb`가 없으면 Releases에서 자동으로 받습니다.
-- 갈매기의 움직임과 모양은 [`3d/shared/character.js`와 `hero.js`](../../../docs/implementations/character.md)에 있습니다. 부딪힐 모양, 물결의 높이, 앉을 자리는 `web/src/solid.js`에 있습니다.
+- 갈매기의 움직임과 모양은 [`3d/shared/character/`와 `hero/`](../../../docs/implementations/character.md)에 있습니다. 부딪힐 모양, 물결의 높이, 앉을 자리는 `web/src/solid.js`에 있습니다.
 
 ## 치수의 근거
 

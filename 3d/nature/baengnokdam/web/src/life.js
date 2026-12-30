@@ -6,7 +6,7 @@ import { S } from './day.js';
 import { glow as points } from '../../../../shared/glow.js';
 import { flock as herd, pose, birdMove } from '../../../../shared/flock.js';
 import { People, crowd } from '../../../../shared/people.js';
-import { giveWay } from '../../../../shared/character.js';
+import { giveWay } from '../../../../shared/character/index.js';
 // 탐방객, 노루, 까마귀, 섬의 불빛. 자리와 움직임은 분위기를 위해 만든 것이다
 const R = rng(21);
 // aP의 셋째 값: 노루가 고개를 숙인 정도

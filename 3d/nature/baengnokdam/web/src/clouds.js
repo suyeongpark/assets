@@ -23,7 +23,7 @@ export class Vapor extends Pass {
       float dz(vec2 uv){ float z=min(texture2D(tDepth,uv).r,.9999999)*2.-1.; return 1./(uPI[2][3]*z+uPI[3][3]); }
       void main(){ float L=dz(vU); vec4 s=vec4(0.); float w=0.; vec2 b=floor(vU*uR-.5); for(int j=-1;j<3;j++) for(int i=-1;i<3;i++){ vec2 q=(b+vec2(float(i),float(j))+.5)/uR; float l=dz(q); vec2 e=(q-vU)*uR; float k=exp(-dot(e,e)*.55)/(.002+min(abs(l-L)/L,1.)); s+=texture2D(tV,q)*k; w+=k; } s/=w; gl_FragColor=vec4(texture2D(tC,vU).rgb*(1.-s.a)+s.rgb,1.); }` }));
   }
-  // 가까이 나는 새는 구름을 얹은 뒤에 그린다. 화소마다 하나뿐인 깊이로 구름을 가리면 새의 윤곽이 계단처럼 깨진다. hero: 공용 character.js의 주인공. 켜져 있을 때만 쓴다
+  // 가까이 나는 새는 구름을 얹은 뒤에 그린다. 화소마다 하나뿐인 깊이로 구름을 가리면 새의 윤곽이 계단처럼 깨진다. hero: 공용 Character. 켜져 있을 때만 쓴다
   bird(renderer, target) {
     const { hero, camera: c } = this, m = c.layers.mask, auto = renderer.autoClear; hero.lights(); hero.body.root.visible = true; c.layers.set(30); renderer.autoClear = false; renderer.setRenderTarget(target); renderer.render(hero.scene, c); renderer.autoClear = auto; c.layers.mask = m; hero.body.root.visible = false;
   }

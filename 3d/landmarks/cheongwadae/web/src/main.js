@@ -16,8 +16,8 @@ import { Style } from '../../../../shared/style.js';
 import { Weather, STREET, WALKWAY } from '../../../../shared/weather.js';
 import { smooth } from '../../../../shared/noise.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Character } from '../../../../shared/character.js';
-import { Mackerel } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Mackerel } from '../../../../shared/hero/index.js';
 import { climb, AREA, RIM, CELL, shapes, pieces as parts, ban as keepOut, paths, rounds } from './solid.js';
 
 // 시점: [카메라, 바라볼 곳, 거리 범위, 좌우로 도는 폭(도), 화각, 집 안(0 본관 홀, 1 영빈관 연회장)]

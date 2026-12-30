@@ -15,8 +15,8 @@ import { smooth } from '../../../../shared/noise.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Batch, weld } from '../../../../shared/batch.js';
 import { Style } from '../../../../shared/style.js';
-import { Character } from '../../../../shared/character.js';
-import { Calico } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Calico } from '../../../../shared/hero/index.js';
 
 // x 동쪽, -z 북쪽, 높이는 해발[m]
 skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다

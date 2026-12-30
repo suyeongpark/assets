@@ -8,5 +8,5 @@ function slim(f) {
   const scene = roots.map(keep); Object.assign(j, { nodes, meshes, accessors: A, bufferViews: V, scenes: [{ nodes: scene }], buffers: [{ byteLength: at }] }); let t = Buffer.from(JSON.stringify(j)); t = Buffer.concat([t, Buffer.alloc(-t.length & 3, 32)]); const h = Buffer.alloc(20), c = Buffer.alloc(8); h.write('glTF'); h.writeUInt32LE(2, 4); h.writeUInt32LE(28 + t.length + at, 8); h.writeUInt32LE(t.length, 12); h.write('JSON', 16); c.writeUInt32LE(at, 0); c.write('BIN\0', 4); return Buffer.concat([h, t, c, ...out]);
 }
 const conf = page(viteSingleFile, { slim });
-conf.resolve.dedupe.push('three-mesh-bvh');      // 새의 부딪힘(3d/shared/character.js)
+conf.resolve.dedupe.push('three-mesh-bvh');      // 새의 부딪힘(3d/shared/character/)
 export default conf;

@@ -18,8 +18,8 @@ import { Style } from '../../../../shared/style.js';
 import { glow, setGlow } from '../../../../shared/glow.js';
 import { Mirror } from '../../../../shared/mirror.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Character, giveWay } from '../../../../shared/character.js';
-import { Kestrel } from '../../../../shared/hero.js';
+import { Character, giveWay } from '../../../../shared/character/index.js';
+import { Kestrel } from '../../../../shared/hero/index.js';
 import { LIMIT, ground as soil, chunks, rounds, wires, perches } from './solid.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 42000); document.body.classList.add('compact');

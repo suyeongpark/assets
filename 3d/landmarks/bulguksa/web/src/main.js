@@ -16,8 +16,8 @@ import { SCENES } from './scenes.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { People } from '../../../../shared/people.js';
 import { Trees } from '../../../../shared/trees.js';
-import { Character } from '../../../../shared/character.js';
-import { Cat } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Cat } from '../../../../shared/hero/index.js';
 import { ROOMS, roomAt, roomUniforms, ROOM_GLSL, LIT, flames } from './room.js';
 
 const PI2 = Math.PI * 2;

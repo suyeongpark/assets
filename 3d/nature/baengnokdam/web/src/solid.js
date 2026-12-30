@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { U } from './look.js';
 import { D, height } from './data.js';
-import { tiles, herd, split } from '../../../../shared/character.js';
+import { tiles, herd, split } from '../../../../shared/character/chunks.js';
 // 새가 되었을 때 부딪힐 것과 앉을 곳. S는 land.js의 build가 돌려준 solid, life는 사람과 노루와 까마귀
 export const LIMIT = [-1600, 1600, -1550, 1550, 2650], AREA = [-1950, 1950, -1900, 1900];      // 나는 범위와 부딪힘을 보는 범위 [x0, x1, z0, z1, 천장]
 const I = new THREE.Matrix4(), inLake = (x, z) => Math.hypot(x + 10, z - 15) < 130, icy = () => U.uSnow.value > .5;

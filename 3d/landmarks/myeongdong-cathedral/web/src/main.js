@@ -15,8 +15,8 @@ import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } fr
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Character } from '../../../../shared/character.js';
-import { Calico } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Calico } from '../../../../shared/hero/index.js';
 import { AREA, CELL, walls, roofs, chunks, ban, off, climb, paths, rounds } from './solid.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .12, 9000);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { slab, shelf, herd, gather, stock } from '../../../../shared/character.js';
+import { slab, shelf, herd, gather, stock } from '../../../../shared/character/chunks.js';
 import { PLAZA, inPoly, onRoad } from './ground.js';
 import { inUpper, inLower } from './room.js';
 import { LAMP } from './town.js';

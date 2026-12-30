@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { rng } from '../../../../shared/noise.js';
 import { People, crowd } from '../../../../shared/people.js';
 import { Animals, around } from '../../../../shared/animals.js';
-import { giveWay } from '../../../../shared/character.js';
+import { giveWay } from '../../../../shared/character/index.js';
 import { folk, folkIn } from './look.js';
 import { W, hill, floorAt } from './geo.js';
 // 사람과 비둘기. 마당과 거리(out), 성당 안(room)을 따로 묶는다. 특정한 사람이나 성직자는 만들지 않는다

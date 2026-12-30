@@ -228,7 +228,7 @@ export class Weather {
     if (a.u < 0) { const e = S.elev * RAD, A = Math.atan2(-S.sun.x, -S.sun.z), sun = D.copy(S.sun).negate(), X = V(Math.cos(A), 0, -Math.sin(A)), Y = V().crossVectors(sun, X).normalize(); if (Y.y < 0) Y.negate(); X.crossVectors(Y, sun); let all = 0, in_ = 0;
       for (let i = 0; i <= 36; i++) { const t = i * 5 * RAD; P.copy(sun).multiplyScalar(Math.cos(42 * RAD)).addScaledVector(X, Math.sin(42 * RAD) * Math.cos(t)).addScaledVector(Y, Math.sin(42 * RAD) * Math.sin(t)); if (P.y < .05) continue; all++; P.multiplyScalar(1000).add(cam.position).project(cam); if (P.z < 1 && Math.abs(P.x) < .96 && Math.abs(P.y) < .96) in_++; }
       if (!all || in_ > all * .3) return stop(); const near = y0 => { let d = A - y0; d = Math.atan2(Math.sin(d), Math.cos(d)); return d - Math.sign(d) * Math.min(Math.abs(d), 17 * RAD); };
-      if (!this.look?.()) { const y = Math.atan2(cam.getWorldDirection(P).x, P.z); dispatchEvent(new CustomEvent('gaze', { detail: y + near(y) })); return stop(); }      // 동물이 되어 있으면 character.js가 받아 카메라만 잠깐 돌린다
+      if (!this.look?.()) { const y = Math.atan2(cam.getWorldDirection(P).x, P.z); dispatchEvent(new CustomEvent('gaze', { detail: y + near(y) })); return stop(); }      // 동물이 되어 있으면 character/가 받아 카메라만 잠깐 돌린다
       P.copy(at).sub(cam.position); a.len = P.length(); a.y0 = Math.atan2(P.x, P.z); a.p0 = Math.asin(P.y / a.len); a.dy = near(a.y0); a.dp = Math.max(3, (42 - S.elev) * .42) * RAD - a.p0; a.u = 0; this.ctl.addEventListener?.('start', stop); }
     a.u = a.now ? 1 : Math.min(1, a.u + dt / 4); const k = ss(a.u, 0, 1), y = a.y0 + a.dy * k, p = a.p0 + a.dp * k; at.set(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)).multiplyScalar(a.len).add(cam.position); if (a.u === 1) stop();
   }

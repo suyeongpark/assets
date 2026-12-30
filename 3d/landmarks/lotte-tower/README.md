@@ -44,7 +44,7 @@
 - 섬의 놀이기구와 꽃가마 열차, 바위산을 도는 나룻배, 꼭대기의 청소 곤돌라는 움직이고, 사람은 보행 신호에 맞춰 길을 건넙니다.
 - 차는 송파대로, 올림픽로 등 큰길을 오른쪽 통행으로 달리고 교차로의 신호를 보고 횡단보도 앞에 줄을 섭니다. 신호 주기는 만든 값입니다.
 - 소스는 `web/`에 있습니다. 하늘과 빛, 사람, 나무, 자동차, 조작판, 키보드 이동처럼 다른 페이지와 같은 부분은 [`3d/shared/`](../../shared/)에 있습니다. 타워와 몰, 거리, 섬의 조각과 먼 건물은 무늬만 다른 재질을 하나로 접고(`web/src/fold.js`) [`3d/shared/batch.js`](../../shared/batch.js)로 묶어 그립니다. 고친 뒤 `cd web && npm install && npm run build`를 실행하면 `lotte_tower.html`이 갱신됩니다. 이때 `lotte_tower.glb`가 없으면 Releases에서 자동으로 받습니다.
-- 새의 움직임과 모양은 [`3d/shared/character.js`와 `hero.js`](../../../docs/implementations/character.md)에 있습니다. 부딪힐 모양과 앉을 자리는 `web/src/solid.js`에 있습니다.
+- 새의 움직임과 모양은 [`3d/shared/character/`와 `hero/`](../../../docs/implementations/character.md)에 있습니다. 부딪힐 모양과 앉을 자리는 `web/src/solid.js`에 있습니다.
 
 ## 치수의 근거
 

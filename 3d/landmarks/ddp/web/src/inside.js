@@ -3,7 +3,7 @@ import navgz from './nav.bin?gz';
 import { bytes, gunzip } from '../../../../shared/stage.js';
 import { People, crowd } from '../../../../shared/people.js';
 import { rng } from '../../../../shared/noise.js';
-import { giveWay } from '../../../../shared/character.js';
+import { giveWay } from '../../../../shared/character/index.js';
 import { G } from './site.js';
 import { S } from './day.js';
 import { U, HEAD, std } from './look.js';

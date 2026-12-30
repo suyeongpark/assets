@@ -11,8 +11,8 @@ import { baseUniforms, follow, H21, haze, cloud, milkyWay, makePatch, skyShader,
 import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { STARS, starAt, starDome } from '../../../../shared/sky.js';
-import { Character } from '../../../../shared/character.js';
-import { Cat } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Cat } from '../../../../shared/hero/index.js';
 import { makeWeather } from './weather.js';
 import { AREA, RIM, CELL, FENCE, chunks, roofs, ban, climb, paths, rounds } from './solid.js';
 

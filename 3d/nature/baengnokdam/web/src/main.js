@@ -14,8 +14,8 @@ import { Style } from '../../../../shared/style.js';
 import { Weather, RAINY } from '../../../../shared/weather.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Character } from '../../../../shared/character.js';
-import { Kestrel } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Kestrel } from '../../../../shared/hero/index.js';
 import { LIMIT, meshes, chunks, water as pool, ground, gap, rounds, perches } from './solid.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, 1, 150000); scene.add(sky, dome); renderer.setClearColor(0, 1);

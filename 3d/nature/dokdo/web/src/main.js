@@ -13,8 +13,8 @@ import { q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from 
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Style } from '../../../../shared/style.js';
-import { Character } from '../../../../shared/character.js';
-import { Gull } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Gull } from '../../../../shared/hero/index.js';
 
 const still = q.get('play') === '0', clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 60000); scene.add(sky, dome);

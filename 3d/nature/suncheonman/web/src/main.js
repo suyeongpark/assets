@@ -13,8 +13,8 @@ import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } fr
 import { Style } from '../../../../shared/style.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Character } from '../../../../shared/character.js';
-import { Gull, Crane } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Gull, Crane } from '../../../../shared/hero/index.js';
 import { LIMIT, chunks, ground, water as wetTop, thicket, unfit, offField, wade, crop, rounds, perches } from './solid.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, 1, 1, 70000); scene.add(sky, dome);

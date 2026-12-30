@@ -12,8 +12,8 @@ import { follow } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { smooth } from '../../../../shared/noise.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Character } from '../../../../shared/character.js';
-import { Calico } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Calico } from '../../../../shared/hero/index.js';
 import { AREA, RIM, CELL, shapes, pieces as parts, ban, climber, holy, rounds } from './solid.js';
 import { makeWeather } from './weather.js';
 

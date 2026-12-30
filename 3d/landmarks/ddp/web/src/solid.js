@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pack, gather, herd, split, stock } from '../../../../shared/character.js';
+import { pack, gather, herd, split, stock } from '../../../../shared/character/chunks.js';
 import { D, G, inside, edgeD, landY } from './site.js';
 import { floorAt } from './inside.js';
 import { near } from './town.js';

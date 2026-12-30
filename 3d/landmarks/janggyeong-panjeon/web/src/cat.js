@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { slab, shelf, tiles as cut, herd } from '../../../../shared/character.js';
+import { slab, shelf, tiles as cut, herd } from '../../../../shared/character/chunks.js';
 import { YH, HX, HY, ZF, BAY } from './look.js';
 // 고양이가 부딪힐 것과 다닐 곳. 판전의 마당과 담, 지붕, 앞쪽 전각 둘레, 수다라장과 법보전 안의 통로를 다닌다. 경판과 판가는 밟거나 오르지 못한다. 좌표는 화면(z는 앞)
 export const AREA = [-62, 72, -60, 118];

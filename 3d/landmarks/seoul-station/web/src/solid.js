@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pack, gather, herd, split, stock } from '../../../../shared/character.js';
+import { pack, gather, herd, split, stock } from '../../../../shared/character/chunks.js';
 import { above, floorAt, hill, inOld, inPoly, inYard, onRoad, plan, DROP } from './geo.js';
 // 고양이가 부딪힐 것과 다닐 곳. 옛 역사 앞 광장, 옛 역사의 중앙홀과 지붕, 새 역사의 계단과 맞이방, 승강장, 서울로7017을 다닌다. 찻길과 선로에는 내려가지 않는다. 좌표는 화면(x 동쪽, z 남쪽), 아래의 y는 북쪽(-z)
 export const AREA = [-62, 250, -240, 300], RIM = AREA.map((v, i) => v + (i % 2 ? 20 : -20)), CELL = 8;

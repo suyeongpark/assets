@@ -13,8 +13,8 @@ import { follow } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { Weather } from '../../../../shared/weather.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Character } from '../../../../shared/character.js';
-import { Kestrel } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Kestrel } from '../../../../shared/hero/index.js';
 // 짜임은 백록담의 main.js에서 가져왔다
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 120000); scene.add(sky, dome); renderer.setClearColor(0, 1);
 const envLight = skyLight(renderer, scene, sky, envMat);

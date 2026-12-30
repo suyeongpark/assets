@@ -3,7 +3,7 @@ import G from './geo.json';
 import { PATH, lampSpots } from './bridge.js';
 import { parkLamps } from './parks.js';
 // 갈매기가 되어 날 때 부딪힐 것. 장면은 길이 1이 100m지만 여기서 내보내는 자리는 모두 미터다(x 동쪽, y 위, z 남쪽)
-// 도시가 넓어 모두 칸으로 나누고, 도형은 새가 가까이 갔을 때 한 칸씩 만든다(character.js의 solid.chunks). 그리는 도형의 점을 그대로 읽으므로 보이는 것과 부딪히는 것이 같다
+// 도시가 넓어 모두 칸으로 나누고, 도형은 새가 가까이 갔을 때 한 칸씩 만든다(character/의 solid.chunks). 그리는 도형의 점을 그대로 읽으므로 보이는 것과 부딪히는 것이 같다
 const M = 100, P9 = [G.marks['국회의사당'][0], -G.marks['국회의사당'][1]];
 export const LIMIT = [-17000, 17600, -11500, 8500, 900];      // 모형의 끝이 안개에 묻히기 앞에서 돌아선다
 const KEPT = [], CITY = [], LATE = [];

@@ -14,7 +14,7 @@ import { $, q, btn, markView, toggle, timeBar, showTime, cutTo, ready } from '..
 import { follow } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Gull } from '../../../../shared/hero.js';
+import { Gull } from '../../../../shared/hero/index.js';
 import { LIMIT, enter, shore, ground as soil, water, chunks, rounds, wires, perches } from './solid.js';
 import { Traffic, Bird } from './traffic.js';
 import { makeWeather } from './weather.js';

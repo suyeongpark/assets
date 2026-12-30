@@ -23,8 +23,8 @@ import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, 
 import { $, q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { Style } from '../../../../shared/style.js';
 import { follow } from '../../../../shared/shader.js';
-import { Character } from '../../../../shared/character.js';
-import { Gull } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Gull } from '../../../../shared/hero/index.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Batch, weld } from '../../../../shared/batch.js';
 

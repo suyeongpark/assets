@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { slab, pack, herd, split, gather, stock } from '../../../../shared/character.js';
+import { slab, pack, herd, split, gather, stock } from '../../../../shared/character/chunks.js';
 import { D, P, ST, at, HN, HS, FN, FS, EN, ES, TN, TS, PATH, WATER, lowY, inCanyon, inPlaza, onDeck, YC } from './geo.js';
 import { near } from './city.js';
 // 고양이가 부딪힐 것과 다닐 곳. 광장과 다리, 물길 쪽 보도, 계단, 산책로를 다니고 물은 징검다리와 나무다리로만 건넌다. 물과 찻길에는 들어가지 않는다

@@ -31,7 +31,7 @@
 | 물체 수백 개를 빨리 그리기 | [`batch.js`](../../3d/shared/batch.js) |
 | 화면을 그림처럼 바꾸기 | `style.js` → [화풍](style.md) |
 | 지금 화면을 그림 파일로 저장 | `capture.js`. `style.js`를 쓰면 저절로 붙는다 |
-| 고양이나 새가 되어 돌아다니기 | `character.js`, `hero.js` → [캐릭터](character.md) |
+| 고양이나 새가 되어 돌아다니기 | `character/`, `hero/` → [캐릭터](character.md#파일) |
 | HTML 하나로 묶기, 모델 내려받기 | [`vite.js`](../../3d/shared/vite.js), [`get-model.js`](../../3d/shared/get-model.js) |
 
 모두 함께 쓰는 예는 [견본 페이지](sample/web/src/main.js)에 있습니다.

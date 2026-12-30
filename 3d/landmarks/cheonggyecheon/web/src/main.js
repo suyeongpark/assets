@@ -15,8 +15,8 @@ import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { glow, setGlow } from '../../../../shared/glow.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Character } from '../../../../shared/character.js';
-import { Cat } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Cat } from '../../../../shared/hero/index.js';
 import { climb, AREA, RIM, CELL, steps, chunks, ban, paths, rounds } from './solid.js';
 
 skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다

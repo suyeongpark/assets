@@ -9,5 +9,5 @@ function slim(d) {
   j.nodes = []; j.scenes = [{ nodes: [] }];       // 놓는 자리는 화면에서 정한다
   Object.assign(j, { accessors: acc, bufferViews: views, buffers: [{ byteLength: at }] }); const js = pad(Buffer.from(JSON.stringify(j)), 32), h = Buffer.alloc(20), b = Buffer.alloc(8); h.write('glTF'); h.writeUInt32LE(2, 4); h.writeUInt32LE(28 + js.length + at, 8); h.writeUInt32LE(js.length, 12); h.write('JSON', 16); b.writeUInt32LE(at, 0); b.write('BIN\0', 4); return Buffer.concat([h, js, b, ...out]);
 }
-const conf = page(viteSingleFile, { slim }); conf.resolve.dedupe.push('three-mesh-bvh');      // 공용 모듈(character.js)이 이 페이지에 설치한 것을 쓰게 한다
+const conf = page(viteSingleFile, { slim }); conf.resolve.dedupe.push('three-mesh-bvh');      // 공용 모듈(character/)이 이 페이지에 설치한 것을 쓰게 한다
 export default conf;

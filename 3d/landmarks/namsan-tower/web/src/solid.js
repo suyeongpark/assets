@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { NA, NR, GR, RINGS, PI2, FLATS, SITE, D, A as arr, inPoly, track } from './geo.js';
 import { ROADS, RK, NEAR } from './land.js';
 import { LOOP } from './drive.js';
-import { split, herd, cover, grove } from '../../../../shared/character.js';
+import { split, herd, cover, grove } from '../../../../shared/character/chunks.js';
 // 새가 되었을 때 부딪힐 것과 앉을 곳. 길이 1이 1m이고 x는 동쪽, y는 높이, z는 남쪽이다. 그리는 도형을 그대로 칸으로 나누어 쓴다
 export const LIMIT = [-1350, 1350, -1350, 1350, 520];      // 나는 범위 [x0, x1, z0, z1, 천장]. 차가 달리고 지도의 집을 세운 데(가운데에서 1.7km)보다 안쪽이다
 const AREA = [-1500, 1500, -1500, 1500], I = new THREE.Matrix4(), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);

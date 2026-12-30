@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { G, SW, SE, BED, bed, at } from './geo.js';
 import { U } from './look.js';
-import { split, herd, cover } from '../../../../shared/character.js';
+import { split, herd, cover } from '../../../../shared/character/chunks.js';
 // 갈매기가 되어 날 때 부딪힐 것과 앉을 자리. 길이 1이 1m이고 x는 사장교의 축, y는 높이, z는 먼바다 쪽이다
-// 그리는 도형을 그대로 칸으로 나누어 쓰므로 보이는 것과 부딪히는 것이 같다(character.js의 solid.chunks)
+// 그리는 도형을 그대로 칸으로 나누어 쓰므로 보이는 것과 부딪히는 것이 같다(character/의 solid.chunks)
 export const LIMIT = [-7700, 6600, -5200, 7300, 480];
 // 공항에 내리는 비행기가 3도로 내려오므로, 그 길에서 80m 아래에 천장을 둔다. 영종도에 가까울수록 낮다
 export const roof = x => 13 + (Math.max(0, x + 11400) + 350) * .0524 - 80;

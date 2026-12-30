@@ -5,7 +5,7 @@ import { U, HEAD, std } from './look.js';
 import { floor } from './site.js';
 import { rowsIn } from './tea.js';
 import { People, crowd } from '../../../../shared/people.js';
-import { giveWay } from '../../../../shared/character.js';
+import { giveWay } from '../../../../shared/character/index.js';
 // 탐방객, 찻잎 따는 사람, 새, 꽃잎과 눈, 길의 등불, 빛축제
 const CP = [[.55, .30, .36], [.70, .66, .58], [.28, .34, .50], [.60, .45, .20]];
 // 둘레의 이랑: .5m마다 [x, y, 다리가 닿지 않을 거리, 줄의 방향]. inBush: 그 자리에 서면 이랑에 얼마나 들어가는지

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { tiles as cut, slab, pack, herd, split, gather, stock } from '../../../../shared/character.js';
+import { tiles as cut, slab, pack, herd, split, gather, stock } from '../../../../shared/character/chunks.js';
 import { C, hill, inPoly, inside, roadAt } from './geo.js';
 import { way, PATHS } from './life.js';
 // 고양이가 부딪힐 것과 다닐 곳. 마당과 들머리 계단, 언덕의 잔디밭, 계단 밑의 광장, 성당 안의 통로를 다닌다. 찻길에는 내려가지 않는다. AREA는 화면의 좌표(z는 남쪽), 나머지는 모델의 좌표(y는 북쪽)

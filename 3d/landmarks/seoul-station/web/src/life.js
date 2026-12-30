@@ -1,7 +1,7 @@
 import { rng } from '../../../../shared/noise.js';
 import { People, crowd } from '../../../../shared/people.js';
 import { Animals, around } from '../../../../shared/animals.js';
-import { giveWay } from '../../../../shared/character.js';
+import { giveWay } from '../../../../shared/character/index.js';
 import { folk } from './look.js';
 import { nav, plan, hill, DROP, W, onRoad, inYard, floorAt } from './geo.js';
 // 사람. 자리마다 묶음을 나눠, 가까운 곳의 것만 움직인다: 거리와 광장, 맞이방, 승강장, 서울로, 중앙홀

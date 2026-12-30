@@ -12,8 +12,8 @@ import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } fr
 import { follow, milkyWay, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Character } from '../../../../shared/character.js';
-import { Calico } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Calico } from '../../../../shared/hero/index.js';
 import { AREA, FILL, shapes, ban, climb, trunks } from './cat.js';
 import { makeWeather } from './weather.js';
 

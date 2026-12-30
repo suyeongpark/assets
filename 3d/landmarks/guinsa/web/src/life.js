@@ -5,7 +5,7 @@ import { M, floorAt, soil } from './site.js';
 import { People } from '../../../../shared/people.js';
 import { Cars } from '../../../../shared/cars.js';
 import { rng } from '../../../../shared/noise.js';
-import { giveWay } from '../../../../shared/character.js';
+import { giveWay } from '../../../../shared/character/index.js';
 // 사람과 차. 길을 오르내리는 방문객, 스님, 마당에서 합장하는 신도, 법당의 예불, 어귀와 일주문 사이를 오가는 셔틀버스
 const Y = p => [p[0], p[2], -p[1]], cat = (...L) => { const r = []; for (const l of L) for (const p of l) if (!r.length || Math.hypot(p[0] - r.at(-1)[0], p[1] - r.at(-1)[1]) > .8) r.push(p); return r; };
 const near = (L, x, y) => { let b = 0, d = 1e9; L.forEach((p, i) => { const e = Math.hypot(p[0] - x, p[1] - y); if (e < d) { d = e; b = i; } }); return b; };

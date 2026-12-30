@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { G, SEA, WEST, EAST, LEN, LAND, at, onLand } from './geo.js';
 import { U } from './look.js';
 import { smooth } from '../../../../shared/noise.js';
-import { split, herd, cover, gather, stock, grove } from '../../../../shared/character.js';
+import { split, herd, cover, gather, stock, grove } from '../../../../shared/character/chunks.js';
 // 갈매기가 되어 날 때 부딪힐 것과 앉을 자리. 길이 1이 1m이고 x는 다리의 축, y는 높이, z는 먼바다 쪽이다(광안리는 -z)
-// 그리는 도형을 그대로 칸으로 나누어 쓰므로 보이는 것과 부딪히는 것이 같다(character.js의 solid.chunks)
+// 그리는 도형을 그대로 칸으로 나누어 쓰므로 보이는 것과 부딪히는 것이 같다(character/의 solid.chunks)
 export const LIMIT = [-4200, 4200, -3400, 3000, 480];
 const KEPT = [], CITY = [], I = new THREE.Matrix4();
 // 그릴 때 넘겨 둔다. size: 칸의 크기[m], 0이면 자리 하나가 한 칸   at: 놓인 자리의 행렬 목록

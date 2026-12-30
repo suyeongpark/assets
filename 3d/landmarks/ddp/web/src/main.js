@@ -14,8 +14,8 @@ import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTim
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Character } from '../../../../shared/character.js';
-import { Mackerel } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Mackerel } from '../../../../shared/hero/index.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, 1, 16000);
 const skyMat = skyMaterial(U, HEAD, { moon: '-.42,.52,.48', stars: '3.' }), sky = skyMesh(skyMat, 9); scene.add(sky);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { slab, shelf, tiles as cut, herd } from '../../../../shared/character.js';
+import { slab, shelf, tiles as cut, herd } from '../../../../shared/character/chunks.js';
 import { M, chunks, soil, kindAt, local, roomAt } from './site.js';
 // 고양이가 부딪힐 것과 다닐 곳. 관람 안내에 나온 길과 잔디밭, 그 길에 닿은 마당과 두 홀만 다닌다. 물과 찻길에는 들어가지 않는다. 좌표는 화면(z는 남쪽)
 export const AREA = [-190, 412, -216, 396], RIM = AREA.map((v, i) => v + (i % 2 ? 40 : -40)), CELL = 10;      // RIM: 부딪힐 것을 챙기는 곳. 먼 땅의 삼각형이 커서 다닐 곳보다 40m 넓게 잡는다

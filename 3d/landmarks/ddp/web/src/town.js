@@ -7,7 +7,7 @@ import { People, crowd } from '../../../../shared/people.js';
 import { Animals, around } from '../../../../shared/animals.js';
 import { Props, furnish } from '../../../../shared/props.js';
 import { rng } from '../../../../shared/noise.js';
-import { giveWay } from '../../../../shared/character.js';
+import { giveWay } from '../../../../shared/character/index.js';
 import { G, D, inside, edgeD, landY } from './site.js';
 import { std } from './look.js';
 import { BLOCKS } from './city.js';

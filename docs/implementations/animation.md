@@ -18,7 +18,7 @@
 3. **움직이는 것**: `streets`, `cars`, `folk`, `animals`, `wood`의 `update`.
 4. **그리기**: `comp.render()`.
 
-값이 갑자기 튀지 않게 거의 모든 상태는 목표값으로 조금씩 다가갑니다(`hero.js`와 `character.js`의 `ease`, `damp`).
+값이 갑자기 튀지 않게 거의 모든 상태는 목표값으로 조금씩 다가갑니다(`character/maths.js`의 `damp`).
 
 ## 카메라
 

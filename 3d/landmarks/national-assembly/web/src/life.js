@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { rng } from '../../../../shared/noise.js';
 import { People, crowd } from '../../../../shared/people.js';
 import { std } from './look.js';
-import { giveWay } from '../../../../shared/character.js';
+import { giveWay } from '../../../../shared/character/index.js';
 import { LIGHT, F3, Z0, stairY, OX } from './hall.js';
 // 사람(공용 모듈 shared/people.js): 앞마당과 기단을 걷는 방문객, 로텐더홀을 둘러보는 사람, 본회의장에 앉은 사람. 모습은 모두 지어낸 것이다
 const PI = Math.PI;

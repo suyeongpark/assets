@@ -7,7 +7,7 @@ import { People } from '../../../../shared/people.js';
 import { Animals, around } from '../../../../shared/animals.js';
 import { Cars, traffic, flow } from '../../../../shared/cars.js';
 import { rng } from '../../../../shared/noise.js';
-import { giveWay } from '../../../../shared/character.js';
+import { giveWay } from '../../../../shared/character/index.js';
 // 사람과 새와 차. 관람이 열려 있던 때의 한가로운 하루를 그렸다
 const Y = p => [p[0], p[2], -p[1]], pt = M.path, cat = (...L) => { const r = []; for (const l of L) for (const p of l) if (!r.length || Math.hypot(p[0] - r.at(-1)[0], p[1] - r.at(-1)[1]) > .6) r.push(p); return r; }, rev = L => [...L].reverse();
 const at = (x, y) => [x, y, soil(x, y)];

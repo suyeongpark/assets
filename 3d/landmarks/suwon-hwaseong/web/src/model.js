@@ -60,7 +60,7 @@ export async function buildModel(scene) {
     if (n === 'Ground') im.renderOrder = 890, im.instanceColor = null, parts.pop(); else if (Math.hypot(im.boundingSphere.center.x - POND[0], im.boundingSphere.center.z + POND[1]) - im.boundingSphere.radius > 130) im.layers.set(1); if (/(^|\|)(River|Bridge|Haeng|Jang|Paldal|BigGate|Seojang|Yeonmu|Bongdon)/.test(nm)) im.layers.set(1); if (n === 'Water' && /Yongyeon/.test(nm)) { im.layers.set(1); pondFlat = im; }
   }
   U.uFac.value = new THREE.DataTexture(new Float32Array(rows.flatMap(r => r.a)), 2, rows.length, THREE.RGBAFormat, THREE.FloatType); U.uFac.value.needsUpdate = true;
-  // 용연: 방화수류정이 거꾸로 비치는 물 (gyeongbokgung/web/src/main.js의 경회루 연못을 고쳤다)
+  // 용연: 방화수류정이 거꾸로 비치는 물 (gyeongbokgung/web/src/water.js의 경회루 연못을 고쳤다)
   const sh = new THREE.Shape(); for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, s = Math.sin(a); sh[i ? 'lineTo' : 'moveTo'](POND[2] * Math.cos(a), POND[3] * s / (s < 0 ? 1.12 : 1)); }
   pond = new Reflector(new THREE.ShapeGeometry(sh), { textureWidth: 896, textureHeight: 640, clipBias: .003, multisample: 2, shader: { name: 'Pond', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, ...U }, vertexShader: 'uniform mat4 textureMatrix; varying vec4 vU; varying vec3 vW; void main(){ vU=textureMatrix*vec4(position,1.); vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `uniform sampler2D tDiffuse; varying vec4 vU; varying vec3 vW;\n${HEAD}

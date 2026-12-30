@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { U } from './look.js';
 import { D, BOARD, BRIDGE, TRAIL, height, kindAt, bundAt } from './ground.js';
-import { split } from '../../../../shared/character.js';
+import { split } from '../../../../shared/character/chunks.js';
 import { noiseTex } from '../../../../shared/noise.js';
 // 갈매기나 흑두루미가 되었을 때 부딪힐 것, 물, 갈대밭의 윗면, 앉을 곳. 땅은 셰이더가 텍스처에서 읽어 그리므로 같은 자료로 셈한다
 export const LIMIT = [-2660, 1470, -1270, 2860, 700];      // 나는 범위 [x0, x1, z0, z1, 천장]. 자세한 땅(2.25m 격자)이 있는 안쪽이다

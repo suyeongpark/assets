@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { D, height } from './data.js';
 import { U } from './look.js';
 import { site } from './site.js';
-import { split, herd } from '../../../../shared/character.js';
+import { split, herd } from '../../../../shared/character/chunks.js';
 // 새가 되었을 때 부딪힐 것과 앉을 곳. 땅은 height가 그려진 면과 꼭 맞으므로 도형 대신 그 값을 쓴다. 이랑은 tea.js가 칸마다 만들어 주므로 이랑의 수나 자리가 바뀌어도 여기는 고치지 않는다
 export const LIMIT = [-980, 780, -800, 940, 620];      // 나는 범위 [x0, x1, z0, z1, 천장]. 숲이 땅에 그린 그림으로 바뀌는 데(가운데에서 1km)보다 안쪽이다
 const AREA = [-1150, 950, -970, 1110], M = new THREE.Matrix4(), parts = re => site.children.filter(o => re.test(o.name));

@@ -4,7 +4,7 @@ import { People, crowd } from '../../../../shared/people.js';
 import { Animals, around } from '../../../../shared/animals.js';
 import { Props, furnish } from '../../../../shared/props.js';
 import { rng } from '../../../../shared/noise.js';
-import { giveWay } from '../../../../shared/character.js';
+import { giveWay } from '../../../../shared/character/index.js';
 import { std, plain, V3, leafStd, folkStd } from './look.js';
 import { G, P, sq, uv, turn, floorY, land, hill, inside, edge, PAL, RAMP, KING, pack } from './geo.js';
 // 나무, 사람, 비둘기와 개, 벤치. 자리는 거의 모두 광장 좌표 (u, v)로 적는다

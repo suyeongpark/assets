@@ -6,7 +6,7 @@ import glb from '../../suncheonman.glb?gz';
 import { loadGlb } from '../../../../shared/stage.js';
 import { glow as points, setGlow } from '../../../../shared/glow.js';
 import { People, crowd } from '../../../../shared/people.js';
-import { giveWay } from '../../../../shared/character.js';
+import { giveWay } from '../../../../shared/character/index.js';
 import { Animals } from '../../../../shared/animals.js';
 // 모델(.glb)에서 가져온 것들과 그 움직임: 탐방로와 다리, 탐조선, 사람, 새, 짱뚱어와 게, 밤의 불빛. 움직임은 분위기를 위해 만든 것이다
 const gltf = await loadGlb(glb, true), json = gltf.parser.json, GEO = {};
@@ -75,7 +75,7 @@ export class Life {
   put(I, i, x, y, z, a, k = 1, pitch = 0, roll = 0, sy = 1) { const o = this.o; o.position.set(x, z, -y); o.rotation.set(roll, a, pitch, 'YZX'); o.scale.set(k, k, k * sy); o.updateMatrix(); I.setMatrixAt(i, o.matrix); }
   // 줄지어 나는 두루미 b의 때 t의 자리 [동, 북, 높이, 향한 쪽, 날갯짓의 때]
   at(b, t) { const L = (b.rx + b.ry) / 2, w = 11 / L * t + b.ph, u = w - b.back / L, dx = -b.rx * Math.sin(u), dy = b.ry * Math.cos(u), l = Math.hypot(dx, dy); return [b.cx + b.rx * Math.cos(u) - dy / l * b.side, b.cy + b.ry * Math.sin(u) + dx / l * b.side, b.z + 5 * Math.sin(w * 1.7 + b.ph), Math.atan2(dy, dx), t * 5.2 - b.back * .5 + b.f * .25]; }
-  // 흑두루미가 되었을 때 끼어들 자리: p에서 15m 안에서 yaw와 비슷한 쪽으로 나는 무리의 빈자리. d: 거기까지의 거리[m]. character.js의 join에 넘긴다
+  // 흑두루미가 되었을 때 끼어들 자리: p에서 15m 안에서 yaw와 비슷한 쪽으로 나는 무리의 빈자리. d: 거기까지의 거리[m]. character/의 join에 넘긴다
   tail(p, yaw) { let best = null; for (const b of this.tails) { if (b.last > this.nFly) continue; const [x, y, z, a, beat] = this.at(b, this.now), d = Math.hypot(x - p.x, y + p.z, z - p.y); if (d > (best?.d ?? 15) || Math.cos(a - yaw) < .6) continue; const q = this.at(b, this.now + .1); best = { x, y: z, z: -y, vx: (q[0] - x) * 10, vy: (q[2] - z) * 10, vz: (y - q[1]) * 10, beat, look: -.45 * Math.sign(b.side), d }; } return best; }
   // 나는 두루미의 자리. 갈매기가 5m(흑두루미면 1.8m) 안으로 다가오면 옆과 위아래로 비켰다가 천천히 줄로 돌아온다
   part(b, dt, x, y, z, bird, room) { if (!bird && !b.o) return [x, y, z]; const o = b.o ??= [0, 0, 0], X = bird ? x - bird.x : 9, Y = bird ? y + bird.z : 9, Z = bird ? z - bird.y : 9, d = Math.hypot(X, Y, Z) || 1, k = Math.max(0, room - d) / d; let sum = 0; [X, Y, Z].forEach((v, i) => { o[i] += (v * k - o[i]) * (1 - Math.exp(-dt / (k ? .25 : .9))); sum += Math.abs(o[i]); }); if (!bird && sum < .002) b.o = null; return [x + o[0], y + o[1], z + o[2]]; }

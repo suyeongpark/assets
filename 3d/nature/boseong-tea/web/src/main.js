@@ -15,8 +15,8 @@ import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } fr
 import { Style } from '../../../../shared/style.js';
 import { follow, milkyWay, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Character } from '../../../../shared/character.js';
-import { Kestrel } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Kestrel } from '../../../../shared/hero/index.js';
 import { LIMIT, chunks, water, rounds, perches } from './solid.js';
 
 skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다

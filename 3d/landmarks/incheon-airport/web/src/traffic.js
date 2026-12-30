@@ -3,7 +3,7 @@ import { site } from './geo.js';
 import { ST, PERIOD } from './ops.js';
 import { BR } from './tower.js';
 import { LIMIT } from './solid.js';
-import { Character } from '../../../../shared/character.js';
+import { Character } from '../../../../shared/character/index.js';
 // 새와 비행기. 서 있는 비행기는 부딪히고 내려앉을 수 있는 도형이고, 움직이는 비행기에서는 새가 스스로 비킨다. 자리는 three의 (x, 높이, z)다
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, soup = P => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: P.length / 3 }, (_, i) => i), 1)); return g; };
 

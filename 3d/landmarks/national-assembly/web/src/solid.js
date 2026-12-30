@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pack, gather, herd, split } from '../../../../shared/character.js';
+import { pack, gather, herd, split } from '../../../../shared/character/chunks.js';
 import * as H from './hall.js';
 import { outY } from './life.js';
 // 고양이가 부딪힐 것과 다닐 곳. 앞마당과 기단, 본관 둘레, 동쪽의 의원동산(한옥 사랑재), 문이 열린 현관부터 로텐더홀과 본회의장까지 다닌다. 좌표는 화면(x 동쪽, z 남쪽)

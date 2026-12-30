@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pack, herd, split } from '../../../../shared/character.js';
+import { pack, herd, split } from '../../../../shared/character/chunks.js';
 import LAY from './layout.json';
 // 고양이가 부딪힐 것과 다닐 곳. 첨성대 둘레의 마당과 잔디밭, 산책로, 꽃밭, 고분 사이, 기와집 앞을 다닌다. 울타리 안의 첨성대와 고분에는 들어가지 않는다. 좌표는 화면(x 동쪽, z 남쪽)
 export const AREA = [-135, 125, -118, 120], RIM = AREA.map((v, i) => v + (i % 2 ? 20 : -20)), CELL = 8, FENCE = 19;

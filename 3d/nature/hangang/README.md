@@ -46,7 +46,7 @@
 - 재질에는 이름이 있습니다. 첫 낱말이 갈래입니다: `Water` 물, `Land` 땅과 공원 바닥, `Tree` 나무와 풀, `Road` 찻길, `Building` 건물과 다리, `Prop` 작은 물건, `People` 사람, `Vehicle` 탈것, `Light` 빛. 공원 바닥(`Land Park`)은 잔디와 포장과 못이 한 그림에 있습니다.
 - 첫 화면에는 모형에 들어 있던 초록 땅이 나오고, 바로 뒤에 섬과 공원을 하나씩 나누어 지어 바꿉니다. 나무와 사람은 다가갈 때 만들고, 공원 바닥의 촘촘한 그림도 다가갈 때 그렸다가 멀어지면 버립니다.
 - 날씨는 [`3d/shared/weather.js`](../../../docs/implementations/world.md#날씨)를 씁니다. 재질마다 젖고 쌓이는 정도는 `web/src/weather.js`에 있습니다.
-- 갈매기의 움직임과 모양은 [`3d/shared/character.js`와 `hero.js`](../../../docs/implementations/character.md)에 있습니다. 부딪힐 모양과 앉을 자리는 `web/src/solid.js`, 날 때만 그리는 나무의 잎은 `web/src/tuft.js`입니다.
+- 갈매기의 움직임과 모양은 [`3d/shared/character/`와 `hero/`](../../../docs/implementations/character.md)에 있습니다. 부딪힐 모양과 앉을 자리는 `web/src/solid.js`, 날 때만 그리는 나무의 잎은 `web/src/tuft.js`입니다.
 
 ## 노들섬
 

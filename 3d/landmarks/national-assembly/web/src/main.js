@@ -20,8 +20,8 @@ import { Life, fur, outY } from './life.js';
 import { makeWeather } from './weather.js';
 import { G, pts, walk } from './geo.js';
 import { glow, setGlow } from '../../../../shared/glow.js';
-import { Character } from '../../../../shared/character.js';
-import { Mackerel } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Mackerel } from '../../../../shared/hero/index.js';
 import { AREA, RIM, CELL, LAND, chunks, climb, ban, off, paths, rounds } from './solid.js';
 
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 1, 42000);

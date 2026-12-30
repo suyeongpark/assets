@@ -22,8 +22,8 @@ import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Batch, weld } from '../../../../shared/batch.js';
 import { std } from './look.js';
-import { Character, giveWay } from '../../../../shared/character.js';
-import { Kestrel } from '../../../../shared/hero.js';
+import { Character, giveWay } from '../../../../shared/character/index.js';
+import { Kestrel } from '../../../../shared/hero/index.js';
 import { LIMIT, ground as soil, water, ban, keep, chunks, rounds, wires, perches } from './solid.js';
 
 skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 몇 초씩 멈춘다

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { D, F3, wallY, roofZ, pairs, inPoly } from './geo.js';
 import { std } from './look.js';
-import { split, cover, gather, grove, herd } from '../../../../shared/character.js';
+import { split, cover, gather, grove, herd } from '../../../../shared/character/chunks.js';
 // 새가 되었을 때 나는 곳, 부딪힐 것, 앉을 곳. 비행기는 traffic.js에 있다. 길이 1이 1m이다. 자리는 x와 y(북서쪽)로 적고, three에서는 z = -y다
 const I = new THREE.Matrix4(), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // ── 나는 곳. 제2여객터미널과 활주로 네 개, 계류장, 제1여객터미널, 화물 터미널, 북쪽 바닷가까지 하나로 이어진다. 끝과 높이 한도에 가까워지면 Character가 부드럽게 돌려세운다

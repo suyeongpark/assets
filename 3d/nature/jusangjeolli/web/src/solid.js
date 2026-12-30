@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { U, WAVE, PERIOD, LEN, DIR } from './look.js';
 import { A, rows, height } from './land.js';
-import { tiles, split } from '../../../../shared/character.js';
+import { tiles, split } from '../../../../shared/character/chunks.js';
 // 갈매기가 되었을 때 부딪힐 것, 물결과 덮치는 파도, 앉을 곳. S는 land.js의 build가 돌려준 solid, life는 사람과 배, sea는 바다
 export const LIMIT = [-700, 900, -560, 800, 420], AREA = [-900, 1100, -760, 1000];      // 나는 범위와 부딪힘을 보는 범위 [x0, x1, z0, z1, 천장]
 const I = new THREE.Matrix4(), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;

@@ -6,8 +6,8 @@ import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTim
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Character } from '../../../../shared/character.js';
-import { Calico } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Calico } from '../../../../shared/hero/index.js';
 import { sq, uv, land, hill, floorY, solid, KING, P } from './geo.js';
 import { loadModel } from './model.js';
 import { buildGround } from './ground.js';

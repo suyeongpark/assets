@@ -5,7 +5,7 @@ import { D, height } from './land.js';
 import { rng } from '../../../../shared/noise.js';
 import { glow as points } from '../../../../shared/glow.js';
 import { People, crowd } from '../../../../shared/people.js';
-import { giveWay } from '../../../../shared/character.js';
+import { giveWay } from '../../../../shared/character/index.js';
 // 사람, 배, 갈매기, 빛점 (성산일출봉의 life.js를 고친 것). 자리와 움직임은 분위기를 위해 만든 것이다
 const V = new THREE.Vector3(), R = rng(21), tint = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; }, box = (w, h, d, x, y, z, c, ry = 0) => tint(new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y, z), c);
 const hull = (L, W, H, c) => { const g = new THREE.BoxGeometry(L, H, W, 8, 2, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getX(i) / L + .5, y = p.getY(i) / H + .5, k = t > .55 ? 1 - Math.pow((t - .55) / .45, 2) * .96 : 1; p.setZ(i, p.getZ(i) * k * (.72 + .28 * y)); p.setY(i, p.getY(i) + (t > .5 ? Math.pow((t - .5) * 2, 2) * H * .5 * y : 0)); p.setX(i, p.getX(i) - (1 - y) * (t > .7 ? (t - .7) * L * .45 : 0)); } g.computeVertexNormals(); return tint(g.translate(0, H * .28, 0), c); };

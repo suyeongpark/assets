@@ -12,8 +12,8 @@ import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } fr
 import { Style } from '../../../../shared/style.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
-import { Character } from '../../../../shared/character.js';
-import { Gull } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Gull } from '../../../../shared/hero/index.js';
 import { makeWeather } from './weather.js';
 import { LIMIT, chunks, ground, swell, water, breaks, unfit, rounds, perches, bind } from './solid.js';
 

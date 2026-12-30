@@ -3,7 +3,7 @@ import { G, W, YW, pts, inPoly } from './geo.js';
 import { wallAt, inTower } from './shape.js';
 import ISLE from './isle.json';
 import STREET from './street.json';
-import { split, herd, cover, grove } from '../../../../shared/character.js';
+import { split, herd, cover, grove } from '../../../../shared/character/chunks.js';
 // 새가 되었을 때 부딪힐 것과 앉을 곳. 길이 1이 1m이고 x는 동쪽, y는 높이, z는 남쪽이다. 그리는 도형을 그대로 칸으로 나누어 쓴다
 export const LIMIT = [-1800, 1800, -1850, 1700, 760];      // 나는 범위 [x0, x1, z0, z1, 천장]. 차가 달리는 데(가운데에서 2.3km)보다 안쪽이고 탑 꼭대기보다 200m 높다
 const AREA = [-1950, 1950, -2000, 1850], I = new THREE.Matrix4(), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI2 = Math.PI * 2;

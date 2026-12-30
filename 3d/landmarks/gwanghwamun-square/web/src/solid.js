@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pack, gather, herd, split, stock } from '../../../../shared/character.js';
+import { pack, gather, herd, split, stock } from '../../../../shared/character/chunks.js';
 import { P, G, KING, sq, uv, floorY, inside } from './geo.js';
 // 고양이가 부딪힐 것과 다닐 곳. 광장과 해치마당, 감사의 정원의 지하, 그리고 찻길 건너 월대 둘레를 다닌다. 찻길에는 나가지 않으므로 월대는 거기서 켰을 때만 다닌다. 좌표는 화면(x 동쪽, z 남쪽)
 export const AREA = [-78, 80, -13, 624], RIM = AREA.map((v, i) => v + (i % 2 ? 24 : -24)), CELL = 10;

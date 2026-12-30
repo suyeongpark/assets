@@ -12,8 +12,8 @@ import { moveKeys } from '../../../../shared/move-keys.js';
 import { Style } from '../../../../shared/style.js';
 import { Scenes } from '../../../../shared/style/scene.js';
 import { SCENES } from './scenes.js';
-import { Character } from '../../../../shared/character.js';
-import { Gull } from '../../../../shared/hero.js';
+import { Character } from '../../../../shared/character/index.js';
+import { Gull } from '../../../../shared/hero/index.js';
 import { makeWeather } from './weather.js';
 import { LIMIT, meshes, water, rounds, lush } from './solid.js';
 
