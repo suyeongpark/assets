@@ -151,4 +151,5 @@
 |---|---|---|
 | 1 | 새 릴리스 v1.5 | 새 모델 21개와 바뀐 모델 4개의 파일 75개를 [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.5)에 올리고, 페이지가 내려받을 릴리스 번호를 맞춤 |
 | 2 | 페이지 html을 git 밖에서 짓기 | 공개할 때 GitHub가 [`site/pages.mjs`](../site/pages.mjs)로 소스에서 짓고, 바뀌지 않은 페이지는 지난번 것을 씀. html을 고칠 때마다 저장소가 커지던 것이 멈춤 |
-| 3 | 새 릴리스 v1.6 | [보성 녹차밭](../3d/nature/boseong-tea/)의 모델 파일 3개를 고쳐 [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.6)에 올림. 길을 막은 차 이랑 31줄을 끊고, 안팎이 뒤집혀 있던 나무 부재를 바로잡고, 지붕과 시렁에 뚫려 있던 간판을 앞으로 옮김 |
+| 3 | 새 릴리스 v1.6 | [보성 녹차밭](../3d/nature/boseong-tea/)의 모델 파일 3개를 고쳐 [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.6)에 올림. 길을 막은 차 이랑 31줄을 끊고, 안팎이 뒤집혀 있던 나무 부재를 바로잡고, 지붕과 시렁에 뚫려 있던 간판을 앞으로 옮김. [서울역](../3d/landmarks/seoul-station/)과 [명동성당](../3d/landmarks/myeongdong-cathedral/)의 뒤집힌 면도 고쳐 6개를 더함 |
+| 4 | 뒤집힌 면 찾기 | 42쪽의 모든 물체를 계산으로 검사하는 도구([`tools/faces/`](../tools/faces/), [쓰는 법](guides/flipped-faces.md))를 만듦. 공용 자동차의 바퀴와 연석, 소화전, 한강의 배와 공원, 보성의 차 이랑 끝, 서울역, 명동성당을 고침. 인천대교에서는 아래를 보고 있어 안 보이던 배의 물살이 나타남 |

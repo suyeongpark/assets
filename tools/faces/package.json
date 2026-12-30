@@ -1,0 +1,7 @@
+{
+  "name": "faces",
+  "private": true,
+  "type": "module",
+  "description": "페이지의 장면에서 뒤집힌 면을 찾는 도구",
+  "dependencies": { "playwright-core": "^1.55.0" }
+}

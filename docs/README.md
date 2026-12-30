@@ -13,6 +13,7 @@
 | [새 모델 만들기](guides/new-model.md) | 전체 순서, 폴더의 짜임, README에 적을 것 |
 | [자료 조사와 저작권](guides/research-and-rights.md) | 치수의 근거, 쓰면 안 되는 자료, 현대 작품을 다루는 규칙 |
 | [검수 목록](guides/checklist.md) | 올리기 전에 확인할 것 |
+| [뒤집힌 면 찾기](guides/flipped-faces.md) | 겉과 안이 바뀌어 뚫려 보이는 면을 계산으로 찾는 도구 |
 | [올리기](guides/publishing.md) | 커밋, 갤러리, 릴리스, 라이선스 표시 |
 | [번역하기](guides/translate.md) | 페이지를 다른 언어로 옮기고, 언어를 더하는 법 |
 
