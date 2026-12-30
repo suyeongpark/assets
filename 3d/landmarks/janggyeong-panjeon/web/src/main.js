@@ -99,6 +99,8 @@ function setWind(on) { windOn = on; }
 let hour = q.has('t') ? +q.get('t') : 15.6, playing; const setPlay = timeBar({ playing: q.get('play') !== '0', onPlay: x => { playing = x; }, onHour: h => { hour = h; } });
 // 날씨. 눈을 고르면 겨울이 되고, 겨울의 눈은 날씨의 눈으로 바뀐다. 무지개를 볼 때는 가까운 곳을 바라보게 해서 고개만 돌린다
 const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, crowns: () => wood.bare, season: { get: () => season, set: n => cutTo(() => setSeason(n, true)) }, day: { get: () => hour, set: h => { hour = h; }, elevation: h => elevation(h, season) },
+  // 법보전과 안마당 위로 아침 무지개가 선다. 철마다 해가 뜨는 쪽이 달라 서는 자리도 다르다. 해가 20도쯤일 때라야 띠가 서쪽 산 위로 솟고 화면에도 들어온다
+  bow: () => { const k = ['봄', '여름', '가을', '겨울'].indexOf(season); let h = 12; while (elevation(h, season) > [21, 21, 23, 20][k]) h -= .05; return { eye: [[36, 14, -28], [24, 14, -34], [48, 10.5, -14], [48, 10.5, -14]][k], to: [[2, 17, 9], [0, 17, 8], [2, 15.2, 5], [-.5, 15.6, -3]][k], hour: h }; },
   look: () => { if (hero.on || walk || inn > .5 || fly || windOn) return false; ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); ctl.minDistance = .1; ctl.target.sub(camera.position).setLength(3).add(camera.position); return true; } });
 // 고양이 모드. 부딪힐 것과 다닐 곳은 cat.js에 있다. 판전 안을 보고 있었으면 그 통로에서 시작하고, 끝내면 보던 자리로 돌아온다
 let kept = null; const toDoor = () => {
@@ -151,7 +153,7 @@ function step(dt, paint = draw) {
   for (const o of PARTS) { const s = o.boundingSphere; o.renderOrder = Math.max(0, Math.round((s.center.distanceTo(camera.position) - s.radius) * 2)) / 2; }   // 가까운 것부터 그려 가려질 곳을 셈하지 않는다
   wood.update(camera, false, inn > .5); beam.enabled = inn > .02 && S.power > .02; fly2(U.uT.value, S.night < .5 && inn < .5 && weather.v.rain + weather.v.snow < .1); paint(); camera.position.copy(keep);
 }
-go(VIEWS[q.get('v')] ? q.get('v') : '판전 전경', true); if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(P(c[0], c[1], c[2])); ctl.target.copy(P(c[3], c[4], c[5])); fly = null; ctl.autoRotate = false; ctl.minDistance = .1; if (q.get('f')) note.textContent = ''; } if (q.get('print')) { setPrint(true); curl = +q.get('print'); } if (q.get('spin') === '0') { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }
+go(VIEWS[q.get('v')] ? q.get('v') : '판전 전경', true); camera.position.copy(fly.p1); ctl.target.copy(fly.t1); ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(P(c[0], c[1], c[2])); ctl.target.copy(P(c[3], c[4], c[5])); fly = null; ctl.autoRotate = false; ctl.minDistance = .1; if (q.get('f')) note.textContent = ''; } if (q.get('print')) { setPrint(true); curl = +q.get('print'); } if (q.get('spin') === '0') { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }
 if (q.get('walk')) { wb.click(); walk = { d: +q.get('walk') }; }
 setSeason(season, true); adapt(1); apply(); wood.update(camera, true, inn > .5); step(.001, () => {}); const { rest } = await warm(renderer, scene, camera, comp, { draw }); step(.001); renderer.getContext().finish(); ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
 if (import.meta.env.VITE_TEST) window.__scene = window.__page = { hero, weather, style, keys, wood, shapes: forms, S, get view() { return view; }, get windOn() { return windOn; }, set hour(h) { hour = h; }, U, PARTS, renderer, scene, camera, ctl, get px() { return px.ratio; }, comp, step, VIEWS, go, blocked, floor, inside };
