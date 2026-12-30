@@ -8,7 +8,7 @@ import { LIGHT, F3, Z0, stairY, OX } from './hall.js';
 const PI = Math.PI;
 // 실내에서는 방의 빛으로 그린다
 const lit = (o, p) => std(o, { ...p, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uLamp*.42;' });      // 밤에는 가로등 빛을 받는다
-const roomStd = (o, p) => std(o, { ...p, pars: LIGHT, edit: f => f.replace('#include <opaque_fragment>', () => '{ vec3 N=normalize(vN0); outgoingLight=diffuseColor.rgb*roomLight(vW+N*.01,N); }\n#include <opaque_fragment>').replace('hazed(clamp(gl_FragColor.rgb,0.,8.),vW)', 'clamp(gl_FragColor.rgb,0.,8.)') });
+const roomStd = (o, p) => std({ ...o, name: 'Room' }, { ...p, pars: LIGHT, edit: f => f.replace('#include <opaque_fragment>', () => '{ vec3 N=normalize(vN0); outgoingLight=diffuseColor.rgb*roomLight(vW+N*.01,N); }\n#include <opaque_fragment>').replace('hazed(clamp(gl_FragColor.rgb,0.,8.),vW)', 'clamp(gl_FragColor.rgb,0.,8.)') });
 
 // 고양이의 털: 밖에서는 가로등 빛을 받고, 본관 안에서는 사람처럼 방의 빛으로 그린다
 export const fur = (o, p) => std(o, { ...p, pars: (p?.pars ?? '') + LIGHT, emit: (p?.emit ?? '') + 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uLamp*.30;', edit: f => (p?.edit ? p.edit(f) : f).replace('#include <opaque_fragment>', () => 'if(uIn>.5){ vec3 N0=normalize(vN0); outgoingLight=diffuseColor.rgb*roomLight(vW+N0*.01,N0); }\n#include <opaque_fragment>') });

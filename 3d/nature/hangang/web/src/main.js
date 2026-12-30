@@ -99,7 +99,8 @@ let spots = [], built = -1, gaze = 0, haze = 1; const lampsNow = () => { const D
 const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, skies: [new THREE.Mesh(sky.geometry, envMat)], lamps: lampsNow, trees: () => parks.L.flatMap(p => p.grove?.sets ?? []), day: { get: () => hour, set: h => { hour = h; }, elevation },
   mirror: () => water, mist: () => haze += ((hero.on ? 1 : THREE.MathUtils.lerp(V.mist ?? 1, 1, S.night)) - haze) * .06, crowns: () => { const L = []; scene.traverse(o => { if (o.material?.name === 'Tree Far') L.push(o); }); return L; },
   // 무지개 쪽으로 올려다본다. 하늘이 보이지 않는 높은 시점에서는 여의도로 옮긴다
-  look: () => { if (hero.on || V.fly) return false; if (V.r > 100) { go('여의도', true); } auto = false; spin.setAttribute('aria-pressed', false); keys.stop(); gaze = 1; return true; } });
+  look: () => { if (hero.on || V.fly) return false; if (V.r > 100) { go('여의도', true); } auto = false; spin.setAttribute('aria-pressed', false); keys.stop(); gaze = 1; return true; },
+  bow: () => { go('여의도', true); return { eye: [-23.6, 2.6, 5.9], to: [-46, 2.4, 14.5], hour: 7.75 }; } });      // 강 건너 낮은 하늘에서 여의도의 빌딩과 다리 뒤로. 강물에도 비친다
 const w1 = new THREE.Vector3(), w2 = new THREE.Vector3(), o1 = {}, o2 = {}; let foK = 0;
 function apply(dt) {
   setHour(hour); weather.update(dt, S); if (weather.name === 'snow') parks.plow(); follow(U, S, sun); const n = S.night; U.uSunC.value.copy(S.col).multiplyScalar(S.power);

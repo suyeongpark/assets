@@ -192,7 +192,8 @@ export class Weather {
 
   // ── 화면마다. S(시각의 하늘빛)를 날씨에 맞게 고친다
   update(dt, S) {
-    if (this.first) { this.first = false; if (!this.calm) { this.first = true; if (!this.W) this.make(); this.open(); if (this.name === 'snow' && this.season) { this.back = this.season.get(); this.season.set('겨울'); } this.jump(); this.first = false; if (this.name === 'rainbow' && (q.has('v') || q.has('ch') || !this.stand(f => f()))) { this.toBow(); if (!q.has('ch')) this.aim = { u: -1, now: true }; } } }      // 주소로 연 무지개는 처음부터 그쪽을 본다
+    if (this.first) { this.first = false; if (!this.calm) { this.first = true; if (!this.W) this.make(); this.open(); if (this.name === 'snow' && this.season) { this.back = this.season.get(); this.season.set('겨울'); } this.jump(); this.first = false; if (this.name === 'rainbow') { const free = !q.has('v') && !q.has('ch'); if (!free || !this.stand(f => f())) { this.toBow(); if (!q.has('ch')) this.aim = { u: -1, now: true }; } if (free && this.bow) this.seat = this.camera.position.clone(); } } }      // 주소로 연 무지개는 처음부터 그쪽을 본다
+    else if (this.seat) { if (this.name === 'rainbow' && this.camera.position.distanceTo(this.seat) * this.unit > .5 && this.stand(f => f())) { this.aim = null; this.seat.copy(this.camera.position); } if (document.getElementById('msg')?.classList.contains('done') ?? true) this.seat = null; }      // 페이지가 그 뒤에 제 첫 시점으로 옮겼으면 다시 간다. 여는 동안에만 본다
     else if (this.aim?.now) this.turn(dt, S);
     if (!this.live && !this.early) return; const v = this.v, to = this.goal(this.name); this.t += dt;
     KEYS.forEach((k, i) => { let w = to[i] ?? 0; if (!this.live && k !== 'cloud' && k !== 'dark' || (k === 'rain' || k === 'snow') && v.cloud < .6) w = 0; if (k === 'cloud' && v.rain + v.snow > .15) w = Math.max(w, v.cloud); const top = k === 'haze' ? TOP : 1, d = dt * top / (w > v[k] ? UP : DOWN)[k]; v[k] = v[k] < w ? Math.min(w, v[k] + d) : Math.max(w, v[k] - d); });      // 구름이 덮인 뒤에 내리고, 그친 뒤에 걷힌다

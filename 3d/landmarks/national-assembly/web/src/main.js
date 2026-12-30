@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { smooth } from '../../../../shared/noise.js';
-import { S, setHour, phase } from './day.js';
-import { U, HEAD } from './look.js';
+import { S, setHour, phase, elevation } from './day.js';
+import { U, HEAD, LAMPS } from './look.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
@@ -17,6 +17,7 @@ import { plantTrees } from './garden.js';
 import { River } from './water.js';
 import { Traffic } from './traffic.js';
 import { Life, fur, outY } from './life.js';
+import { makeWeather } from './weather.js';
 import { G, pts, walk } from './geo.js';
 import { glow, setGlow } from '../../../../shared/glow.js';
 import { Character } from '../../../../shared/character.js';
@@ -33,9 +34,10 @@ const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(-.62, .6
 const { inside, yard } = await loadHall(scene), rooms = new H.Rooms(scene, inside), far = [];
 // ── 둘레: 땅과 강, 도심, 경내 건물, 나무, 차, 사람
 const lamps = buildGround(scene); grounds(scene); buildCampus(scene); const own = [...scene.children]; buildCity(scene, far); parcOne(scene); const trees = plantTrees(scene, sun, '봄'), traffic = new Traffic(scene, sun), life = new Life(scene, rooms);
+let heads = [];
 { // 큰길과 강변의 가로등 불빛
   const L = lamps.map(p => [...p]); for (const m of G.main) { const w = m.k * 1.6 + 2.4; for (const s of walk(pts(m.p), 34)) { const x = s[0] + s[3] * w, y = s[1] - s[2] * w; if (!inWater(x, y) && Math.hypot(x, y) < 5200) L.push([x, 8.6, -y]); } }
-  lightPools(L); const g = glow(L.length, { uniforms: U, head: HEAD, size: 'aR', min: '1.7' }); L.forEach((p, i) => setGlow(g, i, ...p, 1.35, .86, .42, 0, .8)); scene.add(g); far.push(g);
+  lightPools(heads = L); const g = glow(L.length, { uniforms: U, head: HEAD, size: 'aR', min: '1.7' }); L.forEach((p, i) => setGlow(g, i, ...p, 1.35, .86, .42, 0, .8)); scene.add(g); far.push(g);
 }
 const river = new River(scene, [rooms.hall, rooms.chamber, ...far.slice(0, -1), life.out.root, ...yard, traffic.root]);
 
@@ -62,7 +64,12 @@ for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
 const spin = toggle('#views', '자동 회전', true, () => ctl.autoRotate = !ctl.autoRotate);
 // 본회의장: 회의가 없을 때, 회의가 열릴 때, 표결할 때
 const SHOW = ['빈 때', '회의', '표결']; let show = Math.max(0, SHOW.indexOf(q.get('m') ?? '회의')), vote = q.has('m') ? 1 : 0; const pickShow = (i, move) => { show = i; vote = 0; mark('#show button', b => b.textContent === SHOW[i]); if (move && zone() !== 'chamber') go('본회의장'); }; SHOW.forEach((n, i) => btn('#show', n, () => pickShow(i, true))); mark('#show button', b => b.textContent === SHOW[show]);
-const SEAS = { 벚꽃: [1, 0, 0], 여름: [0, 1, 0], 가을: [0, 0, 1] }; let season = SEAS[q.get('s')] ? q.get('s') : '벚꽃'; const pickS = n => { season = n; mark('#season button', b => b.textContent === n); }; for (const n in SEAS) btn('#season', n, () => pickS(n)); pickS(season); U.uSeason.value.set(...SEAS[season]);
+const SEAS = { 벚꽃: [1, 0, 0], 여름: [0, 1, 0], 가을: [0, 0, 1] }; let season = SEAS[q.get('s')] ? q.get('s') : '벚꽃';
+// 날씨. 겨울 단추가 없으므로 눈이 오면 날씨 모듈이 나무를 지금 계절(leaf)에서 겨울로 옮긴다. 본관 안에서 무지개를 고르면 앞마당으로 나온다
+const LEAF = { 벚꽃: '봄', 여름: '여름', 가을: '가을' }, weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, lamps: () => [...heads.map(([x, y, z]) => [x, y, z, 1]), ...LAMPS.map(([x, z]) => [x, 4, z, .8])], trees: () => [trees], leaf: LEAF[season], day: { get: () => hour, set: h => { hour = h; }, elevation }, mirror: () => river, mist: () => zone() === 'out' ? 1 : 0,
+  picked: k => { if (k === 'rainbow' && !hero.on && zone() !== 'out') go('정면', true); }, look: () => { if (hero.on || fly || zone() !== 'out') return false; ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); keys.stop(); return true; },
+  bow: () => { go('정면', true); return { eye: [118.3, 14, 283.8], to: [0, 44, 30], hour: 8.5 }; } });      // 무지개는 아침에 돔을 감싸고 선다
+const pickS = n => { season = n; weather.leaf = LEAF[n]; if (weather.leafed.get(trees)) { treeS.set(...SEAS[n]); weather.leafed.delete(trees); } mark('#season button', b => b.textContent === n); }; for (const n in SEAS) btn('#season', n, () => pickS(n)); pickS(season); U.uSeason.value.set(...SEAS[season]);
 const REAL = [.80, 1, .90], COL = { 청록: [.05, .95, .62], 파랑: [.05, .28, 1], 보라: [.55, .14, 1], 분홍: [1, .22, .46], 노랑: [1, .62, .10] }; let color = COL[q.get('c')] ? q.get('c') : null; const tw = U.uTw.value, want = new THREE.Vector3(...REAL); tw.set(...(COL[color] ?? REAL));
 colorChips(COL, n => { color = n; markColor(n); if (n && S.lamp < .5) hour = 20.5; }, { auto: '실제', autoTitle: '실제와 비슷한 흰 조명' }); markColor(color);
 let hour = q.has('t') ? +q.get('t') : 10.2, playing; timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
@@ -71,12 +78,12 @@ let hour = q.has('t') ? +q.get('t') : 10.2, playing; timeBar({ playing: q.get('p
 const HALL = sun.target.position.clone(); let shR = 260; function aim(at, r) { const c = sun.shadow.camera; if (r === shR && (r > 200 || at.distanceTo(sun.target.position) < 14)) return; shR = r; sun.target.position.copy(at); sun.target.updateMatrixWorld(); Object.assign(c, { left: -r, right: r, top: r * 230 / 260, bottom: -r * 230 / 260 }); c.updateProjectionMatrix(); sun.shadow.normalBias = r < 200 ? .06 : .25; shadowH = -9; }
 const treeS = new THREE.Vector3(1, 0, 0); let meet = show ? 1 : 0;
 function apply(dt) {
-  setHour(hour); follow(U, S, sun); const n = S.night, i = U.uIn.value; U.uLate.value = smooth(21.5, 24, hour) + (hour < 6 ? 1 : 0);
-  sun.intensity = S.power * .95; aim(hero?.on ? hero.pos : HALL, hero?.on ? 60 : 260); sun.position.copy(S.sun).multiplyScalar(700).add(sun.target.position); moon.intensity = .16 * n; if (S.power <= .02) shadowH = -9; else if (Math.abs(hour - shadowH) > .02) { renderer.shadowMap.needsUpdate = true; shadowH = hour; }
+  setHour(hour); weather.update(dt, S); follow(U, S, sun); const n = S.night, i = U.uIn.value; U.uLate.value = smooth(21.5, 24, hour) + (hour < 6 ? 1 : 0);
+  sun.intensity = S.power * .95; aim(hero?.on ? hero.pos : HALL, hero?.on ? 60 : 260); sun.position.copy(S.sun).multiplyScalar(700).add(sun.target.position); moon.intensity = .16 * n * weather.through; if (S.power <= .02) shadowH = -9; else if (Math.abs(hour - shadowH) > .02) { renderer.shadowMap.needsUpdate = true; shadowH = hour; }
   U.uSunC.value.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(S.power * .95); U.uSkyC.value.copy(S.zen).multiplyScalar(.55).addScaledVector(S.hor, .45).addScaledVector(U.uSunC.value, .06 * Math.max(0, S.sun.y));
   renderer.toneMappingExposure = (.84 + .26 * n) * (1 - i) + 1.2 * i; bloom.strength = (.05 + .20 * S.lamp) * (1 - i) + .13 * i;
-  envLight(hour, .82);   // 반사와 간접광
-  const k = 1 - Math.exp(-dt * 3); want.set(...(COL[color] ?? REAL)); tw.lerp(want, k); U.uSeason.value.lerp(want.set(...SEAS[season]), k); const [s0, s1] = [U.uSeason.value, treeS]; if (Math.abs(s0.x - s1.x) + Math.abs(s0.z - s1.z) > .06 || s0.distanceTo(want) < .01 && !s1.equals(want)) { s0.distanceTo(want) < .01 ? s1.copy(want) : s1.copy(s0); trees.setSeason([s1.x, s1.y, s1.z, 0]); }
+  envLight(hour, .82 * weather.air);   // 반사와 간접광
+  const k = 1 - Math.exp(-dt * 3); want.set(...(COL[color] ?? REAL)); tw.lerp(want, k); U.uSeason.value.lerp(want.set(...SEAS[season]), k); const [s0, s1] = [U.uSeason.value, treeS]; if (!weather.leafed.get(trees) && (Math.abs(s0.x - s1.x) + Math.abs(s0.z - s1.z) > .06 || s0.distanceTo(want) < .01 && !s1.equals(want))) { s0.distanceTo(want) < .01 ? s1.copy(want) : s1.copy(s0); trees.setSeason([s1.x, s1.y, s1.z, 0]); }
   meet += ((show ? 1 : 0) - meet) * (dt > 1 ? 1 : 1 - Math.exp(-dt * 1.6)); U.uMeet.value = meet; U.uHouse.value = .30 + .70 * meet; if (show === 2) vote = Math.min(1, vote + dt / 14); rooms.show(show, vote);
   showTime(hour, phase(hour));
 }
@@ -113,6 +120,7 @@ let turn = 0;      // 강물에 비친 모습은 세 장에 한 번만 다시 �
 function look() {
   const z = zone(), p = camera.position, d = ctl.target; U.uIn.value = z === 'out' ? 0 : 1; const fz = d.z - p.z;
   rooms.hall.visible = z === 'hall' || z === 'chamber' && Math.abs(p.z) < 9 || z === 'out' && p.z > 30 && Math.hypot(p.x, p.z - 35) < 170 && open; rooms.chamber.visible = z === 'chamber' || z === 'hall' && p.y < 15; const out = z === 'out' || z === 'hall' && fz > -.45 * p.distanceTo(d); for (const o of outside) o.visible = out;
+  const rain = weather.drops?.root; if (rain && rain.visible !== out) { rain.visible = out; weather.lidR = 0; }      // 본관의 지붕을 그리지 않는 동안에는 비와 눈도 그리지 않고, 다시 그리면 가리개를 새로 굽는다
   const m = z === 'hall' && p.y > H.F3; rooms.uM.value = m ? 1 : 0; if (m) { const was = outside.map(o => o.visible), c = rooms.chamber.visible; outside.forEach(o => o.visible = false); rooms.chamber.visible = false; rooms.mirror.aim(camera, H.F3, .02); rooms.mirror.draw(renderer, { hide: rooms.stone.map(s => s[0]), shadow: 'keep' }); outside.forEach((o, i) => o.visible = was[i]); rooms.chamber.visible = c; }
   const back = z === 'out' && p.z < -330 && p.y < 60; for (const m of yard) m.visible = !back; life.out.root.visible = out && !back;
   // 강물에 비친 모습은 강이 보일 만한 곳에서만 다시 그린다
@@ -134,4 +142,4 @@ const floor = () => { const was = outside.map(o => o.visible), h = rooms.hall.vi
 w = await warm(renderer, scene, camera, comp, { draw: () => { turn = 0; look(); river.render(renderer, camera); comp.render(); }, later: open ? [] : [rooms.hall, rooms.chamber], more: [floor] }); w.rest.then(() => { early(); hero.prepare(); });
 turn = 2; look(); comp.render(); renderer.getContext().finish();
 ready(); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
-if (import.meta.env.VITE_TEST) window.__scene = window.__na = { hero, style, keys, U, go, camera, ctl, set hour(h) { hour = h; }, scene, renderer, trees, traffic, life, rooms, river, comp, bloom, px, VIEWS };
+if (import.meta.env.VITE_TEST) window.__scene = window.__na = { hero, style, weather, S, keys, U, go, camera, ctl, set hour(h) { hour = h; }, scene, renderer, trees, traffic, life, rooms, river, comp, bloom, px, VIEWS };
