@@ -78,7 +78,7 @@ def bishop():
             if i != 1 or fl: f.box('Granite', c-1.375, c+1.375, z0+.02, z0+.16, -.3, .04); f.box('Granite', c-1.375, c+1.375, z0+.80, z0+.92, -.3, .04); O.quatre(f, 'BrickGray', c-1.375, c+1.375, z0+.17, z0+.78, -.22, -.04, 5)
             b = Face(g, tuple(f.P(0, 0, -D))[:2], f.a); hw = arch(c, 1.3, z0+(.9 if i != 1 or fl else .02), z0+2.2, 10, 1. if i == 1 else .4); b.sheet('BrickRed', rect(st*i, st*(i+1), z0, zt), [hw]); b.sheet('Wood' if i == 1 and not fl else 'PaneWarm', hw, (), -.15); b.reveal('BrickRed', hw, -.15, 0); b.box('White', c-.03, c+.03, z0+.9, z0+2.4, -.15, -.10)
         f.sheet('BrickRed', rect(0, w, z0, zt), H_); f.sheet('BrickHall', rect(0, w, z0, zt), H_, -.45, True)
-        for s in (0, w): V = [f.P(s, z, d) for z in (z0, zt) for d in (-.45, -D)]; p('BrickRed').add(V, [[0, 1, 3, 2]] if s == 0 else [[1, 0, 2, 3]])
+        for s in (0, w): V = [f.P(s, z, d) for z in (z0, zt) for d in (-.45, -D)]; p('BrickRed').add(V, [[0, 1, 3, 2]] if s == 0 else [[1, 0, 2, 3]]); e = -.02 if s == 0 else .02; p('BrickRed').add([f.P(s+e, z, d) for z in (z0, zt) for d in (-.45, -D)], [[1, 0, 2, 3]] if s == 0 else [[0, 1, 3, 2]])
         p('Plaster').add([f.P(0, zt-.12, 0), f.P(w, zt-.12, 0), f.P(w, zt-.12, -D), f.P(0, zt-.12, -D)], [[0, 1, 2, 3]] if 0 else [[3, 2, 1, 0]]); p('Tile').add([f.P(0, z0+.012, 0), f.P(w, z0+.012, 0), f.P(w, z0+.012, -D), f.P(0, z0+.012, -D)], [[0, 1, 2, 3]])
     for i in range(4): c = min(w-.24, max(.24, st*i)); f.box('BrickRed', c-.24, c+.24, z1, ze-.1, 0, .12)
     f.box('Granite', -.05, w+.05, zm-.10, zm+.06, 0, .10); dentil(f, 0, w, ze-.2, 'BrickGray')
@@ -169,13 +169,13 @@ def bells():
     prof = [(0, -.02), (.30, -.02), (.40, -.10), (.435, -.24), (.46, -.45), (.52, -.66), (.64, -.86), (.80, -.98), (.82, -1.02), (.77, -1.04), (.62, -.92), (.48, -.68), (.42, -.45), (.38, -.18), (0, -.10)]
     for i, (y, z, k) in enumerate(((0., 28.35, 1.05), (-1.55, 28.35, .62), (1.45, 28.35, .72))):
         n = f'Bell{i+1}'; o = group(n, 'Myeongdong Cathedral') if n not in ROOT else ROOT[n]; o.location = (cx, y, z); q = lambda m, sm=False: part(n, m, sm); q('Wood').box((0, 0, .06), (2.5, .30*max(.7, k), .26)); q('Iron').beam((-1.3, 0, 0), (1.3, 0, 0), .07, .07, 8); q('Bronze', True).lathe([(r*k, h*k-.10) for r, h in prof][::-1], 28); [q('Bronze', True).lathe([((r-.002)*k, h*k-.10), ((r+.018)*k, (h+.012)*k-.10), ((r-.002)*k, (h+.03)*k-.10)], 28) for r, h in ((.462, -.45), (.53, -.68), (.79, -.96))]; [q('Iron').beam((s*.18*k, 0, -.12), (s*.18*k, 0, .16), .05) for s in (1, -1)]
-        q('Iron', True).lathe([(.03, -.12), (.03, -.78*k)], 6); q('Iron', True).ball((0, 0, -.90*k), .095*k, 10, 7); q('Iron').box((0, .34*k, .16), (.08, .5*k, .08)); BELLS.append([cx, y, z, k])
+        q('Iron', True).lathe([(.03, -.78*k), (.03, -.12)], 6); q('Iron', True).ball((0, 0, -.90*k), .095*k, 10, 7); q('Iron').box((0, .34*k, .16), (.08, .5*k, .08)); BELLS.append([cx, y, z, k])
 BELLS = []
 def crib():
     """성탄의 구유와 별: 새로 디자인한 단순한 모습. 화면에서는 성탄 때에만 보인다"""
     g = 'Xmas'; p = lambda m, sm=False: part(g, m, sm); X, Y = -14.5, 8.6; A = -.35; c, s = cos(A), sin(A); T = lambda u, v, z: (X+u*c-v*s, Y+u*s+v*c, z)      # u: 뒤쪽, v: 옆
     [p('Wood').beam(T(u, v, 0), T(u, v, 2.2 if abs(v) > 1 else 3.2), .14, .14) for u in (-.9, .9) for v in (-1.9, 1.9)]; 
-    for sg in (1, -1): V = [T(-1.3, 0, 3.2), T(1.2, 0, 3.2), T(1.2, sg*2.4, 1.95), T(-1.3, sg*2.4, 1.95)]; V2 = [tuple(np.array(v)-(0, 0, .1)) for v in V]; p('Pew').add(V+V2, [[0, 1, 2, 3], [7, 6, 5, 4], [0, 3, 7, 4], [3, 2, 6, 7]] if sg < 0 else [[3, 2, 1, 0], [4, 5, 6, 7], [4, 7, 3, 0], [7, 6, 2, 3]]); [p('Wood').beam(T(-1.3+i*.28, 0, 3.24), T(-1.3+i*.28, sg*2.4, 1.99), .12, .05) for i in range(10)]
+    for sg in (1, -1): V = [T(-1.3, 0, 3.2), T(1.2, 0, 3.2), T(1.2, sg*2.4, 1.95), T(-1.3, sg*2.4, 1.95)]; V2 = [tuple(np.array(v)-(0, 0, .1)) for v in V]; p('Pew').add(V+V2, [[0, 1, 2, 3], [7, 6, 5, 4], [0, 3, 7, 4], [3, 2, 6, 7], [2, 1, 5, 6]] if sg > 0 else [[3, 2, 1, 0], [4, 5, 6, 7], [4, 7, 3, 0], [7, 6, 2, 3], [6, 5, 1, 2]]); [p('Wood').beam(T(-1.3+i*.28, 0, 3.24), T(-1.3+i*.28, sg*2.4, 1.99), .12, .05) for i in range(10)]
     for i in range(16): v = -1.9+i*.25; p('WoodDark').beam(T(.95, v, 0), T(.95, v, 2.1+(1.9-abs(v))*.52), .22, .04)
     r = np.random.default_rng(3); [p('Gold').beam(T(a, b, .03+.05*r.random()), T(a+.3*(r.random()-.5), b+.3*(r.random()-.5), .05+.08*r.random()), .012) for a, b in zip(r.random(220)*1.9-1.1, r.random(220)*3.6-1.8)]; p('Soil').add([T(-1.4, -2.2, .015), T(1.0, -2.2, .015), T(1.0, 2.2, .015), T(-1.4, 2.2, .015)], [[0, 1, 2, 3], [3, 2, 1, 0]])
     # 구유의 아기, 무릎 꿇은 어머니, 지팡이를 든 요셉

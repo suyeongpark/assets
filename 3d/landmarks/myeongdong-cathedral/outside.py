@@ -31,7 +31,7 @@ def impost(f, a, prof, z, h=.14, m='Granite'):
     """아치가 시작하는 자리의 머리돌: 문설주의 단면을 조금 키워 세운다"""
     c, w = a[:2]
     for s in (1, -1):
-        L = [(c+s*(w/2+d), x) for d, x in prof]; Q = [(p+(-s*.05), x+.05) for p, x in L]+[(c+s*(w/2+prof[0][0]+.12), prof[0][1]+.05), (c+s*(w/2+prof[0][0]+.12), prof[-1][1]-.1), (c+s*(w/2+prof[-1][0]), prof[-1][1]-.1)]
+        L = [(c+s*(w/2+d), x) for d, x in prof]; Q = [(p+(-s*.05), x+.05) for p, x in L]+[(c+s*(w/2+prof[-1][0]), prof[-1][1]-.1), (c+s*(w/2+prof[0][0]+.12), prof[-1][1]-.1), (c+s*(w/2+prof[0][0]+.12), prof[0][1]+.05)]
         q = [f.P(u, 0, v) for u, v in Q]; f.pt(m).prism([(v[0], v[1]) for v in q], z-h, z)
 AW, CW, TW = split2(2.5, 3.42, 6.55, 2.08), split2(1.95, 13.62, 15.25, 1.55), split3(4.1, 6.3, 10.35, 3.55)
 def quatre(f, m, a0, a1, z0, z1, d0, d1, n, slopez=0.):
@@ -57,7 +57,7 @@ def aisle(s):
     buttress(f, f.A(X0+BAY*5), .95, [(3.3, 1.15), (9.35, .86)], cap=.42); f.box('Granite', a0, a1, FL-.9, .02, -.7, 0)
 def leaf2(f, a, d, m='DoorRed'):
     """두 짝의 뾰족한 나무 문. 띠쇠와 널판이 있다"""
-    c, w, z0, zs, h = a; P = apath(c, w+.04, z0, zs, h, 0, 9); f.sheet(m, P, (), d); n = int(w/.16); f.box(m, c-.035, c+.035, z0, zs+h*.93, d, d+.05)
+    c, w, z0, zs, h = a; P = apath(c, w+.04, z0, zs, h, 0, 9); f.sheet(m, P, (), d); f.sheet(m, P, (), d-.05, True); n = int(w/.16); f.box(m, c-.035, c+.035, z0, zs+h*.93, d, d+.05)
     for i in range(1, n): x = c-w/2+w*i/n; t = abs(x-c); top = zs+h*.86*sqrt(max(0, 1-(t/(w/2))**1.6)); f.box('WoodDark', x-.008, x+.008, z0+.05, top, d, d+.012)
     f.box(m, c-w/2, c+w/2, zs-.06, zs+.10, d, d+.07)
     for z in (z0+.45, z0+1.45, zs-.28):
@@ -116,7 +116,7 @@ def front():
         f = Face(G, (x, 0), -pi/2); c = -s*8.55; door = (c, 1.5, FL, 2.85, 1.45); pr = rolls(.62, 0, 3, .07, .155, .15)+[(0, -.46), (0, -.75)]; y0, y1 = 5.2, AO; zt = lambda y: 13.45-(y-y0)/(y1-y0)*2.65; Q = [(-s*y0, 0), (-s*y1, 0), (-s*y1, zt(y1)), (-s*y0, zt(y0))]; Q = Q if s < 0 else Q[::-1]
         f.sheet('BrickRed', Q, [apath(c, 1.5, .02, 2.85, 1.45, .62)]); orders(f, (c, 1.5, 0, 2.85, 1.45), pr, 'BrickGray'); label(f, door, .64); teeth(f, (c, 1.5, 0, 2.85, 1.45), .60, 'BrickGray', .14, .24)
         # 문: 위쪽은 판, 아래는 두 짝 문
-        f.sheet('DoorRed', apath(c, 1.54, 3.05, 3.05, 1.24, 0, 9)[1:-1], (), -.50); f.box('Granite', c-.80, c+.80, 2.90, 3.08, -.50, -.36); f.box('DoorRed', c-.77, c+.77, FL, 2.90, -.52, -.48)
+        f.sheet('DoorRed', apath(c, 1.54, 3.05, 3.05, 1.24, 0, 9)[1:-1], (), -.50); f.sheet('DoorRed', apath(c, 1.54, 3.05, 3.05, 1.24, 0, 9)[1:-1], (), -.55, True); f.box('Granite', c-.80, c+.80, 2.90, 3.08, -.50, -.36); f.box('DoorRed', c-.77, c+.77, FL, 2.90, -.52, -.48)
         for t in (1, -1):
             for za, zb in ((FL+.12, FL+.85), (FL+.97, 2.80)): f.box('WoodDark', *sorted((c+t*.08, c+t*.70)), za, zb, -.48, -.465); f.box('DoorRed', *sorted((c+t*.14, c+t*.64)), za+.06, zb-.06, -.465, -.445)
             f.box('Brass', *sorted((c+t*.05, c+t*.085)), FL+.95, FL+1.25, -.47, -.42)
@@ -126,7 +126,7 @@ def front():
         if a0 < a1: quatre(f, 'Granite', a0, a1, z0, z0+.62, -.45, -.12, 9, z1-z0)
         else: quatre(f, 'Granite', a1, a0, z1, z1+.62, -.45, -.12, 9, z0-z1)
         f.box('BrickGray', *sorted((-s*5.2, -s*AO)), 9.0, 9.05, -.7, 0)
-        for t, zz in ((0, 0),): V = [f.P(-s*y0, zt(y0), 0), f.P(-s*y1, zt(y1), 0), f.P(-s*y1, zt(y1), -.72), f.P(-s*y0, zt(y0), -.72)]; f.pt('Granite').add(V, [[0, 1, 2, 3] if s > 0 else [3, 2, 1, 0]]); b = [f.P(-s*y0, zt(y0), -.72), f.P(-s*y1, zt(y1), -.72), f.P(-s*y1, 9.6, -.72), f.P(-s*y0, 9.6, -.72)]; f.pt('BrickRed').add(b, [[0, 1, 2, 3] if s > 0 else [3, 2, 1, 0]])
+        for t, zz in ((0, 0),): V = [f.P(-s*y0, zt(y0), 0), f.P(-s*y1, zt(y1), 0), f.P(-s*y1, zt(y1), -.72), f.P(-s*y0, zt(y0), -.72)]; f.pt('Granite').add(V, [[3, 2, 1, 0] if s > 0 else [0, 1, 2, 3]]); b = [f.P(-s*y0, zt(y0), -.72), f.P(-s*y1, zt(y1), -.72), f.P(-s*y1, 9.6, -.72), f.P(-s*y0, 9.6, -.72)]; f.pt('BrickRed').add(b, [[3, 2, 1, 0] if s > 0 else [0, 1, 2, 3]])
         # 모서리 버팀벽: 앞으로 하나, 옆으로 하나
         buttress(f, -s*11.42, 1.05, [(3.6, 1.35), (8.0, 1.0), (10.3, .70)], cap=.45); g = Side(G, s, AO); buttress(g, g.A(x+.5), 1.05, [(3.6, 1.35), (8.0, 1.0), (10.3, .70)], cap=.45)
         P_('BrickGray').span(x-.02, x+1.02, *sorted((s*10.92, s*(AO+.02))), 9.4, 12.0); P_('Granite').span(x-.10, x+1.10, *sorted((s*10.84, s*(AO+.10))), 11.95, 12.12)
@@ -158,7 +158,7 @@ def tower():
     for s in (1, -1): quatre(f, 'Granite', *sorted((s*1.30, s*2.45)), top+.18, top+.72, -.16, .0, 2); [pinnacle(P_, .70, s*y, top+.80, .20, .55, 'Granite', False) for y in (1.55, 2.0, 2.42)]
     f.box('Granite', -4.9, 4.9, 0, .72, -1.36, -1.30) if 0 else None
     # 시계가 있는 층 위: 종을 단 층
-    H = 3.2; z0, z1 = 23.95, 30.5; BL = dict(lan=[(s*.74, 1.12, 24.75, 27.75, 1.25) for s in (1, -1)], cir=[])
+    H = 3.2; z0, z1 = 23.95, 30.5; BL = dict(lan=[(s*.74, 1.12, 24.75, 27.75, 1.25) for s in (1, -1)], cir=[]); P_('Granite').span(cx-hw, cx+hw, -hw, hw, z0-.07, z0+.01)      # 아래층 벽과 안으로 들어선 종루 벽 사이의 턱
     for k, a, o in (('w', -pi/2, (cx-H, 0)), ('s', 0., (cx, -H)), ('n', pi, (cx, H)), ('e', pi/2, (cx+H, 0))):
         f = Face(G, o, a); f.sheet('BrickRed', rect(-H, H, z0, z1), [apath(*l, .30) for l in BL['lan']]); f.box('BrickGray', -1.75, 1.75, 24.42, 24.62, 0, .14); f.box('BrickGray', -.15, .15, 24.62, 27.6, -.2, .06)
         for l in BL['lan']:

@@ -41,7 +41,7 @@ def deck():
             if road_gap(*p) > 1.5 and not track_near(p): sp.append((p, a, zd(s+o))); break
         s += 27
     for p, a, z in sp:
-        zb = -5. if yard(*p) else terrain(*p)-.3; h = z-.95; part(g, 'Concrete', True).beam((*p, zb), (*p, h-1.1), 1.7, sides=16, caps=False); r = np.array([sin(a), -cos(a)]); K = part(g, 'Concrete'); t = np.array([cos(a), sin(a)])*.75; Q = [(-3.6, h), (3.6, h), (3.6, h-.45), (.95, h-1.5), (-.95, h-1.5), (-3.6, h-.45)]; V = [(*(p+r*d+t*e), z_) for e in (-1, 1) for d, z_ in Q]; K.add(V, [list(range(6)), list(range(6, 12))[::-1]]+[[i, i+6, (i+1) % 6+6, (i+1) % 6] for i in range(6)]); block([p+(-.9, -.9), p+(.9, -.9), p+(.9, .9), p+(-.9, .9)], zb, h)
+        zb = -5. if yard(*p) else terrain(*p)-.3; h = z-.95; part(g, 'Concrete', True).beam((*p, zb), (*p, h-1.1), 1.7, sides=16, caps=False); r = np.array([sin(a), -cos(a)]); K = part(g, 'Concrete'); t = np.array([cos(a), sin(a)])*.75; Q = [(-3.6, h), (3.6, h), (3.6, h-.45), (.95, h-1.5), (-.95, h-1.5), (-3.6, h-.45)]; V = [(*(p+r*d+t*e), z_) for e in (-1, 1) for d, z_ in Q]; K.add(V, [list(range(6))[::-1], list(range(6, 12))]+[[i, (i+1) % 6, (i+1) % 6+6, i+6] for i in range(6)]); block([p+(-.9, -.9), p+(.9, -.9), p+(.9, .9), p+(-.9, .9)], zb, h)
     # 땅에 닿는 두 끝의 옹벽
     for a, b in ((0, 62), (905, LEN)):
         for e in (-1, 1): W = np.arange(a, b+1, 6.); q = [at(s, e*(HW-.2))[0] for s in W]; f = [[i, i+1, i+1+len(W), i+len(W)] for i in range(len(W)-1)]; part(g, 'Wall').add([(*p, terrain(*p)-1) for p in q]+[(*p, zd(s)-.4) for p, s in zip(q, W)], f if e > 0 else [t[::-1] for t in f])
@@ -71,7 +71,7 @@ def pots():
     g = 'Seoullo'; R = np.random.default_rng(17); s = 9.; side = 1
     def pot(p, r, h, ring_=False):
         m = p('Planter', True); m.lathe([(r*.90, 0), (r*.94, .10), (r, h), (r-.05, h+.03), (r-.13, h+.02), (r-.14, h-.10)], 28); p('Soil', True).lathe([(r-.13, h-.10), (r*.5, h-.02), (0, h)], 28); p('BlueLight').add([((r*.93+.05*k)*cos(t), (r*.93+.05*k)*sin(t), .05+.03*(1-k)) for k in (0, 1) for t in np.arange(28)*pi/14], [[i, (i+1) % 28, (i+1) % 28+28, i+28][::-1] for i in range(28)])
-        ring_ and m.lathe([(r-.02, .40), (r+.42, .42), (r+.44, .36), (r+.40, .30), (r-.02, .28)], 28)
+        ring_ and m.lathe([(r-.02, .40), (r+.42, .42), (r+.44, .36), (r+.40, .30), (r-.02, .28)][::-1], 28)
     A = {0: [], 1: [], 2: [], 3: []}; RR = (.85, 1.25, 1.75, 1.6); HH = (.62, .72, .80, .62); last = {-1: -9., 1: -9.}
     while s < LEN-8 and sum(map(len, A.values())) < 645:
         for side in (-1, 1):
@@ -86,7 +86,7 @@ def pots():
     for k, v in A.items(): stamp(f'Pot{k}', lambda p, k=k: pot(p, RR[k], HH[k], k == 3), g, v)
     def pole(p):
         m = p('Paint', True); m.lathe([(.16, 0), (.15, 1), (.10, 7.2), (0, 7.25)], 12); [p('Steel').lathe([(.17, h), (.17, h+.05)], 12) for h in (.02, 1.2)]
-        for i in range(5): z = 4.3+.62*i; a = i*2.4; c, d = cos(a), sin(a); o = np.array((c*.13, d*.13, z)); u, v = np.array((-d, c, 0)), np.array((0, 0, 1.)); q = np.array((c, d, 0)); m.add([o+q*k_+(u*cos(t)+v*sin(t))*.13 for k_ in (0, .12) for t in np.arange(12)*pi/6], [[j, (j+1) % 12, (j+1) % 12+12, j+12] for j in range(12)]); p('Lamp').add([o+q*.12+(u*cos(t)+v*sin(t))*.125 for t in np.arange(12)*pi/6], [list(range(12))])
+        for i in range(5): z = 4.3+.62*i; a = i*2.4; c, d = cos(a), sin(a); o = np.array((c*.13, d*.13, z)); u, v = np.array((-d, c, 0)), np.array((0, 0, 1.)); q = np.array((c, d, 0)); m.add([o+q*k_+(u*cos(t)+v*sin(t))*.13 for k_ in (0, .12) for t in np.arange(12)*pi/6], [[j, (j+1) % 12, (j+1) % 12+12, j+12] for j in range(12)]+[list(range(12))[::-1]]); p('Lamp').add([o+q*.12+(u*cos(t)+v*sin(t))*.125 for t in np.arange(12)*pi/6], [list(range(12))])
     sp = []
     for i, s in enumerate(np.linspace(6, LEN-6, 111)): d = (HW-.32)*(-1 if i % 2 else 1); p, a = at(s, d); (abs(s-SG) < 4 or abs(s-SW) < 4.5) and d < 0 or (sp.append(((*p, zd(s)), a, 1)), POLES.append([round(float(p[0]), 2), round(float(p[1]), 2), round(zd(s), 2)]))
     stamp('Pole', pole, g, sp)

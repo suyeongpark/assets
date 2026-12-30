@@ -95,7 +95,8 @@ class Part:
         if d.length < 1e-6: return s
         caps = caps and w > .065      # 가는 살의 끝면은 보이지 않으므로 만들지 않는다
         d.normalize(); u = d.cross(Z if abs(d.z) < .95 else Vector((1, 0, 0))).normalized(); t = u.cross(d); h = h or w; o = pi/4 if sides == 4 else 0; k = 2**.5/2 if sides == 4 else .5; j = (w1 or w)/w; ring = [u*cos(o+i/sides*2*pi)*w*k + t*sin(o+i/sides*2*pi)*h*k for i in range(sides)]
-        return s.add([p+r for r in ring]+[q+r*j for r in ring], [[i, (i+1) % sides, (i+1) % sides+sides, i+sides] for i in range(sides)]+([list(range(sides))[::-1], list(range(sides, 2*sides))] if caps else []), col=col)
+        # ring은 q에서 p 쪽을 볼 때 시계 방향으로 돈다. 면은 겉이 밖을 보도록 거꾸로 잇는다
+        return s.add([p+r for r in ring]+[q+r*j for r in ring], [[i+sides, (i+1) % sides+sides, (i+1) % sides, i] for i in range(sides)]+([list(range(sides)), list(range(sides, 2*sides))[::-1]] if caps else []), col=col)
     def line(s, P, w, h=None, sides=4, col=None, caps=False):
         for a, b in zip(P[:-1], P[1:]): s.beam(a, b, w, h, sides, caps, col)
         return s
@@ -174,7 +175,7 @@ class Face:
         """두 열린 선(같은 수의 점) 사이의 띠에 두께를 준다. 아치 테두리에 쓴다"""
         n = len(outer); V = [s.P(a, z, d) for d in (d1, d0) for L in (outer, inner) for a, z in L]; F = []
         for i in range(n-1): F += [[i, i+1, n+i+1, n+i], [n+i, n+i+1, 3*n+i+1, 3*n+i], [i+1, i, 2*n+i, 2*n+i+1]]
-        F += [[0, n, 3*n, 2*n], [n-1, 2*n-1+0, 4*n-1, 3*n-1][::-1]]; A = (outer[0][0]-outer[-1][0]); s.pt(m).add(V, F if A > 0 else [f[::-1] for f in F]); return s
+        F += [[0, n, 3*n, 2*n], [n-1, 2*n-1+0, 4*n-1, 3*n-1][::-1]]; (ax, az), (bx, bz), (cx, cz) = outer[0], outer[1], inner[0]; s.pt(m).add(V, F if (bx-ax)*(cz-az)-(bz-az)*(cx-ax) > 0 else [f[::-1] for f in F]); return s      # 안쪽 선이 가는 방향의 왼쪽이면 앞면이 밖을 본다
     def bar(s, m, p, q, w, d0, d1):
         """벽면 위의 두 점을 잇는 살"""
         (a, z), (b, y) = p, q; l = hypot(b-a, y-z) or 1; x, t = -(y-z)/l*w/2, (b-a)/l*w/2; V = [s.P(*c, d) for d in (d1, d0) for c in ((a-x, z-t), (b-x, y-t), (b+x, y+t), (a+x, z+t))]; s.pt(m).add(V, [[0, 1, 2, 3], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]]); return s

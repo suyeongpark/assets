@@ -38,7 +38,7 @@ def platforms():
     for p in PLAT:
         e = np.array(sorted(p['e'])); y0, y1 = e[0, 0], e[-1, 0]; ys = np.unique(np.r_[np.arange(y0, y1, 8.), y1]); L = np.array([edge(p, y) for y in ys]); V = [(x, y, PT) for (a, b), y in zip(L, ys) for x in (a, b)]; part(g, 'Plat').add(V, [[2*i, 2*i+1, 2*i+3, 2*i+2] for i in range(len(ys)-1)])
         for k, s in ((0, 1), (1, -1)):      # 옆면, 흰 가장자리, 노란 점자 띠
-            x = L[:, k]; q = lambda d, z: [(a+s*d, y, z) for a, y in zip(x, ys)]; f = [[i, i+1, i+1+len(ys), i+len(ys)] for i in range(len(ys)-1)]; f = f if k else [r[::-1] for r in f]; B = lambda m, a, b: part(g, m).add(a+b, [r[::-1] for r in f] if False else f)
+            x = L[:, k]; q = lambda d, z: [(a+s*d, y, z) for a, y in zip(x, ys)]; f = [[i, i+1, i+1+len(ys), i+len(ys)] for i in range(len(ys)-1)]; f = [r[::-1] for r in f] if k else f; B = lambda m, a, b: part(g, m).add(a+b, [r[::-1] for r in f] if False else f)
             B('Concrete', q(.12, PT-.18), q(.12, BED-.1)) if k else part(g, 'Concrete').add(q(.12, PT-.18)+q(.12, BED-.1), f); part(g, 'Wall').add(q(0, PT)+q(0, PT-.18), f)
             r = [t if k else t for t in f]; h = [[i, i+len(ys), i+1+len(ys), i+1] for i in range(len(ys)-1)]; h = h if k == 0 else [t[::-1] for t in h]; part(g, 'White').add(q(.0, PT+.004)+q(.14, PT+.004), h); part(g, 'Tactile').add(q(.95, PT+.006)+q(1.25, PT+.006), h)
             BL = [(float(a+s*.35), float(y)) for a, y in zip(x[::4], ys[::4])]+[(float(x[-1]+s*.35), float(ys[-1]))]; block(BL, PT-.5, PT+.9, False) if False else None

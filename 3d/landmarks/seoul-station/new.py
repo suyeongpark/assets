@@ -27,11 +27,11 @@ def flight(p, run, drop, w, y=0., m='Pave', rail=True, land=0, side='Wall'):
     for a in (y-w/2-.07, y+w/2+.07):      # 옆판
         lo = [(0, -.42)]+[(run*k, -drop*k-.42) for k in (.25, .5, .75, 1)]; up = [(0, .10)]+[(x_, z_+.10) for x_, z_ in [(run*k, -drop*k) for k in (.25, .5, .75, 1)]]
         if land: k = prof[n//2]; j = (k[0]-land, k[1]); up = [(0, .1), (j[0], j[1]+.1), (k[0], k[1]+.1), (run, -drop+.1)]; lo = [(a_, b_-.5) for a_, b_ in up]
-        V = [(a_, a+e_, b_) for e_ in (-.07, .07) for a_, b_ in up+lo[::-1]]; N = len(up)+len(lo); p(side).add(V, [list(range(N)), list(range(N, 2*N))[::-1]]+[[i, i+N, (i+1) % N+N, (i+1) % N] for i in range(N)])
+        V = [(a_, a+e_, b_) for e_ in (-.07, .07) for a_, b_ in up+lo[::-1]]; N = len(up)+len(lo); p(side).add(V, [list(range(N))[::-1], list(range(N, 2*N))]+[[i, (i+1) % N, (i+1) % N+N, i+N] for i in range(N)])
         if rail:
             U = [np.array([a_, a, b_]) for a_, b_ in up]; r = p('Steel'); [r.beam(u+(0, 0, .98), v+(0, 0, .98), .055, sides=6) for u, v in zip(U, U[1:])]; [r.beam(u+(0, 0, h), v+(0, 0, h), .022, caps=False) for u, v in zip(U, U[1:]) for h in (.25, .45, .65, .80)]
             for u, v in zip(U, U[1:]): k = max(1, int(np.linalg.norm(v-u)/1.6)); [r.beam(u+(v-u)*i/k, u+(v-u)*i/k+(0, 0, .98), .04) for i in range(k+1)]
-    V = [(a_, y+e_, b_-.24) for a_, b_ in ((0, 0), (run, -drop)) for e_ in (-w/2, w/2)]; p(side).add(V, [[0, 1, 3, 2]])
+    V = [(a_, y+e_, b_+.18) for a_, b_ in lo for e_ in (-w/2, w/2)]; p(side).add(V, [[2*i, 2*i+1, 2*i+3, 2*i+2] for i in range(len(lo)-1)])      # 밑판은 참이 있으면 함께 꺾인다
     if rail and w > 5: [p('Steel').beam((0, y+d, .95), (run*(.5 if land else 1)-(land/2), y+d, -drop*.5*(1 if land else 2)+.95), .05, sides=6) for d in ((0,) if w < 14 else (-w/4, 0, w/4))]
 def esc(p, run, drop, y=0., w=1.0):
     """에스컬레이터 한 대: 발판, 유리 난간, 검은 손잡이"""
@@ -62,8 +62,8 @@ def text(F, m, t, a, z, size, d, align='c'): F.text(m, t, a, z, size, d, align)
 def roof():
     g = 'Roof'; X = np.r_[np.linspace(-71, 66, 35), 66.2, np.linspace(70, 125, 16)]; V = np.linspace(0, 1, 13); T = lambda x, v: (x, ylo(x)+(max(yhi(x), ylo(x)+3)-ylo(x))*v); top = [[(*T(x, v), zr(*T(x, v))+.55) for v in V] for x in X]; bot = [[(*T(x, v), zr(*T(x, v))) for v in V] for x in X]
     part(g, 'Panel', True).grid(top); part(g, 'White', True).grid(bot, None, True)
-    for e in (0, -1): part(g, 'Paint').grid([[row[e] for row in bot], [row[e] for row in top]], None, e == -1)
-    for e in (0, -1): part(g, 'Paint').grid([bot[e], top[e]], None, e == 0)
+    for e in (0, -1): part(g, 'Paint').grid([[row[e] for row in bot], [row[e] for row in top]], None, e == 0)
+    for e in (0, -1): part(g, 'Paint').grid([bot[e], top[e]], None, e == -1)
     # 지붕 위의 골과 밖으로 나온 처마의 살
     for x in np.arange(-70, 124, 3.): a, b = ylo(x), max(yhi(x), ylo(x)+3); q = [(x, y, zr(x, y)+.58) for y in np.linspace(a, b, 9)]; part(g, 'Panel').line(q, .07, .08)
     # 지붕틀: 남북으로 가는 트러스와 그 사이의 푸른 가로대
@@ -122,7 +122,7 @@ def hall():
 def counters(g):
     """표 사는 곳과 가게: 위층 복도 밑"""
     y = -40.; F = Face(g, (-62, y), 0); X = lambda x: x+62; W = part(g, 'Wall'); z = FZ; top = 4.4
-    F.sheet('Wall', rect(0, 127, z, z+top), d=0.); F.box('PanelDark', X(-41), X(21), z+3.0, z+4.0, 0, 1.1)
+    F.sheet('Wall', rect(0, 127, z, z+top), d=0.); F.sheet('Wall', rect(0, 127, z, z+top), d=-.02, back=True); F.box('PanelDark', X(-41), X(21), z+3.0, z+4.0, 0, 1.1)
     F.box('Panel', X(-40), X(20), z, z+1.02, 1.2, 1.9); F.box('White', X(-40.2), X(20.2), z+1.02, z+1.08, 1.05, 2.1); F.box('Wood', X(-40), X(20), z+.25, z+.95, 1.9, 1.93); F.box('Blue', X(-40), X(20), z+.12, z+.22, 1.9, 1.91); block([(20, y+0), (20, y-2.1), (-40, y-2.1), (-40, y)], z-.5, z+3, False)
     for i in range(15):
         a = X(18-4*i); F.box('GlassClear', a-1.8, a+1.8, z+1.08, z+2.1, 1.55, 1.57); [F.box('Steel', b-.03, b+.03, z+1.08, z+3., 1.52, 1.6) for b in (a-1.9, a+1.9)]; F.box('Screen', a-.75, a+.75, z+2.35, z+2.85, 1.45, 1.6); text(F, 'Letter', f'{i+1}', a-.45, z+2.6, .40, 1.61); text(F, 'Letter', '매표', a+.22, z+2.6, .30, 1.61); F.box('PanelDark', a-.3, a+.3, z+1.08, z+1.42, 1.25, 1.3)
@@ -144,7 +144,7 @@ def upper(g):
     for p, q in segs: F = Face.of(g, p, q); L = hypot(q[0]-p[0], q[1]-p[1]); F.box('Paint', 0, L, LZ-1.25, LZ+.35, -.06, .10); F.sheet('GlassClear', rect(0, L, LZ+.35, LZ+1.1), d=0.); F.box('Steel', 0, L, LZ+1.08, LZ+1.15, -.05, .05); block([p, q], LZ-.4, LZ+1.2, False); [F.box('Tube', a, a+1.6, LZ-1.30, LZ-1.25, -1.6, -1.35) for a in np.arange(1, L-2, 4.)]
     for x in np.arange(-56, 60, 6.): [part(g, 'Tube').box((x, y, LZ-1.24), (1.5, .3, .08)) for y in (-49.5, -45.5)]
     for x in np.arange(-60, 62, 9.): part(g, 'Wall', True).beam((x, -50.6, FZ), (x, -50.6, LZ-1.2), .7, sides=14, caps=False); block([(x-.4, -51), (x+.4, -51), (x+.4, -50.2), (x-.4, -50.2)], FZ-.5, FZ+4)
-    F = Face(g, (-62, -42.4), 0); X = lambda x: x+62; h = 3.6; F.sheet('Wall', rect(0, 127, LZ+h, 21.), d=0); F.sheet('PaneIn', rect(0, 127, LZ+.1, LZ+h), d=-.05); F.box('PanelDark', 0, 127, LZ+h, LZ+h+.9, 0, .3); block([(65, -42.4), (-62, -42.4)], LZ-.4, LZ+4, False)
+    F = Face(g, (-62, -42.4), 0); X = lambda x: x+62; h = 3.6; F.sheet('Wall', rect(0, 127, LZ+h, 21.), d=0); F.sheet('Wall', rect(0, 127, LZ+h, 21.), d=-.02, back=True); F.sheet('PaneIn', rect(0, 127, LZ+.1, LZ+h), d=-.05); F.box('PanelDark', 0, 127, LZ+h, LZ+h+.9, 0, .3); block([(65, -42.4), (-62, -42.4)], LZ-.4, LZ+4, False)
     for i, (x, n) in enumerate(((52, '국수'), (40, '비빔밥'), (24, '카페'), (8, '식당가'), (-8, '돈가스'), (-24, '김밥'), (-40, '찻집'), (-54, '수유실'))): text(F, 'Letter', n, X(x), LZ+h+.45, .55, .31); c = ('Red', 'Wood', 'PanelDark', 'Navy', 'Wood', 'Red', 'Green', 'Blue')[i]; F.box(c, X(x)-3.4, X(x)-2.6, LZ, LZ+h, 0, .35); F.box(c, X(x)+2.6, X(x)+3.4, LZ, LZ+h, 0, .35)
     for a in np.arange(1, 127, 3.): F.box('Steel', a-.04, a+.04, LZ, LZ+h, -.04, .06)
     stamp('Up', lambda p: (esc(p, 10.4, LZ-FZ, -.95), esc(p, 10.4, LZ-FZ, .95)), g, [((37, -52.05, LZ), -pi/2, 1)]); [nav_ramp((37, -52.05), -pi/2, 10.4, LZ-FZ, 1.1, e, LZ) for e in (-.95, .95)]; floor([(35, -52.4), (39, -52.4), (39, -51.4), (35, -51.4)], LZ); block([(35.2, -57), (38.8, -57), (38.8, -53.2), (35.2, -53.2)], FZ-.5, FZ+2)
@@ -157,7 +157,7 @@ def seats(g):
     """긴 의자, 안내소, 표 파는 기계, 가방 두는 곳, 화분"""
     def bench(p):
         s = p('Seat'); f = p('Steel'); f.span(-1.42, 1.42, -.05, .05, .30, .38)
-        for i in range(5): x = -1.16+.58*i; s.add([(x-.26, .30, .47), (x+.26, .30, .47), (x+.26, -.18, .42), (x-.26, -.18, .42), (x-.26, -.36, .88), (x+.26, -.36, .88), (x-.26, .30, .43), (x+.26, .30, .43), (x+.26, -.2, .37), (x-.26, -.2, .37), (x-.26, -.40, .87), (x+.26, -.40, .87)], [[3, 2, 1, 0], [4, 5, 2, 3], [0, 1, 7, 6][::-1], [6, 7, 8, 9], [9, 8, 11, 10], [5, 4, 10, 11], [1, 2, 8, 7], [2, 5, 11, 8], [3, 0, 6, 9], [4, 3, 9, 10]])
+        for i in range(5): x = -1.16+.58*i; s.add([(x-.26, .30, .47), (x+.26, .30, .47), (x+.26, -.18, .42), (x-.26, -.18, .42), (x-.26, -.36, .88), (x+.26, -.36, .88), (x-.26, .30, .43), (x+.26, .30, .43), (x+.26, -.2, .37), (x-.26, -.2, .37), (x-.26, -.40, .87), (x+.26, -.40, .87)], [[3, 2, 1, 0], [4, 5, 2, 3], [0, 1, 7, 6], [6, 7, 8, 9], [9, 8, 11, 10], [5, 4, 10, 11], [1, 2, 8, 7], [2, 5, 11, 8], [3, 0, 6, 9], [4, 3, 9, 10]])
         for x in (-1.45, 0, 1.45): f.beam((x, .28, .02), (x, -.3, .02), .05, .04); f.beam((x, -.05, 0), (x, -.05, .34), .06); (x and f.line([(x, .22, .42), (x, .22, .64), (x, -.26, .66)], .035))
     sp = []; SEATS.clear()
     for x0 in (-46, -30, -14, 12, 50):
@@ -223,8 +223,8 @@ def blocks_():
     # 서쪽 출입구: 휘어 돌아가는 유리벽과 얇은 지붕
     o = curve([(-85, -72), (-94, -86), (-104.5, -98), (-108, -108), (-108.6, -130), (-108.6, -152)], 3.); i_ = curve([(-67, -82), (-74, -90), (-81.5, -99), (-82, -110), (-82, -130), (-82, -152)], 3.); H = lambda t: 11.5+5*t; n = len(o); i_ = np.column_stack([np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(i_)), i_[:, k]) for k in (0, 1)])
     for P_, s in ((o, 1), (i_, -1)): V = [(*p, z) for p in P_ for z in (0, 11.)]; part(g, 'Glass').add(V, [[2*k, 2*k+1, 2*k+3, 2*k+2][::-s] for k in range(n-1)]); [part(g, 'Paint').beam((*p, 0), (*p, 11.), .10, .2, caps=False) for p in P_]; [part(g, 'Paint').line([(*p, z) for p in P_], .10, .12) for z in (3.3, 5.9, 8.5, 11.)]; block([tuple(p) for p in P_[::2]], 0, 8, False)
-    Z_ = lambda f: 11.3+1.9*sin(pi*(.12+.8*f)); q_ = [[(*(o[k]*(1-f)+i_[k]*f+(o[k]-i_[k])/26*(1.6 if f == 0 else -1.6 if f == 1 else 0)), Z_(f)) for f in np.linspace(0, 1, 9)] for k in range(n)]; part(g, 'Panel', True).grid(q_, None, True); part(g, 'Paint', True).grid([[(*p[:2], p[2]-.35) for p in r_] for r_ in q_]); [part(g, 'Paint').grid([[r_[e] for r_ in q_], [(*r_[e][:2], r_[e][2]-.36) for r_ in q_]], None, e == 0) for e in (0, 8)]
-    F = Face(g, (-82, -152), pi); F.sheet('Glass', rect(0, 26.6, 0, 11.4)); [F.box('Paint', b-.05, b+.05, 0, 11.6, 0, .16) for b in np.arange(0, 26.7, 2.66)]; F.box('Steel', 8, 19, 3.2, 3.6, 0, 3.4); block([(-82, -152), (-108.6, -152)], 0, 8, False); F.box('PaneIn', 9, 18, .05, 3.2, 0, .06); F.box('Navy', 7, 20, 4.4, 5.8, .1, .4); text(F, 'Letter', '서울역 서쪽 나들목', 13.5, 5.1, .85, .41)
+    Z_ = lambda f: 11.3+1.9*sin(pi*(.12+.8*f)); q_ = [[(*(o[k]*(1-f)+i_[k]*f+(o[k]-i_[k])/26*(1.6 if f == 0 else -1.6 if f == 1 else 0)), Z_(f)) for f in np.linspace(0, 1, 9)] for k in range(n)]; part(g, 'Panel', True).grid(q_); part(g, 'Paint', True).grid([[(*p[:2], p[2]-.35) for p in r_] for r_ in q_], None, True); [part(g, 'Paint').grid([[r_[e] for r_ in q_], [(*r_[e][:2], r_[e][2]-.36) for r_ in q_]], None, e == 8) for e in (0, 8)]; [part(g, 'Paint').grid([q_[e], [(*p[:2], p[2]-.36) for p in q_[e]]], None, e == 0) for e in (0, -1)]
+    F = Face(g, (-108.6, -152), 0); F.sheet('Glass', rect(0, 26.6, 0, 11.4)); [F.box('Paint', b-.05, b+.05, 0, 11.6, 0, .16) for b in np.arange(0, 26.7, 2.66)]; F.box('Steel', 8, 19, 3.2, 3.6, 0, 3.4); block([(-82, -152), (-108.6, -152)], 0, 8, False); F.box('PaneIn', 9, 18, .05, 3.2, 0, .06); F.box('Navy', 7, 20, 4.4, 5.8, .1, .4); text(F, 'Letter', '서울역 서쪽 나들목', 13.5, 5.1, .85, .41)
     F = Face.of(g, (-67, -82), (-61.5, -40)); part(g, 'Glass').add([(-85, -72, 0), (-61.5, -34, 0), (-61.5, -34, 12.), (-85, -72, 11.)], [[3, 2, 1, 0]]); part(g, 'Panel').add([(-85, -72, 11.2), (-61.5, -34, 12.2), (-61.5, -40, 12.2), (-66, -83, 11.2)], [[3, 2, 1, 0]]); block([(-85, -72), (-61.5, -34)], 0, 9, False)
 def build():
     roof(); hall(); entrance(); blocks_(); return dict(boards=BOARDS, seats=SEATS, gates=[[n, x, y] for n, x, y in GATES])

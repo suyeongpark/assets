@@ -9,7 +9,7 @@ from mathutils import Vector
 import kit, glass
 from kit import mat, group, PARTS, ROOT, OBJ, FLOOR, WALL
 t0 = time.time(); HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.environ.get('OUT', HERE); WEB = HERE+'/web/src'; os.makedirs(WEB, exist_ok=True); N = 'myeongdong_cathedral'
-bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene; SC.unit_settings.system = 'METRIC'; kit.pictures(); kit.save('glass', np.asarray(glass.paint()).astype(float)/255, 88)
+bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene; SC.unit_settings.system = 'METRIC'; kit.pictures(); kit.save('glass', np.asarray(glass.paint()).astype(float)/255, 86)
 warm = (1, .76, .46)
 for a in (dict(n='BrickRed', img='red', bump='brick_n', rough=.88), dict(n='BrickGray', img='gray', bump='brick_n', rough=.86), dict(n='BrickIn', img='grayin', bump='brick_n', rough=.84), dict(n='BrickRib', c=(.86, .86, .86), img='grayin', bump='brick_n', rough=.84), dict(n='BrickHall', c=(1.0, .90, .86), img='red', bump='brick_n', rough=.88), dict(n='BrickNew', c=(.86, .74, .68), img='red', bump='brick_n', rough=.9),
           dict(n='Granite', c=(.90, .88, .84), img='granite', rough=.82), dict(n='Marble', c=(.86, .84, .80), rough=.35), dict(n='Pave', img='paving', rough=.86), dict(n='Tile', img='tile', rough=.34), dict(n='Plaster', c=(.86, .835, .78), rough=.92), dict(n='White', c=(.86, .855, .84), rough=.6), dict(n='Dial', c=(.80, .86, .86), rough=.35, emit=(1, .95, .85)), dict(n='Ink', c=(.02, .025, .035), rough=.5),

@@ -23,7 +23,7 @@ class L(Face):
     def __init__(s, p, o=(0, 0), a=0.): Face.__init__(s, None, o, a); s.p = p
     def pt(s, m, sm=False): return s.p(m, sm)
 def lens(P): return np.r_[0, np.cumsum(np.hypot(*np.diff(np.array(P), axis=0).T))]
-def mould(f, paths, depth, m, sm=False, u0=0., closed=False):
+def mould(f, paths, depth, m, sm=False, u0=0., closed=False, flip=None):
     """선들 paths[i] 사이를 잇는 띠. depth[i]: 바깥으로 나온 거리. 벽돌은 선을 따라 쌓인다(uv의 v가 선의 길이)"""
     if closed: paths = [list(p)+[p[0]] for p in paths]
     P = np.array([[f.P(a, z, d) for a, z in p] for p, d in zip(paths, depth)]); D = np.r_[0, np.cumsum([hypot(paths[i+1][0][0]-paths[i][0][0]+(0 if paths[i+1][0][0] != paths[i][0][0] else paths[i+1][0][1]-paths[i][0][1]), depth[i+1]-depth[i]) for i in range(len(paths)-1)])]; ln = lens(paths[len(paths)//2]); UV = np.array([[(u0+D[i], ln[j]) for j in range(len(ln))] for i in range(len(paths))])
@@ -31,7 +31,7 @@ def mould(f, paths, depth, m, sm=False, u0=0., closed=False):
     c = np.mean([f.P(a, z, 0) for a, z in paths[-1]], 0); s = 0
     for i in range(len(P)-1): v = np.cross(P[i+1, 0]-P[i, 0], P[i, 1]-P[i, 0]); s += v@(f.n+.02*(c-P[i, 0])/(np.linalg.norm(c-P[i, 0])+1e-9))
     if abs(s) < 1e-7: s = sum(np.cross(P[i+1, 0]-P[i, 0], P[i, 1]-P[i, 0])@(c-P[i, 0]) for i in range(len(P)-1))
-    f.pt(m, sm).grid(P, UV, flip=s < 0); return f
+    f.pt(m, sm).grid(P, UV, flip=s < 0 if flip is None else flip); return f
 def rolls(d0, x0, n, r, step, back):
     """안으로 물러나는 둥근 몰딩 n개의 단면 [(d, 깊이)]"""
     out = [(d0, x0)]
@@ -91,7 +91,7 @@ def corbels(f, a0, a1, z, m='BrickGray', st=.62, out=.09):
     n = max(1, round((a1-a0)/st)); st = (a1-a0)/n; r = st*.40
     for i in range(n):
         c = a0+st*(i+.5); P = [(c-st/2, z), (c-st/2, z-.30)]+[(c-r*cos(t), z-.30+r*sin(t)*.9) for t in np.linspace(0, pi, 7)]+[(c+st/2, z-.30), (c+st/2, z)]; f.sheet(m, P[::-1] if sum(p[0]*q[1]-q[0]*p[1] for p, q in zip(P, P[1:]+P[:1])) < 0 else P, (), out)
-        q = [(c-st/2, z-.30)]+[(c-r*cos(t), z-.30+r*sin(t)*.9) for t in np.linspace(0, pi, 7)]+[(c+st/2, z-.30)]; mould(f, [q, q], [out, 0], m); f.box(m, c-st/2-.05, c-st/2+.05, z-.44, z-.30, 0, out+.02)
+        q = [(c-st/2, z-.30)]+[(c-r*cos(t), z-.30+r*sin(t)*.9) for t in np.linspace(0, pi, 7)]+[(c+st/2, z-.30)]; mould(f, [q, q], [out, 0], m, flip=False); f.box(m, c-st/2-.05, c-st/2+.05, z-.44, z-.30, 0, out+.02)
     f.box(m, a0, a1, z, z+.075, 0, out+.05); return f
 def buttress(f, c, w, stages, m='BrickGray', cap=.55, foot=True, granite=.75, base=0.):
     """버팀벽. stages: [(여기까지의 높이, 튀어나온 거리), ...]. 단마다 비스듬한 어깨로 물러난다"""

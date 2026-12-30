@@ -18,11 +18,11 @@ def body(p, X, w, zb, zt, col, glass=None, sec=SEC, cuts=()):
             if glass and glass(*c): F[True].append(q)
             else: F[False].append(q); C.append(col(*c))
     b.add(flat, F[False], col=C); F[True] and g.add(flat, F[True])
-    for i, e in ((0, 1), (-1, -1)): k = len(b.v); r = V[i]; b.add(r, [list(range(m))[::e]], col=DG)
+    for i, e in ((0, -1), (-1, 1)): k = len(b.v); r = V[i]; b.add(r, [list(range(m))[::e]], col=DG)
 def wheels(p, x, w=1.12):
     r = p('Iron')
     for s in (-1, 1):
-        for d in (-1.3, 1.3): a = [(x+d+.45*cos(t), s*w-.06*s*k, .45+.45*sin(t)) for k in (0, 1) for t in np.arange(12)*pi/6]; p('Rail').add(a, [[i, (i+1) % 12, (i+1) % 12+12, i+12] if s < 0 else [i+12, (i+1) % 12+12, (i+1) % 12, i] for i in range(12)]+[list(range(12))[::(-1 if s > 0 else 1)]])
+        for d in (-1.3, 1.3): a = [(x+d+.45*cos(t), s*w-.06*s*k, .45+.45*sin(t)) for k in (0, 1) for t in np.arange(12)*pi/6]; p('Rail').add(a, [[i, (i+1) % 12, (i+1) % 12+12, i+12] if s > 0 else [i+12, (i+1) % 12+12, (i+1) % 12, i] for i in range(12)]+[list(range(12))[::(-1 if s > 0 else 1)]])
         r.span(x-1.75, x+1.75, s*(w+.02)-.08, s*(w+.02)+.08, .42, .72); [r.span(x+d-.2, x+d+.2, s*(w+.06)-.1, s*(w+.06)+.1, .3, .62) for d in (-1.3, 1.3)]
     r.span(x-.4, x+.4, -.95, .95, .5, .85)
 def panto(p, x, z):

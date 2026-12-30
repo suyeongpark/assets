@@ -148,7 +148,7 @@ def front(g):
         d = .12/7.2; F.band(G, ring(c, AZ, 7.53, t-d, t+d, 1), ring(c, AZ, 7.10, t-d, t+d, 1), .1, .62)
     F.sheet(G, ring(c, AZ, 8.1, t0, pi-t0, 40)+[(c-6.75, AZ), (c+6.75, AZ)], [ring(c, AZ, 6.7, .01, pi-.01, 40)], -.5, True)
     # 아치 뒤의 둥근 지붕
-    N = 24; a0 = math.asin((12.0-AZ)/8.1); T = [a0+(pi-2*a0)*i/N for i in range(N+1)]; part(g, 'Slate', True).grid([[(x, Y0+8.1*cos(t), AZ+8.1*sin(t)) for t in T] for x in (XC-.6, 88.2)], [[(x/2.4, t*8.1/2.4) for t in T] for x in (0, 5.4)], True)
+    N = 24; a0 = math.asin((12.0-AZ)/8.1); T = [a0+(pi-2*a0)*i/N for i in range(N+1)]; part(g, 'Slate', True).grid([[(x, Y0+8.1*cos(t), AZ+8.1*sin(t)) for t in T] for x in (XC-.6, 88.2)], [[(x/2.4, t*8.1/2.4) for t in T] for x in (0, 5.4)])
 def clock(g, F, a, z, d, r):
     """시계: 놋쇠 테, 흰 판, 로마 숫자 자리의 눈금. 바늘은 화면에서 돌리려고 따로 둔다"""
     q = lambda k, e: [F.P(a+k*cos(t), z+k*sin(t), e) for t in np.linspace(0, 2*pi, 49)[:-1]]; f = [[i, (i+1) % 48, (i+1) % 48+48, i+48] for i in range(48)]; m = F.pt('Iron')
@@ -177,6 +177,8 @@ def roofs(g):
         for e in (-1, 1):
             for z, a, r0 in ((13.55, 4.75, .52), (14.35, 3.55, .34)): t = np.linspace(0, 2*pi, 15); V = [F.P(q+e*a+r0*cos(x), z+r0*sin(x), .22) for x in t[:-1]]; F.pt(G).add(V+[F.P(q+e*a+r0*cos(x), z+r0*sin(x), .0) for x in t[:-1]], [list(range(14))]+[[i, (i+1) % 14, (i+1) % 14+14, i+14][::-1] for i in range(14)]); F.pt(G).add([F.P(q+e*a+r0*.45*cos(x), z+r0*.45*sin(x), .30) for x in t[:-1]], [list(range(14))])
             F.box(G, *sorted((q+e*4.95, q+e*5.75)), 12.94, 13.25, -.75, .12)
+    # 둥근 지붕과 옆 난간벽 사이의 평평한 지붕
+    for s in (-1, 1): part(g, 'Lead').span(84.5, XC-.4, *sorted((Y0+s*7.4, Y0+s*UC)), 11.94, 12.04)
     # 정면 모서리의 작은 탑 둘
     for s in (-1, 1): turret(g, (91.9, Y0+s*9.35))
 def turret(g, c):
@@ -259,7 +261,7 @@ def hall():
     m = part(g, I); m.sweep(sq(q+bw), [(0, 7.3), (0, 6.62), (.05, 6.58), (.05, 6.14)][::-1], True); m.sweep(sq(q-bw)[::-1], [(0, 6.14), (0, 6.42), (.05, 6.46), (.05, 6.80), (.12, 6.86), (.22, 7.0), (.34, 7.10), (.34, 7.28), (.02, 7.34)], True); fr = lambda z, up, r0, r1, M: [M.add([(X+a, Y0+b, z) for a, b in P], [[0, 1, 2, 3]] if up else [[3, 2, 1, 0]]) for P in ([(-r1, -r1), (r1, -r1), (r1, -r0), (-r1, -r0)], [(-r1, r0), (r1, r0), (r1, r1), (-r1, r1)], [(-r1, -r0), (-r0, -r0), (-r0, r0), (-r1, r0)], [(r0, -r0), (r1, -r0), (r1, r0), (r0, r0)])]; fr(6.14, False, q-bw, q+bw, m)
     # 둘레 복도의 천장: 우물반자
     cz = 6.62; cl = part(g, 'White')
-    def ceil(x0, x1, y0, y1): cl.add([(x0, y0, cz), (x1, y0, cz), (x1, y1, cz), (x0, y1, cz)], [[3, 2, 1, 0]]); nx, ny = max(1, round((x1-x0)/2.2)), max(1, round((y1-y0)/2.2)); [cl.span(x-.11, x+.11, y0, y1, cz-.22, cz, skip='t') for x in np.linspace(x0, x1, nx+1)]; [cl.span(x0, x1, y-.11, y+.11, cz-.22, cz, skip='t') for y in np.linspace(y0, y1, ny+1)]
+    def ceil(x0, x1, y0, y1): cl.add([(x0, y0, cz), (x1, y0, cz), (x1, y1, cz), (x0, y1, cz)], [[3, 2, 1, 0]]); cl.add([(x0, y0, cz+.02), (x1, y0, cz+.02), (x1, y1, cz+.02), (x0, y1, cz+.02)], [[0, 1, 2, 3]]); nx, ny = max(1, round((x1-x0)/2.2)), max(1, round((y1-y0)/2.2)); [cl.span(x-.11, x+.11, y0, y1, cz-.22, cz, skip='t') for x in np.linspace(x0, x1, nx+1)]; [cl.span(x0, x1, y-.11, y+.11, cz-.22, cz, skip='t') for y in np.linspace(y0, y1, ny+1)]
     a = q+bw; ceil(xw, X-a, Y0-yh, Y0+yh); ceil(X+a, xe, Y0-yh, Y0+yh); ceil(X-a, X+a, Y0-yh, Y0-a); ceil(X-a, X+a, Y0+a, Y0+yh)
     for x, y in [(X-a-1.4, Y0+k) for k in (-6.6, 0, 6.6)]+[(X+a+1.6, Y0+k) for k in (-6.6, 0, 6.6)]+[(X+k, Y0+e*8.7) for k in (-2.2, 2.2) for e in (-1, 1)]: part(g, 'Brass', True).lathe([(.02, 6.0), (.16, 6.02), (.18, 6.1), (.03, 6.14), (.025, 6.6)], 12, (x, y, 0)); part(g, 'Lamp', True).lathe([(0, 5.72), (.17, 5.76), (.24, 5.9), (.20, 6.03), (.02, 6.03)], 14, (x, y, 0))
     # 위 벽: 이오니아 벽기둥과 막힌 아치. 앞(동쪽)은 반달 창을 향해 트였다
