@@ -7,6 +7,7 @@ import { D } from './data.js';
 import { buildIsland } from './island.js';
 import { Life } from './life.js';
 import { Under } from './under.js';
+import { makeWeather } from './weather.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, cleanPass, warm } from '../../../../shared/stage.js';
 import { q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow } from '../../../../shared/shader.js';
@@ -53,13 +54,19 @@ let beam = q.get('beam') !== '0'; toggle('#lights', '등대 불빛', beam, () =>
 if (q.has('t')) hour = +q.get('t'); let playing; const setPlay = timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } }); renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
 renderer.domElement.addEventListener('pointermove', e => { if (drag && VIEWS[view].ride) { yaw += e.movementX * .004; pitch = clamp(pitch + e.movementY * .003, -.5, .6); } });
 
+// 날씨. 물속에서는 날씨를 걷었다가 나오면 되돌리고, 물속에서 날씨를 고르면 섬 전체로 나온다
+let dry = null; const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, skies: [new THREE.Mesh(sky.geometry, envMat)], sunk: [under.g, isl.bed], mirror: () => sea, day: { get: () => hour, set: h => { hour = h; }, elevation: h => elevation(h, DAY) },
+  picked: n => { if (deep || VIEWS[view].under && !hero.on) { dry = null; go(FIRST); } else if (n === 'rainbow' && VIEWS[view].ride && !hero.on) go(FIRST, true); },
+  bow: () => { go(FIRST, true); return { eye: [788, 90, 101], to: [0, 165, -10] }; },      // 동남쪽 바다에서 두 섬 옆으로
+  look: () => { if (hero.on || fly || deep || VIEWS[view].ride) return false; auto = false; spin.setAttribute('aria-pressed', false); keys.stop(); return true; } });
 let storm = SEAS[mood][1], wave = SEAS[mood][0]; const G = new THREE.Vector3(), grey = (v, k, m) => { const l = (v.x * .3 + v.y * .5 + v.z * .2) * m; v.lerp(G.set(l * .94, l, l * 1.06), k); };
 function apply(dt) {
   storm += (SEAS[mood][1] - storm) * Math.min(1, dt * .9); wave += (SEAS[mood][0] - wave) * Math.min(1, dt * .7); U.uStorm.value = storm; U.uWave.value = wave; U.uUnder.value = +deep;
-  setHour(hour, DAY); grey(S.hor, storm * .85, .62); grey(S.zen, storm * .85, 1.15); grey(S.glow, storm * .85, .5); S.power *= 1 - .86 * storm; S.lamp = Math.max(S.lamp, storm > .5 ? (storm - .5) * 1.2 : 0); turn(); follow(U, S, sun, .35); const n = S.night; U.uLow.value = S.low;
-  U.uSunC.value.copy(S.col).multiplyScalar(S.power); sun.intensity = S.power * (deep ? .75 : 1); moon.intensity = .95 * n; life.on.value += (+beam - life.on.value) * Math.min(1, dt * 4);
-  renderer.toneMappingExposure = (deep ? 1.35 : 1.02) + .80 * n - .10 * S.low + .12 * storm; bloom.strength = deep ? .12 : .05 + .24 * S.lamp + .10 * S.low * (S.sun.y > -.02 ? 1 : .3);
-  if (envKey !== mood + deep + (storm > .5)) { envKey = mood + deep + (storm > .5); envLight.reset(); } envLight(hour, .80 + .85 * n, S.low > .02 ? .09 : .3);
+  if (deep && !dry && !weather.calm) { dry = weather.aside(); weather.jump(); } else if (!deep && dry) { dry(); dry = null; weather.jump(); }
+  setHour(hour, DAY); grey(S.hor, storm * .85, .62); grey(S.zen, storm * .85, 1.15); grey(S.glow, storm * .85, .5); S.power *= 1 - .86 * storm; S.lamp = Math.max(S.lamp, storm > .5 ? (storm - .5) * 1.2 : 0); weather.update(dt, S); turn(weather.v.cloud < .6); follow(U, S, sun, .35); const n = S.night; U.uLow.value = S.low * weather.through;
+  U.uSunC.value.copy(S.col).multiplyScalar(S.power); sun.intensity = S.power * (deep ? .75 : 1); moon.intensity = .95 * n * weather.through; life.on.value += (+beam - life.on.value) * Math.min(1, dt * 4);
+  renderer.toneMappingExposure = (deep ? 1.35 : 1.02) + .80 * n - .10 * S.low + .12 * storm; bloom.strength = deep ? .12 : .05 + .24 * S.lamp + .10 * U.uLow.value * (S.sun.y > -.02 ? 1 : .3);
+  if (envKey !== mood + deep + (storm > .5)) { envKey = mood + deep + (storm > .5); envLight.reset(); } envLight(hour, (.80 + .85 * n) * weather.air, S.low > .02 ? .09 : .3);
   under.g.visible = isl.bed.visible = deep; const air = hero.on && hero.aim(top, SPAN), c = air ? air.at : view === '해돋이' ? shC.set(0, 0, 60) : VIEWS[view].ride && !keys.free ? shC.set(60, 0, 40) : ctl.target, R = air ? air.r : VIEWS[view].ride ? 640 : keys.free && !deep ? Math.max(VIEWS[view].r, 330) : VIEWS[view].r, far = c.distanceTo(sun.target.position);
   if (Math.abs(hour - shH) > .035 || far > R * .3 || sun.shadow.camera.right !== R) { Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 50, far: 3800 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = R * .0016; sun.target.position.copy(c); sun.position.copy(S.sun); sun.position.y = Math.max(.012, sun.position.y); sun.position.multiplyScalar(1900).add(c); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   showTime(hour, deep ? '물속' : `${mood === '거친 날' ? '거친 바다, ' : ''}${phase(hour)}`, 1);
@@ -92,4 +99,4 @@ function frame(now) {
 }
 go(VIEWS[q.get('v')] ? q.get('v') : FIRST, true); T = U.uT.value = 3; setHour(hour, DAY); if (import.meta.env.VITE_TEST && q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(v3(c)); ctl.target.copy(v3(c.slice(3))); }
 life.update(.01, 3, hour, sea.boats, camera.position); move(.016); isl.grass.update(camera.position); life.sit(camera.position); under.update(camera.position); apply(.016); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish(); ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
-if (import.meta.env.VITE_TEST) window.__scene = window.__dbg = { hero, keys, style, ctl, D, waveAt, move, scene, sea, draw, comp, renderer, life, under, isl, camera, U };
+if (import.meta.env.VITE_TEST) window.__scene = window.__dbg = { weather, go, px, get hour() { return hour; }, set hour(h) { hour = h; }, hero, keys, style, ctl, D, waveAt, move, scene, sea, draw, comp, renderer, life, under, isl, camera, U };
