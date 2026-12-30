@@ -60,7 +60,7 @@ def stern(p):
         v0, v1 = k/7+.0015, (k+1)/7-.0015
         if k == 5:
             for a, b in ((-.999, -.16), (.16, .999)): p.plate('wood', lambda u, v, w: f(-u, v, w), a, b, v0, v1, .12, nu=5, out=.10, uvf=lambda u, v: (u*2, v*2.4))
-            p.plate('wood', lambda u, v, w: f(-u, v, w), -.158, .158, v0, v1, .12, hole=(0, (v0+v1)/2, lambda t: (.088*cos(t), .064*sin(t))), out=.10)
+            p.plate('wood', f, -.158, .158, v0, v1, .12, hole=(0, (v0+v1)/2, lambda t: (.088*cos(t), .064*sin(t))), out=.10)
         else: p.plate('wood', lambda u, v, w: f(-u, v, w), -.999, .999, v0, v1, .12, nu=8, out=.10, uvf=lambda u, v, o=R.uniform(0, 9): (u*2+o, v*2.4))
 def beams(p):
     """멍에: 뱃전 위에 건너지른 굵은 들보. 끝이 방패 밖으로 나온다. 가룡: 양쪽 판자를 이어 주는 가는 들보"""

@@ -50,9 +50,9 @@ def t2_roof(p, q):
             top.append(row); bot.append(rowb); ut.append(ru)
         for c in range(7):
             sky = c == 3; col = lambda G: [[r[c], r[c+1]] for r in G]; p.grid('RoofGlass' if sky else 'RoofPanel', col(top), False, uv=col(ut), flip=True); q.grid('RoofGlass' if sky else 'Slat', col(bot), False, uv=col(ut))
-            if sky: [q.grid('RoofWhite', [[a[j], b[j]] for a, b in zip(top, bot)], False) for j in (3, 4)]
+            if sky: [q.grid('RoofWhite', [[a[j], b[j]] for a, b in zip(top, bot)], False, flip=j == 3) for j in (3, 4)]
         p.pipe('RoofWhite', [A3(r[0])+(0, 0, .12) for r in top], .16, 4)       # 칸 사이의 이음
-        for j in range(7): a, b, c_, d = top[-1][j], top[-1][j+1], bot[-1][j+1], bot[-1][j]; p.quad('RoofWhite', d, c_, b, a); a, b, c_, d = top[0][j], top[0][j+1], bot[0][j+1], bot[0][j]; p.quad('RoofWhite', a, b, c_, d)
+        for j in range(7): a, b, c_, d = top[-1][j], top[-1][j+1], bot[-1][j+1], bot[-1][j]; p.quad('RoofWhite', a, b, c_, d); a, b, c_, d = top[0][j], top[0][j+1], bot[0][j+1], bot[0][j]; p.quad('RoofWhite', d, c_, b, a)
     for s in (1, -1): x = s*6*BAY*.99999; p.grid('RoofWhite', [[(x, y, roof_z(x, y)), (x, y, roof_z(x, y)-thick(x, y))] for y in np.linspace(yb, edge_y(x), 24)], False, flip=s > 0)
 def t2_main(p, q, g):
     """p: 겉, q: 천장(안팎에서 함께 보인다), g: 유리벽"""
@@ -72,8 +72,8 @@ def t2_main(p, q, g):
         n = 9; G, H, ug = [], [], []
         for i in range(n):
             x = 194+i/(n-1)*136; y0 = np.interp(x, [195, 245, 285, 312, 330], [-199, -203, -216, -244, -262]); y1 = np.interp(x, [195, 205, 250, 280, 312, 330], [17, 21, 32, 43, 56, 64]); ys = np.linspace(y0, y1, 9); G.append([(s*x, y, side_z(x)+.7*sin(pi*(j/8))) for j, y in enumerate(ys)]); H.append([(s*x, y, side_z(x)-1.) for y in ys]); ug.append([(s*x, y) for y in ys])
-        p.grid('RoofPanel', G, True, flip=s > 0, uv=ug); p.grid('Slat', H, False, flip=s < 0, uv=ug); [p.grid('RoofWhite', [[a[j], b[j]] for a, b in zip(G, H)], False, flip=(s > 0) == (j == 0)) for j in (0, -1)]
-        p.grid('Wall', [[(s*195.4, y, 8), (s*195.4, y, max(side_z(195)+.5, roof_z(194.9, y)-1.))] for y in np.linspace(-196, 14, 22)], False)
+        p.grid('RoofPanel', G, True, flip=s < 0, uv=ug); p.grid('Slat', H, False, flip=s > 0, uv=ug); [p.grid('RoofWhite', [[a[j], b[j]] for a, b in zip(G, H)], False, flip=(s > 0) == (j == 0)) for j in (0, -1)]
+        p.grid('Wall', [[(s*195.4, y, 8), (s*195.4, y, max(side_z(195)+.5, roof_z(194.9, y)-1.))] for y in np.linspace(-196, 14, 22)], False, flip=s < 0)
         for i in (2, 4, 6): x = 194+i/(n-1)*136; p.box('Silver', s*x-7, s*x+7, -120, -96, side_z(x), side_z(x)+2.6); p.box('Silver', s*x-5, s*x+5, -60, -44, side_z(x), side_z(x)+2.2)
 side_z = lambda x: 23.4-3.6*((abs(x)-194)/136)**1.4
 def base(p, P, h):
@@ -117,7 +117,7 @@ def t2_wings(p):
                 if abs(D) > 1e-9: w = A3(u)-c; t = (w[0]*e[1]-w[1]*e[0])/D; k = (w[0]*d[1]-w[1]*d[0])/D; best = max(best, t) if -1e-6 <= k <= 1+1e-6 and t > 0 else best
             return best
         ro, ri = [hit(O, a) for a in A], [hit(I, a) for a in A]; pt = lambda a, r, z: (c[0]+cos(a)*r, c[1]+sin(a)*r, z)
-        p.grid('RoofPanel', [[pt(a, r+2.5, h), pt(a, (r+q)/2, h+2.2), pt(a, q-1., h+.4)] for a, r, q in zip(A, ro, ri)], True, uv=[[(r, a*40), (r/2, a*40), (0, a*40)] for a, r in zip(A, ro)], flip=True); p.grid('RoofWhite', [[pt(a, r+2.5, h), pt(a, r+2.5, h-.8)] for a, r in zip(A, ro)], False); p.grid('RoofWhite', [[pt(a, q-1, h+.4), pt(a, q-1, h-.8)] for a, q in zip(A, ri)], False, flip=True); p.grid('Slat', [[pt(a, r+2.5, h-.8), pt(a, q-1, h-.8)] for a, r, q in zip(A, ro, ri)], False)
+        p.grid('RoofPanel', [[pt(a, r+2.5, h), pt(a, (r+q)/2, h+2.2), pt(a, q-1., h+.4)] for a, r, q in zip(A, ro, ri)], True, uv=[[(r, a*40), (r/2, a*40), (0, a*40)] for a, r in zip(A, ro)]); p.grid('RoofWhite', [[pt(a, r+2.5, h), pt(a, r+2.5, h-.8)] for a, r in zip(A, ro)], False, flip=True); p.grid('RoofWhite', [[pt(a, q-1, h+.4), pt(a, q-1, h-.8)] for a, q in zip(A, ri)], False); p.grid('Slat', [[pt(a, r+2.5, h-.8), pt(a, q-1, h-.8)] for a, r, q in zip(A, ro, ri)], False, flip=True)
         facade(p, [pt(a, r, 0)[:2] for a, r in zip(A, ro)], 5.8, h-.8, 'GlassD', 'Frame', 4.5, 3.3, .18, .13); base(p, [pt(a, r, 0)[:2] for a, r in zip(A, ro)], 5.8); facade(p, [pt(a, q, 0)[:2] for a, q in zip(A[::-1], ri[::-1])], 5.8, h-.8, 'GlassD', 'Frame', 3.4, 3.3, .14, .1)
         p.slab('Lawn', I, 5.6, 5.8, side=False); g = (c[0], c[1]); pav(p, *g, 5.8)
 def pav(p, x, y, z):
@@ -197,17 +197,17 @@ def t1(p):
     A = np.linspace(-a1, a1, n*2+1); f = arc(cx, cy, 398, -a1, a1, 40); facade(p, f, 9.2, 27, 'T1Glass', 'Frame', 5., 4.2, .2, .14, heavy=5); facade(p, f, 0, 8, 'GlassD', 'Frame', 5., 4., .16, .12); G, ug = [], []
     for i, a in enumerate(A):
         r = np.linspace(380, 508, 11); w = 1.5*abs(sin(a*20)); h = lambda t: 26.5+7.5*sin(pi*min(1, t*.62+.30))**1.1*(1-.25*(a/a1)**2)+w*sin(pi*t)-9*max(0, t-.72)**1.1; G.append([(cx+q*sin(a), cy+q*cos(a), h(k/10)) for k, q in enumerate(r)]); ug.append([(a*440, q) for q in r])
-    p.grid('Silver', G, True, uv=ug, flip=False); p.grid('Slat', [[A3(r[0])-(0, 0, .8), A3(r[4])-(0, 0, 3.)] for r in G], False); p.grid('RoofWhite', [[A3(r[0]), A3(r[0])-(0, 0, .8)] for r in G], False)
+    p.grid('Silver', G, True, uv=ug, flip=False); p.grid('Slat', [[A3(r[0])-(0, 0, .8), A3(r[4])-(0, 0, 3.)] for r in G], False, flip=True); p.grid('RoofWhite', [[A3(r[0]), A3(r[0])-(0, 0, .8)] for r in G], False, flip=True)
     for r in G[::4]: p.pipe('RoofWhite', [A3(q)+(0, 0, .15) for q in r], .28, 4)
-    for s in (0, -1): p.add('T1Glass', G[s]+[(*G[s][-1][:2], 0), (*G[s][0][:2], 0)], [list(range(13)), list(range(13))[::-1]])
+    for s in (0, -1): [p.add('T1Glass', G[s]+[(*G[s][-1][:2], 0), (*G[s][0][:2], 0)], [list(range(13))[::e]]) for e in (1, -1)]      # 같은 점을 쓰는 앞뒤 두 면은 블렌더가 하나로 합치므로 따로 넣는다
     for s in (1, -1): b = (cx+s*182, -2528); e = (cx+s*283, -2215); d = unit((e[0]-b[0], e[1]-b[1], 0)); pier(p, [(b[0], b[1], 24), (b[0]+(e[0]-b[0])*.55, b[1]+(e[1]-b[1])*.55, 23), (b[0]+(e[0]-b[0])*.9, b[1]+(e[1]-b[1])*.9, 27), (e[0], e[1], 33), (e[0]+d[0]*16, e[1]+d[1]*16, 31), (e[0]+d[0]*30, e[1]+d[1]*30, 18), (e[0]+d[0]*36, e[1]+d[1]*36, 6)], 5.8, 16, 4.6, 'T1Roof', 'T1Glass', 2.4, 9., 2, skyl=False)
     # 고가도로와 앞마당의 교통센터
-    q = arc(cx, cy, 384, -.95, .95, 40); q2 = arc(cx, cy, 356, -.95, .95, 40); p.grid('Concrete', [[(*a, 9), (*b, 9)] for a, b in zip(q, q2)], False, flip=False); p.grid('Concrete', [[(*a, 7.4), (*b, 7.4)] for a, b in zip(q, q2)], False); p.grid('Concrete', [[(*b, 7.4), (*b, 10)] for b in q2], False); [p.lathe('Concrete', (*(A3(a)*.5+A3(b)*.5), 0), (0, 0, 1), [(0, 1.2), (5, 1.2), (7.4, 2.4)], 10) for a, b in zip(q[1::3], q2[1::3])]
+    q = arc(cx, cy, 384, -.95, .95, 40); q2 = arc(cx, cy, 356, -.95, .95, 40); p.grid('Concrete', [[(*a, 9), (*b, 9)] for a, b in zip(q, q2)], False, flip=True); p.grid('Concrete', [[(*a, 7.4), (*b, 7.4)] for a, b in zip(q, q2)], False); p.grid('Concrete', [[(*b, 7.4), (*b, 10)] for b in q2], False); [p.lathe('Concrete', (*(A3(a)*.5+A3(b)*.5), 0), (0, 0, 1), [(0, 1.2), (5, 1.2), (7.4, 2.4)], 10) for a, b in zip(q[1::3], q2[1::3])]
     with p.at(cx, -2838, 0, pi/2): shell(p, 82, 74, 33, 'Silver', 9, 'T1Glass')
     for s in (1, -1):
         with p.at(cx+s*160, -2852, 0, -s*.03): shell(p, 112, 16, 13, 'Silver', 14, 'T1Glass')
 def concourse(p):
-    y = -1681; pier(p, [(-460, y, 9), (-455, y, 18), (-440, y, 22), (0, y, 22), (455, y, 22), (470, y, 18), (475, y, 9)], 5.8, 15.2, 4.6, 'T1Roof', 'T1Glass', 2.4, 15., 1); p.slab('T1Glass', [(-85, y-43), (100, y-43), (100, y+43), (-85, y+43)], 5.8, 19); base(p, [(-85, y+43), (100, y+43)][::-1], 5.8); base(p, [(-85, y-43), (100, y-43)], 5.8); shell_roof = [[(x, y+v*46, 19+5.5*(1-v*v)) for v in np.linspace(-1, 1, 11)] for x in np.linspace(-88, 103, 14)]; p.grid('T1Roof', shell_roof, True, uv=[[(q[0], q[1]) for q in r] for r in shell_roof]); [p.pipe('RoofWhite', [A3(q)+(0, 0, .12) for q in r], .2, 4) for r in shell_roof]; [p.add('T1Glass', shell_roof[i], [list(range(11)), list(range(11))[::-1]]) for i in (0, -1)]
+    y = -1681; pier(p, [(-460, y, 9), (-455, y, 18), (-440, y, 22), (0, y, 22), (455, y, 22), (470, y, 18), (475, y, 9)], 5.8, 15.2, 4.6, 'T1Roof', 'T1Glass', 2.4, 15., 1); p.slab('T1Glass', [(-85, y-43), (100, y-43), (100, y+43), (-85, y+43)], 5.8, 19); base(p, [(-85, y+43), (100, y+43)][::-1], 5.8); base(p, [(-85, y-43), (100, y-43)], 5.8); shell_roof = [[(x, y+v*46, 19+5.5*(1-v*v)) for v in np.linspace(-1, 1, 11)] for x in np.linspace(-88, 103, 14)]; p.grid('T1Roof', shell_roof, True, uv=[[(q[0], q[1]) for q in r] for r in shell_roof]); [p.pipe('RoofWhite', [A3(q)+(0, 0, .12) for q in r], .2, 4) for r in shell_roof]; [p.add('T1Glass', shell_roof[i], [list(range(11))[::e]]) for i in (0, -1) for e in (1, -1)]
 
 # ── 주기장. [이름, 기종, 코끝 x, y, 기수 방향(도, x축에서 반시계), 탑승교를 다는 벽 위의 점(없으면 None), 움직이는 비행기의 자리인지]
 def stands():
@@ -260,9 +260,9 @@ def bridge(p, s, i, W, q=None, q2=None, lite=False):
     a = A3((*(D-l*.95), zd-.1)); b = A3((*(h2+l*.2), zd-.1)); F_ = A3((*f, 0)); n = 7
     for k in range(n):
         t = k/(n-1); c0 = b+(a-b)*(.35+.65*t); g = 1.55+.12*(k % 2); H = 2.75+.12*(k % 2); V = [c0+F_*g, c0-F_*g, c0-F_*g+(0, 0, H), c0+F_*g+(0, 0, H)]
-        if k: Q.add('Accordion', prev+V, [[i_, (i_+1) % 4, (i_+1) % 4+4, i_+4] for i_ in range(4)]+[[i_, i_+4, (i_+1) % 4+4, (i_+1) % 4] for i_ in range(4)])
+        if k: Q.add('Accordion', prev+V, [[i_, (i_+1) % 4, (i_+1) % 4+4, i_+4] for i_ in range(4)]); Q.add('Accordion', prev+V, [[i_, i_+4, (i_+1) % 4+4, (i_+1) % 4] for i_ in range(4)])
         prev = V
-    Q.quad('BridgeWhite', a+F_*1.9+(0, 0, -.1), a-F_*1.9+(0, 0, -.1), b-F_*1.9+(0, 0, -.1), b+F_*1.9+(0, 0, -.1)); w = m+(D-m)*.35; zw = zr+(zd-zr)*.7
+    Q.quad('BridgeWhite', a+F_*1.9+(0, 0, -.1), a-F_*1.9+(0, 0, -.1), b-F_*1.9+(0, 0, -.1), b+F_*1.9+(0, 0, -.1)); Q.quad('BridgeWhite', b+F_*1.9+(0, 0, -.08), b-F_*1.9+(0, 0, -.08), a-F_*1.9+(0, 0, -.08), a+F_*1.9+(0, 0, -.08)); w = m+(D-m)*.35; zw = zr+(zd-zr)*.7
     for s_ in (1, -1): Q.beam('BridgeWhite', (*(w+sd[:2]*s_*1.5), .9), (*(w+sd[:2]*s_*1.5), zw+.1), .32); Q.tube('Rubber', (*(w+sd[:2]*s_*1.2), .55), (*(w+sd[:2]*s_*1.8), .55), .55, 14)
     Q.beam('BridgeWhite', (*(w-sd[:2]*1.9), .95), (*(w+sd[:2]*1.9), .95), .4, .4); Q.box('Yellow', w[0]-.35, w[0]+.35, w[1]-.35, w[1]+.35, 1.2, 1.9); st = w+sd[:2]*1.9; e = st-d[:2]*4.2; Q.beam('Steel', (*st, zw), (*e, .3), .8, .12); [Q.beam('Yellow', (*(st+sd[:2]*x), zw+1.), (*(e+sd[:2]*x), 1.3), .05, .05, False) for x in (.42, -.42)]
     Q.lathe('LampWhite', (*(D-l*.2+f*2.0), zd+2.3), (*-l, -.5), [(0, .10), (.06, .12), (.1, .02)], 8)

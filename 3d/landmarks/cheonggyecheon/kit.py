@@ -99,7 +99,7 @@ class Part:
         p, q = Vector(p), Vector(q); d = q-p
         if d.length < 1e-6: return s
         d.normalize(); u = d.cross(Vector((0, 0, 1)) if abs(d.z) < .95 else Vector((1, 0, 0))).normalized(); t = u.cross(d); h = h or w; o = pi/4 if sides == 4 else 0; k = 2**.5/2 if sides == 4 else .5; j = (w1 or w)/w; ring = [u*cos(o+i/sides*2*pi)*w*k + t*sin(o+i/sides*2*pi)*h*k for i in range(sides)]
-        return s.add([p+r for r in ring]+[q+r*j for r in ring], [[i, (i+1) % sides, (i+1) % sides+sides, i+sides] for i in range(sides)]+([list(range(sides))[::-1], list(range(sides, 2*sides))] if caps else []), col=col)
+        return s.add([p+r for r in ring]+[q+r*j for r in ring], [[i+sides, (i+1) % sides+sides, (i+1) % sides, i] for i in range(sides)]+([list(range(sides)), list(range(sides, 2*sides))[::-1]] if caps else []), col=col)
     def line(s, P, w, h=None, sides=4, col=None):
         for a, b in zip(P[:-1], P[1:]): s.beam(a, b, w, h, sides, col=col)
         return s
@@ -108,7 +108,7 @@ class Part:
         P = [Vector(p) for p in P]; n = len(P); r = r if hasattr(r, '__len__') else [r]*n; V = []
         for i, p in enumerate(P):
             d = (P[(i+1) % n]-P[i-1] if close else P[min(n-1, i+1)]-P[max(0, i-1)]).normalized(); u = d.cross(Vector((0, 0, 1)) if abs(d.z) < .95 else Vector((1, 0, 0))).normalized(); t = u.cross(d); V += [p+(u*cos(k/sides*2*pi)+t*sin(k/sides*2*pi))*r[i] for k in range(sides)]
-        m = n if close else n-1; return s.add(V, [[i*sides+k, i*sides+(k+1) % sides, (i+1) % n*sides+(k+1) % sides, (i+1) % n*sides+k] for i in range(m) for k in range(sides)]+([] if close else [list(range(sides))[::-1], list(range((n-1)*sides, n*sides))]), col=col)
+        m = n if close else n-1; return s.add(V, [[(i+1) % n*sides+k, (i+1) % n*sides+(k+1) % sides, i*sides+(k+1) % sides, i*sides+k] for i in range(m) for k in range(sides)]+([] if close else [list(range(sides)), list(range((n-1)*sides, n*sides))[::-1]]), col=col)
     def ball(s, c, r, n=12, m=8, k=(1, 1, 1), col=None): return s.add([(c[0]+k[0]*r*sin(pi*j/m)*cos(i/n*2*pi), c[1]+k[1]*r*sin(pi*j/m)*sin(i/n*2*pi), c[2]-k[2]*r*cos(pi*j/m)) for i in range(n) for j in range(m+1)], [[i*(m+1)+j, (i+1) % n*(m+1)+j, (i+1) % n*(m+1)+j+1, i*(m+1)+j+1] for i in range(n) for j in range(m)], col=col)
     def mesh(s):
         me = bpy.data.meshes.new(s.n); V = np.array(s.v, float); U = SIZE.get(s.m, (1.6, 1.6)); me.from_pydata(s.v, [], s.f); me.materials.append(MAT[s.m]); uv = me.uv_layers.new(name='UV'); L = []

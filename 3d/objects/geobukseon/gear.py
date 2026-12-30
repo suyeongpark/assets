@@ -21,7 +21,7 @@ def cannon(name):
         P = [(X0, H0+wr*.9), (X1, H0+wr*.9), (X1, -R1*.35), (X1-.10, R1*.25), (X0+L*.42, R0*.15), (X0+L*.36, -R0*.9), (X0+.02, -R0*1.2)]; P = P if s > 0 else P
         z0, z1 = s*W, s*(W+.055); V = A3([(x, y, z1) for x, y in P]); U = np.array(P); c = tint(.78, 1)
         k = len(P); F1 = [[0, i, i+1] for i in range(1, k-1)]; p.add('wood2', V if s > 0 else V[::-1], F1, U if s > 0 else U[::-1], None, c); V2 = A3([(x, y, z0) for x, y in P]); p.add('wood2', V2[::-1] if s > 0 else V2, F1, U, None, c*.8)
-        for i in range(k): a, b = P[i], P[(i+1) % k]; q = [(a[0], a[1], z0), (b[0], b[1], z0), (b[0], b[1], z1), (a[0], a[1], z1)]; p.add('wood2', q if s < 0 else q[::-1], [[0, 1, 2, 3]], None, None, c*.9)
+        for i in range(k): a, b = P[i], P[(i+1) % k]; q = [(a[0], a[1], z0), (b[0], b[1], z0), (b[0], b[1], z1), (a[0], a[1], z1)]; p.add('wood2', q if s > 0 else q[::-1], [[0, 1, 2, 3]], None, None, c*.9)
         for x in (X0+.16, X1-.14): p.lathe('wood2', (x, H0+wr, s*(W+.062)), (0, 0, s), [(0, .001), (0, wr), (.05, wr), (.05, wr*.55), (.062, wr*.5), (.062, .001)], 18, tint(.7, .95)); p.lathe('iron', (x, H0+wr, s*(W+.062)), (0, 0, s), [(.004, wr+.004), (.046, wr+.004)], 18)
     for x in (X0+.16, X1-.14): p.bar('wood2', (x, H0+wr, -W-.07), (x, H0+wr, W+.07), .07, .07)
     p.box('wood2', X0+.30, X0+.40, -R0-.10, -R0-.01, -W, W); p.box('wood2', X1-.12, X1-.02, -R1-.10, -R1-.005, -W, W)
@@ -182,6 +182,6 @@ def target():
     for x in (-1.4, 1.4): p.bar('wood2', (x, .22, -1.4), (x, .22, 1.4), .12, .10)
     for z in (-.95, .95): p.bar('wood2', (0, .15, z), (0, 2.9, z), .10, .10); p.bar('wood2', (-1.2, .2, z), (0, 1.8, z), .07, .07)
     for i in range(5): p.tube('straw', [(.0, .60+.44*i, -1.15), (0, .60+.44*i, 0), (0, .60+.44*i, 1.15)], .215, 10, tint(.8, 1.1))
-    for r, c, e in ((.80, (.62, .58, .48), 0), (.52, (.30, .06, .035), .004), (.24, (.62, .58, .48), .008)): a = np.linspace(0, 2*pi, 33)[:-1]; [p.add('flag', [(s*(.235+e), 1.48, 0)]+[(s*(.235+e), 1.48+r*cos(t), r*sin(t)*s) for t in a], [[0, 1+(i+1) % 32, 1+i] for i in range(32)], None, None, c) for s in (1, -1)]
+    for r, c, e in ((.80, (.62, .58, .48), 0), (.52, (.30, .06, .035), .004), (.24, (.62, .58, .48), .008)): a = np.linspace(0, 2*pi, 33)[:-1]; [p.add('flag', [(s*(.235+e), 1.48, 0)]+[(s*(.235+e), 1.48+r*cos(t), r*sin(t)*s) for t in a], [[0, 1+i, 1+(i+1) % 32] for i in range(32)], None, None, c) for s in (1, -1)]
     return p
 def build(): return [cannon(n) for n in GUNS]+oar()+masts()+sails()+[rudder(), anchor(), windlass(), lamp(), fixed(), stores(), target()]+flags()

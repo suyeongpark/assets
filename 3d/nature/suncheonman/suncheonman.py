@@ -44,8 +44,8 @@ class Part:
         f = [v for k, v in enumerate([(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]) if k not in skip]; return s.add(Q[np.ravel(f)], [(k, k+1, k+2, k+3) for k in range(0, 4*len(f), 4)], col)
     def tube(s, pts, r, col, n=8, cap=True):       # 점마다 반지름이 다른 관
         P = np.asarray(pts, float); r = np.broadcast_to(np.asarray(r, float), (len(P),)); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True)+1e-9; up = np.array([0, 0, 1.]) if abs(T[:, 2]).mean() < .8 else np.array([1., 0, 0]); A = np.cross(T, up); A /= np.linalg.norm(A, axis=1, keepdims=True)+1e-9; B = np.cross(A, T); a = np.arange(n)/n*2*pi
-        V = (P[:, None]+r[:, None, None]*(np.cos(a)[None, :, None]*A[:, None]+np.sin(a)[None, :, None]*B[:, None])).reshape(-1, 3); m = len(P); F = [(k*n+i, k*n+(i+1) % n, k*n+n+(i+1) % n, k*n+n+i) for k in range(m-1) for i in range(n)]
-        if cap: F += [tuple(range(n))[::-1], tuple(range((m-1)*n, m*n))]
+        V = (P[:, None]+r[:, None, None]*(np.cos(a)[None, :, None]*A[:, None]+np.sin(a)[None, :, None]*B[:, None])).reshape(-1, 3); m = len(P); F = [(k*n+n+i, k*n+n+(i+1) % n, k*n+(i+1) % n, k*n+i) for k in range(m-1) for i in range(n)]
+        if cap: F += [tuple(range(n)), tuple(range((m-1)*n, m*n))[::-1]]
         c = np.asarray(col, float); c = np.repeat(c, n, 0) if c.ndim == 2 else c; return s.add(V, F, c)
     def strip(s, A, B, col, uv=None): n = len(A); return s.add(np.vstack([A, B]), [(i, i+1, n+i+1, n+i) for i in range(n-1)], col, uv)
     def poly(s, P, col): return s.add(P, [tuple(range(len(P)))], col)

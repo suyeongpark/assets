@@ -28,7 +28,7 @@ def tower():
     part('Tower', 'Spiral', True).add(V, F+[[0, 1, 2, 3], [N*4+3, N*4+2, N*4+1, N*4]])
     part('Tower', 'Steel', True).lathe([(.16, .1), (.09, 14), (.03, H-.35), (.001, H)], 10, (cx, cy, 0))
     for i in range(6, N-20, 13): u = i/N; a = u*turns*2*pi+.6; r = 2.9*(1-u)**.92; z = Zb(u)+.45; part('Tower', 'Steel').beam((cx, cy, z), (cx+r*cos(a), cy+r*sin(a), z), .05)
-    part('Tower', 'Dark', True).lathe([(3.7, -.24), (3.7, .24), (4.2, .24), (4.2, .0)], 48, (cx, cy, 0)); part('Tower', 'Dark').lathe([(.001, .03), (3.72, .03)], 48, (cx, cy, 0))
+    part('Tower', 'Dark', True).lathe([(4.2, .0), (4.2, .24), (3.7, .24), (3.7, -.24)], 48, (cx, cy, 0)); part('Tower', 'Dark').lathe([(.001, .03), (3.72, .03)], 48, (cx, cy, 0))
 def falls():
     a, b, y0, y1 = POOL; d = part('Falls', 'Dark'); f = FALL; t0, t1 = f['t']; lip, led = f['lip'], f['ledge']; z0 = -5.3
     # 분수 못: 낮은 테두리와 바닥
