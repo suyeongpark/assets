@@ -54,7 +54,7 @@ export function nope(C, s) {
   };
   s.speed = 0;
   s.no = null;
-  if (!bare) say(C, '여기는 오를 수 없어요');
+  if (!bare) say(C, 'say.wall');
   return true;
 }
 

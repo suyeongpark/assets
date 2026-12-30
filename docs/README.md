@@ -14,6 +14,7 @@
 | [자료 조사와 저작권](guides/research-and-rights.md) | 치수의 근거, 쓰면 안 되는 자료, 현대 작품을 다루는 규칙 |
 | [검수 목록](guides/checklist.md) | 올리기 전에 확인할 것 |
 | [올리기](guides/publishing.md) | 커밋, 갤러리, 릴리스, 라이선스 표시 |
+| [번역하기](guides/translate.md) | 페이지를 다른 언어로 옮기고, 언어를 더하는 법 |
 
 ## 요구사항
 
@@ -37,6 +38,7 @@
 | [월드](implementations/world.md) | 땅, 물, 하늘, 숲, 거리와 건물 |
 | [애니메이션](implementations/animation.md) | 카메라, 걸음과 날갯짓, 자동차, 바람과 물결 |
 | [화풍](implementations/style.md) | 화면을 그림처럼 바꾸는 필터와 명장면 |
+| [언어](implementations/language.md) | 화면의 글을 언어별 파일에서 골라 넣는 방법 |
 | [모델 스크립트](implementations/model-script.md) | 자료에서 모델 파일과 화면용 자료가 나오기까지 |
 | [웹페이지](implementations/web-page.md) | 페이지의 짜임과 흐름 |
 | [공용 모듈](implementations/shared-modules.md) | 무엇이 필요할 때 어느 모듈을 쓰는지 |

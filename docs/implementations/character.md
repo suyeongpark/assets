@@ -107,7 +107,7 @@
 | `stand(C, x, y, z)`* | `spot.js` | 페이지의 `home` 자리에서 디딜 바닥의 높이 |
 | `begin(C, s)`*, `end(C)`* | `start`, `leave` | 켤 때 상태의 처음 값, 끌 때의 뒷정리 |
 | `step(C, I, dt)` | `step` | 한 걸음. `C.pos`, `C.vel`, `C.yaw`, `C.high`와 몸의 자리와 자세를 정한다. 벽에 붙으면 `C.wall`에 벽의 바깥쪽을 적는다 |
-| `pads`, `tip(C, touch)` | `panel.js` | 단추 둘의 글과 조작 안내 |
+| `pads`, `tip(C, touch)` | `panel.js` | 단추 둘의 글과 조작 안내. 글이 아니라 [글의 이름](language.md#데이터)을 돌려준다 |
 | `blob(C, high)`, `back`* | `shade.js` | 발밑 그늘의 진하기. `back`은 낮게 있을 때 그림자 판을 해 쪽으로 물릴 정도(판 반쪽의 배) |
 | `cam` | `camera.js` | 카메라에서 다른 부분. 아래 표 |
 

@@ -17,7 +17,7 @@
 //
 // ── 옵션: 모두. 묶음을 틀리거나 이름을 잘못 적으면 시험 판(VITE_TEST)의 콘솔에 알린다
 //   Hero      동물의 모양(../hero/의 클래스)
-//   label     단추의 글
+//   label     단추의 이름('고양이 모드'). 보이는 글은 locales/의 mode에서 찾는다
 //   box       단추를 붙일 곳
 //   float     단추를 늘 조작판 위에 띄운다(줄이 늘어나 조작판이 높아질 때)
 //   scene camera renderer ctl sun std   페이지의 것
@@ -110,6 +110,7 @@
 //   dance     땅에서 내려가기를 누르고 있으면 춤춘다
 //   걸음의 폭과 발의 자리는 Hero.gait { stride(v), feet(step, v) }
 import * as THREE from 'three';
+import { named, say as write } from '../locale.js';
 import { film } from './camera.js';
 import { check } from './check.js';
 import { listen, read } from './input.js';
@@ -152,9 +153,9 @@ export class Character {
     document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
     const b = document.createElement('button');
     b.className = o.float ? 'hero-btn up' : 'hero-btn';
-    b.textContent = o.label;
+    write(b, named('mode', o.label));
     b.setAttribute('aria-pressed', false);
-    b.title = `${this.K.name}의 몸으로 돌아다니기. 다시 누르거나 Esc를 누르면 돌아온다`;
+    write(b, named('be', this.K.name), null, 'title');
     b.onclick = () => {
       b.blur();
       this.on ? this.stop() : this.start();
@@ -294,10 +295,9 @@ export class Character {
     if (this.on || this.busy) return;
     if (!this.done) {
       this.busy = true;
-      const t = this.button.textContent;
-      this.button.textContent = '준비 중';
+      write(this.button, 'hero.wait');
       await this.prepare(true);
-      this.button.textContent = t;
+      write(this.button, named('mode', this.label));
       this.busy = false;
     }
     const { camera: c, ctl } = this, cut = this.before?.();
@@ -339,7 +339,7 @@ export class Character {
     this.button.setAttribute('aria-pressed', true);
     document.body.classList.add('hero');
     ui(this);
-    this.moreBtn.textContent = '더 보기';
+    write(this.moreBtn, 'hero.more');
     this.moreBtn.setAttribute('aria-expanded', false);
     hint(this, true, 6);
     this.update(1 / 60);

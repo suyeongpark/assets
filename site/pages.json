@@ -1,56 +1,56 @@
 [
-  { "group": "궁궐과 옛 건축", "pages": [
-    { "dir": "3d/landmarks/gyeongbokgung", "slug": "gyeongbokgung", "name": "경복궁", "text": "광화문에서 향원정까지 걷고, 근정전 어좌 앞과 경회루 2층에 올라 봅니다.", "day": "geunjeongjeon", "night": "night" },
-    { "dir": "3d/landmarks/sungnyemun", "slug": "sungnyemun", "name": "숭례문", "text": "문루 안으로 올라가 보고, 파수꾼 교대와 옆 시장 거리를 구경합니다.", "day": "day", "night": "night" },
-    { "dir": "3d/landmarks/suwon-hwaseong", "slug": "suwon-hwaseong", "name": "수원화성", "text": "성벽을 따라 한 바퀴 걷거나 날고, 열기구에서 내려다봅니다.", "day": "day", "night": "night" },
-    { "dir": "3d/landmarks/bulguksa", "slug": "bulguksa", "name": "불국사", "text": "다보탑과 석가탑 사이를 지나 대웅전 안으로 들어갑니다. 밤에는 연등이 켜집니다.", "day": "day", "night": "night" },
-    { "dir": "3d/landmarks/guinsa", "slug": "guinsa", "name": "구인사", "text": "소백산 골짜기를 따라 어귀에서 대조사전 안까지 걸어 오릅니다. 네 계절과 새벽안개, 연등이 있습니다.", "day": "day", "night": "night" },
-    { "dir": "3d/landmarks/myeongdong-cathedral", "slug": "myeongdong-cathedral", "name": "명동성당", "text": "들머리 계단을 올라 색유리 빛이 드는 성당 안까지 걸어 들어갑니다. 종을 울리고 성탄 밤을 봅니다.", "day": "day", "night": "night" },
-    { "dir": "3d/landmarks/cheomseongdae", "slug": "cheomseongdae", "name": "첨성대", "text": "실제 별자리가 도는 밤하늘 아래에서 신라의 천문대를 봅니다.", "day": "day", "night": "night", "pos": "50% 30%" },
-    { "dir": "3d/landmarks/janggyeong-panjeon", "slug": "janggyeong-panjeon", "name": "해인사 장경판전", "text": "살창으로 든 햇빛과 바람길을 보고, 경판에 종이를 대고 찍어 봅니다.", "day": "day", "night": "night" }
+  { "group": "palaces", "pages": [
+    { "dir": "3d/landmarks/gyeongbokgung", "slug": "gyeongbokgung", "day": "geunjeongjeon", "night": "night" },
+    { "dir": "3d/landmarks/sungnyemun", "slug": "sungnyemun", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/suwon-hwaseong", "slug": "suwon-hwaseong", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/bulguksa", "slug": "bulguksa", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/guinsa", "slug": "guinsa", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/myeongdong-cathedral", "slug": "myeongdong-cathedral", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/cheomseongdae", "slug": "cheomseongdae", "day": "day", "night": "night", "pos": "50% 30%" },
+    { "dir": "3d/landmarks/janggyeong-panjeon", "slug": "janggyeong-panjeon", "day": "day", "night": "night" }
   ] },
-  { "group": "도시와 다리", "pages": [
-    { "dir": "3d/landmarks/namsan-tower", "slug": "namsan-tower", "name": "N서울타워", "text": "케이블카로 올라 자물쇠 난간을 지나 전망대에서 서울을 내려다봅니다.", "day": "day", "night": "night", "pos": "50% 70%" },
-    { "dir": "3d/landmarks/lotte-tower", "slug": "lotte-tower", "name": "롯데월드타워", "text": "118층 유리 바닥을 걷고, 밤에는 외벽 조명과 불꽃놀이를 봅니다.", "day": "day", "night": "night" },
-    { "dir": "3d/landmarks/ddp", "slug": "ddp", "name": "동대문디자인플라자", "text": "외벽에 흐르는 영상을 고르고, 로비와 조형 계단, 둘레길을 걷습니다.", "day": "day", "night": "night" },
-    { "dir": "3d/landmarks/gwanghwamun-square", "slug": "gwanghwamun-square", "name": "광화문 광장", "text": "분수를 지나 해치마당으로 내려가고, 감사의 정원에서 스물세 나라의 돌기둥과 밤의 빛줄기를 봅니다.", "day": "day", "night": "night" },
-    { "dir": "3d/landmarks/seoul-station", "slug": "seoul-station", "name": "서울역", "text": "1925년에 지은 옛 역사와 지금의 역을 걷고, 전광판에 맞춰 들어오는 열차를 기다립니다.", "day": "old", "night": "night" },
-    { "dir": "3d/landmarks/cheongwadae", "slug": "cheongwadae", "name": "청와대", "text": "빛에 따라 빛깔이 달라지는 청기와 지붕과 북악산 자락의 정원을 네 계절로 걸어 봅니다.", "day": "day", "night": "night" },
-    { "dir": "3d/landmarks/cheonggyecheon", "slug": "cheonggyecheon", "name": "청계천", "text": "물가를 걷고 징검다리를 건넙니다. 밤에는 등불 축제가 열립니다.", "day": "day", "night": "night" },
-    { "dir": "3d/landmarks/national-assembly", "slug": "national-assembly", "name": "국회의사당", "text": "돔 아래 로텐더홀을 지나 본회의장까지 걸어 들어갑니다.", "day": "day", "night": "night" },
-    { "dir": "3d/landmarks/gwangan-bridge", "slug": "gwangan-bridge", "name": "광안대교", "text": "다리 위를 달리고 광안리 해변을 걸으며 조명과 불꽃놀이를 봅니다.", "day": "day", "night": "night" },
-    { "dir": "3d/landmarks/incheon-airport", "slug": "incheon-airport", "name": "인천국제공항", "text": "출국장을 걷고, 탑승구를 떠난 비행기를 따라 활주로에서 하늘까지 오릅니다.", "day": "all", "night": "runway" },
-    { "dir": "3d/landmarks/incheon-bridge", "slug": "incheon-bridge", "name": "인천대교", "text": "물때에 따라 갯벌이 드러나고, 배와 비행기가 지나갑니다.", "day": "day", "night": "night" }
+  { "group": "city", "pages": [
+    { "dir": "3d/landmarks/namsan-tower", "slug": "namsan-tower", "day": "day", "night": "night", "pos": "50% 70%" },
+    { "dir": "3d/landmarks/lotte-tower", "slug": "lotte-tower", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/ddp", "slug": "ddp", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/gwanghwamun-square", "slug": "gwanghwamun-square", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/seoul-station", "slug": "seoul-station", "day": "old", "night": "night" },
+    { "dir": "3d/landmarks/cheongwadae", "slug": "cheongwadae", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/cheonggyecheon", "slug": "cheonggyecheon", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/national-assembly", "slug": "national-assembly", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/gwangan-bridge", "slug": "gwangan-bridge", "day": "day", "night": "night" },
+    { "dir": "3d/landmarks/incheon-airport", "slug": "incheon-airport", "day": "all", "night": "runway" },
+    { "dir": "3d/landmarks/incheon-bridge", "slug": "incheon-bridge", "day": "day", "night": "night" }
   ] },
-  { "group": "산과 강, 바다", "pages": [
-    { "dir": "3d/nature/hangang", "slug": "hangang", "name": "한강", "text": "다리 서른 개를 지나 강을 따라 납니다. 다리마다 자동차가 달립니다.", "day": "whole", "night": "night" },
-    { "dir": "3d/nature/seongsan-ilchulbong", "slug": "seongsan-ilchulbong", "name": "성산일출봉", "text": "실제 방향에서 뜨는 해를 보고, 계절과 물때를 바꿔 봅니다.", "day": "day", "night": "night" },
-    { "dir": "3d/nature/baengnokdam", "slug": "baengnokdam", "name": "한라산 백록담", "text": "호수의 물 높이와 계절이 바뀌고 구름바다가 깔립니다.", "day": "day", "night": "night" },
-    { "dir": "3d/nature/jusangjeolli", "slug": "jusangjeolli", "name": "제주 주상절리대", "text": "파도가 돌기둥에 부서집니다. 용암이 굳어 갈라지는 과정도 봅니다.", "day": "day", "night": "night" },
-    { "dir": "3d/nature/dokdo", "slug": "dokdo", "name": "독도", "text": "유람선을 타고 두 섬을 돌고, 천장굴과 바닷속을 들여다봅니다.", "day": "day", "night": "night" },
-    { "dir": "3d/nature/ulsanbawi", "slug": "ulsanbawi", "name": "설악산 울산바위", "text": "철계단을 올라 단풍과 운해를 봅니다.", "day": "day", "night": "night" },
-    { "dir": "3d/nature/suncheonman", "slug": "suncheonman", "name": "순천만 습지", "text": "갈대밭을 걷거나 탐조선을 타고, 물이 빠진 갯벌을 봅니다.", "day": "day", "night": "night" },
-    { "dir": "3d/nature/boseong-tea", "slug": "boseong-tea", "name": "보성 녹차밭", "text": "새벽 물안개가 걷히고, 새순 하나가 차 한 잔이 됩니다.", "day": "day", "night": "night" }
+  { "group": "nature", "pages": [
+    { "dir": "3d/nature/hangang", "slug": "hangang", "day": "whole", "night": "night" },
+    { "dir": "3d/nature/seongsan-ilchulbong", "slug": "seongsan-ilchulbong", "day": "day", "night": "night" },
+    { "dir": "3d/nature/baengnokdam", "slug": "baengnokdam", "day": "day", "night": "night" },
+    { "dir": "3d/nature/jusangjeolli", "slug": "jusangjeolli", "day": "day", "night": "night" },
+    { "dir": "3d/nature/dokdo", "slug": "dokdo", "day": "day", "night": "night" },
+    { "dir": "3d/nature/ulsanbawi", "slug": "ulsanbawi", "day": "day", "night": "night" },
+    { "dir": "3d/nature/suncheonman", "slug": "suncheonman", "day": "day", "night": "night" },
+    { "dir": "3d/nature/boseong-tea", "slug": "boseong-tea", "day": "day", "night": "night" }
   ] },
-  { "group": "우주", "pages": [
-    { "dir": "3d/space/solar-system", "slug": "solar-system", "name": "태양계", "text": "날짜를 고르면 그날의 자리에 행성이 놓입니다. 일식을 보고 토성 고리 위를 납니다.", "day": "all", "night": "saturn" },
-    { "dir": "3d/landmarks/naro-space-center", "slug": "naro-space-center", "name": "나로우주센터와 누리호", "text": "조립동을 나온 누리호가 이륙해 위성을 내보낼 때까지를 실제 비행 순서대로 봅니다.", "day": "day", "night": "night" }
+  { "group": "space", "pages": [
+    { "dir": "3d/space/solar-system", "slug": "solar-system", "day": "all", "night": "saturn" },
+    { "dir": "3d/landmarks/naro-space-center", "slug": "naro-space-center", "day": "day", "night": "night" }
   ] },
-  { "group": "유물과 발명", "pages": [
-    { "dir": "3d/objects/hunminjeongeum", "slug": "hunminjeongeum", "name": "훈민정음 해례본과 언해본", "text": "두 책을 넘기며 풀이를 읽고 나란히 견줍니다. 글자가 만들어진 원리도 봅니다.", "day": "read", "night": "candle" },
-    { "dir": "3d/objects/angbuilgu", "slug": "angbuilgu", "name": "앙부일구", "text": "날짜와 시각을 바꾸면 바늘 그림자가 움직입니다. 그림자 끝에서 옛 시각과 절기를 읽습니다.", "day": "whole", "night": "tip" },
-    { "dir": "3d/objects/jagyeongnu", "slug": "jagyeongnu", "name": "자격루", "text": "물이 구슬을 떨어뜨려 종과 북과 징을 울립니다. 구슬을 따라가며 시각을 알리는 과정을 봅니다.", "day": "day", "night": "night" },
-    { "dir": "3d/objects/geobukseon", "slug": "geobukseon", "name": "거북선", "text": "노를 젓고 돛을 올리고 포를 쏩니다. 덮개를 열거나 배를 잘라 안을 들여다봅니다.", "day": "day", "night": "night" },
-    { "dir": "3d/objects/singijeon", "slug": "singijeon", "name": "신기전과 화차", "text": "화차에서 로켓 화살 100발을 줄지어 쏩니다. 한 발을 따라가거나 약통의 단면을 봅니다.", "day": "day", "night": "night" },
-    { "dir": "3d/objects/silla-crown", "slug": "silla-crown", "name": "신라 금관", "text": "톡 건드리면 금 달개 382개와 비취 곱은옥 58개가 저마다 떨립니다. 빛을 옮기고 만드는 과정을 봅니다.", "day": "whole", "night": "band" },
-    { "dir": "3d/objects/bangasayusang", "slug": "bangasayusang", "name": "금동미륵보살반가사유상", "text": "빛을 끌어 옮기면 얼굴의 표정이 달라 보입니다. 처음의 도금과 단면, 만든 순서도 봅니다.", "day": "whole", "night": "candle" },
-    { "dir": "3d/objects/goryeo-celadon", "slug": "goryeo-celadon", "name": "청자 상감운학문 매병", "text": "구름 사이로 학 예순아홉 마리가 납니다. 흙이 비색이 되기까지의 과정과 펼친 무늬를 봅니다.", "day": "sun", "night": "whole" },
-    { "dir": "3d/objects/baekje-incense-burner", "slug": "baekje-incense-burner", "name": "백제금동대향로", "text": "봉우리 사이에 다섯 악사와 짐승이 삽니다. 향을 피우고, 반으로 잘라 연기의 길을 따라갑니다.", "day": "musicians", "night": "candle" },
-    { "dir": "3d/objects/moon-jar", "slug": "moon-jar", "name": "백자 달항아리", "text": "사발 두 개를 이어 조금 기운 항아리입니다. 아침 햇살과 달빛, 등잔 아래에서 돌려 봅니다.", "day": "morning", "night": "moon" },
-    { "dir": "3d/objects/najeonchilgi", "slug": "najeonchilgi", "name": "고려 나전칠기", "text": "자개 4만 5천여 조각이 빛을 따라 물결칩니다. 60배로 키운 한 조각에서 빛깔의 까닭을 봅니다.", "day": "flower", "night": "whole" },
-    { "dir": "3d/objects/divine-bell", "slug": "divine-bell", "name": "성덕대왕신종", "text": "당목을 당겨 종을 칩니다. 두 떨림이 만드는 맥놀이를 귀로 듣고 눈으로 봅니다.", "day": "whole", "night": "apsara" }
+  { "group": "objects", "pages": [
+    { "dir": "3d/objects/hunminjeongeum", "slug": "hunminjeongeum", "day": "read", "night": "candle" },
+    { "dir": "3d/objects/angbuilgu", "slug": "angbuilgu", "day": "whole", "night": "tip" },
+    { "dir": "3d/objects/jagyeongnu", "slug": "jagyeongnu", "day": "day", "night": "night" },
+    { "dir": "3d/objects/geobukseon", "slug": "geobukseon", "day": "day", "night": "night" },
+    { "dir": "3d/objects/singijeon", "slug": "singijeon", "day": "day", "night": "night" },
+    { "dir": "3d/objects/silla-crown", "slug": "silla-crown", "day": "whole", "night": "band" },
+    { "dir": "3d/objects/bangasayusang", "slug": "bangasayusang", "day": "whole", "night": "candle" },
+    { "dir": "3d/objects/goryeo-celadon", "slug": "goryeo-celadon", "day": "sun", "night": "whole" },
+    { "dir": "3d/objects/baekje-incense-burner", "slug": "baekje-incense-burner", "day": "musicians", "night": "candle" },
+    { "dir": "3d/objects/moon-jar", "slug": "moon-jar", "day": "morning", "night": "moon" },
+    { "dir": "3d/objects/najeonchilgi", "slug": "najeonchilgi", "day": "flower", "night": "whole" },
+    { "dir": "3d/objects/divine-bell", "slug": "divine-bell", "day": "whole", "night": "apsara" }
   ] },
-  { "group": "상상", "pages": [
-    { "dir": "3d/blue-dragon", "slug": "blue-dragon", "name": "청룡", "text": "하늘을 도는 동양 용입니다. 가까이에서 비늘과 갈기를 볼 수 있습니다.", "day": "full", "night": "head" }
+  { "group": "fantasy", "pages": [
+    { "dir": "3d/blue-dragon", "slug": "blue-dragon", "day": "full", "night": "head" }
   ] }
 ]

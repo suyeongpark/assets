@@ -114,12 +114,14 @@ export function autoRatio(onChange, top = 1.5) {
 }
 // 창 크기에 맞춘다. fov(세로 화면인지): 화각   lift: 아래 조작판에 가리지 않게 화면을 올리는 정도   after(w, h, 배율): 덧붙일 일   top: 가장 높은 배율(기본 1.5)
 export function fitWindow({ renderer, comp, camera, fov, lift = .42, after, draw = () => comp.render(), top }) {
+  const panel = document.getElementById('panel'); let tall;
   const px = autoRatio(() => { size(); draw(); }, top); // 크기를 바꾸면 그린 화면이 지워지므로 바로 다시 그린다(안 그리면 한 프레임이 까맣게 깜빡인다). 물 반사처럼 먼저 그릴 것이 있으면 draw로 그것까지 그린다
   function size() {
-    const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = fov(w < h); camera.setViewOffset(w, h, 0, document.getElementById('panel').offsetHeight * lift, w, h); camera.updateProjectionMatrix();
+    const w = innerWidth, h = innerHeight; tall = panel.offsetHeight; camera.aspect = w / h; camera.fov = fov(w < h); camera.setViewOffset(w, h, 0, tall * lift, w, h); camera.updateProjectionMatrix();
     renderer.setPixelRatio(px.ratio); renderer.setSize(w, h, false); comp.setPixelRatio(px.ratio); comp.setSize(w, h); after?.(w, h, px.ratio);
   }
-  addEventListener('resize', size); return { px, size };
+  addEventListener('resize', size); addEventListener('lang', () => { if (panel.offsetHeight !== tall && !document.body.classList.contains('hero')) size(); });      // 글이 길어져 조작판의 높이가 바뀌면 구도를 다시 맞춘다
+  return { px, size };
 }
 
 // 하늘에서 오는 반사와 간접광. light(시각, 세기)는 시각이 step보다 바뀌었을 때만 다시 굽는다. reset()은 다음 번에 꼭 굽게 한다

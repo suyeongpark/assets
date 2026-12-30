@@ -595,5 +595,5 @@ export function halt(C, I, dt) {
       const x = p.x + Math.cos(a) * d, z = p.z - Math.sin(a) * d;
       return (L && (x < L[0] || x > L[1] || z < L[2] || z > L[3])) || C.ban?.(x, z, C.solid.floor(x, p.y + .3, z, 30));
     });
-  say(C, end ? '여기까지만 갈 수 있어요' : s.climb || s.paw?.wall ? '여기는 오를 수 없어요' : '이쪽으로는 갈 수 없어요', true);
+  say(C, end ? 'say.end' : s.climb || s.paw?.wall ? 'say.wall' : 'say.shut', true);
 }

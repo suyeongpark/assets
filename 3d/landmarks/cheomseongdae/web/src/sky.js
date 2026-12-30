@@ -4,6 +4,7 @@ import { U, HEAD } from './look.js';
 import { skyLight } from '../../../../shared/stage.js';
 import { cloud, milkyWay, skyShader, skyMesh } from '../../../../shared/shader.js';
 import { STARS, starAt, starDome } from '../../../../shared/sky.js';
+import { t, named } from '../../../../shared/locale.js';
 // 하늘: 노을, 해, 구름, 은하수. 돌려주는 것은 하늘빛(반사와 간접광)을 다시 굽는 함수
 export function makeSky(renderer, scene) {
   const skyMat = skyShader(U, `${HEAD}${cloud('.47', '.76')}
@@ -23,16 +24,23 @@ export function makeStars(scene) {
   const { dome, starPx, turn } = starDome(U, S, { ext: ['-.01', '.30'], far: FAR }),
     consMat = new THREE.LineBasicMaterial({ color: 0x7fa6e8, transparent: true, opacity: 0, depthWrite: false }), labels = []; let lineK = 0;
   scene.add(dome);
-  const L = []; const tag = (text, dir, star) => {
-    const c = document.createElement('canvas'), x = c.getContext('2d'), f = `500 ${star ? 30 : 34}px "Apple SD Gothic Neo","Noto Sans KR",sans-serif`;
+  // 이름표는 그림에 쓴 글이라 언어가 바뀌면 다시 그린다
+  const write = s => {
+    const { group, name, star } = s.userData, text = t(named(group, name)), old = s.material.map,
+      c = document.createElement('canvas'), x = c.getContext('2d'), f = `500 ${star ? 30 : 34}px "Apple SD Gothic Neo","Noto Sans KR",sans-serif`;
     x.font = f; const w = Math.ceil(x.measureText(text).width) + 16; c.width = w; c.height = 48; x.font = f; x.fillStyle = star ? '#ffe2b0' : '#a9c6ff';
     x.textBaseline = 'middle'; x.fillText(text, 8, 24);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, opacity: 0, depthWrite: false, sizeAttenuation: false }));
-    s.userData = { dir, w: w / 48, star }; if (star) s.center.set(-.06, .5); s.frustumCulled = false; scene.add(s); labels.push(s);
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+    s.material.map = map; s.userData.w = w / 48; old?.dispose();
   };
-  for (const [name, ...id] of STARS.lines) { const c = new THREE.Vector3(); for (let i = 0; i < id.length; i += 2) { const a = starAt(id[i]), b = starAt(id[i + 1]), d = b.clone().sub(a).normalize().multiplyScalar(Math.min(.012, a.distanceTo(b) * .2)); L.push(...a.clone().add(d).multiplyScalar(FAR), ...b.clone().sub(d).multiplyScalar(FAR)); c.add(a).add(b); } tag(name, c.normalize(), false); }
-  for (const [i, name] of STARS.names) tag(name, starAt(i), true);
+  const L = [], tag = (group, name, dir) => {
+    const star = group === 'starName', s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, opacity: 0, depthWrite: false, sizeAttenuation: false }));
+    s.userData = { group, name, dir, star }; write(s);
+    if (star) s.center.set(-.06, .5); s.frustumCulled = false; scene.add(s); labels.push(s);
+  };
+  addEventListener('lang', () => labels.forEach(write));
+  for (const [name, ...id] of STARS.lines) { const c = new THREE.Vector3(); for (let i = 0; i < id.length; i += 2) { const a = starAt(id[i]), b = starAt(id[i + 1]), d = b.clone().sub(a).normalize().multiplyScalar(Math.min(.012, a.distanceTo(b) * .2)); L.push(...a.clone().add(d).multiplyScalar(FAR), ...b.clone().sub(d).multiplyScalar(FAR)); c.add(a).add(b); } tag('constellation', name, c.normalize()); }
+  for (const [i, name] of STARS.names) tag('starName', name, starAt(i));
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(L, 3));
   const ln = new THREE.LineSegments(lg, consMat); ln.frustumCulled = false; dome.add(ln);
   const at = new THREE.Vector3();

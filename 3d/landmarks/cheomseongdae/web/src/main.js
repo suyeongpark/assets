@@ -37,13 +37,13 @@ function go(n, instant) {
   if (n === STAR && !seen && !q.has('c')) { seen = true; cons = true; press(); }
   markView(n);
 }
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
-const spin = toggle('#views', '자동 회전', true, () => ctl.autoRotate = !ctl.autoRotate);
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n;
+const spin = toggle('#views', 'ui.spin', true, () => ctl.autoRotate = !ctl.autoRotate);
 const press = () => { markColor(color); mark('#seasons button', b => b.dataset.s === season); consB?.setAttribute('aria-pressed', cons); };
 colorChips(COL, n => { color = n; press(); if (n && S.lamp < .5) hour = 20.5; });
-consB = btn('#views', '별자리', () => { cons = !cons; seen = true; press(); if (cons) { if (S.night < .5) hour = 21; bare(); } });
+consB = btn('#views', 'star.lines', () => { cons = !cons; seen = true; press(); if (cons) { if (S.night < .5) hour = 21; bare(); } });
 function setSeason(n) { season = n; paint(n); plants.season(n); envLight.reset(); lights.redraw(); paintBar(n); press(); }
-for (const n in DATES) btn('#seasons', n, () => { if (n !== '겨울') weather.leave('snow'); setSeason(n); }, '', `${DATES[n][1]}월 ${DATES[n][2]}일의 해와 별`).dataset.s = n;
+for (const n in DATES) btn('#seasons', 'season.' + n, () => { if (n !== '겨울') weather.leave('snow'); setSeason(n); }, '', 'star.day', { day: new Date(Date.UTC(DATES[n][0], DATES[n][1] - 1, DATES[n][2])) }).dataset.s = n;
 let hour = q.has('t') ? +q.get('t') % 24 : 16.6, playing; const setPlay = timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 
 // 날씨. 눈을 고르면 겨울이 된다
@@ -64,7 +64,7 @@ function apply(dt) {
   renderer.toneMappingExposure = 1.0 + .15 * n; bloom.strength = .05 + .17 * S.lamp;
   envLight(hour, weather.air);
   lights.flood(color, hour, ease); stars.show(clear, cons, ease, camera); plants.thin(camera);
-  showTime(hour, `${season} ${phase(hour)}`);
+  showTime(hour, 'clock.season', 10, { season: 'season.' + season, phase: 'phase.' + phase(hour) });
 }
 const keys = moveKeys({ camera, ctl, ground: (x, z) => GY(x, z) + .9, box: [-70, 70, -70, 70, 50], walk: 1.2, max: 14, reach: 14, can: () => !views.fly && views.view !== STAR, onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }, solid: blocked });
 // 고양이 모드. 부딪힐 것과 다닐 곳은 solid.js에 있다. '전체'에서 켜면 남쪽 산책로에서 창이 난 쪽을 보고 시작한다

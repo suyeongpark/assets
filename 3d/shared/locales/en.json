@@ -1,0 +1,126 @@
+{
+  "lang": { "name": "English", "short": "EN", "switch": "View in English" },
+  "error": {
+    "build": "Something went wrong while building the scene.<br>{why}"
+  },
+  "ui": {
+    "play": "Play",
+    "stop": "Pause",
+    "time": "Time of day",
+    "views": "Views",
+    "seasons": "Season",
+    "spin": "Auto-rotate",
+    "auto": "Auto",
+    "keys": "W A S D move · Q E height · Shift faster",
+    "snap": "Save this view as an image",
+    "snapKey": "Save this view as an image (P)",
+    "weather": "Weather",
+    "style": "Style",
+    "tinted": "{name} {tint}",
+    "scene": "See one scene finished by hand as an oil painting. Press again or move the view to go back",
+    "leave": "Exit"
+  },
+  "hour": { "0": "0h", "6": "6h", "12": "12h", "18": "18h", "24": "24h" },
+  "phase": {
+    "새벽": "Dawn",
+    "아침 해": "Morning sun",
+    "낮": "Day",
+    "노을": "Sunset",
+    "해 질 녘": "Dusk",
+    "밤": "Night"
+  },
+  "season": { "봄": "Spring", "여름": "Summer", "가을": "Autumn", "겨울": "Winter" },
+  "clock": { "season": "{season} · {phase}" },
+  "weather": { "맑음": "Clear", "흐림": "Cloudy", "비": "Rain", "눈": "Snow", "무지개": "Rainbow", "안개": "Fog" },
+  "styles": { "그림": "Painting", "동양화": "East Asian", "만화": "Cartoon", "사진과 도면": "Photo, plan" },
+  "style": {
+    "원래대로": "Original",
+    "유화": "Oil",
+    "인상파": "Impressionist",
+    "수채화": "Watercolor",
+    "연필 스케치": "Pencil",
+    "수묵화": "Ink wash",
+    "청록산수": "Blue-green",
+    "목판화": "Woodblock",
+    "애니": "Anime",
+    "카툰": "Cartoon",
+    "그림책": "Storybook",
+    "픽셀": "Pixel",
+    "실사": "Realistic",
+    "옛 사진": "Old photo",
+    "미니어처": "Miniature",
+    "설계도": "Blueprint"
+  },
+  "tint": { "자동": "auto", "노을": "dusk", "바다": "sea", "밤": "night" },
+  "mode": {
+    "고양이 모드": "Be a cat",
+    "황조롱이 모드": "Be a kestrel",
+    "갈매기 모드": "Be a gull",
+    "흑두루미 모드": "Be a crane"
+  },
+  "be": {
+    "고양이": "Explore as a cat. Press again or hit Esc to go back",
+    "새": "Explore as a bird. Press again or hit Esc to go back",
+    "괭이갈매기": "Explore as a black-tailed gull. Press again or hit Esc to go back",
+    "흑두루미": "Explore as a hooded crane. Press again or hit Esc to go back"
+  },
+  "hero": {
+    "wait": "Loading",
+    "eyes": "Eyes",
+    "eyesTip": "See through the animal's eyes",
+    "help": "Controls",
+    "helpKey": "Controls (H)",
+    "more": "More",
+    "less": "Less",
+    "moreTip": "Show the views and all other buttons",
+    "exit": "Exit",
+    "exitTip": "Go back to the view you had before (Esc)",
+    "drag": "Drag the screen to look around",
+    "keys": "H this help · Esc exit"
+  },
+  "pad": { "jump": "Jump", "sit": "Sit", "off": "Let go", "up": "Up", "down": "Down" },
+  "walk": {
+    "stick": "Push the left circle to walk · all the way to run",
+    "keys": "W A S D walk · Shift run · Space jump",
+    "more": "C sit · V cat's eyes · drag to look around",
+    "climb": "Keep pushing against a wall to climb to the roof"
+  },
+  "fly": {
+    "stick": "Push the left circle to fly · all the way to go faster",
+    "stickStoop": "Push all the way and press Down to dive",
+    "stickLand": "Hold Down to land",
+    "stickLandWater": "Hold Down to land on ground or water",
+    "stickLandShallow": "Hold Down to land on ground or in shallow water",
+    "stickDance": "Hold Down while standing to dance",
+    "keys": "W flap · A D turn · S hover",
+    "more": "Space up · Shift faster · V bird's eyes",
+    "stoop": "Shift+Q dive",
+    "land": "hold Q to land",
+    "landWater": "Hold Q to land on ground or water",
+    "landShallow": "Hold Q to land on ground or in shallow water",
+    "look": "Drag to look around"
+  },
+  "sat": {
+    "hop": "Once landed: W hop · Space take off",
+    "walk": "Once landed: W walk · Space take off",
+    "swim": "Once landed: W walk or swim · Space take off",
+    "dance": "Once landed: W walk · Q dance · Space take off"
+  },
+  "satKeys": {
+    "hop": "W to hop, Space to take off",
+    "walk": "W to walk, Space to take off",
+    "swim": "W to swim, Space to take off",
+    "dance": "W to walk, Q to dance, Space to take off"
+  },
+  "satStick": {
+    "hop": "Push the stick to hop, press Up to take off",
+    "walk": "Push the stick to walk, press Up to take off",
+    "swim": "Push the stick to swim, press Up to take off",
+    "dance": "Push the stick to walk, press Down to dance, press Up to take off"
+  },
+  "say": {
+    "wall": "You can't climb this one",
+    "end": "This is as far as you can go",
+    "shut": "You can't go this way"
+  }
+}

@@ -22,13 +22,14 @@
 | [`batch.js`](batch.js) | 재질이 같은 물체들을 명령 하나로 묶어 그리기. 물체가 수백 개인 페이지에서 CPU의 일을 줄인다. 같은 꼭짓점을 합쳐 GPU의 일을 줄이는 `weld`도 있다 |
 | [`stage.js`](stage.js) | 렌더러, 화면 합성, 해상도 조절, 간접광, 시점 이동, 모델과 묶음 자료 읽기, 처음 열 때 셰이더 준비(`warm`), 빛이 0인 해와 달 건너뛰기(`skipDark`) |
 | [`ui.js`](ui.js), [`page.css`](page.css) | 조작판, 시계, 단추와 그 모양 |
+| [`locale.js`](locale.js), [`locale-head.js`](locale-head.js), [`locales/`](locales/) | 화면의 글과 언어. 글을 넣고 그 자리에서 바꾸는 함수, 언어를 바꾸는 단추, 공용 글 |
 | [`move-keys.js`](move-keys.js) | 키보드로 카메라 옮기기 |
 | [`mold.js`](mold.js) | 도형을 이어 붙여 모양을 만드는 도구, 페이지의 재질에 셰이더 코드를 더하는 함수 |
 | [`capture.js`](capture.js) | 지금 보는 화면을 PNG 파일로 저장하는 단추와 `P` 키. `style.js`가 화풍 단추 옆에 붙인다 |
 | [`style.js`](style.js), [`style/`](style/) | 다 그린 화면을 그림처럼 다시 칠하는 열다섯 화풍과 명장면 |
 | [`character/`](character/index.js), [`hero/`](hero/index.js) | 고양이나 새가 되어 돌아다니기. 움직임과 부딪힘, 동물의 모양과 몸짓 |
 | [`noise.js`](noise.js) | 난수, 노이즈, 물결 텍스처 |
-| [`vite.js`](vite.js) | 빌드 설정 |
+| [`vite.js`](vite.js), [`locale-build.mjs`](locale-build.mjs) | 빌드 설정, 언어별 글을 견주고 HTML에 넣기 |
 | [`get-model.js`](get-model.js) | 폴더에 모델이 없으면 Releases에서 내려받기 |
 
 페이지마다 다른 값(위도, 색, 안개의 거리, 화각 등)은 각 페이지에서 옵션으로 넘깁니다.

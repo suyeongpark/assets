@@ -22,6 +22,10 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 #msg{position:fixed;inset:0;display:grid;place-items:center;background:#12151c;transition:opacity .6s;text-align:center;padding:24px;line-height:1.7}#msg.done{opacity:0;pointer-events:none}#msg a{color:#ffd27a}
 #keys{margin-top:8px;font-size:12px;color:var(--ink);text-shadow:0 0 4px #000b,0 1px 10px #000a}
 @media(max-width:640px),(hover:none){#keys{display:none}}
+/* 언어를 바꾸는 단추(locale.js). 좁은 화면에서는 첫 줄에 자리가 없어 조작판 위 왼쪽에 띄운다. 동물이 되어 접은 조작판이 좁으면 펼 때만 보인다 */
+#lang{flex:none;width:34px;padding:0}
+@media(max-width:1000px){body.hero:not(.hero-open) #lang{display:none}}
+@media(max-width:640px){#lang{position:absolute;left:0;top:-40px;background:var(--panel)}}
 @media(max-width:640px){#clock{left:18px;top:14px}#clock b{font-size:38px}#panel{bottom:10px;padding:12px}.row{gap:10px}button{padding:0 9px}
   .compact #panel{bottom:8px;padding:10px 12px}.compact .row{gap:8px}.compact .row+.row{margin-top:7px;gap:6px}.compact button{padding:0 8px;height:29px;font-size:12px}.compact .chip{width:26px;height:26px}.compact .group{gap:4px}.compact .group>span{display:none}.compact #credit{top:14px;right:12px;max-width:150px;text-align:right;font-size:10px}}
 @media(prefers-reduced-motion:reduce){#msg{transition:none}}

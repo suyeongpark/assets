@@ -12,26 +12,11 @@ const P0 = V(), P1 = V(), P2 = V(), AHEAD = V();
 export const flying = {
   group: 'bird',
   names: import.meta.env.VITE_TEST && ['roof', 'zone', 'swift', 'top', 'shun', 'flee', 'perch', 'join', 'evade'],
-  pads: ['오르기', '내려가기'],
+  pads: ['pad.up', 'pad.down'],
   tip({ K }, touch) {
-    const on = K.float ? '땅이나 물에 ' : K.wade ? '땅이나 얕은 물에 ' : '';
-    if (touch)
-      return (
-        '왼쪽 원을 밀어 날기 · 끝까지 밀면 빠르게<br>' +
-        (K.stoop ? '끝까지 민 채 내려가기를 누르면 내리꽂기<br>' : '') +
-        `내려가기를 누르고 있으면 ${on}내려앉기<br>` +
-        (K.dance ? '앉아서 내려가기를 누르고 있으면 춤추기<br>' : '') +
-        '화면을 끌면 둘러보기'
-      );
-    return (
-      'W 날갯짓 · A D 방향 · S 제자리 날기<br>Space 오르기 · Shift 빠르게 · V 새의 눈<br>' +
-      (K.stoop ? 'Shift+Q 내리꽂기 · ' : '') +
-      `Q를 누르고 있으면 ${on}내려앉기<br>앉아서 W ` +
-      (K.walk ? '걷기' : '깡충 뛰기') +
-      (K.float ? '나 헤엄치기' : '') +
-      (K.dance ? ' · Q 춤추기' : '') +
-      ' · Space 날아오르기<br>끌면 둘러보기 · H 이 안내 · Esc 나가기'
-    );
+    const to = K.float ? 'Water' : K.wade ? 'Shallow' : '', sat = K.dance ? 'dance' : K.float ? 'swim' : K.walk ? 'walk' : 'hop';
+    if (touch) return ['fly.stick', K.stoop && 'fly.stickStoop', 'fly.stickLand' + to, K.dance && 'fly.stickDance', 'hero.drag'];
+    return ['fly.keys', 'fly.more', [K.stoop && 'fly.stoop', 'fly.land' + to], 'sat.' + sat, ['fly.look', 'hero.keys']];
   },
 
   // 내려앉을 자리를 알리는 고리

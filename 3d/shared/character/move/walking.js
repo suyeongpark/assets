@@ -2,6 +2,7 @@
 //   docs/implementations/character.md)
 import * as THREE from 'three';
 import { peek, steer, tether } from '../camera.js';
+import { say } from '../../locale.js';
 import { V, Y, clamp, damp, step01 } from '../maths.js';
 import { drop } from '../spot.js';
 import { clearest, ground, stand } from './stand.js';
@@ -13,12 +14,10 @@ const P0 = V(), QA = new THREE.Quaternion();
 export const walking = {
   group: 'cat',
   names: import.meta.env.VITE_TEST && ['paths', 'off', 'rise', 'climb', 'tops', 'tall', 'vault', 'low', 'fall', 'dim'],
-  pads: ['뛰기', '앉기'],
+  pads: ['pad.jump', 'pad.sit'],
   tip(C, touch) {
-    const up = C.cat.climb && C.cat.tops !== false ? '벽 앞에서 계속 밀면 지붕까지 오르기<br>' : '';
-    return touch
-      ? `왼쪽 원을 밀어 걷기 · 끝까지 밀면 달리기<br>${up}화면을 끌면 둘러보기`
-      : `W A S D 걷기 · Shift 달리기 · Space 뛰어오르기<br>C 앉기 · V 고양이의 눈 · 끌면 둘러보기<br>${up}H 이 안내 · Esc 나가기`;
+    const up = C.cat.climb && C.cat.tops !== false && 'walk.climb';
+    return touch ? ['walk.stick', up, 'hero.drag'] : ['walk.keys', 'walk.more', up, 'hero.keys'];
   },
 
   // 낮은 틈(low)도 가지 않을 곳으로 친다
@@ -47,7 +46,7 @@ export const walking = {
     const on = !!C.wall;
     if (C.pads && on !== !!C.wallOn) {
       C.wallOn = on;
-      C.pads[1].textContent = on ? '놓기' : '앉기';
+      say(C.pads[1], on ? 'pad.off' : 'pad.sit');
     }
   },
 

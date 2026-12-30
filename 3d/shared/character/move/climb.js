@@ -253,7 +253,7 @@ export function climb(C, I, dt) {
       k.no = (k.no ?? 0) + dt;
       if (k.no > .35) {
         k.no = 0;
-        say(C, '여기는 오를 수 없어요');
+        say(C, 'say.wall');
         const o = below(C, k, .7);
         if (o) {
           s.bad = [k.w.x, k.w.z];

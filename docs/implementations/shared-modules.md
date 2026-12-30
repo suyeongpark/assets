@@ -10,6 +10,7 @@
 |---|---|
 | 렌더러, 화면 합성, 창 크기와 해상도, 시점 이동, 모델 읽기, 셰이더 준비 | [`stage.js`](../../3d/shared/stage.js) |
 | 단추, 시계, 시각 막대 | [`ui.js`](../../3d/shared/ui.js), [`page.css`](../../3d/shared/page.css) |
+| 화면의 글과 언어 | `locale.js` → [언어](language.md) |
 | 키보드로 카메라 옮기기 | [`move-keys.js`](../../3d/shared/move-keys.js) |
 | 해의 자리와 하늘빛 | [`day.js`](../../3d/shared/day.js) |
 | 재질에 셰이더 더하기, 안개, 도시의 하늘 | [`shader.js`](../../3d/shared/shader.js) |

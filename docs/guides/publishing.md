@@ -10,17 +10,18 @@
 
 ## 갤러리와 목록
 
-새 모델은 세 곳에 넣습니다.
+새 모델은 네 곳에 넣습니다.
 
-1. **[`site/pages.json`](../../site/pages.json)**: 알맞은 묶음에 한 줄을 더합니다. 빠지면 갤러리 빌드가 멈추고 알려 줍니다.
+1. **[`site/pages.json`](../../site/pages.json)**: 알맞은 묶음에 한 줄을 더합니다.
 
    ```json
-   { "dir": "3d/landmarks/sample", "slug": "sample", "name": "모델 이름", "text": "무엇을 할 수 있는지 한 문장으로.", "day": "day", "night": "night" }
+   { "dir": "3d/landmarks/sample", "slug": "sample", "day": "day", "night": "night" }
    ```
 
    `day`와 `night`는 `preview_<이름>.jpg`의 이름 부분입니다. 그림의 중심을 옮기려면 `"pos": "50% 30%"`를 더합니다.
-2. **[최상위 README](../../README.md)**: 갤러리와 같은 묶음, 같은 순서의 표에 한 줄을 더합니다.
-3. **라이선스 문단**: OpenStreetMap이나 Copernicus DEM을 썼으면 최상위 README의 문단과 [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)에 더합니다.
+2. **[`site/locales/`](../../site/locales/)**: 언어마다의 파일에 이름(`name`)과 무엇을 할 수 있는지 한 문장으로 적은 소개(`text`)를 더합니다. 묶음과 같은 순서로, `slug`를 이름으로 씁니다. 1이나 2가 빠지면 갤러리 빌드가 멈추고 알려 줍니다.
+3. **[최상위 README](../../README.md)**: 갤러리와 같은 묶음, 같은 순서의 표에 한 줄을 더합니다.
+4. **라이선스 문단**: OpenStreetMap이나 Copernicus DEM을 썼으면 최상위 README의 문단과 [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)에 더합니다.
 
 `main`에 푸시하면 [GitHub Actions](../../.github/workflows/site.yml)가 모든 페이지를 짓고 갤러리를 만들어 공개합니다. `3d/`나 `site/`가 바뀌었을 때만 돌고, 재료가 바뀌지 않은 페이지는 지난번에 지은 것을 씁니다. 올리기 전에 보려면:
 

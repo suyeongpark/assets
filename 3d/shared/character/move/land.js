@@ -210,13 +210,8 @@ export function alight(C, I, dt) {
     if (L.tree) C.bird.perch.push(L.tree, L.v1.x * 1.1, L.v1.z * 1.1);
     else if (!C.told) {
       C.told = true;
-      const K = C.K, go = s.swim ? '헤엄치고' : K.walk ? '걷고' : '깡충 뛰고';
-      say(
-        C,
-        matchMedia('(pointer:coarse)').matches
-          ? `스틱을 밀면 ${go}, ${K.dance ? '내려가기를 누르면 춤추고, ' : ''}오르기를 누르면 날아오르기`
-          : `W로 ${go}, ${K.dance ? 'Q로 춤추고, ' : ''}Space로 날아오르기`,
-      );
+      const K = C.K, now = s.swim ? 'swim' : K.dance ? 'dance' : K.walk ? 'walk' : 'hop';
+      say(C, (matchMedia('(pointer:coarse)').matches ? 'satStick.' : 'satKeys.') + now);
     }
   }
   return true;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { btn, mark, q, cutTo } from './ui.js';
+import { named, say } from './locale.js';
 import { CLEAN } from './stage.js';
 import { AIR, GLOWFIX, HASH, OPEN, POOL, REFLECT, RINGS, SKY, parsOf, shared, surface } from './weather/shader.js';
 import { Drops } from './weather/drops.js';
@@ -40,7 +41,7 @@ import { Drops } from './weather/drops.js';
 // 나중에 짓는 것은 보이기 전에 await weather.join([물체, ...])를 부르면 지금의 날씨에 맞추어 준비한다. 부르지 않아도 1.5초 안에 스스로 찾아 바꾼다
 // 느리면 비와 눈의 양을 스스로 줄이고, 빨라지면 되돌린다
 // 맑음이면 재질, 합성, 장면이 이 모듈이 없을 때와 같다. 처음 고를 때 재질마다 날씨 셰이더를 따로 만들어 두고 한꺼번에 바꿔 끼운다. 맑음으로 돌아오면 본디 셰이더를 다시 쓰므로 새로 만들 것이 없다
-const NAMES = { clear: '맑음', cloudy: '흐림', rain: '비', snow: '눈', rainbow: '무지개', fog: '안개' };      // 안쪽 이름: 단추의 글
+const NAMES = { clear: '맑음', cloudy: '흐림', rain: '비', snow: '눈', rainbow: '무지개', fog: '안개' };      // 안쪽 이름: 주소와 글을 찾는 이름(보이는 글은 locales/의 weather)
 //   구름, 어두움, 비, 눈, 젖음, 쌓임, 안개, 무지개, 뿌연 정도[1/m]
 const KEYS = ['cloud', 'dark', 'rain', 'snow', 'wet', 'cover', 'fog', 'bow', 'haze'], SKIES = { clear: [], cloudy: [1, .12, 0, 0, 0, 0, 0, 0, .00020], rain: [1, .55, 1, 0, 1, 0, 0, 0, .00065], snow: [1, .14, 0, 1, 0, 1, 0, 0, .00060], rainbow: [.22, 0, 0, 0, .85, 0, 0, 1, .00006], fog: [.96, 0, 0, 0, .22, 0, 1, 0, .0004] };
 // 1이 되는 데와 0이 되는 데 걸리는 시간[초]
@@ -257,12 +258,13 @@ export class Weather {
 
   // ── 단추. '화풍' 옆에 붙어 누르면 목록을 편다. 조작판의 높이가 그대로여서 구도도 그대로다
   buttons() {
-    const row = document.getElementById('styles') ?? document.querySelector('#panel .styles') ?? document.querySelector('#panel .row') ?? document.getElementById('panel'), box = document.createElement('div'), css = document.createElement('style'); box.id = 'weather'; box.innerHTML = '<button id="wx-open" aria-haspopup="true" aria-controls="wx-list" aria-expanded="false"></button><div id="wx-list" role="group" aria-label="날씨"></div>'; row.prepend(box);
-    css.textContent = `@layer page{#weather{flex:none}#wx-open{width:80px;padding:0}#wx-open::after{content:'';display:inline-block;margin:0 0 3px 7px;border:4px solid transparent;border-bottom-color:currentColor;border-top:0}#wx-open.busy{animation:wx-busy .8s infinite alternate}@keyframes wx-busy{to{opacity:.45}}#wx-list{display:none;position:absolute;bottom:calc(100% + 10px);gap:6px;padding:10px;grid-template-columns:repeat(3,76px);background:#12151c;border:1px solid var(--line);border-radius:12px;z-index:5}.open>#wx-list{display:grid}#wx-list button{padding:0}@media(max-width:640px){#wx-open{width:46px}#wx-open::after{display:none}${Object.keys(this.own).length ? '#wx-open{width:auto;min-width:46px;padding:0 6px}' : ''}#track .marks{white-space:nowrap}#track .marks span:nth-child(even){display:none}}}`; document.head.append(css);
-    const [opener, list] = box.children, open = on => { box.classList.toggle('open', on); opener.setAttribute('aria-expanded', on); if (on) { const st = document.getElementById('styles'); st?.classList.remove('open'); st?.querySelector('#style-open')?.setAttribute('aria-expanded', false); const p = list.offsetParent, r = p.getBoundingClientRect(); list.style.left = `${Math.max(8, Math.min(innerWidth - 8, opener.getBoundingClientRect().right + 6) - list.offsetWidth) - r.left - p.clientLeft}px`; } }; this.opener = opener;
-    for (const k of [...Object.keys(NAMES), ...Object.keys(this.own)]) btn('#wx-list', NAMES[k] ?? k, () => { this.picked?.(k); this.set(k); }).dataset.wx = k; opener.onclick = () => open(!box.classList.contains('open')); addEventListener('pointerdown', e => { if (!box.contains(e.target)) open(false); }); box.addEventListener('keydown', e => { 
+    const row = document.getElementById('styles') ?? document.querySelector('#panel .styles') ?? document.querySelector('#panel .row') ?? document.getElementById('panel'), box = document.createElement('div'), css = document.createElement('style'); box.id = 'weather'; box.innerHTML = '<button id="wx-open" aria-haspopup="true" aria-controls="wx-list" aria-expanded="false"></button><div id="wx-list" role="group" ></div>'; row.prepend(box); say(box.lastChild, 'ui.weather', null, 'aria-label');
+    css.textContent = `@layer page{#weather{flex:none}#wx-open{width:80px;padding:0}#wx-open::after{content:'';display:inline-block;margin:0 0 3px 7px;border:4px solid transparent;border-bottom-color:currentColor;border-top:0}#wx-open.busy{animation:wx-busy .8s infinite alternate}@keyframes wx-busy{to{opacity:.45}}#wx-list{display:none;position:absolute;bottom:calc(100% + 10px);gap:6px;padding:10px;grid-template-columns:repeat(3,76px);background:#12151c;border:1px solid var(--line);border-radius:12px;z-index:5}.open>#wx-list{display:grid}#wx-list button{padding:0}@media(max-width:640px){#wx-open{width:46px}#wx-open::after{display:none}:root:not([lang=ko]) #wx-open{width:auto;min-width:46px;padding:0 6px}${Object.keys(this.own).length ? '#wx-open{width:auto;min-width:46px;padding:0 6px}' : ''}#track .marks{white-space:nowrap}#track .marks span:nth-child(even){display:none}}}`; document.head.append(css);
+    const [opener, list] = box.children, put = () => { const p = list.offsetParent, r = p.getBoundingClientRect(); list.style.left = `${Math.max(8, Math.min(innerWidth - 8, opener.getBoundingClientRect().right + 6) - list.offsetWidth) - r.left - p.clientLeft}px`; },
+      open = on => { box.classList.toggle('open', on); opener.setAttribute('aria-expanded', on); if (on) { const st = document.getElementById('styles'); st?.classList.remove('open'); st?.querySelector('#style-open')?.setAttribute('aria-expanded', false); put(); } }; this.opener = opener; addEventListener('lang', () => { if (box.classList.contains('open')) put(); });
+    for (const k of [...Object.keys(NAMES), ...Object.keys(this.own)]) btn('#wx-list', named('weather', NAMES[k] ?? k), () => { this.picked?.(k); this.set(k); }).dataset.wx = k; opener.onclick = () => open(!box.classList.contains('open')); addEventListener('pointerdown', e => { if (!box.contains(e.target)) open(false); }); box.addEventListener('keydown', e => { 
       const L = [...list.children], i = L.indexOf(document.activeElement), to = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[e.key]; if (e.key === 'Escape') { open(false); opener.focus(); } else if (to) { e.preventDefault(); e.stopPropagation(); open(true); L[Math.min(L.length - 1, Math.max(0, i + to))].focus(); } });      // 화풍의 화살표 이동, 페이지의 카메라 이동과 겹치지 않게 멈춘다
     this.show();
   }
-  show() { mark('#wx-list button', b => b.dataset.wx === this.name); if (this.opener) { const on = this.name !== 'clear'; this.opener.textContent = on ? NAMES[this.name] ?? this.name : '날씨'; this.opener.setAttribute('aria-pressed', on); } }
+  show() { mark('#wx-list button', b => b.dataset.wx === this.name); if (this.opener) { const on = this.name !== 'clear'; say(this.opener, on ? named('weather', NAMES[this.name] ?? this.name) : 'ui.weather'); this.opener.setAttribute('aria-pressed', on); } }
 }
