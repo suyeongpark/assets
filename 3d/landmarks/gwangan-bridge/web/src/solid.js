@@ -51,13 +51,22 @@ const TUBE = [[-11.5, -1.5], [-11.5, 8.6], [11.5, 8.6], [11.5, -1.5], [-11.5, -1
 // ── 칸: 넘겨받은 도형과, 공용 모듈로 세운 시가지와 바닷가. W: main.js가 넘기는 { shore, town, folk, roads }
 export const chunks = W => function* () {
   for (const [g, M, size, o] of KEPT) yield* split(g, M, size, o); const by = new Map(); for (const [m, s] of CITY) by.has(s) ? by.get(s).push(m) : by.set(s, [m]); for (const [s, L] of by) yield* herd(L, s);
-  const { shore, town, folk } = W, out = new Set([town.cars.root, town.trees.root, town.props.root, folk.people.root, folk.animals.root, folk.boards, folk.wheels, folk.balls, ...folk.cloth]), skip = q => out.has(q); for (const r of [shore, town.root, folk.root]) yield* gather(r, 40, { skip }); yield* herd(stock(town.props), 40);
+  const { shore, town, folk } = W, out = new Set([town.cars.root, town.trees.root, town.props.root, folk.people.root, folk.animals.root, folk.boards, folk.wheels, folk.balls, ...folk.cloth, ...folk.gear]), skip = q => out.has(q); for (const r of [shore, town.root, folk.root]) yield* gather(r, 40, { skip }); yield* herd(stock(town.props), 40); yield* gear(folk.things, 40);
   // 뭍의 옆면: 안벽과 갯바위 해안
   for (const P of [WEST, EAST]) { const g = new THREE.BufferGeometry(), p = []; for (let i = 0; i < P.length; i++) { const [a, b] = P[i], [c, d] = P[(i + 1) % P.length], n = Math.min(80, Math.ceil(Math.hypot(c - a, d - b) / 60)); for (let k = 0; k < n; k++) { const x = a + (c - a) * k / n, z = -(b + (d - b) * k / n), u = a + (c - a) * (k + 1) / n, v = -(b + (d - b) * (k + 1) / n); p.push(x, -3, z, u, -3, v, u, LAND, v, x, -3, z, u, LAND, v, x, LAND, z); } } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); yield* split(g, I, 120); }
   // 차가 다니는 노면 위의 덮개. 다리의 상층과 시가지의 큰길은 버스보다 높은 4.5m 넘게 덮고, 하층은 바닥부터 천장까지 막는다. 트러스가 있는 곳은 트러스의 옆면과 밑면까지, 앵커리지 위에서는 새가 끼던 좁은 틈까지 메운다
   yield* cover(town.deck[-1].path, [[-8.6, 1.25], [-7.7, 3.7], [-6, 4.7], [6, 4.7], [7.7, 3.7], [8.6, 1.25]]); yield* cover(town.deck[1].path, i => { const p = town.deck[1].path[i], d = Math.hypot(p[0], p[2]); return Math.abs(d - 445) < 22 ? PLUG : d < 842 ? TUBE : BOX; });
   for (const [path, w] of W.roads) yield* cover(path, [[-w, .2], [-w, 2.2], [-w + .9, 4.5], [w - .9, 4.5], [w, 2.2], [w, .2]], 6);
 };
+
+// 눈이 쌓이면 거두는 여름 물건. 거두거나 펼 때 folk.js가 칸(cell)의 도형을 비우면 여기서 지금 자리로 다시 만든다. 상자는 펴 놓은 자리로 잡아 둔다
+function* gear(things, size) {
+  const by = new Map(), b = new THREE.Box3(); for (const t of things) { const g = t.m.geometry, e = t.at.elements, k = Math.floor(e[12] / size) * 65536 + Math.floor(e[14] / size); if (!g.boundingBox) g.computeBoundingBox(); let c = by.get(k); if (!c) by.set(k, c = { L: [], box: new THREE.Box3() }); c.L.push(t); c.box.union(b.copy(g.boundingBox).applyMatrix4(t.at)); }
+  for (const { L, box } of by.values()) {
+    const cell = { box, make: () => { const N = g => (g.index ?? g.attributes.position).count, P = new Float32Array(L.reduce((n, t) => n + N(t.m.geometry), 0) * 3), M = new THREE.Matrix4(), v = new THREE.Vector3(), out = new THREE.BufferGeometry(); let k = 0; for (const { m, i } of L) { const g = m.geometry; m.getMatrixAt(i, M); for (let j = 0, n = N(g); j < n; j++, k += 3) v.fromBufferAttribute(g.attributes.position, g.index ? g.index.getX(j) : j).applyMatrix4(M).toArray(P, k); } out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: P.length / 3 }, (_, i) => i), 1)); return out; } };
+    for (const t of L) t.cell = cell; yield cell;
+  }
+}
 
 // ── 움직이는 것과 둥근 것. [x, y, z, 옆 반지름, 위아래 반지름, 잎인지, 움직이는지]
 const YACHT = [[-3.4, .6, 2.5, 2.4], [0, .6, 2.6, 2.4], [3.6, .6, 2.3, 2.2], [-2.6, 5, 3, 5], [-.6, 9, 2.4, 6.8], [2.4, 5, 2.8, 4.4]], TOUR = [...Array.from({ length: 6 }, (_, i) => [-13 + i * 5.2, 2, 5, 7]), [15.5, 1, 3.2, 3.4], [-2.8, 9, 2, 4.4]];

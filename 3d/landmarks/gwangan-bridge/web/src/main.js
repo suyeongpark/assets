@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { S, setHour, phase } from './day.js';
+import { S, setHour, phase, elevation } from './day.js';
 import { G, at, LEN, EDGE, WALK, height } from './geo.js';
 import { U, patch, std } from './look.js';
 import { Character } from '../../../../shared/character.js';
 import { Gull } from '../../../../shared/hero.js';
+import { makeWeather } from './weather.js';
 import { LIMIT, bridge, chunks, ground, water, wires, rounds, perch } from './solid.js';
 import { sky, skyMat } from './sky.js';
 import { Sea } from './sea.js';
@@ -67,7 +68,7 @@ async function loadBridge() {
   g.scene.traverse(m => { if (!m.isMesh) return; const k = m.geometry.uuid + m.material.uuid; if (!bins.has(k)) bins.set(k, { g: m.geometry, t: m.material, l: [] }); bins.get(k).l.push(m.matrixWorld.clone()); });
   for (const { g, t, l } of bins.values()) {
     const n = t.name.split('.')[0]; if (!seen.has(t)) { seen.add(t); t.emissive.set(0); t.side = THREE.DoubleSide; if (n === 'Marking') { t.polygonOffset = true; t.polygonOffsetFactor = -1; t.polygonOffsetUnits = -8; } const fade = n === 'Hanger' || n === 'Rail' || n === 'Pole'; if (fade) t.transparent = true;
-      const { L, code } = kit(n); patch(t, code); const was = t.onBeforeCompile; t.onBeforeCompile = s => { was(s); s.uniforms.uPart = { value: L.indexOf(n) }; }; }
+      const { L, code } = kit(n); t.userData.kit = fade ? 'thin' : L === kit('Asphalt').L ? 'main' : ''; patch(t, code); const was = t.onBeforeCompile; t.onBeforeCompile = s => { was(s); s.uniforms.uPart = { value: L.indexOf(n) }; }; }
     const m = new THREE.InstancedMesh(g, t, l.length); l.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = !/Marking|Asphalt|Lamp|Beacon/.test(n); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); bridge(g, n, l);
   }
 }
@@ -110,12 +111,17 @@ colorChips(COL, n => { color = n; press(); if (n) toNight(); }, { rgb: c => c[0]
 let hour = q.has('t') ? +q.get('t') : 17.2, playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 let drag = null; renderer.domElement.addEventListener('pointerdown', e => drag = [e.clientX, e.clientY]); addEventListener('pointerup', () => drag = null); addEventListener('pointermove', e => { if (!drag || !VIEWS[view].ride) return; yaw += (e.clientX - drag[0]) * .003; pitch = Math.max(-.5, Math.min(.9, pitch + (e.clientY - drag[1]) * .002)); drag = [e.clientX, e.clientY]; });
 
+// 날씨. 무지개는 차에서는 돌아볼 수 없어 하늘에서 본다
+const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, skies: [new THREE.Mesh(sky.geometry, envMat)], part: n => kit('Asphalt').L.indexOf(n), heads: () => light.heads, trees: () => [town.trees, woods], mirror: () => sea, day: { get: () => hour, set: h => { hour = h; }, elevation },
+  picked: n => { if (n === 'rainbow' && VIEWS[view].ride && !hero.on) go('하늘에서', true); },
+  bow: () => { go('하늘에서', true); return { eye: [300, 30, 634], to: [15, 76, 0], hour: 8.7 }; },      // 바다 쪽에서 다리와 해변의 건물 뒤로
+  look: () => { if (hero.on || fly || VIEWS[view].ride) return false; auto = false; spin.setAttribute('aria-pressed', false); keys.stop(); return true; } });
 const o3 = [0, 0, 0], w1 = new THREE.Vector3(), w2 = new THREE.Vector3(); let init = true;
 function apply(dt) {
-  setHour(hour); follow(U, S, sun); const n = S.night; U.uBeacon.value = S.lamp * (1.5 + 12 * Math.pow(Math.max(0, Math.sin(U.uT.value * 2.2)), 6));
-  sun.intensity = S.power * 1.0; sea.u.uSunC.value.copy(S.col).multiplyScalar(S.power); moon.intensity = .22 * n; const F = U.uFlash.value; flash.intensity = Math.min(1.2, (F.x + F.y + F.z) * .10) * n; flash.color.setRGB(F.x + .01, F.y + .01, F.z + .01).multiplyScalar(1 / Math.max(.01, F.x, F.y, F.z));
+  setHour(hour); weather.update(dt, S); follow(U, S, sun); const n = S.night; U.uBeacon.value = S.lamp * (1.5 + 12 * Math.pow(Math.max(0, Math.sin(U.uT.value * 2.2)), 6));
+  sun.intensity = S.power * 1.0; sea.u.uSunC.value.copy(S.col).multiplyScalar(S.power); moon.intensity = .22 * n * weather.through; const F = U.uFlash.value; flash.intensity = Math.min(1.2, (F.x + F.y + F.z) * .10) * n; flash.color.setRGB(F.x + .01, F.y + .01, F.z + .01).multiplyScalar(1 / Math.max(.01, F.x, F.y, F.z));
   renderer.toneMappingExposure = 1.0 + .12 * n; bloom.strength = .04 + .26 * S.lamp;
-  envLight(hour, .72 + .28 * S.lamp);
+  envLight(hour, (.72 + .28 * S.lamp) * weather.air);
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const air = hero.on && hero.aim(top, SPAN), c = air ? air.at : VIEWS[view].ride || keys.free ? camera.position : ctl.target, far = c.distanceTo(shC); if (keys.free && !air) shadowR = [110, 260, 620].find(r => camera.position.y < r * .42) ?? 640; if (S.power > .02 && (Math.abs(hour - shH) > .02 || far > (air ? air.r : shadowR) * .3 || sun.shadow.camera.right !== (air ? air.r : shadowR))) { shC.copy(c); const r = air ? air.r : shadowR; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 3200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0009; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(1600).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   const k = (hour + 6) % 24, ci = COL[color ?? names[Math.floor(k / 1.3) % 6]], pi = pat ?? [0, 1, 4, 0, 2, 3][Math.floor(k / .9) % 6], e = init ? 1 : 1 - Math.exp(-dt * 2.5); U.uC1.value.lerp(w1.set(...ci[0]), e); U.uC2.value.lerp(w1.set(...ci[1]), e);
@@ -148,6 +154,7 @@ function move(dt) {
 size(); let last = 0;
 // 바닷가와 시가지: 움직이는 것, 켜지는 등, 멀어서 보이지 않는 것 숨기기
 function around(dt) {
+  if (folk.weather(weather.v)) { shH = -9; weather.lidR = 0; }      // 파라솔을 거두거나 펴면 그림자와, 비와 눈을 가리는 깊이 맵을 다시 굽는다
   if (town.update(dt, camera, S.lamp, hour)) renderer.shadowMap.needsUpdate = true; if (woods.update(dt, camera)) renderer.shadowMap.needsUpdate = true; folk.update(dt, camera, hour, S.lamp, T); shore.userData.lit.uLit.value = S.lamp; for (const [m, far, c, r] of distant) m.visible = c.distanceTo(camera.position) - r < far;
 }
 function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shH = -9; } sea.render(renderer, camera); comp.render(); }      // 해가 진 뒤에는 나무와 차가 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
@@ -157,5 +164,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 await loadBridge(); go(VIEWS[q.get('v')] ? q.get('v') : '광안리 해변', true); T = U.uT.value = 3; for (let i = 0; i < 90 && fire.on; i++) { setHour(hour); fire.update(.05, S.lamp); } boats.update(.01, 0); setHour(hour); around(.001); move(.016); apply(.016); around(.016); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
-if (import.meta.env.VITE_TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, traffic: town.cars, town, folk, shore, woods, boats, fire, sea, hero, keys, style, S, height };
+if (import.meta.env.VITE_TEST) window.__scene = { weather, go, get hour() { return hour; }, set hour(h) { hour = h; }, THREE, renderer, scene, camera, comp, ctl, sun, U, px, traffic: town.cars, town, folk, shore, woods, boats, fire, sea, hero, keys, style, S, height };
 ready(); rest.then(() => hero.prepare()).then(() => sea.hidden.push(hero.shade.root, hero.mark)); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);      // 발밑 그림자와 내려앉을 자리의 고리는 물에 비치지 않는다

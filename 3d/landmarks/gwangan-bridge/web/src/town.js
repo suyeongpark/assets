@@ -37,7 +37,7 @@ export class Town {
   constructor(scene, std, L, light, sun, shore) {
     const root = this.root = new THREE.Group(); scene.add(root); const r = rng(12); this.sun = sun;
     // ── 길과 건물
-    const S = this.streets = new Streets(root, L, ROADS, { light, lamps: { kind: 'road', step: 36 } }), A = this.alleys = new Streets(root, L, LANES, { light, signals: false, lamps: { kind: 'road', step: 58 } }); LANES.forEach(d => { d.flat = d.path.map(q => [q[0], -q[2]]); });
+    const S = this.streets = new Streets(root, L, ROADS, { light, lamps: { kind: 'road', step: 36 } }), A = this.alleys = new Streets(root, L, LANES, { light, signals: false, lamps: { kind: 'road', step: 58 } }); for (const q of [S, A]) { q.road.material.name = 'Street'; q.walkway.material.name = 'Walk'; } LANES.forEach(d => { d.flat = d.path.map(q => [q[0], -q[2]]); });
     const list = TOWN.bld.map(([h, k, , ...p]) => { const poly = []; for (let i = 0; i < p.length; i += 2) poly.push([p[i], -p[i + 1]]); const c = poly.reduce((s, q) => [s[0] + q[0] / poly.length, s[1] - q[1] / poly.length], [0, 0]); return { poly, h, y: LAND, kind: k < 0 ? undefined : KINDS[k], c0: c, ...(TWINS.some(t => Math.hypot(c[0] - t[0], c[1] - t[1]) < 9) ? { kind: 'glass', h: 50, bare: true } : {}) }; }).filter(b => roadD(...b.c0) > 24);
     const B = this.buildings = new Buildings(root, L, list, { roads: [...ROADS, ...LANES], near: 460, haze: 5000 }); this.twins(root, L);
     // ── 산책로의 등
