@@ -1,0 +1,34 @@
+{
+  "page": {
+    "title": "A Day at Janggyeong Panjeon, Haeinsa Temple",
+    "credit": "Building positions and paths © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors (ODbL) · Terrain Copernicus DEM",
+    "wait": "Shelving the woodblocks"
+  },
+  "view": {
+    "판전 전경": "All halls",
+    "보안문": "Boanmun Gate",
+    "안마당": "Inner yard",
+    "판가 사이": "Between shelves",
+    "경판 한 장": "One woodblock",
+    "바람길": "Airflow",
+    "앞마당": "Front yard"
+  },
+  "note": {
+    "판전 전경": "Four storehouses that hold the Palman Daejanggyeong (Tripitaka Koreana) woodblocks. Sudarajang is in front, Beopbojeon behind, and the East and West Saganjeon stand at the two ends.",
+    "보안문": "The gate at the top of the stone steps. Its outer name board reads Palman Daejanggyeong (八萬大藏經), the inner one Boandang (普眼堂).",
+    "안마당": "On the left is the front wall of Beopbojeon, on the right the back wall of Sudarajang. Front walls have larger lower windows, back walls larger upper windows.",
+    "판가 사이": "Afternoon sun comes through the slatted windows of the front wall and lays stripes on the earthen floor. Change the time or the season and they move.",
+    "경판 한 장": "The characters are carved in mirror image. The text is the Heart Sutra. The lettering and line breaks are newly made, not copied from the real woodblock.",
+    "바람길": "The hall cut open. Air comes in through the large lower windows of the front wall, circles the shelves and leaves through the large upper windows of the back wall. The flow is drawn only to explain this.",
+    "앞마당": "Daejeokgwangjeon and the three-story stone pagoda in its yard. Janggyeong Panjeon stands on a high terrace behind Daejeokgwangjeon.",
+    "하늘에서": "Haeinsa Temple at the foot of Gayasan Mountain. The peaks to the north are Sangwangbong and Chilbulbong.",
+    "walk": "Walk from the stone steps through Boanmun Gate, Sudarajang and the inner yard to Beopbojeon.",
+    "print": "Lay paper on the inked block, rub it and turn it over, and the text reads the right way round. It is the Heart Sutra, not copied from the lettering of the real woodblock."
+  },
+  "show": {
+    "print": "Make a print"
+  },
+  "clock": {
+    "season": "{season} · {phase}"
+  }
+}

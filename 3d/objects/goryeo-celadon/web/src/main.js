@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import raw from './pattern.bin.gz?b64';
-import { $, q, btn, mark, markView, toggle, timeBar, cutTo, ready } from '../../../../shared/ui.js';
+import { $, q, btn, mark, markView, toggle, timeBar, cutTo, ready, foldCard } from '../../../../shared/ui.js';
 import { Style } from '../../../../shared/style.js';
+import { say, t as txt } from '../../../../shared/locale.js';
 import { makeRenderer, orbit, makeComposer, warm, cleanPass, fitWindow, flight, glide, readPack } from '../../../../shared/stage.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { profile, profileTexture, lathe, rows, TAU } from './lathe.js';
@@ -33,15 +34,15 @@ const SW = TAU * 12.25 * .01, SH = P.S * .01, sheet = new THREE.Group(); { const
 const TALL = { at: [0, .205, 0], from: [.0, .315, 1.24] }, thR = M[ringId], ringAt = (dx, h, out) => { const r = P.wide(h) * .01; return [Math.sin(dx) * (r + out), h * .01, Math.cos(dx) * (r + out)]; };
 const VIEWS = {
   전체: { ...TALL, turn: 1 },
-  학과구름: { name: '학과 구름', at: [0, .298, .115], from: [.02, .335, .52], turn: .35 },
-  어깨: { name: '어깨', at: [0, .392, .012], from: [.0, .72, .335], turn: .6 },
-  입: { name: '입', at: [0, .412, 0], from: [.05, .535, .175], turn: .6 },
-  연꽃잎: { name: '연꽃잎 띠', at: [0, .050, .06], from: [.0, .135, .44], turn: .35 },
-  유약: { name: '유약 가까이', at: ringAt(0, 27.6, 0), from: ringAt(.10, 28.3, .058), turn: 0 },
-  굽: { name: '굽 바닥', at: [0, .30, 0], from: [0, .36, .72], turn: .5, foot: 1, fixed: 1 },
-  단면: { name: '단면', at: [.085, .178, 0], from: [.12, .385, 1.24], turn: 0, cut: 1 },
-  조각: { name: '떼어 낸 조각', at: [.218, .004, .135], from: [.237, .046, .262], turn: 0, cut: 1 },
-  펼친무늬: { name: '펼친 무늬', at: [1.36, .49, -1.0], from: [.80, .56, .42], turn: 0, sheet: 1 },
+  학과구름: { at: [0, .298, .115], from: [.02, .335, .52], turn: .35 },
+  어깨: { at: [0, .392, .012], from: [.0, .72, .335], turn: .6 },
+  입: { at: [0, .412, 0], from: [.05, .535, .175], turn: .6 },
+  연꽃잎: { at: [0, .050, .06], from: [.0, .135, .44], turn: .35 },
+  유약: { at: ringAt(0, 27.6, 0), from: ringAt(.10, 28.3, .058), turn: 0 },
+  굽: { at: [0, .30, 0], from: [0, .36, .72], turn: .5, foot: 1, fixed: 1 },
+  단면: { at: [.085, .178, 0], from: [.12, .385, 1.24], turn: 0, cut: 1 },
+  조각: { at: [.218, .004, .135], from: [.237, .046, .262], turn: 0, cut: 1 },
+  펼친무늬: { at: [1.36, .49, -1.0], from: [.80, .56, .42], turn: 0, sheet: 1 },
 };
 let keys = null, view = '전체', fly = null, spinOn = q.get('spin') !== '0', step = DONE, playing = false, heat = 0, angle = 0, wobble = 0, tilt = 0, open = 1, dragLight = false, labels = false, state = null, pick = -1, cutOn = false;
 const facing = { 유약: () => -thR + .02, 학과구름: () => -thR, 단면: () => -(CUT0 + CUT1) / 2, 조각: () => -(CUT0 + CUT1) / 2 };
@@ -57,37 +58,26 @@ function setStep(v) {
   if (step < DONE && (VIEWS[view].foot || VIEWS[view].cut || VIEWS[view].sheet)) go('전체'); R.uOn.value = state.wheel || VIEWS[view].foot ? 0 : 1; renderer.shadowMap.needsUpdate = true; title();
   if (keys && was !== step < DONE && view === '전체') { TALL.at[1] = VIEWS.전체.at[1] = step < DONE ? .236 : .205; const k = step < DONE ? 1.17 : 1; VIEWS.전체.from = [0, .315 * k, 1.24 * k]; go('전체'); }
 }
-const title = () => { const s = step < DONE && stageAt(step), t = s ? s[2] : '청자 상감운학문 매병', u = s ? s[3] : '고려 12세기 후반 · 높이 42.1cm', b = $('#clock b'); if (b.textContent !== t) { b.textContent = t; $('#clock span').textContent = u; card(); } };
-STAGES.forEach(s => { const e = document.createElement('span'); e.textContent = s[2]; e.style.left = s[0] + '%'; e.onclick = () => { setPlay(false); setStep(s[0] + (s[1] - s[0]) * .55); }; $('.marks').append(e); });
+let titled; const title = () => { const s = step < DONE && stageAt(step)[2], k = s || 'done'; if (titled === k) return; titled = k; say($('#clock b'), s ? 'stage.' + s : 'page.title'); say($('#clock span'), s ? 'stageSub.' + s : 'page.sub'); card(); };
+STAGES.forEach(s => { const e = document.createElement('span'); say(e, 'mark.' + s[2]); e.style.left = s[0] + '%'; e.onclick = () => { setPlay(false); setStep(s[0] + (s[1] - s[0]) * .55); }; $('.marks').append(e); });
 const setPlay = timeBar({ playing: false, onPlay: v => { playing = v; if (v && step >= DONE && state) { if (VIEWS[view] !== VIEWS.전체) go('전체'); setStep(0); } }, onHour: v => { setStep(v || (+$('#hour').value >= 24 ? +$('#hour').value : 0)); } }); $('#hour').oninput = e => { setPlay(false); setStep(+e.target.value); };
 
 // ── 설명 카드
-const INFO = {
-  전체: ['이 병', `<table><tr><td>지정</td><td>국보 (1962년)</td></tr><tr><td>높이</td><td>42.1cm</td></tr><tr><td>입 · 배 · 밑지름</td><td>6.2 · 24.5 · 17cm</td></tr><tr><td>원 안에서 오르는 학</td><td>46마리</td></tr><tr><td>원 밖에서 내려오는 학</td><td>23마리</td></tr></table><p>병을 돌리면 학이 끝없이 이어져 날아 '천학매병'이라는 별명이 있습니다. 아래 막대로 만드는 과정을 볼 수 있습니다.</p>`],
-  학과구름: ['학과 구름', '<p>두 겹 동그라미 안의 학은 하늘로 오르고, 밖의 학은 땅으로 내려옵니다. 흰 몸과 깃은 흰 흙, 부리와 다리와 안쪽 동그라미는 구우면 검게 바뀌는 붉은 흙입니다. 이 모델의 학은 한 마리씩 다르게 새로 그렸습니다.</p>'],
-  어깨: ['어깨의 여의두 띠', '<p>목 밑에 가는 줄을 두르고, 그 아래로 여의두 무늬를 드리웠습니다. 목이 꺾이는 오목한 자리에는 유약이 고여 빛깔이 짙습니다.</p>'],
-  입: ['입과 목', '<p>짧은 목 위로 작은 입이 밖으로 벌어집니다. 입술은 유약이 흘러내려 얇고, 속의 흙빛이 비칩니다. 입으로 병 속의 어둠이 보입니다.</p>'],
-  연꽃잎: ['아래의 연꽃잎 띠', '<p>굽 위를 연꽃잎이 받칩니다. 꽃잎마다 흰 줄과 검은 줄을 겹쳐 두르고, 안에는 구슬을 쌓아 올렸습니다.</p>'],
-  유약: ['유약 가까이', '<p>비색은 물감이 아니라 얇은 유리층의 빛깔입니다. 회색 흙과 흰 흙이 이 층을 지나며 푸르게 보입니다. 휠로 더 다가가면 유약 속의 잔 기포와 잔금(빙렬)이 보이고, 돌려 보면 무늬가 겉이 아니라 유약 밑에 있음을 알 수 있습니다.</p>'],
-  굽: ['굽 바닥', '<p>바닥을 얕게 파서 굽을 만들고, 바닥에 닿는 자리는 유약을 닦아 내 흙이 드러납니다. 세 곳의 받침 자국은 고려청자의 흔한 예를 따른 추정입니다.</p>'],
-  단면: ['단면 (실제 두께)', '<p>병의 한쪽을 잘라 냈습니다. 유약과 상감은 실제 비례여서 아주 얇습니다. 벽의 두께는 추정입니다. 오른쪽의 조각은 동그라미의 가장자리를 떼어 낸 것입니다.</p><div class="set" data-go="조각">떼어 낸 조각 보기</div>'],
-  조각: [`떼어 낸 조각 (깊이 ${K}배)`, `<p>가로세로는 그대로 두고 <b>깊이만 ${K}배</b>로 늘렸습니다. 실제 유약은 약 0.4mm, 메운 흙은 깊은 곳이 약 0.5mm입니다(추정). 흰 흙과 검은 흙이 파인 자리를 채우고, 유약이 그 위를 고르게 덮습니다. 잔금은 유약에만 있습니다.</p>`],
-  펼친무늬: ['펼친 무늬', '<p>병을 감싼 무늬를 평면에 폈습니다. 학과 구름은 제 꼴 그대로이고, 병이 좁아지는 아래쪽은 그만큼 사이가 벌어져 보입니다.</p>'],
-};
-const PICKS = [['모두', -1], ['오르는 학 46', 1], ['내려오는 학 23', 2], ['구름', 3], ['띠', 0]];
+const PICKS = [['all', -1], ['up', 1], ['down', 2], ['cloud', 3], ['band', 0]];
 function setPick(k) { pick = k; inlay.uPick.value = k; bake(); bakeFlat(); mark('#body .pick button', b => +b.dataset.k === k); }
 function card() {
-  const s = step < DONE && stageAt(step), [h, t] = s ? [s[2], `<p>${s[4]}</p>`] : INFO[view]; $('#card h2 span').textContent = h; $('#body').innerHTML = t;
-  const g = $('#body .set[data-go]'); if (g) { const n = g.dataset.go, l = g.textContent; g.textContent = ''; const b = document.createElement('button'); b.textContent = l; b.onclick = () => go(n); g.append(b); }
-  if (!s && ['학과구름', '펼친무늬', '전체'].includes(view)) { const d = document.createElement('div'); d.className = 'set pick'; for (const [l, k] of PICKS) { const b = document.createElement('button'); b.textContent = l; b.dataset.k = k; b.setAttribute('aria-pressed', k === pick); b.onclick = () => setPick(k); d.append(b); } $('#body').append(d); } else if (pick >= 0) setPick(-1);
+  const s = step < DONE && stageAt(step); say($('#card h2 span'), s ? 'stage.' + s[2] : 'info.' + view, { k: K }); $('#body').innerHTML = s ? `<p>${txt('stageText.' + s[2])}</p>` : txt('infoText.' + view, { k: K });
+  if (!s && view === '단면') { const g = document.createElement('div'), b = document.createElement('button'); g.className = 'set'; g.dataset.go = '조각'; say(b, 'cut.piece'); b.onclick = () => go('조각'); g.append(b); $('#body').append(g); }
+  if (!s && ['학과구름', '펼친무늬', '전체'].includes(view)) { const d = document.createElement('div'); d.className = 'set pick'; for (const [l, k] of PICKS) { const b = document.createElement('button'); say(b, 'pick.' + l); b.dataset.k = k; b.setAttribute('aria-pressed', k === pick); b.onclick = () => setPick(k); d.append(b); } $('#body').append(d); } else if (pick >= 0) setPick(-1);
 }
-$('#fold').onclick = e => { const f = $('#card').classList.toggle('fold'); e.target.textContent = f ? '펴기' : '접기'; e.target.setAttribute('aria-expanded', !f); }; if (compact()) $('#fold').click();
+addEventListener('lang', card);
+foldCard(compact()); new ResizeObserver(() => $('#panel').style.setProperty('--card', $('#card').offsetHeight + 'px')).observe($('#card'));      // 휴대폰의 언어 단추가 카드에 가리지 않게
 
 // ── 조작판
-for (const n in VIEWS) if (n !== '조각') btn('#views', VIEWS[n].name || n, () => go(n)).dataset.v = n;
-const setLight = n => { light.set(n); mark('#lights button', b => b.textContent === n); pad(); };
-for (const n in LIGHTS) btn('#lights', n, () => cutTo(() => setLight(n)));
-toggle('#show', '돌리기', spinOn, () => spinOn = !spinOn); toggle('#show', '빛 끌기', false, () => { dragLight = !dragLight; ctl.enabled = !dragLight; return dragLight; }); toggle('#show', '이름표', false, () => labels = !labels);
+for (const n in VIEWS) if (n !== '조각') btn('#views', 'view.' + n, () => go(n)).dataset.v = n;
+const setLight = n => { light.set(n); mark('#lights button', b => b.dataset.l === n); pad(); };
+for (const n in LIGHTS) btn('#lights', 'light.' + n, () => cutTo(() => setLight(n))).dataset.l = n;
+toggle('#show', 'show.turn', spinOn, () => spinOn = !spinOn); toggle('#show', 'light.drag', false, () => { dragLight = !dragLight; ctl.enabled = !dragLight; return dragLight; }); toggle('#show', 'word.이름표', false, () => labels = !labels);
 // 빛의 방향: 둥근 판이나 화면을 끌어 옮긴다. 판의 가운데가 바로 위, 아래쪽이 보는 쪽이다
 const svg = $('#pad svg'), viewAz = () => Math.atan2(camera.position.x - T.x, camera.position.z - T.z) / D2R;
 function pad() { const r = (90 - clamp(light.el, 0, 90)) / 90 * 40, a = light.az * D2R, x = Math.sin(a) * r, y = Math.cos(a) * r; $('#dot').setAttribute('cx', x); $('#dot').setAttribute('cy', y); const L = $('#ray'); L.setAttribute('x2', x); L.setAttribute('y2', y); svg.setAttribute('aria-valuenow', Math.round(light.az)); }
@@ -97,9 +87,9 @@ const aim = (az, el) => { light.aim(az, el); pad(); };
   const c = renderer.domElement; let q0 = null; c.addEventListener('pointerdown', e => { if (dragLight) { q0 = [e.clientX, e.clientY, light.az, light.el]; c.setPointerCapture(e.pointerId); } }); c.addEventListener('pointermove', e => { if (q0 && dragLight) aim(q0[2] + (e.clientX - q0[0]) * .32, q0[3] - (e.clientY - q0[1]) * .22); }); c.addEventListener('pointerup', () => q0 = null); }
 
 // ── 이름표
-const TAGS = [], tag = (t, p, dx, dy, on) => { const d = document.createElement('div'), i = document.createElement('i'); d.textContent = t; $('#tags').append(i, d); TAGS.push({ d, i, p: V3(...p), dx, dy, on }); };
-{ const w = () => labels && view === '전체' && step >= DONE, side = (h, sx) => [sx * P.wide(h) * .01, h * .01, 0]; tag('입', [.030, .4205, 0], 70, -22, w); tag('여의두 띠', [.055, .402, .02], 120, -6, w); tag('원 안: 오르는 학', side(32.7, -1), -70, -14, w); tag('원 밖: 내려오는 학', side(26, -1), -74, 14, w); tag('연꽃잎 띠', side(4.5, 1), 74, -6, w); tag('굽', side(.6, 1), 60, 14, w);
-  const y = .17 * K * .01, o = slab.position, z = .001, at = (x, d) => { const p = V3(x * .01, y - d * K * .01, z).applyAxisAngle(V3(0, 1, 0), slab.rotation.y).add(o); return [p.x, p.y, p.z]; }, s = () => view === '조각' && !fly; tag('유약 (잔금은 여기만)', at(-1.55, .018), -58, -46, s); tag('흰 흙', at(1.43, .065), 40, 90, s); tag('검은 흙 (자토)', at(1.2, .06), -60, 110, s); tag('회색 몸흙', at(-1.0, .13), -92, 44, s); }
+const TAGS = [], tag = (t, p, dx, dy, on) => { const d = document.createElement('div'), i = document.createElement('i'); say(d, 'tag.' + t); $('#tags').append(i, d); TAGS.push({ d, i, p: V3(...p), dx, dy, on }); };
+{ const w = () => labels && view === '전체' && step >= DONE, side = (h, sx) => [sx * P.wide(h) * .01, h * .01, 0]; tag('mouth', [.030, .4205, 0], 70, -22, w); tag('yeoui', [.055, .402, .02], 120, -6, w); tag('up', side(32.7, -1), -70, -14, w); tag('down', side(26, -1), -74, 14, w); tag('lotus', side(4.5, 1), 74, -6, w); tag('foot', side(.6, 1), 60, 14, w);
+  const y = .17 * K * .01, o = slab.position, z = .001, at = (x, d) => { const p = V3(x * .01, y - d * K * .01, z).applyAxisAngle(V3(0, 1, 0), slab.rotation.y).add(o); return [p.x, p.y, p.z]; }, s = () => view === '조각' && !fly; tag('glaze', at(-1.55, .018), -58, -46, s); tag('white', at(1.43, .065), 40, 90, s); tag('black', at(1.2, .06), -60, 110, s); tag('body', at(-1.0, .13), -92, 44, s); }
 const v = V3(0, 0, 0); function placeTags() { for (const t of TAGS) { const on = t.on(); t.d.style.display = t.i.style.display = on ? '' : 'none'; if (!on) continue; v.copy(t.p).project(camera); const x = (v.x * .5 + .5) * innerWidth, y = (-v.y * .5 + .5) * innerHeight, k = compact() ? .55 : 1, tx = x + t.dx * k, ty = y + t.dy * k, w = t.d.offsetWidth; t.d.style.transform = `translate(${clamp(t.dx < 0 ? tx - w : tx, 4, innerWidth - w - 4)}px,${ty - 12}px)`; t.i.style.width = Math.hypot(tx - x, ty - y) + 'px'; t.i.style.transform = `translate(${x}px,${y}px) rotate(${Math.atan2(ty - y, tx - x)}rad)`; } }
 
 // ── 카메라가 병과 탁자 속으로 들어가지 않게
@@ -108,7 +98,7 @@ keys = moveKeys({ camera, ctl, ground: (x, z) => Math.abs(x) < 1.18 && z > -.55 
 function keepOut() { if (keys.free) return; const p = camera.position; if (p.y < .012) p.y = .012; if (inPot(p) && p.y < .43) { const r = Math.hypot(p.x, p.z) || 1e-3, want = P.wide(clamp((p.y - pot.position.y) * 100, 0, 41.9)) * .01 * pot.scale.x + GAP; p.x *= want / r; p.z *= want / r; camera.lookAt(T); } if (p.z < -1.25) p.z = -1.25; }
 
 // ── 매 프레임
-light.set(LIGHTS[q.get('light')] ? q.get('light') : '전시실'); mark('#lights button', b => b.textContent === light.name); pad(); size(); setStep(q.has('step') ? +q.get('step') : DONE); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (q.has('az')) aim(+q.get('az'), +(q.get('el') || light.el)); if (q.has('turn')) angle = +q.get('turn'); if (+q.get('play')) setPlay(true);
+light.set(LIGHTS[q.get('light')] ? q.get('light') : '전시실'); mark('#lights button', b => b.dataset.l === light.name); pad(); size(); setStep(q.has('step') ? +q.get('step') : DONE); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); if (q.has('az')) aim(+q.get('az'), +(q.get('el') || light.el)); if (q.has('turn')) angle = +q.get('turn'); if (+q.get('play')) setPlay(true);
 let t0 = performance.now(), time = 0, shown = 0; const Q = new THREE.Quaternion(), X = V3(1, 0, 0), Y = V3(0, 1, 0);
 function frame(now) {
   const dt = Math.min(.05, (now - t0) / 1000); t0 = now; time += dt; px.tick(dt); const vw = VIEWS[view];

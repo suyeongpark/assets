@@ -1,0 +1,109 @@
+{
+  "page": {
+    "title": "Great Gilt-bronze Incense Burner of Baekje",
+    "sub": "National Treasure · Baekje, 6th–7th century · 61.8 cm high",
+    "credit": "Sources for the dimensions and figures are in the README",
+    "wait": "Lighting the incense"
+  },
+  "view": { "봉황": "Phoenix", "산": "Mountain", "악사": "Musicians", "연꽃": "Lotus", "용": "Dragon", "받침": "Base" },
+  "light": { "전시실": "Gallery", "촛불": "Candlelight", "햇빛": "Sunlight" },
+  "smoke": { "name": "Incense", "power": "Amount of incense", "wind": "Wind strength" },
+  "card": {
+    "find": "Things to find", "whole": "A mountain of immortals, a lotus on water",
+    "wholeText": "People and beasts live among seventy-four peaks. Choose one, or press the burner itself, to move closer.",
+    "open": "Four parts",
+    "openText": "The phoenix, the mountain-shaped lid, the lotus bowl and the dragon base were cast separately and fitted together. A short rod from the dragon's mouth goes into a hole in the bottom of the bowl.",
+    "cut": "The path of the smoke",
+    "cutText": "The bowl is filled with ash and incense is placed on charcoal. Cold air enters through the lower row of holes in the mountain, and the heated smoke leaves through the five holes of the upper row and the two in the phoenix's chest.",
+    "cutNote": "The role of each hole follows an experimental study from 2019. The channel between the phoenix's legs and the thickness of the walls are estimated."
+  },
+  "tag": {
+    "chest": "Chest holes: smoke out", "way": "Channel inside the phoenix", "up": "Upper holes: smoke out",
+    "low": "Lower holes: air in", "ash": "Ash, charcoal, incense", "joint": "Rod and tube",
+    "phoenix": "Phoenix", "lid": "Mountain lid", "bowl": "Lotus bowl", "base": "Dragon base"
+  },
+  "findGroup": { "musicians": "Five musicians", "mountain": "People and beasts on the mountain", "sky": "Sky and water" },
+  "find": {
+    "완함": "Wanham", "종적": "Jongjeok", "배소": "Baeso", "거문고": "Geomungo", "북": "Drum", "코끼리": "Elephant",
+    "말 탄 사냥꾼": "Mounted hunter", "호랑이": "Tiger", "포수": "Posu", "인면조": "Human-faced bird",
+    "멧돼지": "Wild boar", "머리 감는 이": "Washing hair", "낚시": "Fishing", "명상": "Meditation",
+    "뱀을 문 짐승": "Beast with a snake", "폭포": "Waterfall", "봉황": "Phoenix", "산꼭대기의 새": "Birds on the peaks",
+    "새를 탄 신선": "Immortal on a bird", "물고기": "Fish", "용": "Dragon"
+  },
+  "findName": {
+    "완함": "Musician playing the wanham", "종적": "Musician playing the jongjeok",
+    "배소": "Musician playing the baeso", "거문고": "Musician playing the geomungo",
+    "북": "Musician beating a drum", "코끼리": "Person riding an elephant",
+    "말 탄 사냥꾼": "Archer on a galloping horse", "호랑이": "Tiger with open jaws", "포수": "Posu (鋪首)",
+    "인면조": "Bird with a human face", "멧돼지": "Wild boar", "머리 감는 이": "Person washing their hair",
+    "낚시": "Person fishing", "명상": "Person sitting under a tree",
+    "뱀을 문 짐승": "Beast with a snake in its mouth", "폭포": "Waterfall", "봉황": "Phoenix",
+    "산꼭대기의 새": "Bird looking up at the phoenix", "새를 탄 신선": "Immortal riding a bird",
+    "물고기": "Fish on a lotus petal", "용": "Dragon"
+  },
+  "findText": {
+    "완함": "The player cradles a stringed instrument with a round body and a straight neck, pressing the strings with the left hand. The seat is at the very front, directly before the phoenix.",
+    "종적": "A long wind instrument held upright. The two hands are at different heights, fingering the holes.",
+    "배소": "Pipes of different lengths are bound side by side, and the player moves along them while blowing. The pipes get shorter toward one side.",
+    "거문고": "A long sound box lies at a slant across the knees. One hand presses the strings and the other plucks them.",
+    "북": "One hand steadies the round drum in front of the knees and the other is raised to strike.",
+    "코끼리": "An elephant, an animal that did not live in Baekje, walks the foot of the mountain. An image passed on from a distant land has come all the way here.",
+    "말 탄 사냥꾼": "On a galloping horse, the rider turns to face backward and draws the bow. The same pose appears in the hunting scenes of Goguryeo tomb murals.",
+    "호랑이": "A tiger with engraved stripes on its back comes around the valley with its tail raised.",
+    "포수": "The face of a beast baring its teeth, at the very bottom of the back of the mountain. Like the monster masks that hold door rings, it keeps evil away.",
+    "인면조": "A human face wearing a crown, on the body of a bird. It is thought to be cheonchu or manse, imaginary birds that stand for long life.",
+    "멧돼지": "With the mane on its back bristling, it sweeps the ground with its long snout.",
+    "머리 감는 이": "Bent low at the water's edge, with long hair hanging forward. Even on the mountain of the immortals, everyday life goes on.",
+    "낚시": "Seated on a rock with a fishing rod over the water.",
+    "명상": "Sitting cross-legged in the shade of a tree, lost in thought.",
+    "뱀을 문 짐승": "It holds a long snake in its mouth. It recalls the strange beasts of the old Chinese book Shanhaijing (Classic of Mountains and Seas).",
+    "폭포": "Water falls between the peaks and forms a pool. The mountain also has a stream, six trees and twelve rocky places.",
+    "봉황": "It stands on a sacred jewel with its wings spread, holding a wish-granting jewel under its chin. The tail curves upward as if blown by the wind. Incense smoke comes out of two holes in the chest.",
+    "산꼭대기의 새": "A bird sits on each of the five peaks of the top tier, gazing at the phoenix. The birds alternate with the five musicians.",
+    "새를 탄 신선": "An immortal rides a bird above the lotus petals. There are only two people on the bowl.",
+    "물고기": "A fish, a water bird or a winged beast sits on each of the twenty-four petals and in the spaces between them. Above is the mountain of the immortals, below is the world of water.",
+    "용": "With one leg raised, it twists its body to plant itself on the ground, throws back its head and holds up the lotus with its mouth. The legs, tail and clouds join to form the round base."
+  },
+  "findNote": {
+    "완함": "Some scholars call the instrument a wolgeum or a bipa.",
+    "종적": "Some scholars see it as a jangso or a piri.", "배소": "Also called the so (簫).",
+    "거문고": "Scholars give it different names, such as geum, jaeng, Baekje geum or Baekje samhyeon.",
+    "북": "Some scholars see it as a dongbal (cymbals) or another percussion instrument. All five musicians wear their hair tied in a knot on the right, and some research takes them to be women.",
+    "봉황": "Some scholars see it as a geumsijo (garuda) or a cheongye (heavenly rooster)."
+  },
+  "dig": {
+    "button": "Discovery", "head": "Discovery {i} / 3", "back": "Back", "end": "Finish",
+    "1": "December 12, 1993", "2": "Clearing the mud", "3": "Golden once more"
+  },
+  "digText": {
+    "1": "A temple site in Neungsan-ri, Buyeo. The ground was being surveyed before a parking lot was built for visitors to the ancient tombs. The burner came to light in the mud of a water-filled pit where a workshop had stood.",
+    "2": "In the cold, the team drained the water that kept flowing in from the valley and removed the mud little by little. The work went on into the night. About 450 artifacts were found with the burner.",
+    "3": "When the dirt and rust were cleared from the surface, the gold was still there. The burner became a National Treasure in 1996 and is now in the Buyeo National Museum."
+  },
+  "digNote": {
+    "1": "There was a wooden water tank in the pit. The burner is thought to have been hidden in haste around the time Baekje fell.",
+    "2": "The mud, which oxygen could not reach, protected the gilding and the bronze for more than 1,300 years.",
+    "3": "The mud on screen is an illustration to help you understand. It does not reproduce the exact position in which the burner was buried."
+  },
+  "item": {
+    "지팡이": "Person with a staff", "봇짐": "Person carrying a bundle", "약초": "Person with medicinal herbs",
+    "무예": "Person practicing martial arts", "돌아보는": "Person looking back", "바위 위": "Person on a rock",
+    "말 탄 활": "Mounted archer", "말 탄 무사": "Mounted warrior", "호랑이": "Tiger", "사슴": "Deer", "곰": "Bear",
+    "인면수": "Beast with a human face", "멧돼지": "Wild boar", "뒤돌아보는 사슴": "Deer looking back",
+    "들개": "Wild dog", "뛰는 사슴": "Leaping deer", "외수": "Oesu (guardian beast)", "원숭이": "Monkey",
+    "사자": "Lion", "내닫는 외수": "Charging oesu (guardian beast)", "인면조": "Bird with a human face",
+    "날개 편 인면조": "Human-faced bird with spread wings", "먹이를 문 새": "Bird with food in its beak",
+    "두루미": "Crane", "하늘을 나는 새": "Bird in flight", "봉황을 올려다보는 새": "Bird looking up at the phoenix",
+    "나무": "Tree", "바위": "Rock", "폭포": "Waterfall", "나는 학": "Flying crane", "뛰는 물고기": "Leaping fish",
+    "물고기": "Fish", "날개 짐승": "Winged beast", "도마뱀": "Lizard", "새를 탄 신선": "Immortal riding a bird",
+    "악어": "Crocodile", "나는 신선": "Flying immortal", "나는 물고기": "Flying fish", "물새": "Water bird",
+    "머리 감기": "Washing hair", "나무 아래": "Under a tree", "낚시": "Fishing", "코끼리": "Elephant", "포수": "Posu",
+    "뱀을 문 짐승": "Beast with a snake in its mouth"
+  },
+  "group": {
+    "사람": "An immortal who lives on the mountain. There are nineteen people in all, seventeen on the lid and two on the bowl.",
+    "짐승": "A beast that lives on the mountain. The burner has sixty-seven beasts, imaginary ones included.",
+    "새": "A bird that comes and goes on the mountain.", "산": "A tree or rock of the mountain.",
+    "물": "A water creature that lives on the lotus petals."
+  }
+}

@@ -11,15 +11,15 @@ import { giveWay } from '../../../../shared/character/index.js';
 // 사람과 새와 차. 관람이 열려 있던 때의 한가로운 하루를 그렸다
 const Y = p => [p[0], p[2], -p[1]], pt = M.path, cat = (...L) => { const r = []; for (const l of L) for (const p of l) if (!r.length || Math.hypot(p[0] - r.at(-1)[0], p[1] - r.at(-1)[1]) > .6) r.push(p); return r; }, rev = L => [...L].reverse();
 const at = (x, y) => [x, y, soil(x, y)];
-// ── 경내 한 바퀴: 도막마다 걷는 길과, 지점에서 나오는 설명 [길의 비율, 이름, 글]
+// ── 경내 한 바퀴: 도막마다 걷는 길과, 지점에서 나오는 설명 [길의 비율, 이름]. 글은 locales의 stop(이름)과 tour(설명)
 const g0 = pt.gate.findIndex(p => p[1] > -318);
 export const TOUR = [
-  { path: cat(pt.gate.slice(g0), pt.loope, [front('main', 0, 41, -1.5), front('main', 0, 33.4, -1.5), front('main', 0, 31.5, -1.5), front('main', 0, 28.2), front('main', 0, 21), front('main', 0, 14), front('main', 0, 9)]), notes: [[.02, '정문', '반송이 줄지어 선 길을 따라 본관으로 올라간다'], [.36, '대정원', '본관 앞의 넓은 잔디밭. 가운데가 조금 솟아 있다'], [.62, '본관', '1991년에 지은 팔작지붕 건물. 뒤로 북악산이 솟아 있다'], [.80, '청기와', '유약을 발라 구운 푸른 기와. 빛에 따라 빛깔이 달라진다'], [.93, '중앙홀', '붉은 양탄자를 깐 큰 계단이 2층으로 이어진다']] },
-  { path: cat([front('main', 0, 9), front('main', 0, 1), front('main', 0, -7.8, 3.3), front('main', 0, -9.5, 3.3), front('main', 5, -9.6, 3.3), front('main', 7.2, -8.6, 3.3), front('main', 7.2, -7.2, 3.5), front('main', 7.2, 1.2, 6.42), front('main', 5, 5, 6.42), front('main', 0, 7.4, 6.42)]), slow: .5, notes: [[.05, '큰 계단', '층계참에서 양쪽으로 갈라져 2층 홀로 오른다'], [.78, '2층 홀', '앞쪽 꽃살 창으로 대정원과 시내가 내다보인다']] },
-  { path: cat([at(58, -90)], [pt.soj[0]], pt.soj.slice(1, 28), pt.sug, pt.nok1.slice(0, 26)), notes: [[.03, '소정원', '못과 오솔길이 있는 작은 정원'], [.42, '수궁터', '옛 집터를 빈 뜰로 남겨 두었다'], [.72, '녹지원 가는 길', '개울을 끼고 숲길을 내려간다']] },
-  { path: cat([at(190, -176), at(203, -186), at(222, -184), at(243, -176), at(246, -160), at(238, -146), at(226, -141)], [[206, -127.5, 10.9]], pt.sang2.slice(12), [[262.5, -133, soil(262.5, -133)], front('scj', 1.4, 17), front('scj', 1.4, 9.4)]), notes: [[.02, '녹지원', '한가운데의 큰 반송을 비롯해 나무 백스무 종 남짓이 자란다'], [.74, '상춘재', '1983년에 지은 전통 한옥']] },
-  { path: cat(pt.east.slice(-26), pt.chim, [front('crg', -1.2, 7.4)]), notes: [[.05, '언덕길', '숲 사이로 침류각에 오른다'], [.62, '침류각', '1900년대 초에 지은 것으로 보이는 한옥. 서울시 유형문화유산']] },
-  { path: cat(pt.chun), notes: [[.05, '춘추관', '맞배지붕에 토기와를 얹은 건물. 앞에 큰 북을 두었다'], [.92, '한 바퀴 끝', '춘추관 앞길로 나선다']] }
+  { path: cat(pt.gate.slice(g0), pt.loope, [front('main', 0, 41, -1.5), front('main', 0, 33.4, -1.5), front('main', 0, 31.5, -1.5), front('main', 0, 28.2), front('main', 0, 21), front('main', 0, 14), front('main', 0, 9)]), notes: [[.02, '정문'], [.36, '대정원'], [.62, '본관'], [.80, '청기와'], [.93, '중앙홀']] },
+  { path: cat([front('main', 0, 9), front('main', 0, 1), front('main', 0, -7.8, 3.3), front('main', 0, -9.5, 3.3), front('main', 5, -9.6, 3.3), front('main', 7.2, -8.6, 3.3), front('main', 7.2, -7.2, 3.5), front('main', 7.2, 1.2, 6.42), front('main', 5, 5, 6.42), front('main', 0, 7.4, 6.42)]), slow: .5, notes: [[.05, '큰 계단'], [.78, '2층 홀']] },
+  { path: cat([at(58, -90)], [pt.soj[0]], pt.soj.slice(1, 28), pt.sug, pt.nok1.slice(0, 26)), notes: [[.03, '소정원'], [.42, '수궁터'], [.72, '녹지원 가는 길']] },
+  { path: cat([at(190, -176), at(203, -186), at(222, -184), at(243, -176), at(246, -160), at(238, -146), at(226, -141)], [[206, -127.5, 10.9]], pt.sang2.slice(12), [[262.5, -133, soil(262.5, -133)], front('scj', 1.4, 17), front('scj', 1.4, 9.4)]), notes: [[.02, '녹지원'], [.74, '상춘재']] },
+  { path: cat(pt.east.slice(-26), pt.chim, [front('crg', -1.2, 7.4)]), notes: [[.05, '언덕길'], [.62, '침류각']] },
+  { path: cat(pt.chun), notes: [[.05, '춘추관'], [.92, '한 바퀴 끝']] }
 ];
 export function life(scene, sun, city, keepOff) {
   const r = rng(21), folk = [], K = ['man', 'woman', 'dress', 'man', 'woman', 'child', 'traveler', 'hanbokF', 'woman', 'man', 'hiker', 'hanbokM'], pathOf = (L, a, b) => L.slice(a, b).map(Y); let n = 0;

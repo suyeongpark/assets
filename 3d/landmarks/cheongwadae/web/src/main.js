@@ -11,6 +11,7 @@ import { life, TOUR } from './life.js';
 import { Roofing } from './roofing.js';
 import { buildFountain } from './fountain.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
+import { say } from '../../../../shared/locale.js';
 import { follow } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { Weather, STREET, WALKWAY } from '../../../../shared/weather.js';
@@ -48,34 +49,34 @@ let near = -1; let view = '본관', hour = q.has('t') ? +q.get('t') : 11.4, play
 const fovOf = () => { if (hero?.on) return hero.fov; const f = ride ? 58 : keys?.free ? 54 : VIEWS[view][4]; return tall() ? Math.min(78, f * 1.32) : f; }; let keys;
 let ph = 800; const pxUp = () => { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / ph; };
 const { px, size } = fitWindow({ renderer, comp, camera, fov: () => fovOf(), after: (w, h, k) => { starPx.value = k; ph = h * k; pxUp(); pond.size(w * k * .5, h * k * .5); }, draw: () => draw() });
-const say = (t, more, hold = 2600) => { const e = $('#view-name'); e.innerHTML = ''; if (more) { const b = document.createElement('b'), s = document.createElement('span'); b.textContent = t; s.textContent = more; e.append(b, s); } else e.textContent = t; e.style.opacity = 1; clearTimeout(msg); msg = setTimeout(() => { e.style.opacity = 0; }, hold); };
+const caption = (key, vars, hold = 2600) => { const e = $('#view-name'); say(e, key, vars, 'html'); e.style.opacity = 1; clearTimeout(msg); msg = setTimeout(() => { e.style.opacity = 0; }, hold); };
 const markTour = () => { mark('#tour button[data-r]', b => b.dataset.r === (ride ? '한 바퀴' : roofing.on ? '기와' : '')); }, stopRide = () => { ride = null; if (roofing.on) { roofing.stop(); shadowAt = null; } markTour(); };
 const blocked = v => solid(v.x, -v.z, v.y) || v.y < soil(v.x, -v.z) + .5;
 function go(n, instant) {
   const [p, t, [a, b], , , rm] = VIEWS[n]; hero?.leave(); stopRide(); view = n; keys?.stop(); const p1 = P(...p), t1 = P(...t); if (tall() && rm === undefined) for (const k of [1.35, 1.2, 1.1, 1]) { p1.copy(P(...p)).sub(t1).multiplyScalar(k).add(t1); if (k === 1 || !BACK.includes(n) && !blocked(p1)) break; } ctl.minDistance = .5; ctl.maxDistance = 4000;
   const far = p1.distanceTo(camera.position), now = roomAt(camera.position), jump = instant || rm !== undefined || now >= 0 || far > 260 || far > 60 && !['본관', '하늘에서', '북악산', '대정원', '청기와'].includes(n); base = Math.atan2(p1.x - t1.x, p1.z - t1.z); dir = 1; const land_ = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.minDistance = a; ctl.maxDistance = b; ctl.update(); snap(); };
-  if (instant) land_(); else if (jump) cutTo(land_); else { const p0 = camera.position.clone(), up = Math.min(26, far * .16) * +(p0.y < 60 || p1.y < 60), at = (k, v) => { v.lerpVectors(p0, p1, k); v.y += up * (1 - (2 * k - 1) ** 2); return v; }; fly = { ...flight(camera, ctl.target, p1, t1), a, b, at, secs: Math.min(2.6, 1.3 + far / 160) }; } markView(n); if (!instant) say(n);
+  if (instant) land_(); else if (jump) cutTo(land_); else { const p0 = camera.position.clone(), up = Math.min(26, far * .16) * +(p0.y < 60 || p1.y < 60), at = (k, v) => { v.lerpVectors(p0, p1, k); v.y += up * (1 - (2 * k - 1) ** 2); return v; }; fly = { ...flight(camera, ctl.target, p1, t1), a, b, at, secs: Math.min(2.6, 1.3 + far / 160) }; } markView(n); if (!instant) caption('view.' + n);
 }
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
-const spin = toggle('#tour', '자동 회전', true, () => ctl.autoRotate = !ctl.autoRotate);
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n;
+const spin = toggle('#tour', 'ui.spin', true, () => ctl.autoRotate = !ctl.autoRotate);
 // ── 경내 한 바퀴: 정문에서 춘추관까지 걸으며 설명을 읽는다
 const curve = L => { const c = new THREE.CatmullRomCurve3(L.map(p => P(p[0], p[1], p[2])), false, 'centripetal'), n = Math.max(4, Math.round(c.getLength() / 1.2)); return { len: c.getLength(), pts: c.getSpacedPoints(n) }; };
 const sampleOf = ({ len, pts }, s, v) => { const x = Math.min(.99999, Math.max(0, s / len)) * (pts.length - 1), i = Math.floor(x); return v.lerpVectors(pts[i], pts[i + 1], x - i); };
 const LEGS = TOUR.map(l => ({ ...l, c: curve(l.path) })), startLeg = (i, s = 0) => { ride = { i, s, y: null, hold: 0, said: -1 }; ctl.minDistance = .1; ctl.maxDistance = 9999; markTour(); mark('#views button[data-v]', () => false); drive(0); snap(); };
-btn('#tour', '경내 한 바퀴', () => { if (ride) { stopRide(); go(view); return; } hero.leave(); stopRide(); keys.stop(); fly = null; cutTo(() => startLeg(0)); }).dataset.r = '한 바퀴';
-btn('#tour', '청기와 얹기', () => { if (roofing.on) { stopRide(); go('청기와'); return; } hero.leave(); stopRide(); cutTo(() => { go('청기와', true); roofing.start(); shadowAt = null; markTour(); say('청기와 얹기', '처마에서 용마루까지 한 줄씩 올린다', 5000); }); }).dataset.r = '기와';
+btn('#tour', 'tour.start', () => { if (ride) { stopRide(); go(view); return; } hero.leave(); stopRide(); keys.stop(); fly = null; cutTo(() => startLeg(0)); }).dataset.r = '한 바퀴';
+btn('#tour', 'roof.name', () => { if (roofing.on) { stopRide(); go('청기와'); return; } hero.leave(); stopRide(); cutTo(() => { go('청기와', true); roofing.start(); shadowAt = null; markTour(); caption('caption.pair', { name: 'roof.name', text: 'roof.start' }, 5000); }); }).dataset.r = '기와';
 const a3 = new THREE.Vector3(), b3 = new THREE.Vector3();
 function drive(dt) {
   const l = LEGS[ride.i], c = l.c, end = c.len - .3; ride.s += 5.2 * (l.slow ?? 1) * dt * Math.min(1, .3 + ride.s / 8) * Math.min(1, Math.max(.15, (end - ride.s) / 7)); if (ride.s >= end) { ride.s = end; ride.hold += dt; if (ride.hold > 1.6 && !ride.next) { ride.next = 1; const n = ride.i + 1, me = ride; cutTo(() => { if (ride !== me) return; if (LEGS[n]) startLeg(n); else { stopRide(); go('하늘에서', true); } }); } }
   if (!ride || LEGS[ride.i] !== l) return;      // 장면이 바로 바뀌었으면 새 도막은 다음 화면부터
-  l.notes.forEach(([u, t, m], k) => { if (k > ride.said && ride.s / c.len >= u) { ride.said = k; say(t, m, 6000); } });
+  l.notes.forEach(([u, n], k) => { if (k > ride.said && ride.s / c.len >= u) { ride.said = k; caption('caption.pair', { name: 'stop.' + n, text: 'tour.' + n }, 6000); } });
   sampleOf(c, ride.s, a3); const h = floorAt(a3.x, -a3.z, a3.y + .8) + 1.65; ride.y = ride.y === null || Math.abs(h - ride.y) > 3 ? h : mix(ride.y, h, 1 - Math.exp(-dt * 6)); a3.y = ride.y; const look = Math.min(9, 3 + c.len * .12); sampleOf(c, Math.min(c.len, ride.s + look), b3); b3.y = mix(b3.y + 1.9, a3.y, .3) + .45; if (c.len - ride.s < look) { sampleOf(c, c.len - 1.5, v0); v0.subVectors(c.pts.at(-1), v0).setY(0).normalize(); b3.copy(c.pts.at(-1)).addScaledVector(v0, look - (c.len - ride.s)); b3.y = a3.y + .5; }
   camera.position.copy(a3); if (dt) ctl.target.lerp(b3, 1 - Math.exp(-dt * 2.2)); else ctl.target.copy(b3);
 }
 // ── 계절과 때
 const SNOW = { 봄: 0, 여름: 0, 가을: 0, 겨울: 1 }, SI = ['봄', '여름', '가을', '겨울'], v0 = new THREE.Vector3();
 function setSeason(s) { season = s; mark('#season button', b => b.dataset.s === s); wood.setSeason(s); U.uSea.value.set(...SI.map(n => +(n === s))); if (weather.name === (SNOW[s] ? '비 온 뒤' : 'snow')) weather.leave(weather.name); shadowAt = null; envLight.reset(); }
-for (const s of SI) btn('#season', s, () => { cutTo(() => setSeason(s)); bareWinter = false; }).dataset.s = s;
+for (const s of SI) btn('#season', 'season.' + s, () => { cutTo(() => setSeason(s)); bareWinter = false; }).dataset.s = s;
 // 날씨. 겨울에 이미 덮여 있는 눈(uSnow)은 눈 날씨의 쌓인 눈이 늘어나는 만큼 걷어, 두 번 쌓이지 않게 한다. bareWinter: 눈을 골라서 온 겨울이면 처음에는 맨땅이다
 let bareWinter = false;
 const GLOW = { uniforms: { uG: U.uG }, code: `uniform float uLamp; uniform mediump sampler3D uG; vec3 wxGlow(vec3 w){ vec3 g=(w-vec3(${G0}))/vec3(${GS}); if(uLamp<.01||any(lessThan(g,vec3(0.)))||any(greaterThan(g,vec3(1.)))) return vec3(0.); return vec3(1.,.68,.38)*texture(uG,g).a*uLamp*.9; }` };
@@ -91,7 +92,7 @@ const weather = new Weather({ scene, camera, renderer, comp, ctl, U, sky: envLig
   // 눈에 덮인 청기와에는 하늘이 비치지 않는다. 무지개 쪽의 먼 산은 비구름과 같은 어두운 빛깔에 묻힌다. 그대로 두면 눈 덮인 산처럼 희게 뜬다
   tune: f => { f = f.replaceAll('sn=1.-snowOn(vW,nW)', 'sn=(1.-snowOn(vW,nW))*(1.-wxSnow)'); return f.includes('return mix(c,a,f); }') ? f.replace('uniform vec4 uWxA,uWxB,', 'uniform vec4 uWxA,').replace('vec3 hazed(', 'uniform vec4 uWxB;\nvec3 hazed(').replace('return mix(c,a,f); }', 'a=mix(a,dot(a,vec3(.25,.6,.15))*vec3(.36,.42,.52),uWxB.w*.85*smoothstep(.30,-.55,dot(normalize(v.xz+1e-5),normalize(uSun.xz+1e-5)))); return mix(c,a,f); }') : f; } });
 const setTo = h => { setPlay(false); cutTo(() => { hour = h; shadowAt = null; envLight.reset(); }); };
-btn('#colors', '아침', () => setTo(hourAt(season, 9, 1))); btn('#colors', '노을', () => setTo(hourAt(season, 3.2, -1))); btn('#colors', '밤', () => setTo(20.8));
+btn('#colors', 'when.아침', () => setTo(hourAt(season, 9, 1))); btn('#colors', 'when.노을', () => setTo(hourAt(season, 3.2, -1))); btn('#colors', 'when.밤', () => setTo(20.8));
 const setPlay = timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 
 // ── 카메라가 땅과 건물 속으로 들어가지 않게 한다
@@ -123,7 +124,7 @@ function apply(dt) {
   wetK = dt ? mix(wetK, wet ? 1 : 0, 1 - Math.exp(-dt * 3)) : wet ? 1 : 0; U.uWet.value = wetK; const want = Math.max((am ? smooth(-12, -2, e) * smooth(16, 4, e) : 0) * (season === '겨울' ? .35 : .6), wetK * .62 * (1 - .4 * n)); mist = dt ? mix(mist, want, 1 - Math.exp(-dt * 3)) : want; U.uMist.value = mist;
   sun.intensity = S.power * .92; moon.intensity = .80 * dim * weather.through; glows.visible = S.lamp > .01 && inside !== 1; U.uDayIn.value.copy(S.hor).lerp(S.zen, .4).multiplyScalar(1.0).addScaledVector(S.col, S.power * .09); fall.visible = season !== '여름' && inside < 0 && !(season === '겨울' && weather.live); jets.visible = season !== '겨울' && inside < 0;
   bright = dt ? mix(bright, inside >= 0 ? 1 : 0, 1 - Math.exp(-dt * 5)) : inside >= 0 ? 1 : 0; renderer.toneMappingExposure = mix(1.0 + .70 * dim + .4 * dim * (1 - n), .92, bright); bloom.strength = mix(.05 + .24 * S.lamp, .12, bright); envLight(hour, mix(.95, 1.12, dim) * weather.air, .3);
-  showTime(hour, phase(hour));
+  showTime(hour, 'phase.' + phase(hour));
 }
 let last = 0, reach = 1; const keep = new THREE.Vector3(), v = new THREE.Vector3();
 function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shadowAt = null; } if (inside !== 1) pond.paint(renderer, camera); comp.render(); }      // 해가 진 뒤에는 나무가 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
@@ -131,7 +132,7 @@ function frame(now) {
   const raw = Math.min(.25, (now - last) / 1000 || .016), dt = Math.min(.05, raw); last = now; U.uT.value += dt; if (playing) hour = (hour + dt * .30) % 24; apply(dt); U.uCat.value = +hero.on;
   if (hero.on) { hero.update(dt); pxUp(); zoom = Math.tan(18 * D2) / Math.tan(camera.fov * D2 / 2); cull(); shade(); wood.detail = TD; if (wood.update(dt, camera)) renderer.shadowMap.needsUpdate = S.power > .02; folk.update(dt, camera, inside, near, hour, hero.pos); if (inside !== 1) city.update(dt, camera); draw(); px.tick(dt); requestAnimationFrame(frame); return; }
   if (ride) drive(dt); if (fly) { fly.u = Math.min(1, fly.u + raw / fly.secs); const k = fly.u * fly.u * (3 - 2 * fly.u); fly.at(k, camera.position); ctl.target.lerpVectors(fly.t0, fly.t1, k); if (fly.u >= 1) { ctl.minDistance = fly.a; ctl.maxDistance = fly.b; fly = null; } }
-  const k = roofing.update(dt); if (k >= 0) { if (k < 1 && Math.floor(roofing.t * 3) !== Math.floor((roofing.t - dt) * 3)) { say('청기와 얹기', `${Math.round(k ** 1.02 * roofing.n).toLocaleString('ko')}장`, 2500); if (Math.floor(roofing.t) !== Math.floor(roofing.t - dt)) shadowAt = null; } if (roofing.done) { roofing.stop(); shadowAt = null; markTour(); say('청기와 얹기', '지붕이 다 되었다'); } }
+  const k = roofing.update(dt); if (k >= 0) { if (k < 1 && Math.floor(roofing.t * 3) !== Math.floor((roofing.t - dt) * 3)) { caption('caption.count', { n: Math.round(k ** 1.02 * roofing.n).toLocaleString(LOCALE.lang) }, 2500); if (Math.floor(roofing.t) !== Math.floor(roofing.t - dt)) shadowAt = null; } if (roofing.done) { roofing.stop(); shadowAt = null; markTour(); caption('caption.pair', { name: 'roof.name', text: 'roof.done' }); } }
   const f = fovOf(); if (Math.abs(camera.fov - f) > .05) { camera.fov += (f - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); pxUp(); zoom = Math.tan(18 * D2) / Math.tan(camera.fov * D2 / 2); }
   const arc = VIEWS[view][3]; if (arc) { let d = ctl.getAzimuthalAngle() - base; d = Math.atan2(Math.sin(d), Math.cos(d)); if (d > arc * D2) dir = 1; if (d < -arc * D2) dir = -1; } else dir = -1;
   ctl.autoRotateSpeed = dir * (arc ? .30 : .55); ctl.enabled = !fly && !ride; const ar = ctl.autoRotate; if (fly || ride) ctl.autoRotate = false; keys.move(dt); if (!ride) { ctl.maxPolarAngle = keys.free ? 2.4 : inside >= 0 ? 1.75 : Math.min(2.1, polarAbove(camera, ctl.target, soil(camera.position.x, -camera.position.z) + 1.4)); ctl.update(); } else camera.lookAt(ctl.target); ctl.autoRotate = ar;
@@ -144,4 +145,4 @@ if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.positi
 if (q.has('r')) { const [n, s] = q.get('r').split(','); startLeg(+n, +s || 0); } if (q.has('roof')) { roofing.start(); roofing.t = +q.get('roof'); }
 apply(0); shade(); wood.update(0, camera); folk.update(.001, camera, inside, near, hour); city.update(.001, camera); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
 if (import.meta.env.VITE_TEST) window.__scene = { hero, style, weather, setSeason, px, keys, go, floorAt, soil, shapes: forms, get inside() { return inside; }, set hour(h) { hour = h; }, THREE, renderer, comp, scene, camera, wood, folk, pieces, chunks, U, sun, land, ctl, city, pond, roofing };
-ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); say('청와대, 북악산 아래의 푸른 기와집'); requestAnimationFrame(frame);
+ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); caption('page.title'); requestAnimationFrame(frame);

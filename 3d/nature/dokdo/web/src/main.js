@@ -46,11 +46,11 @@ function go(n, instant) {
   const p1 = v3(V.p), t1 = v3(V.t); if (tall && n === FIRST) p1.sub(t1).multiplyScalar(1.45).add(t1); const f = () => { deep = wet; box[4] = wet ? -1.2 : 900; camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.enabled = true; }; if (instant || cut || camera.position.distanceTo(p1) > 1300 || Math.min(p1.y, camera.position.y) < 60 && camera.position.distanceTo(p1) > 260) return instant ? f() : cutTo(f);
   fly = flight(camera, ctl.target, p1, t1);
 }
-for (const n in VIEWS) btn('#views', n, () => { q.delete('t'); go(n); }).dataset.v = n; const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
+for (const n in VIEWS) btn('#views', 'view.' + n, () => { q.delete('t'); go(n); }).dataset.v = n; const spin = toggle('#views', 'ui.spin', true, () => auto = !auto);
 // 바다: 물결의 크기와 거친 정도
 const SEAS = { 잔잔: [.28, 0], 보통: [.72, .10], '거친 날': [2.5, 1] }; let mood = SEAS[q.get('sea')] ? q.get('sea') : '보통'; const press = () => mark('#seas button', b => b.dataset.s === mood);
-for (const s in SEAS) btn('#seas', s, () => { mood = s; press(); if (s === '거친 날' && deep) go(FIRST); }).dataset.s = s; press();
-let beam = q.get('beam') !== '0'; toggle('#lights', '등대 불빛', beam, () => { beam = !beam; if (beam && S.lamp < .5) { hour = 20.6; setPlay(false); } return beam; });
+for (const s in SEAS) btn('#seas', 'sea.' + s, () => { mood = s; press(); if (s === '거친 날' && deep) go(FIRST); }).dataset.s = s; press();
+let beam = q.get('beam') !== '0'; toggle('#lights', 'light.beam', beam, () => { beam = !beam; if (beam && S.lamp < .5) { hour = 20.6; setPlay(false); } return beam; });
 if (q.has('t')) hour = +q.get('t'); let playing; const setPlay = timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } }); renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
 renderer.domElement.addEventListener('pointermove', e => { if (drag && VIEWS[view].ride) { yaw += e.movementX * .004; pitch = clamp(pitch + e.movementY * .003, -.5, .6); } });
 
@@ -69,7 +69,7 @@ function apply(dt) {
   if (envKey !== mood + deep + (storm > .5)) { envKey = mood + deep + (storm > .5); envLight.reset(); } envLight(hour, (.80 + .85 * n) * weather.air, S.low > .02 ? .09 : .3);
   under.g.visible = isl.bed.visible = deep; const air = hero.on && hero.aim(top, SPAN), c = air ? air.at : view === '해돋이' ? shC.set(0, 0, 60) : VIEWS[view].ride && !keys.free ? shC.set(60, 0, 40) : ctl.target, R = air ? air.r : VIEWS[view].ride ? 640 : keys.free && !deep ? Math.max(VIEWS[view].r, 330) : VIEWS[view].r, far = c.distanceTo(sun.target.position);
   if (Math.abs(hour - shH) > .035 || far > R * .3 || sun.shadow.camera.right !== R) { Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 50, far: 3800 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = R * .0016; sun.target.position.copy(c); sun.position.copy(S.sun); sun.position.y = Math.max(.012, sun.position.y); sun.position.multiplyScalar(1900).add(c); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
-  showTime(hour, deep ? '물속' : `${mood === '거친 날' ? '거친 바다, ' : ''}${phase(hour)}`, 1);
+  showTime(hour, deep ? 'view.물속' : mood === '거친 날' ? 'clock.rough' : 'phase.' + phase(hour), 1, { phase: 'phase.' + phase(hour) });
 }
 let envKey = ''; const SPAN = [330, 520, 760], top = (x, z) => Math.max(0, D.top(x, z));
 const swell = () => 1.7 + wave * 1.7, floor = (x, z) => deep ? Math.min(-1.3, -D.depth(x, z) + 1.1) : Math.max(swell(), D.top(x, z) + 2.2);

@@ -1,0 +1,32 @@
+{
+  "page": {
+    "title": "A Day on Dokdo",
+    "credit": "Coastline, paths, buildings and heights © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors (ODbL)",
+    "wait": "On the way to Dokdo"
+  },
+  "row": {
+    "바다": "Sea",
+    "밤": "Night"
+  },
+  "sea": {
+    "잔잔": "Calm",
+    "보통": "Normal",
+    "거친 날": "Rough"
+  },
+  "view": {
+    "섬 전체": "Both islands",
+    "유람선에서": "Cruise boat",
+    "해돋이": "Sunrise",
+    "선착장": "Dock",
+    "서도 앞": "Seodo",
+    "독립문바위": "Dongnimmunbawi",
+    "천장굴": "Cheonjanggul Cave",
+    "물속": "Underwater"
+  },
+  "light": {
+    "beam": "Lighthouse"
+  },
+  "clock": {
+    "rough": "Rough sea · {phase}"
+  }
+}

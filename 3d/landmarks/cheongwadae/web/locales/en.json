@@ -1,0 +1,86 @@
+{
+  "page": {
+    "title": "Cheong Wa Dae, the Blue-Tiled House below Bugaksan",
+    "credit": "Map &copy; <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap contributors</a> · Elevation Copernicus GLO-30 &copy; DLR e.V., Airbus Defence and Space GmbH, provided by EU/ESA · The paintings and lamps inside and the fountain sculpture are newly designed for copyright reasons",
+    "wait": "Firing the blue tiles"
+  },
+  "row": {
+    "둘러보기": "Explore",
+    "때": "Time"
+  },
+  "view": {
+    "본관": "Main Building",
+    "정문": "Main Gate",
+    "대정원": "Grand Garden",
+    "본관 앞": "Main Building, front",
+    "청기와": "Blue roof tiles",
+    "현관": "Entrance",
+    "중앙홀": "Central Hall",
+    "2층 홀": "Upstairs Hall",
+    "녹지원": "Nokjiwon Garden",
+    "상춘재": "Sangchunjae",
+    "소정원": "Small Garden",
+    "침류각": "Chimnyugak",
+    "오운정": "Ounjeong Pavilion",
+    "석불": "Stone Buddha",
+    "영빈관": "Yeongbingwan",
+    "영빈관 연회장": "Yeongbingwan banquet hall",
+    "춘추관": "Chunchugwan",
+    "분수대 광장": "Fountain Plaza",
+    "북악산": "Bugaksan Mountain"
+  },
+  "weather": {
+    "비 온 뒤": "After rain"
+  },
+  "stop": {
+    "정문": "Main Gate",
+    "대정원": "Grand Garden",
+    "본관": "Main Building",
+    "청기와": "Blue roof tiles",
+    "중앙홀": "Central Hall",
+    "큰 계단": "Grand Staircase",
+    "2층 홀": "Upstairs Hall",
+    "소정원": "Small Garden",
+    "수궁터": "Sugungteo",
+    "녹지원 가는 길": "Path to Nokjiwon",
+    "녹지원": "Nokjiwon Garden",
+    "상춘재": "Sangchunjae",
+    "언덕길": "Hill path",
+    "침류각": "Chimnyugak",
+    "춘추관": "Chunchugwan",
+    "한 바퀴 끝": "End of the tour"
+  },
+  "tour": {
+    "정문": "A road lined with multi-stemmed pines leads up to the Main Building",
+    "대정원": "A wide lawn in front of the Main Building, slightly higher in the middle",
+    "본관": "Built in 1991 with a hipped-and-gabled roof. Bugaksan Mountain rises behind it",
+    "청기와": "Tiles glazed and fired blue. Their color changes with the light",
+    "중앙홀": "A grand staircase with a red carpet leads to the second floor",
+    "큰 계단": "It splits at the landing and climbs on both sides to the upstairs hall",
+    "2층 홀": "The latticed front windows look out over the Grand Garden and the city",
+    "소정원": "A little garden with a pond and narrow paths",
+    "수궁터": "The site of a former house, left as an empty yard",
+    "녹지원 가는 길": "The forest path follows a stream downhill",
+    "녹지원": "Just over 120 kinds of trees grow here, with a large multi-stemmed pine in the center",
+    "상춘재": "A traditional Korean house built in 1983",
+    "언덕길": "It climbs through the trees to Chimnyugak",
+    "침류각": "A traditional house thought to date from the early 1900s. Seoul Tangible Cultural Heritage",
+    "춘추관": "A building with a gabled roof of clay tiles. A large drum stands in front",
+    "한 바퀴 끝": "You come out to the road in front of Chunchugwan",
+    "start": "Tour the grounds"
+  },
+  "caption": {
+    "pair": "<b>{name}</b><span>{text}</span>",
+    "count": "<b>Laying the blue tiles</b><span>{n} tiles</span>"
+  },
+  "roof": {
+    "name": "Lay the blue tiles",
+    "start": "Row by row, from the eaves to the ridge",
+    "done": "The roof is finished"
+  },
+  "when": {
+    "아침": "Morning",
+    "노을": "Sunset",
+    "밤": "Night"
+  }
+}

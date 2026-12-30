@@ -1,0 +1,66 @@
+{
+  "page": {
+    "title": "Celadon Prunus Vase with Inlaid Clouds and Cranes",
+    "sub": "Goryeo, late 12th century · height 42.1 cm",
+    "credit": "A creative model, not academic material · Not affiliated with the owner of the vase",
+    "wait": "Washing the clay and turning the wheel"
+  },
+  "view": {
+    "학과구름": "Cranes and clouds", "어깨": "Shoulder", "입": "Mouth", "연꽃잎": "Lotus petals", "유약": "Glaze",
+    "굽": "Base", "펼친무늬": "Unrolled pattern"
+  },
+  "light": { "전시실": "Gallery", "햇빛": "Sunlight", "등잔": "Oil lamp", "흐린 날": "Cloudy day", "drag": "Move the light" },
+  "show": { "turn": "Turn" },
+  "info": {
+    "전체": "This vase", "학과구름": "Cranes and clouds", "어깨": "Yeoui band on the shoulder",
+    "입": "Mouth and neck", "연꽃잎": "Band of lotus petals", "유약": "The glaze close up", "굽": "The base",
+    "단면": "Cutaway (actual thickness)", "조각": "A piece taken out (depth ×{k})",
+    "펼친무늬": "The pattern unrolled"
+  },
+  "infoText": {
+    "전체": "<table><tr><td>Status</td><td>National Treasure (1962)</td></tr><tr><td>Height</td><td>42.1 cm</td></tr><tr><td>Mouth · body · base width</td><td>6.2 · 24.5 · 17 cm</td></tr><tr><td>Cranes rising inside the circles</td><td>46</td></tr><tr><td>Cranes descending outside them</td><td>23</td></tr></table><p>As the vase turns, the cranes seem to fly on without end, so it is nicknamed the Thousand Crane Maebyeong. Use the slider below to see how it was made.</p>",
+    "학과구름": "<p>The cranes inside the double circles rise to the sky, and those outside come down to earth. The white bodies and feathers are white clay. The beaks, legs and inner circles are red clay, which turns black when fired. The cranes in this model are newly drawn, each one different.</p>",
+    "어깨": "<p>Thin lines circle the base of the neck, and a band of yeoui (ruyi) heads hangs below them. In the hollow where the neck begins, the glaze has pooled and its color is deeper.</p>",
+    "입": "<p>A small mouth flares out above the short neck. The glaze has run down from the lip and is thin there, so the color of the clay shows through. Through the mouth you can see the dark inside of the vase.</p>",
+    "연꽃잎": "<p>Lotus petals run around the vase just above the foot. Each petal is outlined with white and black lines, with beads stacked up inside.</p>",
+    "유약": "<p>The blue-green color, called bisaek, is not paint but the color of a thin layer of glass. Seen through it, the gray and white clay look blue-green. Zoom in to see tiny bubbles and fine cracks (crackle) in the glaze. Turn the view, and you can tell that the pattern lies under the glaze, not on the surface.</p>",
+    "굽": "<p>The base is hollowed out slightly to make the foot. The glaze is wiped off where the vase touches the ground, so the clay shows. The three support marks are our best guess, based on what is common in Goryeo celadon.</p>",
+    "단면": "<p>One side of the vase is cut away. The glaze and the inlay are in true proportion, so they are very thin. The thickness of the wall is estimated. The piece on the right was taken from the edge of a circle.</p>",
+    "조각": "<p>Width and height are unchanged, and <b>only the depth is enlarged {k} times</b>. The real glaze is about 0.4 mm thick, and the inlaid clay is about 0.5 mm at its deepest (estimated). White and black clay fill the carved areas, and the glaze covers them evenly. The fine cracks are only in the glaze.</p>",
+    "펼친무늬": "<p>The pattern around the vase is laid out flat. The cranes and clouds keep their shape, so toward the bottom, where the vase narrows, the gaps between them look wider.</p>"
+  },
+  "cut": { "piece": "See the piece" },
+  "pick": {
+    "all": "All", "up": "46 rising cranes", "down": "23 descending cranes", "cloud": "Clouds",
+    "band": "Bands"
+  },
+  "tag": {
+    "mouth": "Mouth", "yeoui": "Yeoui band", "up": "Inside the circle: rising crane",
+    "down": "Outside the circle: descending crane", "lotus": "Lotus petals", "foot": "Foot",
+    "glaze": "Glaze (cracks only here)", "white": "White clay", "black": "Black clay (jato)",
+    "body": "Gray body clay"
+  },
+  "stage": {
+    "물레로 빚기": "Throwing", "무늬 새기기": "Carving", "흙 메우기": "Filling", "긁어내기": "Scraping",
+    "초벌": "First firing", "유약": "Glazing", "재벌": "Final firing"
+  },
+  "mark": {
+    "물레로 빚기": "Throwing", "무늬 새기기": "Carving", "흙 메우기": "Filling", "긁어내기": "Scraping", "초벌": "Bisque",
+    "유약": "Glazing", "재벌": "Final"
+  },
+  "stageSub": {
+    "물레로 빚기": "From a lump of clay to the shape of a maebyeong", "무늬 새기기": "Clay half dried in the shade",
+    "흙 메우기": "White clay (baekto) and red clay (jato)", "긁어내기": "The pattern appears",
+    "초벌": "About 700–900°C", "유약": "Ash and clay settled in water",
+    "재벌": "About 1,200–1,250°C, in a fire low in oxygen"
+  },
+  "stageText": {
+    "물레로 빚기": "The clay is pulled up on the turning wheel to raise the wall. The shoulder is pushed out from inside, and then the mouth is drawn in. The vase shrinks when it is fired, so it is made larger at first.",
+    "무늬 새기기": "When the clay is as firm as leather, the cranes, clouds and circles are cut out with a knife. The cuts are shallow, less than 1 mm deep.",
+    "흙 메우기": "White clay is spread into the carved areas. Red clay, rich in iron, goes into the beaks, the legs and the inner circles. At this point the clay on the surface hides the pattern.",
+    "긁어내기": "The clay on the surface is scraped off thinly, so that only the clay in the carved areas is left. The parts that will turn black are still reddish brown.",
+    "초벌": "The vase is fired once before it is glazed. The gray clay turns reddish, and the vase becomes hard but still absorbs water.",
+    "유약": "When the vase is dipped in the glaze, a cloudy layer covers the surface and the pattern almost disappears. This layer contains a little iron and melts into glass in the fire.",
+    "재벌": "In a fire low in oxygen, the iron in the glaze gives the blue-green color called bisaek, and the red clay turns black. As the vase cools, the glaze shrinks more than the clay, and fine cracks form."
+  }
+}

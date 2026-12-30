@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>청자 상감운학문 매병</title>
+<title data-say="page.title"></title>
 <style>
 :root{--panel-w:1180px}#credit{text-align:right;color:#fff;text-shadow:0 0 3px #000c,0 1px 8px #000b}
 #clock b{font-size:34px;font-weight:400;letter-spacing:-.03em}#clock,#clock b,#clock span{color:#fff;text-shadow:0 0 5px #0009,0 1px 14px #000a}
@@ -13,22 +13,21 @@
 #pad{position:fixed;left:26px;bottom:calc(var(--ph,170px) + 34px);width:92px;text-align:center;font-size:11.5px;color:#fff;text-shadow:0 0 4px #000c}#pad svg{position:static;display:block;width:92px;height:92px;cursor:grab;touch-action:none;margin-bottom:3px}#pad svg:focus-visible{border-radius:50%}
 #tags div{position:fixed;left:0;top:0;pointer-events:none;font-size:12.5px;line-height:1.35;color:#fff;background:#12151cc9;border:1px solid #ffffff33;border-radius:7px;padding:3px 8px;white-space:nowrap}#tags i{position:fixed;left:0;top:0;height:1px;background:#ffffffc0;transform-origin:0 0;pointer-events:none}
 @media(max-width:640px){#clock b{font-size:22px}#clock span{margin-top:4px;font-size:12.5px}#card{left:10px;right:10px;width:auto;top:auto;bottom:calc(var(--ph,250px) + 14px);max-height:24vh;padding:9px 12px 10px}#card p{margin-top:6px;font-size:12.5px}#card td{padding:2px 0}#pad{left:auto;right:12px;bottom:auto;top:62px;width:70px;font-size:10.5px}#pad svg{width:70px;height:70px}.compact #credit{max-width:150px}#tags div{font-size:11px;padding:2px 6px}#track .marks span{font-size:10px}#track .marks span:nth-child(even){display:none}}
+/* 언어 단추는 세운 휴대폰에서 설명 카드 위에 띄운다. --card는 카드의 높이(main.js) */
+@media(max-width:640px){#lang{top:calc(-52px - var(--card,0px))}}
+/* 영어는 단추가 길어 눕힌 휴대폰에서 조작판이 높아진다. 줄마다 옆으로 밀게 한다 */
+@media(max-height:500px){:root:not([lang=ko]) #panel .row{flex-wrap:nowrap}:root:not([lang=ko]) #panel .group{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;min-width:0}:root:not([lang=ko]) #panel .group>*{flex:none}}
+:root:not([lang=ko]) #clock b{font-size:28px}@media(max-height:500px){:root:not([lang=ko]) #clock b{font-size:21px}}@media(max-width:640px){:root:not([lang=ko]) #clock b{display:block;font-size:18px;max-width:225px}:root:not([lang=ko]) #clock span{max-width:218px;display:inline-block}:root:not([lang=ko]) #credit{max-width:126px}}
 </style></head><body>
-<div id="credit">학술 자료가 아닌 창작 모델 · 소장처와 관계없음</div>
+<div id="credit" data-say-html="page.credit"></div>
 <div id="cut"></div><div id="tags"></div>
 <div id="clock" aria-live="polite"><b></b><span></span></div>
-<div id="card"><h2><span></span><button id="fold" aria-expanded="true">접기</button></h2><div id="body"></div></div>
-<div id="pad"><svg viewBox="-50 -50 100 100" tabindex="0" role="slider" aria-label="빛의 방향" aria-valuemin="-180" aria-valuemax="180" aria-valuenow="0"><circle r="46" fill="#12151cb8" stroke="#ffffff40"/><circle r="23" fill="none" stroke="#ffffff22"/><path d="M-46 0H46M0-46V46" stroke="#ffffff1c"/><circle r="7" fill="#8fb3a3"/><line id="ray" stroke="#ffe2a8" stroke-width="1.4"/><circle id="dot" r="7.5" fill="#ffe2a8" stroke="#12151c" stroke-width="2"/></svg>빛의 방향</div>
+<div id="card"><h2><span></span><button id="fold" aria-expanded="true" data-say="ui.fold"></button></h2><div id="body"></div></div>
+<div id="pad"><svg viewBox="-50 -50 100 100" tabindex="0" role="slider" data-say-label="word.빛의 방향" aria-valuemin="-180" aria-valuemax="180" aria-valuenow="0"><circle r="46" fill="#12151cb8" stroke="#ffffff40"/><circle r="23" fill="none" stroke="#ffffff22"/><path d="M-46 0H46M0-46V46" stroke="#ffffff1c"/><circle r="7" fill="#8fb3a3"/><line id="ray" stroke="#ffe2a8" stroke-width="1.4"/><circle id="dot" r="7.5" fill="#ffe2a8" stroke="#12151c" stroke-width="2"/></svg><span data-say="word.빛의 방향"></span></div>
 <div id="panel">
-  <div class="row"><button id="play" aria-pressed="false">재생</button><div id="track"><input id="hour" type="range" min="0" max="100" step="0.1" value="100" aria-label="만드는 과정"><div class="marks"></div></div></div>
-  <div class="row"><div class="group" id="views"><span>시점</span></div><div class="group" id="lights"><span>조명</span></div><div class="group" id="show"><span>보기</span></div></div>
+  <div class="row"><button id="play" aria-pressed="false" data-say="ui.play"></button><div id="track"><input id="hour" type="range" min="0" max="100" step="0.1" value="100" data-say-label="word.만드는 과정"><div class="marks"></div></div></div>
+  <div class="row"><div class="group" id="views"><span data-say="ui.views"></span></div><div class="group" id="lights"><span data-say="word.조명"></span></div><div class="group" id="show"><span data-say="word.보기"></span></div></div>
 </div>
-<div id="msg">흙을 수비하고 물레를 돌리는 중입니다</div>
-<script>
-const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
-addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
-addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason&&e.reason.message||e.reason).replace(/</g,'&lt;')));
-if(location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../goryeo-celadon.html">goryeo-celadon.html</a>을 열어주세요.');
-try{const c=document.createElement('canvas');if(!c.getContext('webgl2'))say('이 브라우저에서는 WebGL2를 쓸 수 없습니다.')}catch(e){}
-</script>
+<div id="msg" data-say="page.wait">이 파일은 개발용입니다. 저장소에서 node site/pages.mjs goryeo-celadon 를 실행하면 goryeo-celadon.html이 만들어집니다.</div>
+<script>LOCALE.guard()</script>
 <script type="module" src="/src/main.js"></script></body></html>
