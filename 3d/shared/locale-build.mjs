@@ -49,11 +49,11 @@ const plain = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'), quoted = s =>
 // <script> 안에 넣을 글
 export const json = v => JSON.stringify(v).replace(/</g, '\\u003c');
 
-// data-say 자리에 한국어 글을 채운다. 스크립트가 돌기 전에도, 검색 로봇에게도 한국어 글이 보인다
+// data-say 자리에 한국어 글을 채운다. 적어 둔 글(짓지 않은 파일을 연 사람에게 할 말)은 버린다. 스크립트가 돌기 전에도, 검색 로봇에게도 한국어 글이 보인다
 export function fill(html, T) {
   const ko = flat(T[BASE]), miss = new Set(), get = k => ko[k] ?? (miss.add(k), '');
   html = html
-    .replace(/(<[a-z]\w*\s[^>]*?\bdata-say(-html)?="([^"]+)"[^>]*>)(?=<)/g, (_, tag, rich, k) => tag + (rich ? get(k) : plain(get(k))))
+    .replace(/(<[a-z]\w*\s[^>]*?\bdata-say(-html)?="([^"]+)"[^>]*>)[^<]*(?=<)/g, (_, tag, rich, k) => tag + (rich ? get(k) : plain(get(k))))
     .replace(/\sdata-say-(title|label)="([^"]+)"/g, (all, at, k) => `${all} ${at === 'label' ? 'aria-label' : at}="${quoted(get(k))}"`);
   if (miss.size) throw Error('HTML에 적은 이름의 글이 없습니다: ' + [...miss].join(', '));
   return html;

@@ -1,0 +1,25 @@
+{
+  "page": {
+    "title": "성산일출봉의 하루",
+    "credit": "해안선·길·건물 © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> 기여자<br>표고: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+    "wait": "해 뜨기를 기다리는 중입니다"
+  },
+  "row": {
+    "밤바다": "밤바다"
+  },
+  "view": {
+    "해돋이": "해돋이",
+    "광치기 해변": "광치기 해변",
+    "정상에서": "정상에서",
+    "절벽 앞바다": "절벽 앞바다",
+    "오르는 길": "오르는 길",
+    "우뭇개": "우뭇개",
+    "유채꽃밭": "유채꽃밭"
+  },
+  "sea": {
+    "squid": "오징어 배"
+  },
+  "clock": {
+    "season": "{season}, {phase}"
+  }
+}

@@ -1,7 +1,8 @@
 {
   "lang": { "name": "English", "short": "EN", "switch": "View in English" },
   "error": {
-    "build": "Something went wrong while building the scene.<br>{why}"
+    "build": "Something went wrong while building the scene.<br>{why}",
+    "webgl": "This browser can't use WebGL 2, which the scene needs."
   },
   "ui": {
     "play": "Play",
@@ -18,7 +19,31 @@
     "style": "Style",
     "tinted": "{name} {tint}",
     "scene": "See one scene finished by hand as an oil painting. Press again or move the view to go back",
-    "leave": "Exit"
+    "leave": "Exit",
+    "fold": "Hide",
+    "unfold": "Show",
+    "close": "Close",
+    "prev": "Previous",
+    "next": "Next"
+  },
+  "view": {
+    "전체": "Overview", "하늘에서": "From above", "단면": "Cutaway", "전시실": "Gallery", "명장면": "Painted scene"
+  },
+  "word": {
+    "이름표": "Labels", "분해": "Exploded view", "소리": "Sound", "걷기": "Walk", "촛불": "Candlelight", "햇빛": "Sunlight",
+    "켜기": "On", "끄기": "Off", "보통": "Normal", "보기": "Show", "볼거리": "Sights", "장면": "Scenes",
+    "조명": "Lights", "밤 조명": "Night lights", "조명 연출": "Light show", "빛": "Light", "빛의 방향": "Light direction", "색": "Color",
+    "바람": "Wind", "물때": "Tide", "썰물": "Low tide", "밀물": "High tide", "앞": "Front", "뒤": "Back",
+    "왼쪽": "Left", "오른쪽": "Right", "만드는 과정": "How it was made"
+  },
+  "pattern": {
+    "은은하게": "Soft", "물결": "Waves", "반짝임": "Sparkle", "음악 막대": "Music bars", "불꽃놀이": "Fireworks"
+  },
+  "color": {
+    "하양": "White", "노랑": "Yellow", "호박": "Amber", "금빛": "Gold", "노을빛": "Sunset", "노을": "Sunset",
+    "분홍": "Pink", "빨강": "Red", "보라": "Purple", "파랑": "Blue", "하늘": "Sky blue", "바다": "Sea",
+    "청록": "Teal", "초록": "Green", "숲": "Forest", "비취빛": "Jade", "달빛": "Moonlight", "한지빛": "Warm paper",
+    "청사초롱": "Red and blue", "무지개": "Rainbow"
   },
   "hour": { "0": "0h", "6": "6h", "12": "12h", "18": "18h", "24": "24h" },
   "phase": {
@@ -27,12 +52,15 @@
     "낮": "Day",
     "노을": "Sunset",
     "해 질 녘": "Dusk",
-    "밤": "Night"
+    "밤": "Night",
+    "해돋이": "Sunrise",
+    "해넘이": "Sunset",
+    "저녁 해": "Evening sun"
   },
   "season": { "봄": "Spring", "여름": "Summer", "가을": "Autumn", "겨울": "Winter" },
   "clock": { "season": "{season} · {phase}" },
   "weather": { "맑음": "Clear", "흐림": "Cloudy", "비": "Rain", "눈": "Snow", "무지개": "Rainbow", "안개": "Fog" },
-  "styles": { "그림": "Painting", "동양화": "East Asian", "만화": "Cartoon", "사진과 도면": "Photo, plan" },
+  "styles": { "그림": "Painting", "동양화": "East Asian", "만화": "Comics", "사진과 도면": "Photo, plan" },
   "style": {
     "원래대로": "Original",
     "유화": "Oil",

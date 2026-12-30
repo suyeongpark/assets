@@ -43,14 +43,14 @@ function go(n, instant) {
   const [p, t] = VIEWS[n].map(v => new THREE.Vector3(...v)); view = n; keys.stop(); markView(n);
   fly = flight(camera, ctl.target, p, t, instant); if (instant) { camera.position.copy(p); ctl.target.copy(t); fly = null; }
 }
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
-const spin = toggle('#views', '자동 회전', true, () => ctl.autoRotate = !ctl.autoRotate);
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n;
+const spin = toggle('#views', 'ui.spin', true, () => ctl.autoRotate = !ctl.autoRotate);
 const keys = moveKeys({ camera, ctl, ground: () => 1.6, box: [-300, 300, -300, 300, 200], walk: 1.6, max: 40, reach: 40, can: () => !fly, onStart: () => { ctl.autoRotate = false; spin.setAttribute('aria-pressed', false); }, solid: p => houses.hit(p.x, p.y, p.z, .5) || props.hit(p.x, p.y, p.z) || wood.hit(p) });
 
 // ── 시각에 따른 빛
 let hour = q.has('t') ? +q.get('t') : 14, playing = q.get('play') !== '0', shadowHour = -9; timeBar({ playing, onPlay: v => playing = v, onHour: h => hour = h });
 function apply() {
-  setHour(hour); follow(U, S, sun); sun.intensity = S.power; envLight(hour, 1); bloom.enabled = S.lamp > .01; showTime(hour, phase(hour));
+  setHour(hour); follow(U, S, sun); sun.intensity = S.power; envLight(hour, 1); bloom.enabled = S.lamp > .01; showTime(hour, 'phase.' + phase(hour));
   streets.lamp = houses.lamp = props.lamp = cars.lamp = S.lamp; cars.share = flow(hour); folk.share = 1 - .7 * S.night;
   if (Math.abs(hour - shadowHour) > .05) { sun.position.copy(S.sun).multiplyScalar(300); renderer.shadowMap.needsUpdate = true; shadowHour = hour; }
 }

@@ -7,7 +7,7 @@
 1. **무엇을 만들지 고릅니다.** [요구사항](../requirements/README.md)에서 그 모델에 필요한 것을 고릅니다.
 2. **조사합니다.** 치수, 개수, 놓인 방향과 둘레를 공개 자료에서 찾고, 근거를 적어 둡니다. 권리가 걸리는 부분도 이때 가려냅니다. → [자료 조사와 저작권](research-and-rights.md)
 3. **모델을 만듭니다.** 파이썬 스크립트 하나로 `.glb`, `.usdz`, `.blend`가 나오게 합니다. → [모델 스크립트](../implementations/model-script.md)
-4. **웹페이지를 만듭니다.** [견본](../implementations/sample/web/)을 복사해 [웹페이지](../implementations/web-page.md)의 흐름대로 만들고, 둘레는 [공용 모듈](../implementations/shared-modules.md)로 채웁니다. [화풍](../implementations/style.md)을 붙이고, 장소라면 [고양이와 새 가운데 맞는 동물](../requirements/character/pc.md)도 붙입니다.
+4. **웹페이지를 만듭니다.** [견본](../implementations/sample/web/)을 복사해 [웹페이지](../implementations/web-page.md)의 흐름대로 만들고, 둘레는 [공용 모듈](../implementations/shared-modules.md)로 채웁니다. 화면의 글은 [번역하기](translate.md)대로 `web/locales/`에 한국어와 영어로 적습니다. [화풍](../implementations/style.md)을 붙이고, 장소라면 [고양이와 새 가운데 맞는 동물](../requirements/character/pc.md)도 붙입니다.
 5. **빠르게 만듭니다.** 처음 여는 시간과 초당 화면 수를 잽니다. → [성능](../implementations/performance.md)
 6. **README와 미리보기를 만듭니다.** 미리보기는 완성된 웹페이지를 찍은 것입니다.
 7. **[검수 목록](checklist.md)을 확인하고 [올립니다](publishing.md).**
@@ -41,6 +41,7 @@
     ├── index.html
     ├── package.json, package-lock.json
     ├── vite.config.js
+    ├── locales/         화면의 글. ko.json과 en.json
     └── src/             main.js, day.js, look.js와 자료
 ```
 

@@ -3,6 +3,8 @@
 // 페이지의 코드는 locale.js로 부른다. HTML에는 이렇게 적는다. 빌드할 때 한국어 글이 채워진다
 //   data-say="묶음.이름"         보이는 글          data-say-html    태그가 든 글
 //   data-say-title, data-say-label   title, aria-label      a[data-go="../"]   ?lang=을 물려줄 링크
+//   data-say를 단 요소에 적어 둔 글은 빌드할 때 버린다. #msg에는 짓지 않은 index.html을 바로 연 사람에게 할 말을 적는다
+//   <script>LOCALE.guard()</script>   #msg 바로 뒤에. 페이지를 만들다가 난 오류를 #msg에 알린다
 (TEXTS => {
   const LANGS = Object.keys(TEXTS), root = document.documentElement, KEY = 'lang';
   const known = v => {
@@ -116,6 +118,16 @@
     }
     show(l);
   };
+  // 오류를 #msg에 알린다. failed는 갤러리의 준비 막대가 보고 비켜 준다
+  const guard = () => {
+    const fail = why => {
+      const m = document.getElementById('msg'), gl = document.createElement('canvas').getContext('webgl2');
+      m.className = 'failed';
+      say(m, gl ? 'error.build' : 'error.webgl', { why: String(why) }, 'html');
+    };
+    addEventListener('error', e => e.message && fail(e.message));
+    addEventListener('unhandledrejection', e => fail(e.reason?.message ?? e.reason));
+  };
   // 다른 탭에서 골랐거나 뒤로 가기로 돌아왔을 때
   addEventListener('storage', e => e.key === KEY && show(pick()));
   addEventListener('pageshow', e => e.persisted && show(pick()));
@@ -126,7 +138,7 @@
       return lang;
     },
     langs: LANGS.map(id => ({ id, ...TEXTS[id].lang })),
-    t, named, say, fill, set,
+    t, named, say, fill, set, guard,
     // 갤러리가 모델 페이지에 덧붙이는 것(준비 막대)의 글
     add(more) {
       for (const l of LANGS) for (const g in more[l]) TEXTS[l][g] = { ...TEXTS[l][g], ...more[l][g] };

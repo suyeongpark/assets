@@ -1,0 +1,26 @@
+{
+  "page": {
+    "title": "A Day at Bulguksa Temple",
+    "wait": "Building the temple"
+  },
+  "row": {
+    "등불": "Lights"
+  },
+  "light": {
+    "경관 조명": "Floodlights",
+    "연등": "Lotus lanterns",
+    "달빛": "Moonlight"
+  },
+  "view": {
+    "석단 앞": "Stone terrace",
+    "청운교·백운교": "Cheongungyo and Baegungyo",
+    "두 탑": "Two pagodas",
+    "다보탑": "Dabotap Pagoda",
+    "석가탑": "Seokgatap Pagoda",
+    "극락전 쪽": "Geungnakjeon side",
+    "대웅전 안": "Inside Daeungjeon",
+    "삼존불 앞": "Buddha triad",
+    "문밖 두 탑": "Pagodas from the hall",
+    "극락전 안": "Inside Geungnakjeon"
+  }
+}

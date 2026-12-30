@@ -42,7 +42,7 @@ function go(n, instant) {
   hero?.leave(); const pose = still.view(n); if (pose) still.enter(n, instant); else still.leave('view');
   keys.stop(); views.go(n, { instant, pose, over: over(n) }); markView(n);
 }
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n;
 // 날씨. 명장면은 맑은 날에 맞춘 그림이라 그동안 걷는다. 무지개는 땅에서 보면 나무에 가리므로 마당과 석단이 함께 보이는 높은 자리로 옮긴다
 const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, wood: () => wood, picked: () => still.leave('weather'), day: { get: () => clock, set: h => { clock = h; }, elevation },
   bow: () => { go('하늘에서', true); views.fly = null; return { eye: [62, 32, 20], to: [-6, 32, -8] }; },
@@ -54,11 +54,11 @@ still = new Scenes({ style, camera, ctl, scenes: SCENES, place: P, go, draw: () 
     const was = [playing, ctl.autoRotate], back = weather.aside(); setPlay(false); turn(false);
     return why => { if (why !== 'weather') back(); if (why === 'camera') views.fly = null; if (why !== 'play') setPlay(was[0]); if (why !== 'spin') turn(was[1]); };
   } });
-const spin = toggle('#views', '자동 회전', true, () => { still.leave('spin'); return ctl.autoRotate = !ctl.autoRotate; }), turn = on => { ctl.autoRotate = on; spin.setAttribute('aria-pressed', on); };
+const spin = toggle('#views', 'ui.spin', true, () => { still.leave('spin'); return ctl.autoRotate = !ctl.autoRotate; }), turn = on => { ctl.autoRotate = on; spin.setAttribute('aria-pressed', on); };
 // 등불: 경관 조명 / 연등 / 달빛만. up: 경관 조명의 밝기   lo: 연등의 밝기
 const MODES = { '경관 조명': [1, 0], '연등': [.85, 1], '달빛': [0, 0] }; let mode = MODES[q.get('l')] ? q.get('l') : '경관 조명', up = 1, lo = 0;
 const press = () => mark('#colors button', b => b.dataset.c === mode);
-for (const n in MODES) btn('#colors', n, () => { still.leave('light'); const o = over(views.view); mode = n; press(); if (o !== over(views.view)) go(views.view); shadowH = -9; if (S.lamp < .5) clock = 20; }).dataset.c = n; press();
+for (const n in MODES) btn('#colors', 'light.' + n, () => { still.leave('light'); const o = over(views.view); mode = n; press(); if (o !== over(views.view)) go(views.view); shadowH = -9; if (S.lamp < .5) clock = 20; }).dataset.c = n; press();
 let clock = q.has('t') ? +q.get('t') : 15.2, playing;
 const setPlay = timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; still.leave('play'); }, onHour: h => { clock = h; still.leave('hour'); } });
 
@@ -74,7 +74,7 @@ function apply(dt = 0) {
   if (Math.abs(hour - shadowH) > .035) { renderer.shadowMap.needsUpdate = true; shadowH = hour; }
   U.uSunOn.value = S.power > .02 ? 1 : 0; U.uDay.value.copy(S.hor).lerp(S.zen, .45).addScaledVector(S.col, S.power * .10).multiplyScalar(mix(.55, 1, bright)); U.uCan.value.set(1, .60, .29).multiplyScalar(mix(.55, 1.15, S.lamp));
   bright += ((within >= 0 ? 1 : 0) - bright) * .07; renderer.toneMappingExposure = (.98 + .30 * n) * mix(1, mix(1.9, 1.25, n), bright); bloom.strength = .05 + .20 * S.lamp;
-  envLight(hour, .9 * weather.air); showTime(hour, phase(hour));      // 반사와 간접광, 시계
+  envLight(hour, .9 * weather.air); showTime(hour, 'phase.' + phase(hour));      // 반사와 간접광, 시계
 }
 const people = buildLife(scene);
 // calm: 나무를 멈춰 둔다(명장면)

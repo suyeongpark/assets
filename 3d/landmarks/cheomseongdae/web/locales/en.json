@@ -4,7 +4,6 @@
     "wait": "Stacking the stones"
   },
   "view": {
-    "전체": "Overview",
     "창 앞": "Window",
     "올려다보기": "Look up",
     "정자석": "Top",
@@ -16,8 +15,6 @@
     "lines": "Constellations",
     "day": "Sun and stars of {day}"
   },
-  "light": { "name": "Night lights" },
-  "color": { "호박": "Amber", "하양": "White", "하늘": "Sky blue", "분홍": "Pink", "보라": "Purple", "빨강": "Red" },
   "constellation": {
     "큰곰자리(북두칠성)": "Ursa Major (Big Dipper)", "작은곰자리": "Ursa Minor", "카시오페이아자리": "Cassiopeia", "케페우스자리": "Cepheus",
     "용자리": "Draco", "오리온자리": "Orion", "큰개자리": "Canis Major", "작은개자리": "Canis Minor",

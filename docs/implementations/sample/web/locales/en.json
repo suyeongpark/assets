@@ -1,0 +1,9 @@
+{
+  "page": {
+    "title": "Model name",
+    "wait": "Getting the scene ready"
+  },
+  "view": {
+    "거리": "Street"
+  }
+}

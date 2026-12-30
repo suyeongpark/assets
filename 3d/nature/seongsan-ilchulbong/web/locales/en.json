@@ -1,0 +1,25 @@
+{
+  "page": {
+    "title": "A Day at Seongsan Ilchulbong",
+    "credit": "Coastline, paths and buildings © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors<br>Elevation: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+    "wait": "Waiting for sunrise"
+  },
+  "row": {
+    "밤바다": "Night sea"
+  },
+  "view": {
+    "해돋이": "Sunrise",
+    "광치기 해변": "Gwangchigi Beach",
+    "정상에서": "From the summit",
+    "절벽 앞바다": "Below the cliffs",
+    "오르는 길": "Way up",
+    "우뭇개": "Umutgae Coast",
+    "유채꽃밭": "Canola field"
+  },
+  "sea": {
+    "squid": "Squid boats"
+  },
+  "clock": {
+    "season": "{season} · {phase}"
+  }
+}

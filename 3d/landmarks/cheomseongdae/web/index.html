@@ -8,15 +8,10 @@
 <div id="panel">
   <div class="row"><button id="play" aria-pressed="true" data-say="ui.stop"></button><div id="track"><input id="hour" type="range" min="0" max="24" step="0.01" data-say-label="ui.time"><div class="marks"><span data-say="hour.0"></span><span data-say="hour.6"></span><span data-say="hour.12"></span><span data-say="hour.18"></span><span data-say="hour.24"></span></div></div></div>
   <div class="row"><div class="group" id="views"><span data-say="ui.views"></span></div></div>
-  <div class="row"><div class="group" id="seasons"><span data-say="ui.seasons"></span></div><div class="group" id="colors"><span data-say="light.name"></span></div></div>
+  <div class="row"><div class="group" id="seasons"><span data-say="ui.seasons"></span></div><div class="group" id="colors"><span data-say="word.밤 조명"></span></div></div>
 </div>
 <div id="cut"></div>
-<div id="msg" data-say="page.wait"></div>
-<script>
-const msg=document.getElementById('msg'),fail=why=>{msg.className='failed';LOCALE.say(msg,'error.build',{why:String(why)},'html')};
-addEventListener('error',e=>e.message&&fail(e.message));
-addEventListener('unhandledrejection',e=>fail(e.reason));
-if(location.protocol==='file:'&&document.querySelector('script[src^="/src"]')||location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))msg.innerHTML='이 파일은 개발용입니다.<br><a href="../cheomseongdae.html">cheomseongdae.html</a>을 열어주세요.';
-</script>
+<div id="msg" data-say="page.wait">이 파일은 개발용입니다. 저장소에서 node site/pages.mjs cheomseongdae 를 실행하면 cheomseongdae.html이 만들어집니다.</div>
+<script>LOCALE.guard()</script>
 <script type="module" src="/src/main.js"></script>
 </body></html>

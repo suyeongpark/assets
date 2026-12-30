@@ -1,0 +1,17 @@
+{
+  "page": {
+    "title": "경복궁의 하루",
+    "credit": "지도 자료 © <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a> 기여자(ODbL)",
+    "wait": "경복궁을 짓는 중입니다"
+  },
+  "view": {
+    "광화문": "광화문",
+    "처마 아래": "처마 아래",
+    "근정전": "근정전",
+    "경회루": "경회루",
+    "근정전 안": "근정전 안",
+    "경회루 2층": "경회루 2층",
+    "민속박물관": "민속박물관",
+    "향원정": "향원정"
+  }
+}

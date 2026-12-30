@@ -14,9 +14,16 @@ export function colorChips(COL, pick, { auto = 'ui.auto', autoTitle, rgb = c => 
 }
 export const markColor = color => mark('#colors button', b => (b.dataset.c || null) === color);
 
+// 정지·재생 단추(#play)의 글. 시각 막대가 없는 페이지가 스스로 만든 단추에도 쓴다
+export const showPlay = v => { say($('#play'), v ? 'ui.stop' : 'ui.play'); $('#play').setAttribute('aria-pressed', v); };
+// 설명 카드(#card)를 접고 펴는 단추(#fold). folded: 접은 채로 시작할지(휴대폰)
+export function foldCard(folded) {
+  const b = $('#fold'), show = f => { $('#card').classList.toggle('fold', f); say(b, f ? 'ui.unfold' : 'ui.fold'); b.setAttribute('aria-expanded', !f); };
+  b.onclick = () => show(!$('#card').classList.contains('fold')); show(!!folded);
+}
 // 시각 막대와 정지·재생(단추, 스페이스). 막대를 움직이면 멈춘다. setPlay를 돌려준다
 export function timeBar({ playing, onPlay, onHour }) {
-  const range = $('#hour'), play = $('#play'), setPlay = v => { playing = v; onPlay(v); say(play, v ? 'ui.stop' : 'ui.play'); play.setAttribute('aria-pressed', v); };
+  const range = $('#hour'), play = $('#play'), setPlay = v => { playing = v; onPlay(v); showPlay(v); };
   setPlay(playing); play.onclick = () => setPlay(!playing); range.oninput = () => { onHour(+range.value % 24); setPlay(false); };
   addEventListener('keydown', e => { if (e.code === 'Space' && !/BUTTON|INPUT|SELECT/.test(e.target.tagName)) { e.preventDefault(); setPlay(!playing); } }); return setPlay;
 }

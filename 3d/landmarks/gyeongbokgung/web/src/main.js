@@ -53,8 +53,8 @@ function go(n, instant) {
   if (!instant && (!pose && VIEWS[n][6] || room)) return cutTo(() => { go(n, true); views.jump(); });      // 방 안으로는 벽을 뚫고 날지 않고 장면을 바꾼다
   keys.stop(); views.go(n, pose, instant); markView(n);
 }
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
-const spin = toggle('#views', '자동 회전', true, () => { still.leave('spin'); return views.auto = !views.auto; }), turn = on => { views.auto = on; spin.setAttribute('aria-pressed', on); };
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n;
+const spin = toggle('#views', 'ui.spin', true, () => { still.leave('spin'); return views.auto = !views.auto; }), turn = on => { views.auto = on; spin.setAttribute('aria-pressed', on); };
 // 명장면: 화면을 움직이면 앞의 화풍, 시각, 재생, 회전으로 돌아간다. 못과 나무도 그림처럼 멈춘다
 still = new Scenes({ style, camera, ctl, scenes: SCENES, go: n => go(n), draw: () => draw(), tick: () => { dark = 0; lights.redraw(); lights.set('노을빛'); U.uT.value = 3; weather.jump(); apply(0); },
   hold: () => {
@@ -81,7 +81,7 @@ function apply(dt) {
   envLight(hour, .92 * weather.air); lights.tint(color, hour, dt); palace.ponds.show(camera, room); garden(camera.position);      // 반사와 간접광, 밤 조명의 색, 못
   // 보이는 조각과 나무를 지금의 카메라에 맞춘다. 남은 조각은 batch가 재질마다 모아 가까운 것부터 그린다
   palace.sort(camera, room, px.ratio, renderer); batch.update(camera); for (const w of woods) if (w.update(dt, camera)) renderer.shadowMap.needsUpdate = true;
-  city.drive(dt, camera, S, hour); walk(dt, camera.position, n, hero.on); showTime(hour, phase(hour));
+  city.drive(dt, camera, S, hour); walk(dt, camera.position, n, hero.on); showTime(hour, 'phase.' + phase(hour));
 }
 size();
 const walk = buildPeople({ std, scene, floor: (x, y) => floorAt(x, y, 0, base(x, -y)) }); city.park(base);

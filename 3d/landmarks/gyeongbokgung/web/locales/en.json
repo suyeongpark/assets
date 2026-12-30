@@ -1,0 +1,17 @@
+{
+  "page": {
+    "title": "A Day at Gyeongbokgung Palace",
+    "credit": "Map data © <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a> contributors (ODbL)",
+    "wait": "Building the palace"
+  },
+  "view": {
+    "광화문": "Gwanghwamun Gate",
+    "처마 아래": "Under the eaves",
+    "근정전": "Geunjeongjeon Hall",
+    "경회루": "Gyeonghoeru Pavilion",
+    "근정전 안": "Inside Geunjeongjeon",
+    "경회루 2층": "Gyeonghoeru, upper floor",
+    "민속박물관": "National Folk Museum",
+    "향원정": "Hyangwonjeong Pavilion"
+  }
+}
