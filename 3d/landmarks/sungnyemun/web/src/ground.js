@@ -32,7 +32,7 @@ export function ground(scene) {
   const ax = [0]; { let v = 0, s = 12; while (v < 15000) { if (v > 260) s = Math.min(s * (v > 2600 ? 1.12 : 1.03), 900); v += s; ax.push(v); } } const xs = [...ax.slice(1).reverse().map(v => -v), ...ax], n = xs.length, p = new Float32Array(n * n * 3), idx = [];
   xs.forEach((x, i) => xs.forEach((z, j) => { p.set([x, GY(x, z) - .012, z], (i * n + j) * 3); if (i && j) { const d = i * n + j, c = d - 1, b = d - n, a = b - 1; idx.push(a, c, b, b, c, d); } }));
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(idx.map((v, i) => i % 3 === 1 ? idx[i + 1] : i % 3 === 2 ? idx[i - 1] : v)); g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) { g.setIndex(idx); g.computeVertexNormals(); }
-  const m = new THREE.Mesh(g, std({ roughness: .94 }, { bare: '1.-mk.r*(.55+.45*n3)', pars: 'uniform sampler2D uNear,uFar;' + RINGF,
+  const m = new THREE.Mesh(g, std({ roughness: .94 }, { pars: 'uniform sampler2D uNear,uFar;' + RINGF,
     albedo: `float n0=texture2D(uN,vW.xz*.004).r, n1=texture2D(uN,vW.xz*.03).g, n2=texture2D(uN,vec2(vW.x+vW.y*.6,vW.z-vW.y*.4)*.011).b, cd=distance(vW,cameraPosition), nr=smoothstep(170.,50.,cd), n3=mix(n2,texture2D(uN,vW.xz*.6).r,smoothstep(45.,12.,cd));
       vec2 q=abs(vW.xz); float mx=max(q.x,q.y); vec3 mk=mx<149.?texture2D(uNear,vW.xz/300.+.5).rgb:mx<1490.?texture2D(uFar,vW.xz/3000.+.5).rgb:vec3(0.); float kb=mx<149.?smoothstep(.02,.4,mk.r)*smoothstep(.98,.6,mk.r)*smoothstep(90.,30.,cd):0.; mk=smoothstep(.25,.75,mk);
       vec2 tl=vW.xz/vec2(.6,.3); tl.x+=.5*mod(floor(tl.y),2.); vec2 tf=fract(tl); float jn=step(.03,tf.x)*step(.05,tf.y);
@@ -43,7 +43,7 @@ export function ground(scene) {
     occ: '{ float l=dot(reflectedLight.indirectDiffuse,vec3(.3,.55,.15)), a=max(dot(diffuseColor.rgb,vec3(.3,.55,.15)),.01); reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,l*1.25*vec3(1.05,1.,.93)*mix(vec3(1.),diffuseColor.rgb/a,.85),.62*(1.-uNight)); }',      // 낮 그늘의 푸른빛을 누른다
     rough: 'roughnessFactor=mix(roughnessFactor,.08,mk.g*mk.b*(1.-mk.r)); roughnessFactor=mix(roughnessFactor,.8,mk.r);',
     emit: `vec2 lp=fract(vW.xz/26.)-.5; totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.,.70,.42)*uCity*(mk.r*.55+.16)*(1.-hill)*(.65+.7*exp(-dot(lp,lp)*9.))+vec3(.05,.06,.10)*uNight*.5)+vec3(1.,.62,.30)*uCity*(1.-hill)*smoothstep(500.,1500.,cd)*(mk.r*.05+.010*n1);
-      totalEmissiveRadiance+=diffuseColor.rgb*uTw*uLamp*upl(vW,vec3(0.,1.,0.))*1.6;` })); m.receiveShadow = true; m.renderOrder = 900; scene.add(m);
+      totalEmissiveRadiance+=diffuseColor.rgb*uTw*uLamp*upl(vW,vec3(0.,1.,0.))*1.6;` })); m.material.name = 'Land'; m.receiveShadow = true; m.renderOrder = 900; scene.add(m);
 }
 
 // ── 차선, 중앙선, 정지선, 횡단보도. 멀리서 땅과 겹쳐 깜박이지 않게 400m 안쪽에만 둔다. stops: [길, 거리]
@@ -60,5 +60,5 @@ export function markings(scene, stops) {
   for (const P of cross) { const L = lenOf(P); if (L < 7) continue; for (let s = .5; s < L; s += .95) { const p = at(P, s); if (onRoad(p[0], p[1], null, -.6) && !inPoly(PLAZA, p[0], p[1])) quad(p[0], p[1], -p[3], p[2], 5.2, .5, W); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => +(i % 3 === 1)), 3));
   { const a = g.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, GY(a.getX(i), a.getZ(i)) + .006); }
-  const m = new THREE.Mesh(g, std({ vertexColors: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -40, transparent: true, depthWrite: false }, { albedo: 'diffuseColor.a=(.72+.28*smoothstep(.25,.5,texture2D(uN,vW.xz*.45).r))*(1.-uSnow*.55)*smoothstep(430.,300.,distance(vW,cameraPosition));', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.75,.5)*uCity*.42;' })); m.receiveShadow = true; m.renderOrder = 901; scene.add(m);
+  const m = new THREE.Mesh(g, std({ vertexColors: true, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -40, transparent: true, depthWrite: false }, { albedo: 'diffuseColor.a=(.72+.28*smoothstep(.25,.5,texture2D(uN,vW.xz*.45).r))*smoothstep(430.,300.,distance(vW,cameraPosition));', emit: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.75,.5)*uCity*.42;' })); m.material.name = 'Mark'; m.receiveShadow = true; m.renderOrder = 901; scene.add(m);
 }

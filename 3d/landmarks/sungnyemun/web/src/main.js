@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { S, setHour, phase } from './day.js';
+import { S, setHour, phase, elevation } from './day.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, warm, skipDark } from '../../../../shared/stage.js';
 import { q, btn, markView, toggle, colorChips, markColor, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
 import { follow, skyMaterial, skyMesh } from '../../../../shared/shader.js';
@@ -19,6 +19,7 @@ import { trees, lamps, props, BENCH } from './town.js';
 import { Market } from './market.js';
 import { Traffic, stops, signal } from './traffic.js';
 import { Guards, Walkers } from './people.js';
+import { makeWeather } from './weather.js';
 
 skipDark();      // 해의 castShadow는 늘 켜 둔다. 껐다 켜면 모든 셰이더를 다시 만드느라 10초 가까이 멈춘다
 // x는 앞에서 보아 오른쪽(남동), z는 앞(남서). 석축 한가운데가 원점이고 광장 바닥이 0m
@@ -29,13 +30,10 @@ const moon = new THREE.DirectionalLight(0x8fb0ff, 0); moon.position.set(.45, .5,
 
 ground(scene); markings(scene, stops.map(s => [s.id, s.s])); tower(scene); const town = buildings(scene), lights = lamps(scene), forest = trees(scene, sun), things = props(scene), market = new Market(scene), traffic = new Traffic(scene, sun, night), walkers = new Walkers(scene, market.people, BENCH);
 
-// ── 눈송이: 카메라 둘레의 상자 안에서 내린다
-const flakes = (() => { const n = 5200, p = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) p[i] = Math.random(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { ...U, uPx: { value: 1 } }, transparent: true, depthWrite: false, vertexShader: 'uniform float uT,uSnow,uPx; varying float vA; void main(){ vec3 b=vec3(46.,26.,46.), q=position*b; q.y-=uT*(1.1+.8*position.x); q.xz+=vec2(sin(uT*.8+position.y*40.),cos(uT*.7+position.x*40.))*.5+vec2(uT*.35,uT*.1); vec3 c=cameraPosition-b*.5; q=mod(q-c,b)+c; vec4 v=viewMatrix*vec4(q,1.); float d=-v.z; vA=uSnow*smoothstep(.6,2.,d)*smoothstep(24.,12.,d)*step(.02,uSnow); gl_Position=projectionMatrix*v; gl_PointSize=clamp(uPx*(.018+.022*position.z)/max(d,.1),1.2,9.); }', fragmentShader: 'uniform vec3 uHor; uniform float uLamp; varying float vA; void main(){ float a=smoothstep(.5,.15,length(gl_PointCoord-.5))*vA*.85; if(a<.01) discard; gl_FragColor=vec4(uHor*1.1+vec3(.16)+vec3(.35,.25,.14)*uLamp,a); }' })); m.frustumCulled = false; m.renderOrder = 1100; scene.add(m); return m; })();
-
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .4, .55, .9), ctl = orbit(camera, renderer, { rotateSpeed: .5 });
 const style = new Style({ comp, camera }); let hero;
-const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => hero?.on ? hero.fov : tall ? 62 : INSIDE[view] ?? 38, after: (w, h, r) => { flakes.material.uniforms.uPx.value = h * r * 1.4; }, draw: () => draw() });
+const { px, size } = fitWindow({ renderer, comp, camera, fov: tall => hero?.on ? hero.fov : tall ? 62 : INSIDE[view] ?? 38, draw: () => draw() });
 let fly = null, view = '전체', base = 0, dir = -1;
 function go(n, instant) {
   hero?.leave(); const [p, t] = VIEWS[n], cut = !instant && (INSIDE[n] || INSIDE[view] || (n === '시장 입구') !== (view === '시장 입구') || inUpper(camera.position) || inLower(camera.position)); view = n; keys.stop(); if (byView) setDoor(!!INSIDE[n]); if (cut) return cutTo(() => { size(); place(p, t); leaf = leafTo; fly.end(); fly = null; }); place(p, t, instant);
@@ -49,7 +47,9 @@ let auto = true; const spin = toggle('#views', '자동 회전', true, () => auto
 const swap = btn('#opts', '파수 교대', () => { go('파수꾼'); guards.start(); swap.setAttribute('aria-pressed', true); }, '', '교대조가 홍예를 지나 나와 자리를 바꿉니다'); swap.setAttribute('aria-pressed', false);
 // 위층 판문. 안쪽 시점에 들어가면 저절로 열리고 나오면 닫힌다. 단추를 누르면 그대로 둔다
 let leaf = 0, leafTo = 0, leafWas = -1, byView = true; const setDoor = v => { leafTo = +v; doorBtn.setAttribute('aria-pressed', v); }, doorBtn = btn('#opts', '판문', () => { byView = false; setDoor(!leafTo); }, '', '문루 위층의 널문을 여닫습니다'); doorBtn.setAttribute('aria-pressed', false);
-let snow = q.get('snow') === '1'; const winter = () => forest.setSeason(snow ? '겨울' : '여름'); toggle('#opts', '눈', snow, () => { snow = !snow; winter(); return snow; }); if (snow) winter();
+// 날씨. 무지개는 문의 뒤쪽 하늘에 걸리는 저녁에만 보여 준다(아침의 고도를 낮게 알려 저녁으로 옮기게 한다). 볼 때는 석축과 건물에 닿지 않게 가까운 곳을 바라보며 고개만 돌린다. 전에 쓰던 주소 snow=1은 눈으로 연다
+const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, start: q.get('wx') ?? (q.get('snow') === '1' ? 'snow' : undefined), trees: () => [forest], lamps: () => lights.heads.map(h => [h.x, h.y - .1, h.z, h.s]), day: { get: () => hour, set: h => { hour = h; }, elevation: h => { const e = elevation(h); return h < 12 ? -9 : e; } },
+  look: () => { if (hero.on || fly || INSIDE[view]) return false; auto = false; spin.setAttribute('aria-pressed', false); ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; ctl.minDistance = .1; ctl.target.sub(camera.position).setLength(3).add(camera.position); return true; } });
 // 밤 조명. 자동은 초저녁 노을빛, 밤 금빛, 자정 뒤 달빛으로 바뀐다
 const COL = { 금빛: [1, .60, .24], 노을빛: [1, .42, .16], 한지빛: [1, .80, .55], 달빛: [.46, .62, 1], 청사초롱: [1, .20, .16], 비취빛: [.24, .95, .58] }; let color = null; const tw = U.uTw.value, want = V3(...COL.금빛);
 colorChips(COL, n => { color = n; markColor(n); if (n && S.lamp < .5) hour = 20.5; }); markColor(color);
@@ -60,16 +60,15 @@ function sortParts() { const e = camera.position, d = e.distanceTo(GATE), up = l
   if (Math.abs(leafTo - leaf) > .001) { leaf += Math.max(-dtNow * .9, Math.min(dtNow * .9, leafTo - leaf)); } if (leaf !== leafWas) { const k = leaf * leaf * (3 - 2 * leaf); gate.door(k); shut(hero.solid, leaf); U.uDoor.value = k; leafWas = leaf; renderer.shadowMap.needsUpdate = true; }
   const ppu = innerHeight * px.ratio / 2 / Math.tan(camera.fov * Math.PI / 360); for (const { im, c, R, r } of parts) { const d = Math.max(1, camera.position.distanceTo(c) - R); im.renderOrder = Math.min(690, Math.round(d)); im.visible = r * ppu / d > 1.4; }
   for (const p of gate.inner[2]) p.im.visible &&= up; for (const p of gate.inner[1]) p.im.visible &&= p.id === 'In1Bracket' && inUpper(e) ? false : e.y > 5.5 && d < 110 || e.y > 14; const nr = inUpper(e) || inLower(e) ? .1 : .25; if (!hero.on && camera.near !== nr) { camera.near = nr; camera.updateProjectionMatrix(); } }
-const GREY = V3(), GATE = V3(0, 12, 0); let dtNow = 0;
+const GATE = V3(0, 12, 0); let dtNow = 0;
 function apply(dt) {
-  dtNow = dt; sortParts(); setHour(hour); if (forest.update(dt, camera)) renderer.shadowMap.needsUpdate = true; town.update(camera); things.update(camera); lights.update(camera); U.uSnow.value += ((snow ? 1 : 0) - U.uSnow.value) * (1 - Math.exp(-dt * .9)); const n = S.night, w = U.uSnow.value;
-  if (w > .01) { const l = (S.hor.x + S.hor.y + S.hor.z) / 3; GREY.set(l * .97, l, l * 1.05); S.hor.lerp(GREY, w * .75); S.zen.lerp(GREY.multiplyScalar(.82), w * .72); S.glow.multiplyScalar(1 - w * .6); S.power *= 1 - w * .62; } flakes.visible = w > .02; follow(U, S, sun); forest.snow = w; lights.lamp = things.lamp = U.uLamp.value; town.lamp = U.uLamp.value * .55;      // 문이 돋보이게 건물의 불빛을 낮춘다
+  dtNow = dt; sortParts(); setHour(hour); weather.update(dt, S); if (forest.update(dt, camera)) renderer.shadowMap.needsUpdate = true; town.update(camera); things.update(camera); lights.update(camera); const n = S.night; follow(U, S, sun); lights.lamp = things.lamp = U.uLamp.value; town.lamp = U.uLamp.value * .55;      // 문이 돋보이게 건물의 불빛을 낮춘다
   market.update(camera, U.uLamp.value);
   // 그림자 범위를 보고 있는 곳에 맞춘다
   const dist = camera.position.distanceTo(ctl.target), Rr = Math.min(300, Math.max(34, dist * .92)); if (Math.abs(Rr - shadowR) > shadowR * .18 || shadowC.distanceTo(ctl.target) > Rr * .15) { shadowR = Rr; shadowC.copy(ctl.target); const c = sun.shadow.camera; c.left = c.bottom = -Rr; c.right = c.top = Rr; c.near = 20; c.far = 1500; c.updateProjectionMatrix(); sun.shadow.bias = -.00015 - Rr * 1.2e-6; renderer.shadowMap.needsUpdate = true; }
   sun.target.position.copy(shadowC); sun.intensity = S.power * .98; if (Math.abs(hour - shadowH) > .03) { renderer.shadowMap.needsUpdate = true; shadowH = hour; } if (renderer.shadowMap.needsUpdate) sun.position.copy(S.sun).multiplyScalar(700).add(shadowC);
-  moon.intensity = .30 * n; U.uIn.value += ((inUpper(camera.position) ? 1 : inLower(camera.position) ? .45 : 0) - U.uIn.value) * (1 - Math.exp(-dt * 3)); renderer.toneMappingExposure = (.92 + n * .20) * (1 + U.uIn.value * (1.5 - n * .8) * (Math.abs(camera.position.x) > 9.6 ? .35 : 1)); bloom.strength = .05 + .17 * S.lamp; envLight(hour + Math.round(w * 4), .92);
-  want.set(...COL[color ?? (hour > 12 && hour < 19 ? '노을빛' : hour < 5 && hour > .5 ? '달빛' : '금빛')]); tw.lerp(want, 1 - Math.exp(-dt * 2)); showTime(hour, phase(hour) + (snow ? ' · 눈' : ''));
+  moon.intensity = .30 * n * weather.through; U.uIn.value += ((inUpper(camera.position) ? 1 : inLower(camera.position) ? .45 : 0) - U.uIn.value) * (1 - Math.exp(-dt * 3)); renderer.toneMappingExposure = (.92 + n * .20) * (1 + U.uIn.value * (1.5 - n * .8) * (Math.abs(camera.position.x) > 9.6 ? .35 : 1)); bloom.strength = .05 + .17 * S.lamp; envLight(hour, .92 * weather.air);
+  want.set(...COL[color ?? (hour > 12 && hour < 19 ? '노을빛' : hour < 5 && hour > .5 ? '달빛' : '금빛')]); tw.lerp(want, 1 - Math.exp(-dt * 2)); showTime(hour, phase(hour));
 }
 size(); let last = 0, drag = false; renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
 // 카메라가 들어가지 못하는 곳: 석축(홍예는 지나갈 수 있다), 문루, 지붕, 성벽과 비탈, 건물
@@ -103,7 +102,7 @@ function frame(now) {
   draw(); px.tick(dt); requestAnimationFrame(frame);
 }
 const gate = await loadGate(scene, parts), guards = new Guards(scene, gate.man); guards.done = () => { idle = 0; swap.setAttribute('aria-pressed', false); }; sill = new THREE.InstancedMesh(SILL, gate.stone, 1); sill.setMatrixAt(0, new THREE.Matrix4()); sill.receiveShadow = true; sill.visible = false; scene.add(sill); for (let i = 0; i < 1040; i++) traffic.update(.05, hour);
-go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); fly.end(); fly = null; ctl.update(); camera.updateMatrixWorld(); traffic.update(.01, hour, camera); walkers.update(.01, hour, camera); size(); U.uSnow.value = +snow; apply(10); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
-if (import.meta.env.VITE_TEST) window.__scene = { giveWay, hero, style, THREE, renderer, scene, camera, comp, ctl, sun, U, px, S, walkers, guards, walls, gate, forest, things, go, keys, get leaf() { return leaf; }, set hour(h) { hour = h; } };
-if (import.meta.env.VITE_TEST) window.__pg = { scene, onRoad, roads, inPoly, blocks, walkers, signal, town, forest, lights, things, market, parts, px, solid, flakes, sun, camera, ctl, guards, traffic, renderer, stopSpin: () => { auto = false; }, step: n => { for (let i = 0; i < n; i++) { traffic.update(.05, hour, camera); walkers.update(.05, hour, camera); guards.update(.05); } } };
+go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); camera.position.set(...VIEWS[view][0]); ctl.target.set(...VIEWS[view][1]); fly.end(); fly = null; ctl.update(); camera.updateMatrixWorld(); traffic.update(.01, hour, camera); walkers.update(.01, hour, camera); size(); apply(10); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
+if (import.meta.env.VITE_TEST) window.__scene = { giveWay, hero, weather, style, THREE, renderer, scene, camera, comp, ctl, sun, U, px, S, walkers, guards, walls, gate, forest, things, go, keys, get leaf() { return leaf; }, set hour(h) { hour = h; } };
+if (import.meta.env.VITE_TEST) window.__pg = { scene, onRoad, roads, inPoly, blocks, walkers, signal, town, forest, lights, things, market, parts, px, solid, sun, camera, ctl, guards, traffic, renderer, stopSpin: () => { auto = false; }, step: n => { for (let i = 0; i < n; i++) { traffic.update(.05, hour, camera); walkers.update(.05, hour, camera); guards.update(.05); } } };
 ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
