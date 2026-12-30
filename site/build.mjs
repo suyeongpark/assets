@@ -15,8 +15,9 @@ const head = (title, text, url, img, up) => `<!doctype html>
 ${icon}<link rel="stylesheet" href="${up}style.css">${COUNT}</head>`;
 
 // 저장소에 있는 모델 페이지가 목록에서 빠지지 않았는지 본다
-const listed = new Set(groups.flatMap(g => g.pages.map(p => p.dir))), built = execSync('git ls-files "3d/**/*.html"', { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(f => f && !f.includes('/web/'));
-const missing = built.filter(f => !listed.has(path.dirname(f))); if (missing.length) { console.error('site/pages.json에 없는 페이지:\n' + missing.join('\n')); process.exit(1); }
+const listed = new Set(groups.flatMap(g => g.pages.map(p => p.dir))), dirs = execSync('git ls-files "3d/**/web/package.json"', { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean).map(f => f.slice(0, -'/web/package.json'.length));
+const built = dirs.flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.endsWith('.html')).map(f => `${d}/${f}`));
+const missing = dirs.filter(d => !listed.has(d)); if (missing.length) { console.error('site/pages.json에 없는 페이지:\n' + missing.join('\n')); process.exit(1); }
 
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true }); fs.copyFileSync(path.join(HERE, 'style.css'), path.join(OUT, 'style.css')); fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 // 모델 페이지에서 목록으로 돌아가는 단추
@@ -33,7 +34,7 @@ const end=ok=>{if(ok)once('열림: ${p.name}','모델이 끝까지 열림');if(o
 const run=()=>{for(const a of document.querySelectorAll('script[type="text/later"]')){const b=document.createElement('script');b.type='module';b.textContent=a.textContent;a.replaceWith(b)}};document.hidden?run():requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(run,30)))})()</script>`;
 let total = 0, order = 0;
 for (const g of groups) for (const p of g.pages) {
-  const src = path.join(ROOT, p.dir), file = built.find(f => path.dirname(f) === p.dir); if (!file) throw Error(p.dir + '에 html이 없습니다');
+  const src = path.join(ROOT, p.dir), file = built.find(f => path.dirname(f) === p.dir); if (!file) throw Error(p.dir + '에 html이 없습니다. node site/pages.mjs로 먼저 짓습니다');
   let html = fs.readFileSync(path.join(ROOT, file), 'utf8'); const k = html.lastIndexOf('</body>'); if (k < 0) throw Error(file + '에 </body>가 없습니다'); html = html.slice(0, k) + HOME + WAIT(p) + html.slice(k); const m0 = html.length; html = html.replace(/<script type="module"[^>]*>/, () => '<script type="text/later">'); if (html.length === m0) throw Error(file + '에서 본 스크립트를 찾지 못했습니다');
   const dir = path.join(OUT, p.slug), url = `${URL_}/${p.slug}/`; fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'page.html'), html); for (const t of ['day', 'night']) fs.copyFileSync(path.join(src, `preview_${p[t]}.jpg`), path.join(dir, t + '.jpg'));
   p.raw = Buffer.byteLength(html); p.zip = zlib.gzipSync(html).length; p.order = order++; total += p.raw;

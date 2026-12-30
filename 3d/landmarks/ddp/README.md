@@ -9,7 +9,7 @@
 
 | 파일 | 용도 |
 |---|---|
-| `ddp.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
+| [`ddp.html`](https://suyeongpark.github.io/assets/ddp/page.html) | 상호작용 화면. 저장소에는 없고 `web/`에서 짓습니다. 링크를 다른 이름으로 저장해 더블클릭하면 인터넷 없이 열립니다 |
 | `ddp.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
 | `ddp.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `ddp.blend` | Blender 4.5 이상에서 편집 (둘레의 도로, 건물, 나무, 조명, 카메라 포함) (Releases) |

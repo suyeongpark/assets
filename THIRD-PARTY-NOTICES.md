@@ -1,6 +1,6 @@
 ## three.js
 
-The built HTML pages in this repository (3d/blue-dragon/ and each folder in 3d/landmarks/, 3d/nature/, 3d/space/ and 3d/objects/) include three.js
+The HTML pages built from this repository (3d/blue-dragon/ and each folder in 3d/landmarks/, 3d/nature/, 3d/space/ and 3d/objects/) include three.js
 (https://github.com/mrdoob/three.js), used under the following license:
 
 The MIT License

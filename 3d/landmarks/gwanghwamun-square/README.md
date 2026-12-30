@@ -30,7 +30,7 @@
 
 | 파일 | 용도 |
 |---|---|
-| `gwanghwamun_square.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
+| [`gwanghwamun_square.html`](https://suyeongpark.github.io/assets/gwanghwamun-square/page.html) | 상호작용 화면. 저장소에는 없고 `web/`에서 짓습니다. 링크를 다른 이름으로 저장해 더블클릭하면 인터넷 없이 열립니다 |
 | `gwanghwamun_square.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
 | `gwanghwamun_square.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `gwanghwamun_square.blend` | Blender 4.5 이상에서 편집 (단순한 주변, 조명, 카메라 포함) (Releases) |

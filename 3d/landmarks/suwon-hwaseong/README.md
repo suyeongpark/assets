@@ -8,7 +8,7 @@
 
 | 파일 | 용도 |
 |---|---|
-| `suwon_hwaseong.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
+| [`suwon_hwaseong.html`](https://suyeongpark.github.io/assets/suwon-hwaseong/page.html) | 상호작용 화면. 저장소에는 없고 `web/`에서 짓습니다. 링크를 다른 이름으로 저장해 더블클릭하면 인터넷 없이 열립니다 |
 | `suwon_hwaseong.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
 | `suwon_hwaseong.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `suwon_hwaseong.blend` | Blender 4.5 이상에서 편집 (나무, 시가지, 깃발, 열기구, 조명, 카메라 포함) (Releases) |

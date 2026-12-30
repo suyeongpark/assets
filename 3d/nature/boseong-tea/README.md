@@ -10,7 +10,7 @@
 
 | 파일 | 용도 |
 |---|---|
-| `boseong_tea.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
+| [`boseong_tea.html`](https://suyeongpark.github.io/assets/boseong-tea/page.html) | 상호작용 화면. 저장소에는 없고 `web/`에서 짓습니다. 링크를 다른 이름으로 저장해 더블클릭하면 인터넷 없이 열립니다 |
 | `boseong_tea.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
 | `boseong_tea.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `boseong_tea.blend` | Blender 4.5 이상에서 편집 (둘레의 산, 바다, 조명, 카메라 포함) (Releases) |

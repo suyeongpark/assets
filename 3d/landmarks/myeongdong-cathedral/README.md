@@ -13,7 +13,7 @@
 
 | 파일 | 용도 |
 |---|---|
-| `myeongdong_cathedral.html` | 더블클릭하면 브라우저에서 열리는 상호작용 화면 (인터넷 불필요) |
+| [`myeongdong_cathedral.html`](https://suyeongpark.github.io/assets/myeongdong-cathedral/page.html) | 상호작용 화면. 저장소에는 없고 `web/`에서 짓습니다. 링크를 다른 이름으로 저장해 더블클릭하면 인터넷 없이 열립니다 |
 | `myeongdong_cathedral.usdz` | 맥에서 더블클릭하거나 스페이스바로 바로 보기 (Releases) |
 | `myeongdong_cathedral.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `myeongdong_cathedral.blend` | Blender 4.5 이상에서 편집 (Releases) |

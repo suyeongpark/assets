@@ -30,7 +30,7 @@
 ├── README.md            이 모델의 설명 (한국어)
 ├── .gitignore
 ├── sample.py            모델을 만드는 스크립트. 길면 여러 파일로 나눈다
-├── sample.html          완성된 웹페이지. 이 파일 하나로 열린다
+├── sample.html          완성된 웹페이지. 이 파일 하나로 열린다. web/에서 지으며 저장소에 넣지 않는다
 ├── sample.glb           ┐
 ├── sample.usdz          ├ 저장소에 넣지 않고 Releases에 올린다
 ├── sample.blend         ┘
@@ -60,7 +60,7 @@ npm run dev                             # 고치면서 보기
 npm run build                           # ../sample.html 갱신
 ```
 
-`sample.html`은 `web/`에서 만들어지는 파일이니 직접 고치지 않습니다.
+`sample.html`은 `web/`에서 만들어지는 파일이니 직접 고치지 않습니다. 저장소에도 넣지 않습니다. 사이트에 공개할 때 GitHub가 소스에서 다시 짓습니다.
 
 ## 모델의 README에 적을 것
 

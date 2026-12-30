@@ -5,10 +5,11 @@
 | 파일 | 역할 |
 |---|---|
 | `pages.json` | 목록. 묶음, 폴더, 이름, 소개 글, 낮과 밤 미리보기의 이름(`preview_이름.jpg`), 그림의 중심(`pos`) |
+| `pages.mjs` | 모델 페이지를 모두 지어 모델 폴더에 둡니다. 지은 것을 `.cache/`에 남겨, 바뀌지 않은 페이지는 다시 짓지 않습니다 |
 | `build.mjs` | `dist/`에 첫 화면과 모델마다의 여는 화면을 만듭니다. Node만 있으면 됩니다 |
 | `style.css` | 첫 화면과 여는 화면의 모양 |
 
-직접 보기: `node site/build.mjs && npx serve site/dist`
+직접 보기: `node site/pages.mjs && node site/build.mjs && npx serve site/dist`
 
 - 새 모델을 더하면 `pages.json`에도 적습니다. 빠진 페이지가 있으면 만들기가 멈추고 알려 줍니다.
 - 모델 페이지(`3d/.../*.html`)는 고치지 않고, 만들 때 '목록' 단추와 준비 막대를 덧붙입니다.

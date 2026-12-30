@@ -3,7 +3,7 @@ name: site
 on:
   push:
     branches: [main]
-    paths: ['site/**', '3d/**/*.html', '3d/**/preview_*.jpg', '.github/workflows/site.yml']
+    paths: ['3d/**', 'site/**', '.github/workflows/site.yml', '!**/*.md']
   workflow_dispatch:
 permissions: { contents: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: true }
@@ -16,6 +16,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
         id: pages
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: '3d/**/web/package-lock.json' }
+      - uses: actions/cache@v6 # 바뀌지 않은 페이지는 다시 짓지 않는다
+        with: { path: site/.cache, key: 'pages-${{ github.sha }}', restore-keys: pages- }
+      - run: node site/pages.mjs
       - run: node site/build.mjs
         env: { SITE_URL: '${{ steps.pages.outputs.base_url }}' }
       - uses: actions/upload-pages-artifact@v5

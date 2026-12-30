@@ -6,7 +6,7 @@ Blue Dragons 로고의 용머리를 바탕으로 만든 동양 용입니다. 외
 
 | 파일 | 용도 |
 |---|---|
-| `blue_dragon.html` | 움직이는 용을 브라우저에서 보기 (더블클릭, 인터넷 불필요) |
+| [`blue_dragon.html`](https://suyeongpark.github.io/assets/blue-dragon/page.html) | 상호작용 화면. 저장소에는 없고 `web/`에서 짓습니다. 링크를 다른 이름으로 저장해 더블클릭하면 인터넷 없이 열립니다 |
 | `blue_dragon.usdz` | 맥, 아이폰에서 바로 보기 (Releases) |
 | `blue_dragon.glb` | three.js, Unity, Godot 등에서 사용 (Releases) |
 | `blue_dragon.blend` | Blender 4.5 이상에서 편집 (조명, 카메라 포함) (Releases) |

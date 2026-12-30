@@ -1,1 +1,4 @@
 .DS_Store
+# 페이지 html은 site/pages.mjs가 짓는다
+/3d/**/*.html
+!/3d/**/web/*.html

@@ -76,7 +76,7 @@
 
 ## 파일 쓰는 법
 
-웹페이지(`.html`)에는 모델이 들어 있어 그 파일만 받으면 열립니다. 다른 툴에서 쓸 때는 `.glb`를, Blender에서 고칠 때는 `.blend`를 사용합니다. `.glb`, `.blend`, `.usdz`는 용량이 커서 모두 [Releases](https://github.com/suyeongpark/assets/releases)에 있습니다.
+웹페이지는 [갤러리](https://suyeongpark.github.io/assets/)에서 바로 봅니다. 모델이 들어 있어, 폴더마다의 README에 있는 `.html` 링크를 저장하면 그 파일만으로 인터넷 없이 열립니다. 저장소에는 넣지 않고 `web/`의 소스에서 짓습니다. 다른 툴에서 쓸 때는 `.glb`를, Blender에서 고칠 때는 `.blend`를 사용합니다. `.glb`, `.blend`, `.usdz`는 용량이 커서 모두 [Releases](https://github.com/suyeongpark/assets/releases)에 있습니다.
 
 웹페이지에서 `P`나 사진기 단추를 누르면 보고 있는 화면이 그림 파일(PNG)로 저장됩니다. 저장한 그림도 아래 라이선스대로 쓸 수 있고, 지도 자료를 쓴 페이지의 그림에는 구석에 적힌 자료의 출처를 남겨 두어야 합니다.
 

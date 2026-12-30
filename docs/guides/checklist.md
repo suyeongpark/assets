@@ -50,4 +50,5 @@ unzip -p sample.usdz | grep -aoE '/Users/.{0,40}'
 zstd -dc sample.blend | grep -aoE '/Users/.{0,40}'      # 압축한 .blend는 zstd다
 ```
 
-- [ ] `git status`에 `node_modules`, `dist`, `.glb`가 보이지 않는다
+- [ ] `git status`에 `node_modules`, `dist`, `.glb`, 페이지의 `.html`이 보이지 않는다
+- [ ] 페이지가 `.glb`를 쓰면 그 파일이 `package.json`에 적힌 릴리스에 올라가 있다
