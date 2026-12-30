@@ -56,4 +56,5 @@ export const mats = {
 };
 for (const n of ['Tile', 'GTile', 'BTile', 'RTile']) mats[n + 'F'] = map(n, .66, {}, { albedo: ROOF + FURROW, bump: FURROWN });
 export const inner = { Deco: map('Deco', .62, {}, { inner: true, snow: false }), Stone: map('Stone', .8, {}, { inner: true, snow: false }), Gilt: std({ color: 0xc4862c, roughness: .34, metalness: .5, side: THREE.DoubleSide }, { inner: true, snow: false, albedo: '{ vec3 e=normalize(cameraPosition-vW); float f=1.-max(dot(nW,e),0.); diffuseColor.rgb*=mix(1.12,.42,smoothstep(.25,.95,f))*(.62+.38*smoothstep(-.6,.5,nW.y)); }' }), Lamp: std({ color: 0xffffff }, { inner: true, snow: false, emit: 'totalEmissiveRadiance+=vec3(1.,.62,.26)*3.5;' }) };
+for (const k in inner) inner[k].name = 'Inner';
 export const LANTERN = o => std({ map: TEX.Deco, roughness: .7, side: THREE.DoubleSide }, { snow: false, ...o });

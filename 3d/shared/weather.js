@@ -83,6 +83,7 @@ export class Weather {
   constructor({ scene, camera, renderer, comp, ctl, U, sky, unit = 1, layer, buttons = true, glow, lamps, lampColor = [1, .74, .42], water, trees, leaf = '여름', season, day, surface, city = [0, 0], look, bow, picked, tune, own = {}, wide = false, skies = [], mist, base, crowns, mirror, start = q.get('wx') }) {
     Object.assign(this, { scene, camera, renderer, comp, ctl, U, sky, unit, layer, glow, lamps, water, trees, leaf, season, day, bed: surface, look, bow, picked, tune, own, wide, skies, mist, base, crowns, mirror }); this.known = new Set(); this.leafed = new WeakMap(); this.town = city; this.v = Object.fromEntries(KEYS.map(k => [k, 0])); this.name = 'clear'; this.live = this.early = false; this.air = this.through = 1; this.t = 0; this.tint = V(...lampColor); this.wind = V(.9, 0, .35); this.first = true;
     this.raw = renderer.renderBufferDirect; this.seen = new Map(); this.born = []; this.baked = -1; this.rate = 1; this.pace = { avg: 0, slow: 0, fast: 0, wait: 10, since: 99 }; this.name = this.find(start) ?? 'clear'; if (buttons) this.buttons();
+    const draw = comp.render; comp.render = (...a) => { if (this.live) this.deep(); return draw.apply(comp, a); };      // 해상도가 바뀌거나 사진을 찍으면 한 장에 두 번 그린다. 단계의 수에 따라 판이 뒤바뀐 채 남으므로 그릴 때마다 제자리에 놓는다(안 그러면 그 장이 까맣다)
   }
   find(n) { return n in SKIES || n in this.own ? n : Object.keys(NAMES).find(k => NAMES[k] === n); }
   // 그 날씨의 목표값   calm: 이 모듈이 할 일이 없는 날씨인지(맑음, 페이지가 스스로 그리는 날씨)

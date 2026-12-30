@@ -19,7 +19,7 @@ function plane(c, gear) {
 const V = (x, y, z) => new THREE.Vector3(x, z, -y), G0 = LAND + 6.4;       // 바퀴가 활주로에 닿는 높이
 export class Planes {
   constructor(scene) {
-    const mat = std({ roughness: .35, metalness: .1 }, { ...PAINTED, albedo: 'diffuseColor.rgb=vP.rgb;', emit: 'if(vP.w>2.5) totalEmissiveRadiance+=vec3(1.,.9,.7)*uLamp*1.1*step(.4,fract(vW.x*.9)); else totalEmissiveRadiance+=diffuseColor.rgb*uLamp*.10;' }), [r1, r2, r3] = D.runway;
+    const mat = std({ name: 'Vehicle', roughness: .35, metalness: .1 }, { ...PAINTED, albedo: 'diffuseColor.rgb=vP.rgb;', emit: 'if(vP.w>2.5) totalEmissiveRadiance+=vec3(1.,.9,.7)*uLamp*1.1*step(.4,fract(vW.x*.9)); else totalEmissiveRadiance+=diffuseColor.rgb*uLamp*.10;' }), [r1, r2, r3] = D.runway;
     // 내리는 길: 3도로 곧게. u는 활주로 남동쪽 끝에서 바다 쪽으로 잰 거리
     const land = r => { const [x0, y0, x1, y1] = r, l = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / l, uy = (y1 - y0) / l; return { L: 17500, v: 76, f: (s, o) => { const u = 15200 - s, z = u > -350 ? (u + 350) * Math.tan(3 * Math.PI / 180) : 0, fl = Math.max(0, Math.min(1, (z - 2) / 40)); o.p.set(x1 + ux * u, G0 + z, -(y1 + uy * u)); o.d.set(-ux, -Math.tan(3 * Math.PI / 180) * fl, uy).normalize(); o.pitch = .045 + .035 * (1 - fl) * (u > -900 ? 1 : 0); o.bank = 0; } }; };
     // 뜨는 길: 활주로를 달려 떠오른 뒤 왼쪽으로 돌며 다리 위를 지난다

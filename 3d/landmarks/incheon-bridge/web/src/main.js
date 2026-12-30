@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { S, setHour, phase } from './day.js';
+import { S, setHour, phase, elevation } from './day.js';
 import { G, SW, SE, at, height, nearRoad } from './geo.js';
 import { U, patch, std } from './look.js';
 import { sky, skyMat } from './sky.js';
@@ -17,6 +17,7 @@ import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Character } from '../../../../shared/character.js';
 import { Gull } from '../../../../shared/hero.js';
+import { makeWeather } from './weather.js';
 import { LIMIT, roof, bridge, chunks, ground, water, wires, rounds, perch } from './solid.js';
 
 const TEST = import.meta.env.VITE_TEST;
@@ -57,7 +58,7 @@ async function loadBridge() {
   for (const { g, t, l } of bins.values()) {
     const n = t.name.split('.')[0]; if (!seen.has(t)) {
       seen.add(t); t.emissive.set(0); t.side = THREE.DoubleSide; if (n === 'Marking' || n === 'Yellow') { t.polygonOffset = true; t.polygonOffsetFactor = -1; t.polygonOffsetUnits = -8; } if (ALPHA[n]) t.transparent = true;
-      const { L, code } = kit(n); patch(t, code); const was = t.onBeforeCompile; t.onBeforeCompile = s => { was(s); Object.assign(s.uniforms, { uPart: { value: L.indexOf(n) }, uThin: { value: THIN[n] ?? 0 } }); };
+      const { L, code } = kit(n); t.userData.kit = L === KIT.Cable?.L ? 'thin' : 'deck'; patch(t, code); const was = t.onBeforeCompile; t.onBeforeCompile = s => { was(s); Object.assign(s.uniforms, { uPart: { value: L.indexOf(n) }, uThin: { value: THIN[n] ?? 0 } }); };
     }
     const m = new THREE.InstancedMesh(g, t, l.length); l.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = !/Marking|Yellow|Asphalt|Lamp|Beacon/.test(n); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); bridge(g, n, l);
   }
@@ -94,18 +95,23 @@ function go(n, instant) {
 for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n; const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
 // 물때: 자동이면 약 12시간마다 한 번씩 밀물과 썰물이 든다(5시와 17시에 만조). 인천의 큰 조차에 맞춰 평균해수면 ±4m
 const TI = { 자동: null, 썰물: -4, 중간: 0, 밀물: 4 }; let tide = q.get('tide') in TI ? q.get('tide') : '자동'; const tideAt = h => TI[tide] ?? 4 * Math.cos((h - 5) / 12 * Math.PI * 2), pressT = () => mark('#tides button', b => b.dataset.k === tide); for (const n in TI) btn('#tides', n, () => { tide = n; pressT(); }).dataset.k = n; pressT();
-let fog = q.get('fog') === '1'; toggle('#weather', '해무', fog, () => fog = !fog); U.uFog.value = +fog;
 const COL = { 초록: [.10, .95, .48], 파랑: [.12, .42, 1], 보라: [.58, .22, 1], 노랑: [1, .66, .16], 하양: [.95, .92, .86] }, names = Object.keys(COL); let color = COL[q.get('c')] ? q.get('c') : null; colorChips(COL, n => { color = n; markColor(color); if (n && S.lamp < .5) hour = 20.5; }, { title: n => '주탑 조명 ' + n, autoTitle: '색이 차례로 바뀜' }); markColor(color);
 let hour = q.has('t') ? +q.get('t') : 15, playing; timeBar({ playing: !still, onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 let drag = null; renderer.domElement.addEventListener('pointerdown', e => drag = [e.clientX, e.clientY]); addEventListener('pointerup', () => drag = null); addEventListener('pointermove', e => { if (!drag || !VIEWS[view].ride) return; yaw += (e.clientX - drag[0]) * .003; pitch = Math.max(-.6, Math.min(.9, pitch + (e.clientY - drag[1]) * .002)); drag = [e.clientX, e.clientY]; });
 
+// 날씨. 해무는 전부터 있던 주소 fog=1로도 열린다. 무지개는 탈것의 시점에서는 돌아볼 수 없어 전체로 옮긴다
+const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, skies: [new THREE.Mesh(sky.geometry, envMat)], part: n => kit('Asphalt').L.indexOf(n), mirror: () => sea, start: q.get('wx') ?? (q.get('fog') === '1' ? '해무' : null), day: { get: () => hour, set: h => { hour = h; }, elevation },
+  picked: n => { if (n === 'rainbow' && VIEWS[view].ride && !hero.on) go('전체', true); },
+  bow: () => { go('전체', true); return { eye: [-382, 130, 1032], to: [0, 112, 0], hour: 15.4 }; },      // 남서쪽 바다 위에서 두 주탑과 케이블 뒤로
+  look: () => { if (hero.on || fly || VIEWS[view].ride) return false; auto = false; spin.setAttribute('aria-pressed', false); keys.stop(); return true; } });
+const haar = () => weather.name === '해무'; U.uFog.value = +haar();
 const w1 = new THREE.Vector3(), w2 = new THREE.Vector3(); let init = true;
 function apply(dt) {
-  setHour(hour); follow(U, S, sun); const n = S.night, e = init ? 1 : 1 - Math.exp(-dt * 1.4); U.uBeacon.value = S.lamp * (1.5 + 12 * Math.pow(Math.max(0, Math.sin(U.uT.value * 2.2)), 6));
-  U.uTide.value += (tideAt(hour) - U.uTide.value) * (init ? 1 : 1 - Math.exp(-dt * 1.1)); U.uFog.value += (+fog - U.uFog.value) * (init ? 1 : 1 - Math.exp(-dt * .9)); const F = U.uFog.value;
-  const up = THREE.MathUtils.smoothstep, ck = up(S.sun.y, .22, .42) * up(camera.position.y, 95, 180) * (1 - F); U.uClear.value += (ck - U.uClear.value) * (init ? 1 : 1 - Math.exp(-dt * 2.5));
-  U.uSunC.value.copy(S.col).multiplyScalar(S.power * (1 - .45 * F)); sun.intensity = S.power * (1 - .35 * F) * (1 + .16 * U.uClear.value); moon.intensity = .24 * n;
-  renderer.toneMappingExposure = 1.02 + .12 * n; bloom.strength = .04 + .24 * S.lamp; { const k = U.uClear.value, i = .74 + .30 * S.lamp; U.uClear.value = 0; envLight(hour, i); U.uClear.value = k; scene.environmentIntensity = i * (1 - .34 * k); }
+  setHour(hour); weather.update(dt, S); follow(U, S, sun); const n = S.night, e = init ? 1 : 1 - Math.exp(-dt * 1.4); U.uBeacon.value = S.lamp * (1.5 + 12 * Math.pow(Math.max(0, Math.sin(U.uT.value * 2.2)), 6));
+  U.uTide.value += (tideAt(hour) - U.uTide.value) * (init ? 1 : 1 - Math.exp(-dt * 1.1)); U.uFog.value += (+haar() - U.uFog.value) * (init ? 1 : 1 - Math.exp(-dt * .9)); const F = U.uFog.value;
+  const up = THREE.MathUtils.smoothstep, ck = up(S.sun.y, .22, .42) * up(camera.position.y, 95, 180) * (1 - F) * (1 - weather.v.cloud); U.uClear.value += (ck - U.uClear.value) * (init ? 1 : 1 - Math.exp(-dt * 2.5));
+  U.uSunC.value.copy(S.col).multiplyScalar(S.power * (1 - .45 * F)); sun.intensity = S.power * (1 - .35 * F) * (1 + .16 * U.uClear.value); moon.intensity = .24 * n * weather.through;
+  renderer.toneMappingExposure = 1.02 + .12 * n; bloom.strength = .04 + .24 * S.lamp; { const k = U.uClear.value, i = (.74 + .30 * S.lamp) * weather.air; U.uClear.value = 0; envLight(hour, i); U.uClear.value = k; scene.environmentIntensity = i * (1 - .34 * k); }
   // 그림자는 보고 있는 곳 둘레에만 만들고, 해나 시점이 움직였을 때만 다시 그린다
   const air = hero.on && hero.aim(top, SPAN), c = air ? air.at : VIEWS[view].ride || keys.free ? camera.position : ctl.target, r = air ? air.r : shadowR; if (Math.abs(hour - shH) > .02 || c.distanceTo(shC) > r * .3 || sun.shadow.camera.right !== r) { shC.copy(c); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 4200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0009; sun.target.position.copy(shC); sun.position.copy(S.sun); sun.position.y = Math.max(.02, sun.position.y); sun.position.multiplyScalar(2100).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   U.uC1.value.lerp(w1.set(...COL[color ?? names[Math.floor((hour + 6) % 24 / 1.2) % 5]]), e); U.uC2.value.lerp(w2.set(.80, .92, 1).lerp(w1, .22), e); { const k = Math.pow(Math.max(0, Math.cos(U.uT.value * Math.PI / 5)), 60); setGlow(lhG, 0, lh[0], lh[1], -lh[2], 1 + 9 * k, .9 + 8 * k, .7 + 6 * k, 0, 3 + 5 * k); for (const a in lhG.geometry.attributes) lhG.geometry.attributes[a].needsUpdate = true; } init = false;
@@ -122,7 +128,7 @@ const keys = moveKeys({ camera, ctl, ground: (x, z) => Math.max(U.uTide.value, h
 const SPAN = [220, 400, 700, 1200], top = (x, z) => Math.max(U.uTide.value, height(x, -z));
 // 차에 타고 있었다면 새는 찻길 밖, 다리 옆 하늘에서 가던 쪽을 보며 시작한다
 const outside = () => { if (VIEWS[view].ride !== 'car') return; const p = traffic.spot(0, 0, new THREE.Vector3()), t = traffic.spot(70, 0, new THREE.Vector3()), n = new THREE.Vector3(p.z - t.z, 0, t.x - p.x).setLength(36); n.y = 24; camera.position.copy(p).add(n); n.multiplyScalar(.6); ctl.target.copy(t).add(n); camera.lookAt(ctl.target); camera.updateMatrixWorld(); return true; };
-hero = new Character({ Hero: Gull, label: '갈매기 모드', box: '#weather', scene, camera, renderer, ctl, sun, std, comp, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*vec3(.30,.26,.235);', clip: .8, swift: 50, top: 260, solid: { chunks, ground, water, round: rounds(ships), wires }, perch, limit: LIMIT, roof,
+hero = new Character({ Hero: Gull, label: '갈매기 모드', box: '#scenes', scene, camera, renderer, ctl, sun, std, comp, emit: 'totalEmissiveRadiance+=diffuseColor.rgb*uLamp*vec3(.30,.26,.235);', clip: .8, swift: 50, top: 260, solid: { chunks, ground, water, round: rounds(ships), wires }, perch, limit: LIMIT, roof,
   start: () => ({ at: [640, 118, 190], yaw: 2.5 }), before: outside, onStart: () => { fly = null; keys.stop(); shH = -9; U.uFly.value = 1; }, onStop: () => { low(); ctl.enabled = !VIEWS[view].ride; } });
 function low() { shH = -9; U.uFly.value = 0; zoomPx(); }      // 끄거나 다른 시점으로 갈 때 날기에만 쓰는 것을 거둔다
 function lookAhead(back) { w2.copy(w1).sub(camera.position); w2.applyAxisAngle(camera.up, yaw); w2.y += pitch * w2.length(); if (!drag) { yaw *= Math.exp(-dtNow * .5); pitch *= Math.exp(-dtNow * .5); } camera.lookAt(w1.copy(camera.position).add(w2)); ctl.target.copy(w1); camera.near = back; }
@@ -155,5 +161,5 @@ function frame(now) {
 }
 await loadBridge(); go(VIEWS[q.get('v')] ? q.get('v') : '전체', true); T = U.uT.value = 3; U.uTide.value = tideAt(hour); step(.01); shH = -9; step(.001); const { rest } = await warm(renderer, scene, camera, comp, { draw }); renderer.shadowMap.needsUpdate = true; draw(); renderer.getContext().finish();
 if (TEST && q.has('cam')) { const c = q.get('cam').split(',').map(Number); go('전체', true); camera.position.set(c[0], c[1], -c[2]); ctl.target.set(c[3], c[4], -c[5]); ctl.update(); step(.001); }
-if (TEST) window.__scene = { THREE, renderer, scene, camera, comp, ctl, sun, U, px, traffic, ships, planes, sea, hero, keys, style, S, height };
+if (TEST) window.__scene = { weather, go, get hour() { return hour; }, set hour(h) { hour = h; }, THREE, renderer, scene, camera, comp, ctl, sun, U, px, traffic, ships, planes, sea, hero, keys, style, S, height };
 ready(); rest.then(() => hero.prepare()).then(() => sea.hidden.push(hero.shade.root, hero.mark)); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);      // 발밑 그림자와 내려앉을 자리의 고리는 물에 비치지 않는다
