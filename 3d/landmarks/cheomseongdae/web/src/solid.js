@@ -14,3 +14,6 @@ export const paths = p => { const l = Math.hypot(p.x, p.z) || 1, mine = ([x, , z
   return [...Array.from({ length: 24 }, (_, i) => { const c = Math.cos(i * Math.PI / 12), k = Math.sin(i * Math.PI / 12); return seg([c * 48, k * 48], [c * 24, k * 24]); }), ...LAY.paths.map(([a, b]) => seg(a, b))].filter(P => P.length > 1); };
 // 둥근 것 [x, y, z, 옆 반지름, 위아래 반지름]: 떨기나무. 나무 줄기는 그린 모양 그대로 부딪힌다
 export const rounds = () => { const L = LAY.trees.Bush.map(([x, y, z, s]) => [x, z + .45 * s, -y, .8 * s, .62 * s]); return (x, z, r) => L.filter(t => Math.abs(t[0] - x) < r && Math.abs(t[2] - z) < r); };
+// ── 카메라가 돌 속으로 들어가지 않게 한다. 탑의 반지름은 높이에 따라 다르고, 꼭대기 위로는 지나갈 수 있다
+export const keepOut = p => { const h = Math.hypot(p.x, p.z), m = p.y > 9.6 ? 0 : p.y > 8.2 ? 2.9 : 3.4; if (h < m) { const k = m / Math.max(h, .01); p.x *= k; p.z *= k; } };
+export const blocked = p => Math.hypot(p.x, p.z) < (p.y > 9.6 ? 0 : p.y > 8.2 ? 2.85 : 3.35);
