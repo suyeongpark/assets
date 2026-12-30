@@ -97,8 +97,9 @@ export function skipDark() {
   const C = THREE.ShaderChunk, k = 'lights_fragment_begin'; if (!C[k].includes('/*dark*/')) C[k] = C[k].replace(/(getDirectionalLightInfo\( directionalLight, directLight \);)([^]*?)(RE_Direct\([^;]*;)/, '$1\n/*dark*/ if( directLight.color != vec3( 0. ) ){$2$3 }');
 }
 
-// 숫자가 아닌 값(NaN, 무한대)이 빛 번짐을 타고 화면 전체를 검게 만들지 않게 거르는 단계. comp.insertPass(cleanPass(), 1)로 장면 바로 뒤에 넣는다
-export const cleanPass = () => new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vU; void main(){ vec4 c=texture2D(tDiffuse,vU); uvec3 b=floatBitsToUint(c.rgb)&0x7f800000u; if(b.x==0x7f800000u||b.y==0x7f800000u||b.z==0x7f800000u) c=vec4(0.,0.,0.,1.); gl_FragColor=vec4(clamp(c.rgb,0.,60.),1.); }' });
+// 숫자가 아닌 값(NaN, 무한대)이 빛 번짐을 타고 화면 전체를 검게 만들지 않게 거르는 단계. comp.insertPass(cleanPass(), 1)로 장면 바로 뒤에 넣는다. clean 표시가 있는 단계는 날씨가 켜진 동안 weather.js가 끄고, 같은 식(CLEAN)을 제 단계에서 한다
+export const CLEAN = 'uvec3 b=floatBitsToUint(c.rgb)&0x7f800000u; if(b.x==0x7f800000u||b.y==0x7f800000u||b.z==0x7f800000u) c=vec4(0.,0.,0.,1.); c=vec4(clamp(c.rgb,0.,60.),1.);';
+export const cleanPass = () => Object.assign(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vU; void main(){ vec4 c=texture2D(tDiffuse,vU); ' + CLEAN + ' gl_FragColor=c; }' }), { clean: true });
 
 // 해상도 배율. 느리면 낮추고, 여유가 wait초 이어지면 되돌린다. 바뀌면 onChange를 부른다   top: 가장 높은 배율(기기의 배율을 넘지는 않는다)
 //   되돌리고 1분 안에 다시 느려지면 이 배율은 버거운 것이므로, 다음에 되돌려 볼 때까지 기다리는 시간을 두 배로 늘린다(낮출 때마다 화면이 0.2초쯤 멈춘다). 화풍이나 시점이 바뀌면(newLoad) 처음부터 다시 본다

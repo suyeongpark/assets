@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { S, DATES, setHour, phase, sunriseHour, azimuth } from './day.js';
+import { S, DATES, setHour, phase, elevation, sunriseHour, azimuth } from './day.js';
 import { U, std } from './look.js';
 import { sky, envMat, dome, starPx, turn } from './sky.js';
 import { Sea } from './sea.js';
@@ -14,6 +14,7 @@ import { Scenes } from '../../../../shared/style/scene.js';
 import { SCENES } from './scenes.js';
 import { Character } from '../../../../shared/character.js';
 import { Gull } from '../../../../shared/hero.js';
+import { makeWeather } from './weather.js';
 import { LIMIT, meshes, water, rounds, lush } from './solid.js';
 
 const frozen = q.get('play') === '0';
@@ -46,22 +47,27 @@ const press = (box, k, v) => mark(`${box} button`, b => b.dataset[k] === String(
 let clock = 6, hour = 6; for (const n in VIEWS) btn('#views', n, () => { q.delete('t'); go(n); }).dataset.v = n; const spin = toggle('#views', '자동 회전', true, () => { still.leave('spin'); return auto = !auto; }), spinning = on => { auto = on; spin.setAttribute('aria-pressed', on); };
 const C = { // 풀 어두운 쪽, 밝은 쪽, 잔디밭, 덤불, 해송, 유채꽃, 억새, 눈
   봄: [[.070, .105, .025], [.185, .195, .060], [.135, .175, .045], [.042, .070, .018], [.026, .048, .016], 1, 0, 0], 여름: [[.050, .098, .018], [.115, .165, .036], [.100, .155, .034], [.027, .056, .013], [.021, .044, .014], 0, .38, 0], 가을: [[.150, .110, .036], [.330, .235, .090], [.290, .215, .082], [.066, .064, .020], [.026, .042, .015], 0, 1, 0], 겨울: [[.140, .106, .050], [.262, .204, .106], [.270, .210, .110], [.044, .050, .021], [.024, .038, .016], 0, .72, .16]
-}, SK = ['uGrA', 'uGrB', 'uFld', 'uShA', 'uWood'], SN = ['uFlower', 'uSilver', 'uSnow']; let fadeS = 1; const seasonStep = k => { SK.forEach((n, i) => { const c = C[season][i]; U[n].value.lerp({ x: c[0], y: c[1], z: c[2] }, k); }); SN.forEach((n, i) => { U[n].value += (C[season][5 + i] - U[n].value) * k; }); sil.visible = U.uSilver.value > .02; };
-const setSeason = (s, now) => { season = s; press('#seasons', 's', s); envLight.reset(); shH = -99; if (now) seasonStep(1); else { fadeS = 0; if (view === '해돋이' && !keys.free) go(view, true); } }; for (const s in DATES) btn('#seasons', s, () => { still.leave('season'); setSeason(s); }).dataset.s = s;
+}, SK = ['uGrA', 'uGrB', 'uFld', 'uShA', 'uWood'], SN = ['uFlower', 'uSilver', 'uSnow']; const cold = [0, 0, 0]; let fadeS = 1; const seasonStep = k => { SK.forEach((n, i) => { const c = C[season][i]; U[n].value.lerp({ x: c[0], y: c[1], z: c[2] }, k); }); SN.forEach((n, i) => { cold[i] += (C[season][5 + i] - cold[i]) * k; }); U.uFlower.value = cold[0]; U.uSilver.value = cold[1]; sil.visible = U.uSilver.value > .02; };
+const setSeason = (s, now, stay) => { season = s; if (s !== '겨울') weather.leave('snow'); press('#seasons', 's', s); envLight.reset(); shH = -99; if (now) seasonStep(1); else { fadeS = 0; if (view === '해돋이' && !keys.free && !stay) go(view, true); } }; for (const s in DATES) btn('#seasons', s, () => { still.leave('season'); bare = false; setSeason(s); }).dataset.s = s;
+// 날씨. 겨울에 옅게 깔려 있던 눈(uSnow)은 눈 날씨의 눈이 쌓이는 만큼 걷어 두 번 덮이지 않게 한다. bare: 눈을 골라서 온 겨울이라 아직 맨땅인지
+let bare = false; const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, skies: [new THREE.Mesh(sky.geometry, envMat)], mirror: () => sea, picked: () => still.leave('weather'), season: { get: () => season, set: s => { if (s === '겨울') bare = season !== s; setSeason(s, false, true); } },
+  day: { get: () => hour, set: h => { clock = h; shH = -99; }, elevation: h => elevation(h, season) },
+  bow: () => { go('광치기 해변', true); return { eye: [-1572, 4, 838], to: [-10, 215, -10] }; },      // 해변에서 일출봉 위로. 때는 계절마다 다르다
+  look: () => { if (hero.on || still.on || fly) return false; spinning(false); keys.stop(); return true; } });
 let tide = q.get('tide') === '밀물' ? '밀물' : '썰물'; const TI = { 썰물: -.75, 밀물: .85 }; for (const s in TI) btn('#tides', s, () => { still.leave('tide'); tide = s; press('#tides', 's', s); }).dataset.s = s; press('#tides', 's', tide); U.uTide.value = TI[tide];
 let squid = q.get('squid') !== '0'; toggle('#lights', '오징어 배', squid, () => { still.leave('light'); squid = !squid; if (squid && S.lamp < .5) { clock = 21; setPlay(false); } return squid; }); U.uSquid.value = +squid;
 // 명장면: 화면을 움직이면 앞의 화풍, 시각, 재생, 회전과 계절, 물때, 배의 불로 돌아간다. 그림은 늘 봄 새벽의 썰물이고, 파도와 배도 멈춘다
-still = new Scenes({ style, camera, ctl, scenes: SCENES, lift: .4, go: n => go(n), draw: () => draw(), tick: () => { fadeS = 1; seasonStep(1); U.uTide.value = TI[tide]; U.uSquid.value = +squid; U.uT.value = 3; shH = -99; apply(0); },
-  hold: () => { const was = [playing, auto, season, tide, squid], set = (s, t, l) => { if (season !== s) { fadeS = 0; envLight.reset(); shH = -99; } season = s; tide = t; squid = l; press('#seasons', 's', s); press('#tides', 's', t); }; setPlay(false); spinning(false); set('봄', '썰물', false); return why => { set(...was.slice(2)); if (why === 'camera') fly = null; if (why !== 'play') setPlay(was[0]); if (why !== 'spin') spinning(was[1]); }; } });
+still = new Scenes({ style, camera, ctl, scenes: SCENES, lift: .4, go: n => go(n), draw: () => draw(), tick: () => { fadeS = 1; seasonStep(1); U.uTide.value = TI[tide]; U.uSquid.value = +squid; U.uT.value = 3; shH = -99; weather.jump(); apply(0); },
+  hold: () => { const sky = weather.aside(), was = [playing, auto, season, tide, squid], set = (s, t, l) => { if (season !== s) { fadeS = 0; envLight.reset(); shH = -99; } season = s; tide = t; squid = l; press('#seasons', 's', s); press('#tides', 's', t); }; setPlay(false); spinning(false); set('봄', '썰물', false); return why => { set(...was.slice(2)); sky(); if (why === 'camera') fly = null; if (why !== 'play') setPlay(was[0]); if (why !== 'spin') spinning(was[1]); }; } });
 clock = q.has('t') ? +q.get('t') : sunriseHour(season, -1.6); let playing; const setPlay = timeBar({ playing: !frozen, onPlay: v => { playing = v; still.leave('play'); }, onHour: h => { clock = h; still.leave('hour'); } }); renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
 
 let lens = false;      // 명장면의 화각에서 돌아오는 중인지
 function apply(dt) {
   hour = still.time(clock, dt); if (!hero.on && (still.on || lens)) { const f = still.on ? still.fov : innerWidth < innerHeight ? 56 : 36; lens = still.on || Math.abs(f - camera.fov) > .02; camera.fov = lens ? camera.fov + (f - camera.fov) * (1 - Math.exp(-dt * 6)) : f; camera.updateProjectionMatrix(); grain(); }
-  setHour(hour, season); turn(); follow(U, S, sun, .35); const n = S.night; U.uLow.value = S.low; U.uSquid.value += (+squid - U.uSquid.value) * Math.min(1, dt * 3); U.uTide.value += (TI[tide] - U.uTide.value) * Math.min(1, dt * .8); if (fadeS < 1) { fadeS = Math.min(1, fadeS + dt * .7); seasonStep(fadeS >= 1 ? 1 : Math.min(1, dt * 4)); }
-  U.uSunC.value.copy(S.col).multiplyScalar(S.power); sun.intensity = S.power; moon.intensity = .95 * n;
-  renderer.toneMappingExposure = 1.02 + .80 * n - .10 * S.low; bloom.strength = .05 + .24 * S.lamp + .10 * S.low * (S.sun.y > -.02 ? 1 : .3);
-  envLight(hour, .80 + .85 * n, S.low > .02 ? .09 : .3);
+  setHour(hour, season); weather.update(dt, S); U.uSnow.value = bare ? 0 : cold[2] * (1 - weather.v.cover); turn(weather.v.cloud < .6); follow(U, S, sun, .35); const n = S.night; U.uLow.value = S.low * weather.through; U.uSquid.value += (+squid - U.uSquid.value) * Math.min(1, dt * 3); U.uTide.value += (TI[tide] - U.uTide.value) * Math.min(1, dt * .8); if (fadeS < 1) { fadeS = Math.min(1, fadeS + dt * .7); seasonStep(fadeS >= 1 ? 1 : Math.min(1, dt * 4)); }
+  U.uSunC.value.copy(S.col).multiplyScalar(S.power); sun.intensity = S.power; moon.intensity = .95 * n * weather.through;
+  renderer.toneMappingExposure = 1.02 + .80 * n - .10 * S.low; bloom.strength = .05 + .24 * S.lamp + .10 * U.uLow.value * (S.sun.y > -.02 ? 1 : .3);
+  envLight(hour, (.80 + .85 * n) * weather.air, S.low > .02 ? .09 : .3);
   can.visible = U.uFlower.value > .02 && Math.hypot(camera.position.x + 1600, camera.position.z - 500) < 700; lod(camera);
   const air = hero.on && hero.aim(top, SPAN), c = air ? air.at : view === '해돋이' || view === '광치기 해변' ? shC.set(-60, 0, 0) : ctl.target, r = air ? air.r : shadowR; const far = c.distanceTo(sun.target.position); if (Math.abs(hour - shH) > .02 || far > r * .35 || sun.shadow.camera.right !== r) { Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 50, far: 4200 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0018; sun.target.position.copy(c); sun.position.copy(S.sun); sun.position.y = Math.max(.012, sun.position.y); sun.position.multiplyScalar(2100).add(c); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   showTime(hour, `${season}, ${phase(hour)}`, 1);
@@ -87,4 +93,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 setSeason(season, true); go(VIEWS[q.get('v')] || still.view(q.get('v')) ? q.get('v') : '해돋이', true); T = U.uT.value = 3; life.update(.01, 3, hour, camera.position); move(.016); apply(.016); const { rest } = await warm(renderer, scene, camera, comp, { draw }); renderer.shadowMap.needsUpdate = true; if (still.on) await still.open(); else draw(); renderer.getContext().finish(); ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);
-if (import.meta.env.VITE_TEST) window.__scene = { hero, still, go, S, get state() { return [season, tide, squid].join('/'); }, keys, style, ctl, camera, scene, renderer, comp, life, sea, U, draw, D, height };
+if (import.meta.env.VITE_TEST) window.__scene = { weather, setSeason, px, get hour() { return hour; }, set hour(h) { clock = h; }, hero, still, go, S, get state() { return [season, tide, squid].join('/'); }, keys, style, ctl, camera, scene, renderer, comp, life, sea, U, draw, D, height };

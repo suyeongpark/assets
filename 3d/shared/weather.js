@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { btn, mark, q, cutTo } from './ui.js';
+import { CLEAN } from './stage.js';
 import { AIR, GLOWFIX, HASH, OPEN, POOL, REFLECT, RINGS, SKY, parsOf, shared, surface } from './weather/shader.js';
 import { Drops } from './weather/drops.js';
 // 날씨: 맑음, 흐림, 비, 눈, 무지개, 안개. 페이지의 재질과 하늘에 날씨를 덧입히고 비와 눈을 내린다
@@ -67,7 +68,7 @@ class Keep extends Pass {
       fragmentShader: 'uniform sampler2D tSrc; uniform highp sampler2D tDepth; uniform mat4 uPI; varying vec2 vU; void main(){ float z=texture2D(tDepth,vU).r; vec4 p=uPI*vec4(vU*2.-1.,z*2.-1.,1.); vec3 c=texture2D(tSrc,vU).rgb; if(!(c.r>=0.&&c.g>=0.&&c.b>=0.)) c=vec3(0.); gl_FragColor=vec4(min(c,vec3(12.)),z>=.9999999?60000.:min(-p.z/p.w,60000.)); }' });
     const tri = this.shape = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3)).setAttribute('uv', new THREE.Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2)); this.tri = new THREE.Mesh(tri, this.m); this.tri.frustumCulled = false;
     this.veil = new THREE.Mesh(tri, new THREE.ShaderMaterial({ uniforms: { ...U, ...W, tSrc: this.m.uniforms.tSrc, tDepth: this.m.uniforms.tDepth, uPI: this.m.uniforms.uPI, uVI: { value: camera.matrixWorld } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }',
-      fragmentShader: shared('') + AIR(wide) + 'uniform sampler2D tSrc; uniform highp sampler2D tDepth; uniform mat4 uPI,uVI; varying vec2 vU; void main(){ gl_FragColor=texture2D(tSrc,vU); float z=texture2D(tDepth,vU).r; ' + (wide ? EDGE : '') + 'if(z<.9999999&&uWxC.y+uWxC.z>0.){ vec4 p=uPI*vec4(vU*2.-1.,z*2.-1.,1.), k=wxVeil((uVI*vec4(p.xyz/p.w,1.)).xyz); gl_FragColor.rgb=mix(gl_FragColor.rgb,k.rgb,k.a); } }' })); this.veil.frustumCulled = false; this.veil.renderOrder = -1; this.veil.userData.wx = true; this.veil.layers.enableAll(); this.veil.layers.disable(SOLO); this.over.add(this.veil, drops);
+      fragmentShader: shared('') + AIR(wide) + 'uniform sampler2D tSrc; uniform highp sampler2D tDepth; uniform mat4 uPI,uVI; varying vec2 vU; void main(){ vec4 c=texture2D(tSrc,vU); ' + CLEAN + ' gl_FragColor=c; float z=texture2D(tDepth,vU).r; ' + (wide ? EDGE : '') + 'if(z<.9999999&&uWxC.y+uWxC.z>0.){ vec4 p=uPI*vec4(vU*2.-1.,z*2.-1.,1.), k=wxVeil((uVI*vec4(p.xyz/p.w,1.)).xyz); gl_FragColor.rgb=mix(gl_FragColor.rgb,k.rgb,k.a); } }' })); this.veil.frustumCulled = false; this.veil.renderOrder = -1; this.veil.userData.wx = true; this.veil.layers.enableAll(); this.veil.layers.disable(SOLO); this.over.add(this.veil, drops);
   }
   setSize(w, h) { this.rt.setSize(Math.max(4, w >> 1), Math.max(4, h >> 1)); }
   // 줄인 판을 그리는 셰이더도 미리 만들어 한 번 그려 본다
@@ -187,13 +188,14 @@ export class Weather {
   }
   // 앞 장을 남기는 단계와 깊이 맵을 굽는 일을 잇는다
   hook() {
-    const c = this.comp, i = c.passes.findIndex(p => p.scene && p.camera); c.insertPass(this.keep, i + 1); this.lidR = 0; const f = c.renderTarget1; this.flat_ = [f.samples, f.depthBuffer]; f.dispose(); f.samples = 0; f.depthBuffer = false; this.deep();
+    const c = this.comp, i = c.passes.findIndex(p => p.scene && p.camera); c.insertPass(this.keep, i + 1); this.lidR = 0; this.rest = c.passes.filter(p => p.clean && p.enabled); for (const p of this.rest) p.enabled = false;      // 거르는 단계가 따로 있으면 keep이 대신한다. 두면 그 뒤의 빛 번짐까지 여러 점을 재는 판에서 돌아 장마다 3.5ms가 더 든다
+    const f = c.renderTarget1; this.flat_ = [f.samples, f.depthBuffer]; f.dispose(); f.samples = 0; f.depthBuffer = false; this.deep();
     const sm = this.renderer.shadowMap, own = sm.render, me = this; sm.render = function (L, s, cam) { own.call(sm, L, s, cam); if (!me.stale || me.renderer.renderBufferDirect !== me.raw || s !== me.scene || cam !== me.camera) return; me.stale = false; const need = sm.needsUpdate; sm.needsUpdate = true; const bare = me.v.snow + me.v.cover > .1 ? (me.crowns?.() ?? []).filter(o => o.castShadow) : []; for (const o of bare) o.castShadow = false; own.call(sm, [me.lid], s, cam); for (const o of bare) o.castShadow = true; sm.needsUpdate = need; me.W.uWxS.value = me.lid.shadow.map.depthTexture; }; this.unhook = () => { sm.render = own; };
   }
   // 장면은 늘 둘째 판에 그리고 깊이 그림을 붙인다. 화풍도 같은 것을 쓰므로 먼저 붙인 쪽의 것을 함께 읽고, 떼어지면 다시 붙인다
   deep() { const c = this.comp, t = c.readBuffer = c.renderTarget2; c.writeBuffer = c.renderTarget1; if (!t.resolveDepthBuffer) { t.resolveDepthBuffer = true; this.thrift = true; } if (!t.depthTexture) { t.dispose(); t.depthTexture = Object.assign(new THREE.DepthTexture(t.width, t.height), { wx: true }); } }
   close() {
-    this.live = false; this.flip(false); this.unhook(); this.comp.removePass(this.keep); const { renderTarget1: f, renderTarget2: t } = this.comp; this.comp.readBuffer = t; this.comp.writeBuffer = f; if (this.thrift) { t.resolveDepthBuffer = this.thrift = false; } f.dispose(); [f.samples, f.depthBuffer] = this.flat_; if (t.depthTexture?.wx) { t.dispose(); t.depthTexture.dispose(); t.depthTexture = null; }      // 화풍이 켜져 있으면 다음 화면에서 스스로 다시 붙인다
+    this.live = false; this.flip(false); this.unhook(); this.comp.removePass(this.keep); for (const p of this.rest) p.enabled = true; const { renderTarget1: f, renderTarget2: t } = this.comp; this.comp.readBuffer = t; this.comp.writeBuffer = f; if (this.thrift) { t.resolveDepthBuffer = this.thrift = false; } f.dispose(); [f.samples, f.depthBuffer] = this.flat_; if (t.depthTexture?.wx) { t.dispose(); t.depthTexture.dispose(); t.depthTexture = null; }      // 화풍이 켜져 있으면 다음 화면에서 스스로 다시 붙인다
     this.air = this.through = 1; this.sky?.reset(); this.baked = -1; this.leaves(0); if (this.trees) for (const t of this.trees()) t.snow = 0;
   }
   // 나무를 여름에서 겨울로 조금씩 바꾸고 눈을 얹는다
@@ -225,7 +227,9 @@ export class Weather {
     const a = this.aim, cam = this.camera, at = this.ctl.target; cam.updateMatrixWorld(); const stop = () => { this.aim = null; this.ctl.removeEventListener?.('start', stop); };
     if (a.u < 0) { const e = S.elev * RAD, A = Math.atan2(-S.sun.x, -S.sun.z), sun = D.copy(S.sun).negate(), X = V(Math.cos(A), 0, -Math.sin(A)), Y = V().crossVectors(sun, X).normalize(); if (Y.y < 0) Y.negate(); X.crossVectors(Y, sun); let all = 0, in_ = 0;
       for (let i = 0; i <= 36; i++) { const t = i * 5 * RAD; P.copy(sun).multiplyScalar(Math.cos(42 * RAD)).addScaledVector(X, Math.sin(42 * RAD) * Math.cos(t)).addScaledVector(Y, Math.sin(42 * RAD) * Math.sin(t)); if (P.y < .05) continue; all++; P.multiplyScalar(1000).add(cam.position).project(cam); if (P.z < 1 && Math.abs(P.x) < .96 && Math.abs(P.y) < .96) in_++; }
-      if (!all || in_ > all * .3 || !this.look?.()) return stop(); P.copy(at).sub(cam.position); a.len = P.length(); a.y0 = Math.atan2(P.x, P.z); a.p0 = Math.asin(P.y / a.len); let d = A - a.y0; d = Math.atan2(Math.sin(d), Math.cos(d)); a.dy = d - Math.sign(d) * Math.min(Math.abs(d), 17 * RAD); a.dp = Math.max(3, (42 - S.elev) * .42) * RAD - a.p0; a.u = 0; this.ctl.addEventListener?.('start', stop); }
+      if (!all || in_ > all * .3) return stop(); const near = y0 => { let d = A - y0; d = Math.atan2(Math.sin(d), Math.cos(d)); return d - Math.sign(d) * Math.min(Math.abs(d), 17 * RAD); };
+      if (!this.look?.()) { const y = Math.atan2(cam.getWorldDirection(P).x, P.z); dispatchEvent(new CustomEvent('gaze', { detail: y + near(y) })); return stop(); }      // 동물이 되어 있으면 character.js가 받아 카메라만 잠깐 돌린다
+      P.copy(at).sub(cam.position); a.len = P.length(); a.y0 = Math.atan2(P.x, P.z); a.p0 = Math.asin(P.y / a.len); a.dy = near(a.y0); a.dp = Math.max(3, (42 - S.elev) * .42) * RAD - a.p0; a.u = 0; this.ctl.addEventListener?.('start', stop); }
     a.u = a.now ? 1 : Math.min(1, a.u + dt / 4); const k = ss(a.u, 0, 1), y = a.y0 + a.dy * k, p = a.p0 + a.dp * k; at.set(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)).multiplyScalar(a.len).add(cam.position); if (a.u === 1) stop();
   }
   light(S) {

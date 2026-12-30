@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { S, setHour, phase } from './day.js';
+import { S, setHour, phase, elevation } from './day.js';
 import { U, std, MOON, WAVE } from './look.js';
 import { sky, envMat, dome, starPx, turn } from './sky.js';
 import { Sea } from './sea.js';
@@ -14,6 +14,7 @@ import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { Character } from '../../../../shared/character.js';
 import { Gull } from '../../../../shared/hero.js';
+import { makeWeather } from './weather.js';
 import { LIMIT, chunks, ground, swell, water, breaks, unfit, rounds, perches, bind } from './solid.js';
 
 const still = q.get('play') === '0', renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, .3, 70000); sky.renderOrder = 2; dome.traverse(o => o.renderOrder = 2.5); scene.add(sky, dome); const envLight = skyLight(renderer, scene, sky, envMat);
@@ -23,7 +24,7 @@ const land = await build(scene), drops = spray(scene), old = lava(scene), hidden
 // ── 화면 합성과 조작
 const { comp, bloom } = makeComposer(renderer, scene, camera, .3, .6, .92);
 // 셰이더의 나눗셈이 어쩌다 만든 '숫자가 아닌 값' 하나가 번짐 효과를 타고 화면 전체를 검게 만들지 않도록 지운다
-const clean = cleanPass(); comp.insertPass(clean, 1);
+const clean = cleanPass(); comp.insertPass(clean, 1); const out = comp.passes[3];
 comp.renderTarget1.samples = 0; comp.renderTarget1.resolveDepthBuffer = comp.renderTarget2.resolveDepthBuffer = false;       // 장면은 renderTarget2에 그린다. 뒤의 효과만 쓰는 쪽은 여러 점을 재지 않아도 된다
 const style = new Style({ comp, camera }); let hero, H = 800, ratio = 1;
 const ctl = orbit(camera, renderer, { minDistance: 4, maxDistance: 900, rotateSpeed: .5 });
@@ -49,17 +50,22 @@ let hex = q.get('hex') === '1'; { const n = {}, c = rows4(); for (const k of c) 
 function rows4() { const a = land.col.geometry.attributes._dat, r = []; const P = land.col.geometry.attributes.position; let last = -1; for (let i = 0; i < a.count; i++) { const k = a.getX(i) * 1e6 + a.getZ(i); if (k !== last) { r.push(Math.round(a.getZ(i) * 8)); last = k; } } return r; }
 const hexB = toggle('#shows', '각 세기', hex, () => { hex = !hex; if (hex && !VIEWS[view].hex && !hero.on) go('육각 무늬'); return hex; });
 // 용암의 시간: 26초 동안 흘러듦, 갈라짐, 기둥, 깎임을 차례로 보여 준다
+let veiled = null; const clear = () => { veiled ??= weather.aside(); };      // 용암의 시간 동안은 날씨를 걷었다가 끝나면 되돌린다
 let form = q.has('form') ? +q.get('form') : -1, back = null; const SPOT = { p: [-112, -146, 41], t: [-24, -78, 5] };
 const lavaB = btn('#shows', '용암의 시간', () => form < 0 ? startLava() : endLava()); lavaB.setAttribute('aria-pressed', form >= 0);
-function startLava() { hero.leave(); back = { hour, playing, view }; keys.stop(); setPlay(false); lavaB.setAttribute('aria-pressed', true); cutTo(() => { form = 0; hour = 19.35; camera.position.copy(v3(SPOT.p)); if (camera.aspect < 1) camera.position.sub(v3(SPOT.t)).multiplyScalar(1.3).add(v3(SPOT.t)); ctl.target.copy(v3(SPOT.t)); fly = null; shadowR = 110; shH = -99; mark('#views button[data-v]', () => false); }); }
-function endLava() { form = -1; lavaB.setAttribute('aria-pressed', false); if (back) { hour = back.hour; const b = back; back = null; setPlay(b.playing); shH = -99; } }
+function startLava() { hero.leave(); clear(); back = { hour, playing, view }; keys.stop(); setPlay(false); lavaB.setAttribute('aria-pressed', true); cutTo(() => { form = 0; hour = 19.35; camera.position.copy(v3(SPOT.p)); if (camera.aspect < 1) camera.position.sub(v3(SPOT.t)).multiplyScalar(1.3).add(v3(SPOT.t)); ctl.target.copy(v3(SPOT.t)); fly = null; shadowR = 110; shH = -99; mark('#views button[data-v]', () => false); }); }
+function endLava() { form = -1; veiled?.(); veiled = null; lavaB.setAttribute('aria-pressed', false); if (back) { hour = back.hour; const b = back; back = null; setPlay(b.playing); shH = -99; } }
 let playing; const setPlay = timeBar({ playing: !still, onPlay: v => { if (v && form >= 0 && playing !== undefined) { back = null; endLava(); } playing = v; }, onHour: h => { if (form >= 0) { back = null; endLava(); } hour = h; } }); renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
 
+// 날씨. 용암의 시간을 보다가 날씨를 고르면 지금의 모습으로 돌아온다
+const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, skies: [new THREE.Mesh(sky.geometry, envMat)], mirror: () => sea, day: { get: () => hour, set: h => { hour = h; shH = -99; }, elevation: h => elevation(h, '봄') }, picked: () => { if (form >= 0) endLava(); },
+  bow: () => { go('노을', true); return { eye: [37, 9.4, 118], to: [-60, 28, 92] }; },      // 동쪽 바위에서 기둥 벽 위로
+  look: () => { if (hero.on || fly || form >= 0) return false; auto = false; spin.setAttribute('aria-pressed', false); keys.stop(); return true; } }); if (form >= 0) clear();
 function apply(dt) {
   if (form >= 2 && form < 4) hour = (19.35 + Math.min(1, (form - 2) / 1.15) * 13) % 24;       // 기둥이 되고 깎이는 동안 밤이 지나 아침이 온다
-  setHour(hour, '봄'); turn(); follow(U, S, sun, .35); const n = S.night, on = form >= 0, k = Math.min(1, dt * .9); U.uLow.value = S.low; U.uWave.value += ((on ? (form > 3 ? .8 : .12) : SEA[calm]) - U.uWave.value) * k; U.uHex.value += (+hex - U.uHex.value) * Math.min(1, dt * 4); U.uForm.value = on ? form : 9; old.set(on && form < 4); land.deck.visible = !on;
-  U.uSunC.value.copy(S.col).multiplyScalar(S.power); sun.intensity = S.power; moon.intensity = 1.55 * n; renderer.toneMappingExposure = 1.10 + .85 * n - .08 * S.low; const br = .24 * S.lamp + .10 * S.low * (S.sun.y > -.02 ? 1 : .3) + (on && form < 3 ? .22 : 0); bloom.strength = br + .05 * Math.min(1, Math.max(0, br * 10, (68 - camera.position.y) / 12)); bloom.enabled = clean.enabled = comp.passes[3].needsSwap = bloom.strength > .001;       // 높은 곳의 낮에는 번질 만큼 밝은 것이 없어 번짐을 건너뛴다. 번짐이 없으면 잘못된 값도 퍼지지 않는다. 장면은 늘 renderTarget2에 그린다
-  envLight(hour, .85 + .85 * n, S.low > .02 ? .09 : .3); land.lod(camera.position, hero.on);
+  setHour(hour, '봄'); if (form >= 0) weather.jump(); weather.update(dt, S); turn(weather.v.cloud < .6); follow(U, S, sun, .35); const n = S.night, on = form >= 0, k = Math.min(1, dt * .9); U.uLow.value = S.low * weather.through; U.uWave.value += ((on ? (form > 3 ? .8 : .12) : SEA[calm]) - U.uWave.value) * k; U.uHex.value += (+hex - U.uHex.value) * Math.min(1, dt * 4); U.uForm.value = on ? form : 9; old.set(on && form < 4); land.deck.visible = !on;
+  U.uSunC.value.copy(S.col).multiplyScalar(S.power); sun.intensity = S.power; moon.intensity = 1.55 * n * weather.through; renderer.toneMappingExposure = 1.10 + .85 * n - .08 * S.low; const br = .24 * S.lamp + .10 * U.uLow.value * (S.sun.y > -.02 ? 1 : .3) + (on && form < 3 ? .22 : 0); bloom.strength = br + .05 * Math.min(1, Math.max(0, br * 10, (68 - camera.position.y) / 12)); bloom.enabled = out.needsSwap = bloom.strength > .001; clean.enabled = bloom.enabled && !weather.live;       // 높은 곳의 낮에는 번질 만큼 밝은 것이 없어 번짐을 건너뛴다. 번짐이 없으면 잘못된 값도 퍼지지 않는다. 장면은 늘 renderTarget2에 그린다
+  envLight(hour, (.85 + .85 * n) * weather.air, S.low > .02 ? .09 : .3); land.lod(camera.position, hero.on);
   const air = hero.on && hero.aim(top, SPAN), c = air ? air.at : ctl.target, far = c.distanceTo(sun.target.position), r = air ? air.r : shadowR; if (shH === -99 || S.power > 0 && (Math.abs(hour - shH) > .05 || far > r * .4 || sun.shadow.camera.right !== r || on && form < 4 && turnN % 3 === 1)) {       // 해가 없으면 그림자도 다시 그리지 않는다
     Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 20, far: 1500 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = r * .0022; sun.target.position.copy(c); sun.position.copy(S.sun); sun.position.y = Math.max(.012, sun.position.y); sun.position.multiplyScalar(700).add(c); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shH = hour; }
   $('#legend').classList.toggle('on', U.uHex.value > .4); showTime(hour, on ? STEPS[Math.min(4, Math.floor(form))] : phase(hour), 1);
@@ -86,5 +92,5 @@ function frame(now) {
 if (form >= 0) { camera.position.copy(v3(SPOT.p)); ctl.target.copy(v3(SPOT.t)); hour = q.has('t') ? hour : 19.35; } else go(VIEWS[q.get('v')] ? q.get('v') : '전망 데크', true);
 if (import.meta.env.VITE_TEST && q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.position.copy(v3(c)); ctl.target.copy(v3(c.slice(3))); }
 const OFF = import.meta.env.VITE_TEST ? (q.get('off') || '') : ''; if (OFF.includes('s')) drops.visible = false; if (OFF.includes('c')) land.col.visible = false; if (OFF.includes('w')) sea.mesh.material.visible = false; if (OFF.includes('k')) land.clk.visible = false; if (OFF.includes('r')) sea.render = () => {}; if (OFF.includes('l')) land.hide.forEach(o => o.visible = false);
-if (import.meta.env.VITE_TEST) window.__b = { scene, renderer, camera, sea, land, comp, drops, draw, sun, go, THREE, U }; if (import.meta.env.VITE_TEST) window.__scene = { hero, keys, style, ctl, height, swell, water, breaks, move, scene, sea, draw, comp, renderer, life, land, camera, U, D, WAVE, rows };
+if (import.meta.env.VITE_TEST) window.__b = { scene, renderer, camera, sea, land, comp, drops, draw, sun, go, THREE, U }; if (import.meta.env.VITE_TEST) window.__scene = { weather, go, px, renderer, S, get hour() { return hour; }, set hour(h) { hour = h; }, hero, keys, style, ctl, height, swell, water, breaks, move, scene, sea, draw, comp, life, land, camera, U, D, WAVE, rows };
 T = U.uT.value = q.has('at') ? +q.get('at') : 3; life.update(.01, T, hour, U.uWave.value, form >= 0, camera.position); move(.016); apply(.016); U.uHex.value = +hex; const { rest } = await warm(renderer, scene, camera, comp, { draw: () => { turnN = 0; draw(); } }); turnN = 0; draw(); renderer.getContext().finish(); ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); requestAnimationFrame(frame);

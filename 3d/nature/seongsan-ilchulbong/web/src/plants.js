@@ -19,7 +19,7 @@ function plant(seed, hi) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('aF', new THREE.Float32BufferAttribute(a, 4)); return weld(g);
 }
-const mat = () => std({ roughness: .8, side: THREE.DoubleSide }, {
+const mat = () => std({ name: 'Reed', roughness: .8, side: THREE.DoubleSide }, {
   vpars: 'attribute vec4 aF; varying vec4 vF;', pars: VEIL0 + 'varying vec4 vF;',
   pre: 'vF=aF; { vec4 q=instanceMatrix*vec4(0.,0.,0.,1.); float g=sin(uT*1.1-q.x*.16+q.z*.07), w=(.35+.65*g*g)*sin(uT*1.9+q.x*.7+q.z*.9)*.5+g*.5; transformed.x+=w*.055*aF.x*aF.x; transformed.z+=w*.028*aF.x*aF.x; transformed*=uFlower; transformed.y-=(1.-uFlower)*3.; }',
   albedo: VEIL + `float cd=distance(vW,cameraPosition); vec3 leaf=mix(vec3(.030,.062,.018),vec3(.105,.165,.045),smoothstep(.05,.85,vF.x));
@@ -51,7 +51,7 @@ function clump(seed, [stems, leaves, silk, seg], wide) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('aG', new THREE.Float32BufferAttribute(a, 4)); g.setAttribute('aS', new THREE.Float32BufferAttribute(s, 3)); g.setIndex(I); return g;
 }
-const silk = () => std({ roughness: .8, side: THREE.DoubleSide }, {
+const silk = () => std({ name: 'Reed', roughness: .8, side: THREE.DoubleSide }, {
   vpars: 'attribute vec4 aG; attribute vec3 aS; varying vec4 vG;', pars: VEIL0 + 'varying vec4 vG;',
   // 먼 띠는 화소보다 가늘어지지 않게 조금 넓힌다
   pre: 'vG=aG; { vec4 q=instanceMatrix*vec4(0.,0.,0.,1.); float d=distance(q.xyz,cameraPosition); transformed+=aS*clamp(d*mix(.0004,.0008,step(1.5,aG.y))/max(length(aS),1e-5),1.,5.); float w=sin(uT*1.7+q.x*.21+q.z*.17)*.6+sin(uT*3.1+q.x*.5)*.25, f=sin(uT*5.3+q.x*3.+position.x*21.+position.z*17.)*.012*step(1.5,aG.y); vec2 W=normalize((vec4(1.,0.,.35,0.)*instanceMatrix).xz+1e-5); transformed.xz+=W*(w*.13*aG.x*aG.x+f); transformed*=uSilver; transformed.y-=(1.-uSilver)*3.; }',
