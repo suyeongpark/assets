@@ -59,15 +59,15 @@ ${Object.values(KIND).map((k, i) => `  ${i ? 'else ' : ''}if(uKind==${i}){ ${k} 
   vec3 col=add; if(lk>0.) col+=b*lit(p,n)*lk; if(kr.x>0.) col+=kr*room(p,reflect(-V,n),soft); gl_FragColor=vec4(clamp(col*gain,0.,12.),al); }`;
 const mat = (kind, o) => new THREE.ShaderMaterial({ uniforms: { ...uni, uKind: { value: Object.keys(KIND).indexOf(kind) } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, ...o });
 // 관람객도 방의 빛으로 칠한다
-const roomStd = o => { const m = new THREE.MeshStandardMaterial(o); m.onBeforeCompile = s => {
+const roomStd = o => { const m = new THREE.MeshStandardMaterial({ ...o, name: 'Room' }); m.onBeforeCompile = s => {
   Object.assign(s.uniforms, uni); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp;\n${HEAD}${ROOM}`).replace('#include <opaque_fragment>', 'gl_FragColor=vec4(clamp(diffuseColor.rgb*lit(loc(vWp),normalize(loc(inverseTransformDirection(normal,viewMatrix)))),0.,12.),1.);'); }; m.customProgramCacheKey = () => 'room'; return m; };
 const CLEARLY = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
 export class Deck {
   // node: 모델 속의 방, high: 안에 있을 때 숨길 바깥 껍질
   constructor(node, high, scene) {
-    this.node = node; this.high = high; this.on = false; const M = {};
-    node.traverse(m => { if (!m.isMesh) return; const n = m.material.name.split('.')[0]; if (!KIND[n]) { if (import.meta.env.VITE_TEST) console.log('전망대 재질 없음', n); return; } m.material = M[n] ??= mat(n, /Pane|FloorGlass|Rail/.test(n) ? CLEARLY : {}); m.castShadow = m.receiveShadow = false; m.renderOrder = n === 'DkFloorGlass' ? 6 : n === 'DkPane' ? 7 : n === 'DkRail' ? 8 : 0; m.frustumCulled = false; });
+    this.node = node; this.high = high; this.on = false; this.lid = []; const M = {};
+    node.traverse(m => { if (!m.isMesh) return; const n = m.material.name.split('.')[0]; if (!KIND[n]) { if (import.meta.env.VITE_TEST) console.log('전망대 재질 없음', n); return; } if (n === 'DkCeil') this.lid.push(m); m.material = M[n] ??= mat(n, /Pane|FloorGlass|Rail/.test(n) ? CLEARLY : {}); m.castShadow = m.receiveShadow = false; m.renderOrder = n === 'DkFloorGlass' ? 6 : n === 'DkPane' ? 7 : n === 'DkRail' ? 8 : 0; m.frustumCulled = false; });
     this.crowd(); node.visible = false;
   }
   crowd() {
@@ -80,6 +80,8 @@ export class Deck {
     this.people = new People(this.node, roomStd, [...L, ...this.walkers.map(w => w.p)], { near: 16, far: 60, keep: 3, cast: false, blob: .55, seed: 12 });
   }
   show(on) { if (on === this.on) return; this.on = on; this.node.visible = on; this.high.forEach(o => o.visible = !on); }
+  // 비와 눈이 오는 동안 천장이 하늘을 가려 방 안에 들지 않게 한다. 안에서는 바깥 껍질을 감추기 때문이다. 바뀌었으면 true
+  roof(on) { if (this.lid[0]?.castShadow === on) return false; for (const m of this.lid) m.castShadow = on; return true; }
   update(dt, T, cam) {
     if (!this.on) return; uni.uSunC.value.copy(S.col).multiplyScalar(S.power); uni.uDim.value = 1 - .45 * S.lamp;
     this.walkers.forEach((w, i) => { const v = dt * w.v / 9; w.s += v; const a = (i % 2) * Math.PI + .78 * Math.sin(w.s), R = radius(Math.cos(a), Math.sin(a)) - w.w, p = w.p; w.h += (Math.sign(Math.cos(w.s)) - w.h) * Math.min(1, dt * 3); [p.at[0], p.at[2]] = toW(Math.cos(a) * R, Math.sin(a) * R); p.face = a + w.h * Math.PI / 2 + A; p.pace = .78 * Math.abs(Math.cos(w.s)) * w.v / 9 * R; }); this.people.update(dt, cam);

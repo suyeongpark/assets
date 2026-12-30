@@ -64,6 +64,8 @@ export function buildTrees(scene, sun) {
   // 호수와 섬, 타워 둘레는 멀리서도 잎이 보이게, 나머지는 가볍게
   const mine = t => Math.hypot(t.at[0], t.at[2] - 250) < 520, look = k => leafy(k, '(vec3(1.,.66,.34)*(.10+.62*smoothstep(13.,2.,vW.y))+vec3(.42,.55,.95)*.16)', { envMapIntensity: .7 });
   const both = [[L.filter(mine), 1.25, [40, 420, 1800, 4000, 4000], 900, true], [L.filter(t => !mine(t)), .8, [20, 200, 1500, 6000, 30000], 500, false]].map(([l, detail, caps, shade, receive]) => new Trees(scene, look(receive ? 1 : .35), l, { sun, season: '가을', detail, caps, shade, receive })); if (import.meta.env.VITE_TEST) console.log('나무', ...both.map(T => T.n));
+  // 메타세쿼이아는 겨울에 잎이 진다. 전나무로 대신했으므로 겨울의 몫만큼 붉은 빛깔을 마른 가지의 빛깔로 옮기고 잎을 성기게 한다. 다른 계절에는 그대로다
+  for (const T of both) { const RED = [3.6, .95, .55], DRY = [1.75, .80, 1.35], I = [], own = T.setSeason; T.list.forEach((t, i) => { if (t.tint) I.push(i); }); T.setSeason = s => { const k = Array.isArray(s) ? s[3] : +(s === '겨울'); for (const i of I) T.list[i].tint = RED.map((v, j) => v + (DRY[j] - v) * k); own.call(T, s); for (const i of I) T.V[i * 4] = 1.01 - .56 * k; }; }
   // 물에 비칠 때는 가장 자세한 단계와 아주 먼 단계를 뺀다
   return { both, hit: p => both.some(T => T.hit(p)), update: (dt, cam) => both.map(T => T.update(dt, cam)).some(Boolean), mirror: on => { both[1].root.visible = !on; for (const S of both[0].sets) if (S) S.forEach((m, l) => { m.visible = m.count > 0 && !(on && (l < 1 || l > 3)); }); } };
 }
