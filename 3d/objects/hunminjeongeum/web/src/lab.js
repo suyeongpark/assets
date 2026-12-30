@@ -31,6 +31,8 @@ export function makeLab(P) {
     else { const [, x, y, rx, ry, w] = s, sh = new THREE.Shape(), b = .01; sh.absellipse(0, 0, rx + w / 2 - b, ry + w / 2 - b, 0, Math.PI * 2); const h = new THREE.Path(); h.absellipse(0, 0, rx - w / 2 + b, ry - w / 2 + b, 0, Math.PI * 2); sh.holes.push(h); g = new THREE.ExtrudeGeometry(sh, { depth: TH - b * 2, bevelSize: b, bevelThickness: b, bevelSegments: 4, curveSegments: 48 }); g.translate(x, -y, -TH / 2 + b); }
     const m = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ roughness: .42, clearcoat: .5, clearcoatRoughness: .3 })); m.castShadow = m.receiveShadow = true; return m;
   }
+  // 늘 숨겨 두는 조각 하나. 획의 셰이더를 첫 화면 뒤에 warm이 미리 준비하게 하고, 획을 모두 지워도 버려지지 않게 한다. 없으면 처음 누를 때 0.25초쯤 멈춘다
+  const seed = piece(['b', 0, 0, .1, 0, .1]); seed.visible = false; lab.add(seed);
   const clear = () => { for (const p of list) { pieces.remove(p.m); p.m.geometry.dispose(); p.m.material.dispose(); } list = []; };
   // at: 판 위의 가운데(m), size: 글자 네모의 크기(m), fresh(s, i): 새로 더해지는 획이면 순서, 아니면 -1
   function glyph(st, at, size, fresh = () => -1, delay = 0) {
