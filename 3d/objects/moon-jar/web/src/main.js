@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { $, q, btn, mark, markView, toggle, timeBar, cutTo, ready } from '../../../../shared/ui.js';
+import { $, q, btn, mark, markView, toggle, timeBar, cutTo, ready, foldCard } from '../../../../shared/ui.js';
+import { say, t as str } from '../../../../shared/locale.js';
 import { Style } from '../../../../shared/style.js';
 import { makeRenderer, orbit, makeComposer, warm, cleanPass, fitWindow, flight, glide } from '../../../../shared/stage.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -10,7 +11,7 @@ import { SKY, loadMoon } from './sky.js';
 import { makeLight } from './light.js';
 import { makeWork, STEPS } from './making.js';
 import { outside, radius, BALL } from './shape.js';
-import { TELL, LIT, PHASE } from './text.js';
+import { LIT, PHASE } from './text.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), RD = Math.PI / 180, small = () => innerWidth <= 640, ease = (v, to, d) => Math.abs(to - v) <= d ? to : v + Math.sign(to - v) * d;
 const renderer = makeRenderer(); renderer.toneMapping = THREE.NeutralToneMapping; const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .01, 60), ctl = orbit(camera, renderer, { minDistance: .1, maxDistance: 3, rotateSpeed: .55 }), T = ctl.target; scene.background = new THREE.Color(0x030304);
@@ -41,23 +42,23 @@ const lowest = () => mode === 'make' ? work.kiln ? .03 : -.15 : stage === 'room'
 const lim = [...box()], keys = moveKeys({ camera, ctl, ground: lowest, solid, box: lim, look: [-9, 9, -9, 9], walk: .12, max: 1.1, reach: 1.2, onStart: () => { setAuto(false); fly = null; view = ''; held = true; } });
 
 // ── 글
-const text = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; }, two = v => String(v).padStart(2, '0');
+const two = v => String(v).padStart(2, '0');
 function tell() {
-  const m = Math.floor(hour * 60 + 1e-6), room = stage === 'room' && mode !== 'make', nt = stage === 'night' && mode !== 'make'; let b = '', s = '', ttl = '', say = '', note = '';
-  if (mode === 'make') { const i = Math.min(5, Math.floor(mk)); b = STEPS[i][0]; s = `만드는 과정 ${i + 1}/6`; ttl = STEPS[i][0]; say = STEPS[i][1]; note = '흙의 두께와 줄어드는 비율, 처지는 정도는 추정이다.'; }
-  else if (nt) { const p = PHASE(hour / 24); b = p.name; s = `음력 ${p.day}일의 달`; ttl = '달과 항아리'; say = '하룻밤에 한 달을 담았다. 달에 닿는 햇빛과 같은 쪽의 빛을 항아리에도 비추어, 달이 차고 기우는 만큼 항아리도 차고 기운다.'; note = '실제로는 달빛이 이렇게 비추지 않는다. 둘의 둥긂을 견주려고 맞춘 빛이다.'; }
-  else if (room) { b = `${two(Math.floor(m / 60) % 24)}:${two(Math.floor(m % 60 / 5) * 5)}`; const k = LIT(hour, open, L.info); s = k[0]; ttl = view === '전체' || view === '항아리' || view === '창가' || !view ? k[0] : view; say = view === '전체' || view === '항아리' || view === '창가' || !view ? k[1] : TELL[view]; }
-  else { b = '백자 달항아리'; const d = Math.round(L.az); s = `조명 ${Math.abs(d) < 2 ? '앞' : d > 0 ? `오른쪽 ${d}도` : `왼쪽 ${-d}도`} · 높이 ${Math.round(L.el)}도`; ttl = ['전체', '항아리', '창가', ''].includes(view) ? '전시실' : view; say = ttl === '전시실' ? TELL.전체 : TELL[view]; }
-  if (mode === 'cut') { ttl = '단면'; say = '두 사발의 벽은 두께가 자리마다 다르다. 입 쪽은 얇고 굽으로 갈수록 두껍다. 겉의 이음매는 다듬어 옅지만 속에는 덧붙여 누른 흙이 턱으로 남았다.'; note = '벽 두께를 잰 자료는 찾지 못했다. 큰 백자 항아리의 일반적인 두께에 맞춘 추정이다. 막대로 자르는 방향을 돌린다.'; }
-  if (mode === 'cmp') { ttl = '완전한 구와 견주기'; say = '몸지름과 같은 44cm의 구를 어긋남이 가장 작은 자리에 겹쳤다. 위 사발은 오른쪽으로, 아래 사발은 왼쪽으로 밀려 있다.'; note = '좌우의 윤곽은 국가유산포털의 정면 사진에서 비율을 재었다. 앞뒤 쪽의 일그러짐은 추정이다.'; }
-  text('#clock b', b); text('#clock span', s); text('#ttl', ttl); text('#say', say); text('#note', note); $('#pad').classList.toggle('off', !(mode === '' && (stage === 'gallery' || room && lamp > .5))); $('#cmp').classList.toggle('off', mode !== 'cmp');
+  const m = Math.floor(hour * 60 + 1e-6), room = stage === 'room' && mode !== 'make', nt = stage === 'night' && mode !== 'make'; let b = '', s = '', v = {}, ttl = '', body = '', note = '';
+  if (mode === 'make') { const i = Math.min(5, Math.floor(mk)); b = ttl = 'step.' + STEPS[i]; s = 'step.n'; v.n = i + 1; body = 'how.' + STEPS[i]; note = 'note.make'; }
+  else if (nt) { const p = PHASE(hour / 24); b = 'moon.' + p.name; s = 'moon.day'; v.n = p.day; ttl = 'moon.title'; body = 'tell.night'; note = 'note.night'; }
+  else if (room) { b = `${two(Math.floor(m / 60) % 24)}:${two(Math.floor(m % 60 / 5) * 5)}`; const k = LIT(hour, open, L.info), far = ['전체', '항아리', '창가', ''].includes(view); s = 'lit.' + k; ttl = far ? s : 'view.' + view; body = (far ? 'glow.' + k : 'tell.' + view); }
+  else { b = 'page.title'; const d = Math.round(L.az), far = ['전체', '항아리', '창가', ''].includes(view); s = 'lamp.' + (Math.abs(d) < 2 ? 'front' : d > 0 ? 'right' : 'left'); v = { d: Math.abs(d), e: Math.round(L.el) }; ttl = far ? 'light.전시실' : 'view.' + view; body = 'tell.' + (far ? '전체' : view); }
+  if (mode === 'cut') { ttl = 'view.단면'; body = 'tell.cut'; note = 'note.cut'; }
+  if (mode === 'cmp') { ttl = 'mode.완전한 구와 견주기'; body = 'tell.cmp'; note = 'note.cmp'; }
+  say($('#clock b'), b); say($('#clock span'), s, v); say($('#ttl'), ttl); say($('#say'), body); say($('#note'), note); $('#pad').classList.toggle('off', !(mode === '' && (stage === 'gallery' || room && lamp > .5))); $('#cmp').classList.toggle('off', mode !== 'cmp');
   if (stage === 'gallery' || lamp > .5) { const p = $('#pad i').style; p.left = 50 + L.az / 360 * 100 + '%'; p.top = clamp((90 - L.el) / 100 * 100, 6, 92) + '%'; $('#pad').setAttribute('aria-valuenow', Math.round(L.az)); }
 }
 // 지금 보는 쪽의 윤곽. 왼쪽을 뒤집어 오른쪽에 겹쳐 좌우가 다른 만큼을 보인다
 let outAt = 0; function outline() {
   const c = Math.atan2(camera.position.z - jar.g.position.z, camera.position.x - jar.g.position.x), ar = c - Math.PI / 2 + jar.g.rotation.y, ext = a => { const o = []; for (let h = 2.6; h <= 42.3; h += .9) { let m = 0; for (let i = -5; i <= 5; i++) { const b = a + i * .10; m = Math.max(m, radius(h, b) * Math.cos(i * .10)); } o.push([m, h]); } return o; }, r = ext(ar), l = ext(ar + Math.PI), k = 3.8, X = v => (129 + v * k).toFixed(1), Y = h => (180 - h * k).toFixed(1), path = (P, s) => P.map((p, i) => (i ? 'L' : 'M') + X(p[0] * s) + ' ' + Y(p[1])).join(''), cx = BALL.c[0] * Math.cos(ar) + BALL.c[2] * Math.sin(ar), foot = `M${X(-8.2)} ${Y(2.6)}L${X(-8)} ${Y(0)}L${X(8)} ${Y(0)}L${X(8.2)} ${Y(2.6)}`, lip = `M${X(-l.at(-1)[0])} ${Y(42.3)}L${X(-10.6)} ${Y(43.6)}L${X(10.6)} ${Y(43.6)}L${X(r.at(-1)[0])} ${Y(42.3)}`;
   $('#cmp svg').innerHTML = `<circle cx="${X(cx)}" cy="${Y(BALL.c[1])}" r="${22 * k}" fill="#9cc4ea22" stroke="#9cc4ea" stroke-width="1"/><path d="${path(l, 1)}" fill="none" stroke="#f3efe6" stroke-width="1.2" stroke-dasharray="3 3" opacity=".75"/><path d="${foot}${lip}${path(r, 1)}${path(l, -1)}" fill="none" stroke="#fff" stroke-width="1.8"/>`;
-  let d = 0, at = 0, w = 0; r.forEach((p, i) => { const e = p[0] - l[i][0]; if (Math.abs(e) > Math.abs(d)) { d = e; at = p[1]; } w = Math.max(w, p[0] + l[i][0]); }); const html = `<tr><td>이쪽에서 본 너비</td><td>${w.toFixed(1)}cm</td></tr><tr><td>좌우가 가장 다른 곳</td><td>높이 ${at.toFixed(0)}cm, ${Math.abs(d).toFixed(1)}cm</td></tr><tr><td>점선</td><td>왼쪽 윤곽을 뒤집은 것</td></tr>`, t = $('#cmp table'); if (t._s !== html) t.innerHTML = t._s = html;
+  let d = 0, at = 0, w = 0; r.forEach((p, i) => { const e = p[0] - l[i][0]; if (Math.abs(e) > Math.abs(d)) { d = e; at = p[1]; } w = Math.max(w, p[0] + l[i][0]); }); const html = `<tr><td>${str('cmp.width')}</td><td>${str('cmp.cm', { n: w.toFixed(1) })}</td></tr><tr><td>${str('cmp.most')}</td><td>${str('cmp.at', { h: at.toFixed(0), n: Math.abs(d).toFixed(1) })}</td></tr><tr><td>${str('cmp.dash')}</td><td>${str('cmp.flip')}</td></tr>`, t = $('#cmp table'); if (t._s !== html) t.innerHTML = t._s = html;
 }
 
 // ── 바꾸기
@@ -65,25 +66,26 @@ const setAuto = v => { auto = v; spinB?.setAttribute('aria-pressed', v); if (v) 
 function go(n, instant) { if (!VIEWS[n]) return; view = n; keys.stop(); held = false; if (stage === 'gallery' && !aimed && mode === '') { [L.az, L.el] = n === '유약의 결' ? [84, 32] : [-39, 46]; hour = (L.az + 180) / 15; $('#hour').value = hour; dirty = true; } else if (stage === 'room' && !aimed && mode === '') { [L.az, L.el] = n === '유약의 결' ? [88, 30] : [-58, 24]; dirty = true; }          // 전시실과 등잔에서는 시점에 맞춰 조명을 비스듬히 놓는다. 손으로 옮긴 뒤에는 그대로 둔다
   markView(n); liftTo = n === '굽 바닥' && mode !== 'make' ? 1 : 0; if (instant) lift = liftTo; const [p, t] = spot(n); fly = flight(camera, T, p, t, instant); if (instant) land(); tell(); }
 function land() { camera.position.copy(fly.p1); T.copy(fly.t1); fly = null; phase0 = time; az = 0; }
-const MARKS = { room: ['0시', '6시', '12시', '18시', '24시'], gallery: ['뒤', '왼쪽', '앞', '오른쪽', '뒤'], night: ['그믐', '상현', '보름', '하현', '그믐'] };
-function show() { const w = mode === 'make'; document.body.classList.toggle('make', w); $(w ? '#ex' : '#top').prepend($('#play')); R.room.visible = !w && stage === 'room'; gallery.visible = !w && stage === 'gallery'; night.visible = !w && stage === 'night'; work.root.visible = w; jar.g.visible = !w; Object.assign(lim, box()); $('#hour').className = stage === 'room' ? '' : stage === 'night' ? 'moon' : 'plain'; $('#track .marks').innerHTML = MARKS[stage].map(x => `<span>${x}</span>`).join(''); winB.style.display = stage === 'room' && !w ? '' : 'none'; }
+const MARKS = { room: [0, 6, 12, 18, 24].map(h => 'hour.' + h), gallery: ['뒤', '왼쪽', '앞', '오른쪽', '뒤'].map(n => 'word.' + n), night: ['그믐', '상현', '보름', '하현', '그믐'].map(n => 'mark.' + n) };
+function show() { const w = mode === 'make'; document.body.classList.toggle('make', w); $(w ? '#ex' : '#top').prepend($('#play')); R.room.visible = !w && stage === 'room'; gallery.visible = !w && stage === 'gallery'; night.visible = !w && stage === 'night'; work.root.visible = w; jar.g.visible = !w; Object.assign(lim, box()); $('#hour').className = stage === 'room' ? '' : stage === 'night' ? 'moon' : 'plain'; $('#track .marks').replaceChildren(...MARKS[stage].map(x => { const s = document.createElement('span'); say(s, x); return s; })); winB.style.display = stage === 'room' && !w ? '' : 'none'; }
 function setLight(n, h) { const s = LIGHTS[n], ch = s.stage !== stage || mode === 'make'; const f = () => { if (mode === 'make') setMode(''); stage = s.stage; lit = n; hour = h ?? s.h; $('#hour').value = hour; openTo = null; aimed = false; if (stage === 'gallery') { L.az = hour * 15 - 180; L.el = 46; } if (stage === 'room') { L.az = -58; L.el = 24; if (ch) { open = wantOpen(); lamp = autoLamp(hour) * (1 - open); } } dirty = true; show(); if (ch) go(view && view !== '창가' || stage === 'room' && view ? view : '전체', true); mark('#lights button', b => b.dataset.l === lit); markWin(); tell(); }; ch && ready.done ? cutTo(f) : f(); }
 const markWin = () => winB.setAttribute('aria-pressed', !!wantOpen());
 function setHour(h) { hour = h; dirty = true; if (stage === 'gallery') aimed = true, L.az = h * 15 - 180; if (stage === 'room') { const n = h > 5.7 && h < 9.4 ? '아침 햇살' : h >= 9.4 && h <= 18.3 ? '창호지' : h > 18.3 && h < 20.95 ? '달밤' : '등잔'; if (n !== lit) { lit = n; mark('#lights button', b => b.dataset.l === lit); openTo = null; markWin(); } } $('#hour').value = h; tell(); }
 function setMode(m) {
   const was = mode; mode = mode === m ? '' : m; mark('#modes button', b => b.dataset.m === mode); $('#ex').classList.toggle('off', mode !== 'make' && mode !== 'cut'); $('#steps').replaceChildren(); $('#exat').className = ''; mkPlay = false; if (was === 'cut') { jar.section(null); jar.caster(false); }
-  if (mode === 'make') { setPlay(false); STEPS.forEach((s, i) => { btn('#steps', s[0], () => step(i)).dataset.s = i; }); const e = $('#exat'); e.max = 6; e.step = .005; e.value = mk; } if (mode === 'cut') { const s = document.createElement('span'); s.textContent = '자르는 방향'; $('#steps').append(s); const e = $('#exat'); e.max = 180; e.step = 1; e.value = cutB; jar.section(cutB * RD); jar.caster(true); }
+  if (mode === 'make') { setPlay(false); STEPS.forEach((s, i) => { btn('#steps', 'step.' + s, () => step(i)).dataset.s = i; }); const e = $('#exat'); e.max = 6; e.step = .005; e.value = mk; } if (mode === 'cut') { const s = document.createElement('span'); say(s, 'mode.자르는 방향'); $('#steps').append(s); const e = $('#exat'); e.max = 180; e.step = 1; e.value = cutB; jar.section(cutB * RD); jar.caster(true); }
   show(); dirty = true; if (mode === 'make' || was === 'make') { work.set(mk); go('전체', true); if (mode === 'make') step(Math.min(5, Math.floor(mk))); } else if (mode === 'cut') go('항아리'); else if (mode === 'cmp') { if (stage !== 'gallery') { stage = 'gallery'; lit = '전시실'; hour = 10.8; L.az = -18; L.el = 38; mark('#lights button', b => b.dataset.l === lit); show(); } go('항아리'); } else tell(); requestAnimationFrame(size);
 }
 function step(i) { const was = work.kiln; mk = i + .001; work.set(mk); mkPlay = true; if (was !== work.kiln) go('전체', true); mark('#steps button', b => +b.dataset.s === i); dirty = true; tell(); }
 
 // ── 조작
-for (const n in VIEWS) btn('#views', n, () => { if (mode === 'make' && !['전체', '항아리'].includes(n) || mode === 'cut' && !['전체', '항아리', '허리 이음매'].includes(n)) setMode(''); if (n === '창가' && stage !== 'room') { setLight('달밤'); view = n; go(n, true); return; } go(n); }).dataset.v = n;
-for (const n in LIGHTS) btn('#lights', n, () => setLight(n)).dataset.l = n;
-for (const [m, n] of [['cut', '단면'], ['cmp', '완전한 구와 견주기'], ['make', '만드는 과정']]) btn('#modes', n, () => { const f = () => setMode(m); m === 'make' || mode === 'make' ? cutTo(f) : f(); }).dataset.m = m; mark('#modes button', () => false);
-const winB = toggle('#opts', '창 열기', true, () => { openTo = wantOpen() ? 0 : 1; dirty = true; return !!openTo; }); btn('#opts', '빛 끌기', b => { drag = !drag; ctl.enabled = !drag; b.setAttribute('aria-pressed', drag); renderer.domElement.style.cursor = drag ? 'move' : ''; }, '', '화면을 끌어 시각이나 빛의 방향을 옮긴다').setAttribute('aria-pressed', false); const spinB = toggle('#opts', '자동 회전', auto, () => { setAuto(!auto); if (auto && keys.free) go('항아리'); held = false; return auto; });
+for (const n in VIEWS) btn('#views', 'view.' + n, () => { if (mode === 'make' && !['전체', '항아리'].includes(n) || mode === 'cut' && !['전체', '항아리', '허리 이음매'].includes(n)) setMode(''); if (n === '창가' && stage !== 'room') { setLight('달밤'); view = n; go(n, true); return; } go(n); }).dataset.v = n;
+for (const n in LIGHTS) btn('#lights', 'light.' + n, () => setLight(n)).dataset.l = n;
+for (const [m, n] of [['cut', 'view.단면'], ['cmp', 'mode.완전한 구와 견주기'], ['make', 'word.만드는 과정']]) btn('#modes', n, () => { const f = () => setMode(m); m === 'make' || mode === 'make' ? cutTo(f) : f(); }).dataset.m = m; mark('#modes button', () => false);
+const winB = toggle('#opts', 'mode.창 열기', true, () => { openTo = wantOpen() ? 0 : 1; dirty = true; return !!openTo; }); btn('#opts', 'mode.빛 끌기', b => { drag = !drag; ctl.enabled = !drag; b.setAttribute('aria-pressed', drag); renderer.domElement.style.cursor = drag ? 'move' : ''; }, '', 'mode.drag').setAttribute('aria-pressed', false); const spinB = toggle('#opts', 'ui.spin', auto, () => { setAuto(!auto); if (auto && keys.free) go('항아리'); held = false; return auto; });
 $('#exat').oninput = e => { if (mode === 'cut') { cutB = +e.target.value; jar.section(cutB * RD); dirty = true; } else { const was = work.kiln; mk = +e.target.value; mkPlay = false; work.set(mk); if (was !== work.kiln) go('전체', true); mark('#steps button', b => +b.dataset.s === Math.min(5, Math.floor(mk))); dirty = true; tell(); } };
-$('#fold').onclick = () => { const f = $('#card').classList.toggle('fold'); $('#fold').textContent = f ? '펴기' : '접기'; $('#fold').setAttribute('aria-expanded', !f); }; if (small()) $('#fold').click();
+foldCard(small()); new ResizeObserver(() => $('#panel').style.setProperty('--card', $('#card').offsetHeight + 'px')).observe($('#card'));      // 휴대폰의 언어 단추가 카드에 가리지 않게
+
 const setPlay = timeBar({ playing: false, onPlay: v => { playing = v; if (v && mode === 'make') { mkPlay = true; } }, onHour: h => { if (mode === 'make') return; setHour(h); } });
 const aim = (a, e) => { aimed = true; L.az = clamp(((a + 180) % 360 + 360) % 360 - 180, -179.9, 179.9); L.el = clamp(e, stage === 'gallery' ? -8 : 2, 86); if (stage === 'gallery') { hour = (L.az + 180) / 15; $('#hour').value = hour; } setPlay(false); dirty = true; tell(); };
 { const pad = $('#pad'), at = e => { const r = pad.getBoundingClientRect(); aim(clamp((e.clientX - r.left) / r.width, 0, 1) * 360 - 180, 90 - clamp((e.clientY - r.top) / r.height, 0, 1) * 100); }; pad.onpointerdown = e => { pad.setPointerCapture(e.pointerId); at(e); }; pad.onpointermove = e => { if (pad.hasPointerCapture(e.pointerId)) at(e); }; pad.onkeydown = e => { const d = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, 4], ArrowDown: [0, -4] }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); aim(L.az + d[0], L.el + d[1]); } };
@@ -92,7 +94,7 @@ const aim = (a, e) => { aimed = true; L.az = clamp(((a + 180) % 360 + 360) % 360
 // ── 이름표(단면의 두께)
 let nTags = 0; const pv = V3(0, 0, 0), pu = V3(0, 0, 0); function tags() {
   const on = mode === 'cut' && !fly && cmpK < .01; if (!on) { if (nTags) $('#tags').replaceChildren(); nTags = 0; return; } const b = cutB * RD, M = jar.marks(b), bx = $('#tags'); if (nTags !== M.length) { bx.replaceChildren(...M.flatMap(() => [document.createElement('i'), document.createElement('div')])); nTags = M.length; }
-  M.forEach((m, n) => { pv.set((m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2, (m.a[2] + m.b[2]) / 2); jar.g.localToWorld(pv).project(camera); const i = bx.children[n * 2], e = bx.children[n * 2 + 1], s = `${m.n} ${m.t.toFixed(0)}mm`; if (e.textContent !== s) e.textContent = s; const x = (pv.x + 1) / 2 * innerWidth, y = (1 - pv.y) / 2 * innerHeight, k = small() ? .4 : 1, last = m.n === '바닥', w = e.offsetWidth, X = clamp(x + (last ? 0 : 96 * k), w / 2 + 4, innerWidth - w / 2 - 4), Y = y + (last ? -70 * k : m.n === '어깨' ? -26 : m.n === '굽 위' ? 26 : 0), dx = X - (last ? 0 : w / 2) - x, dy = Y - y; e.style.transform = `translate(${X - w / 2}px,${Y - 12}px)`; i.style.width = Math.hypot(dx, dy) + 'px'; i.style.transform = `translate(${x}px,${y}px) rotate(${Math.atan2(dy, dx)}rad)`; });
+  M.forEach((m, n) => { pv.set((m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2, (m.a[2] + m.b[2]) / 2); jar.g.localToWorld(pv).project(camera); const i = bx.children[n * 2], e = bx.children[n * 2 + 1]; say(e, 'wall.' + m.n, { t: m.t.toFixed(0) }); const x = (pv.x + 1) / 2 * innerWidth, y = (1 - pv.y) / 2 * innerHeight, k = small() ? .4 : 1, last = m.n === '바닥', w = e.offsetWidth, X = clamp(x + (last ? 0 : 96 * k), w / 2 + 4, innerWidth - w / 2 - 4), Y = y + (last ? -70 * k : m.n === '어깨' ? -26 : m.n === '굽 위' ? 26 : 0), dx = X - (last ? 0 : w / 2) - x, dy = Y - y; e.style.transform = `translate(${X - w / 2}px,${Y - 12}px)`; i.style.width = Math.hypot(dx, dy) + 'px'; i.style.transform = `translate(${x}px,${y}px) rotate(${Math.atan2(dy, dx)}rad)`; });
 }
 
 // ── 한 장면씩

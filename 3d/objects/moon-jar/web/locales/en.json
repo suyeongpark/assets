@@ -1,0 +1,77 @@
+{
+  "page": {
+    "title": "White Porcelain Moon Jar", "wait": "Polishing the jar and setting it in place"
+  },
+  "step": {
+    "사발 두 개": "Two bowls", "뒤집어 붙이기": "Flip and join", "이음매 다듬기": "Smooth the seam", "말리기": "Drying", "유약": "Glazing", "굽기": "Firing",
+    "n": "How it was made {n}/6"
+  },
+  "how": {
+    "사발 두 개": "Two large bowls are thrown separately on the wheel. If a round jar this big were raised in one go, the wet clay could not hold its own weight while the shoulder curves inward, and it would slump. The white clay of Joseon also stood up poorly to heat, so jars often collapsed in the kiln.",
+    "뒤집어 붙이기": "One bowl, once it has firmed up a little, is turned over and set on the other, and they are joined rim to rim. The bottom of the upper bowl is cut out and becomes the mouth of the jar.",
+    "이음매 다듬기": "The join is pressed together from inside and outside, then trimmed. The lip is turned outward and the foot is cut. Inside, where the hand hardly reached, the mark of the join stays as it was.",
+    "말리기": "The jar dries slowly in the shade. It shrinks as the water leaves, and because the two bowls dry at slightly different speeds, the waist sags and leans.",
+    "유약": "After a first firing, the jar is coated with an ash glaze. The part of the foot that touches the ground is wiped clean. At this point a cloudy powder covers the jar, so its color cannot be seen.",
+    "굽기": "Sand is placed under the foot and the jar is fired at around 1,300 °C. The glaze melts into clear glass, and the clay softens and sags once more. As it cools, the roundness that belongs to this jar alone is set."
+  },
+  "light": {
+    "아침 햇살": "Morning sun", "창호지": "Paper window", "달밤": "Moonlit night", "등잔": "Oil lamp", "전시실": "Gallery", "달의 위상": "Moon phases"
+  },
+  "view": {
+    "항아리": "Jar", "창가": "By the window", "허리 이음매": "Seam", "유약의 결": "Glaze", "입과 속": "Mouth and inside", "굽": "Foot", "굽 바닥": "Base"
+  },
+  "mode": {
+    "완전한 구와 견주기": "Compare with a sphere", "창 열기": "Open the window", "빛 끌기": "Move the light",
+    "drag": "Drag the screen to change the time or the light direction", "자르는 방향": "Cut direction", "시각과 빛": "Time and light", "과정": "Progress"
+  },
+  "mark": {
+    "그믐": "New", "상현": "First quarter", "보름": "Full", "하현": "Last quarter"
+  },
+  "moon": {
+    "그믐": "New moon", "초승달": "Waxing crescent", "상현달": "First quarter", "차오르는 달": "Waxing gibbous", "보름달": "Full moon", "기우는 달": "Waning gibbous",
+    "하현달": "Last quarter", "그믐달": "Waning crescent", "day": "The Moon on lunar day {n}", "title": "The Moon and the jar"
+  },
+  "lamp": {
+    "front": "Light from the front · {e}° up", "right": "Light {d}° to the right · {e}° up", "left": "Light {d}° to the left · {e}° up"
+  },
+  "lit": {
+    "등잔": "Oil lamp", "아침 햇살": "Morning sun", "아침 창호지": "Morning paper window", "한낮": "Midday", "창호지": "Paper window", "해 질 녘": "Around sunset",
+    "달밤": "Moonlit night", "달밤의 창호지": "Paper window in moonlight", "밤": "Night"
+  },
+  "glow": {
+    "등잔": "A single small flame shines from close by. Its light fades fast, and half of the jar falls into darkness. Move the flame, and the ridge at the waist and the marks of the hands appear one by one.",
+    "아침 햇살": "Open the east window and the low sun reaches into the room. The side it touches is a warm white, and the shade turns bluish with light from the sky. Shadows of bamboo leaves pass by.",
+    "아침 창호지": "Close the window and the paper soaks up the sun. Bamboo shadows show on the paper, and only an even light is left on the jar.",
+    "한낮": "The sun has climbed above the roof, and only light from the sky enters the room.",
+    "창호지": "Light filtered through paper has little direction. The shade is soft, so the seam hides and only the round mass remains. This is when the white looks most even.",
+    "해 질 녘": "The sun moves over to the west, and only a cool light is left at the east window.",
+    "달밤": "A full moon rises in the east as the sun sets. Moonlight comes in through the open window and lights a crescent-shaped patch on one side of the jar.",
+    "달밤의 창호지": "Close the window, and moonlight casts only bamboo shadows on the paper.",
+    "밤": "The Moon is high and does not shine in through the window."
+  },
+  "tell": {
+    "전체": "Height 43.8 cm, body diameter 44 cm. It is modeled on the White Porcelain Moon Jar, a National Treasure at the National Palace Museum of Korea. Two large bowls were joined to make it, so the waist is out of line and the sides lean.",
+    "허리 이음매": "This is where the two bowls meet. The outside was trimmed and smoothed, but a faint ridge runs all the way around the waist. Its height changes from place to place, so it shows when light comes in at a low angle.",
+    "유약의 결": "Clear glass about 0.3 mm thick covers the clay. The window is reflected on the surface of the glass, and the milky white comes from the clay below. The pinholes, iron specks and fine cracks formed in the kiln.",
+    "입과 속": "The lip turns outward a little. Inside, thick marks from the wheel remain, and in the middle you can see the ridge where the two bowls were joined.",
+    "굽": "The body was left as it was, and only the foot was cut straight so that it stands firmly. Glaze has pooled in the corner where the foot meets the body, giving it a faint blue tint.",
+    "굽 바닥": "The jar is lifted to show its base. The glaze was wiped off where it touches the ground, and sand that supported it in the kiln is stuck there.",
+    "night": "One night holds a whole month. The jar is lit from the same side as the sunlight on the Moon, so it waxes and wanes along with the Moon.",
+    "cut": "The walls of the two bowls vary in thickness from place to place. They are thin near the mouth and get thicker toward the foot. The seam has been smoothed and is faint on the outside, but inside, the clay that was added and pressed on remains as a ridge.",
+    "cmp": "A sphere 44 cm across, the same as the body, is placed where it fits best. The upper bowl is shifted to the right, and the lower bowl to the left."
+  },
+  "note": {
+    "make": "The thickness of the clay, how much it shrinks and how far it sags are estimates.",
+    "night": "Real moonlight does not fall like this. The light was matched to compare the two round shapes.",
+    "cut": "We found no measurements of the wall thickness. This is an estimate based on the usual thickness of large white porcelain jars. Use the slider to turn the direction of the cut.",
+    "cmp": "The left and right outlines were measured from the front photo on the Korea Heritage Service portal. The distortion at the front and back is an estimate."
+  },
+  "cmp": {
+    "in": "1.5 cm in", "out": "0.4 cm out", "svg": "Outline from this side and a perfect circle", "width": "Width from this side", "cm": "{n} cm",
+    "most": "Sides differ most", "at": "{n} cm, at {h} cm high", "dash": "Dashed line", "flip": "Left outline, flipped"
+  },
+  "wall": {
+    "어깨": "Shoulder {t} mm", "배 위쪽": "Upper belly {t} mm", "이음매": "Seam {t} mm", "배 아래쪽": "Lower belly {t} mm", "굽 위": "Above the foot {t} mm",
+    "바닥": "Base {t} mm"
+  }
+}

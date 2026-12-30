@@ -5,7 +5,7 @@ import { geo } from './jar.js';
 import { Pile } from './room.js';
 import { U, noise } from './look.js';
 // 만드는 과정. t는 0~6이고 정수마다 한 단계다. 젖은 흙은 다 구운 것보다 크다: 마르면서, 다시 구워지면서 줄어든다(비율은 추정)
-export const STEPS = [['사발 두 개', '큰 사발 두 개를 물레로 따로 빚는다. 이만한 둥근 항아리를 한 번에 올리면 어깨가 안으로 휘는 동안 젖은 흙이 제 무게를 못 이겨 주저앉는다. 조선 백토는 불에 견디는 힘도 약해 가마에서 무너지기 쉬웠다.'], ['뒤집어 붙이기', '조금 굳은 사발 하나를 뒤집어 다른 사발 위에 얹고 입과 입을 맞붙인다. 위가 된 사발의 바닥은 도려내 항아리의 입이 된다.'], ['이음매 다듬기', '맞붙은 자리를 안팎에서 눌러 잇고 깎아 낸다. 입술을 바깥으로 젖히고 굽을 깎는다. 손이 덜 닿은 속에는 이은 자국이 그대로 남는다.'], ['말리기', '그늘에서 천천히 말린다. 물이 빠지며 줄어들고, 두 사발이 마르는 빠르기가 조금씩 달라 허리가 처지고 기운다.'], ['유약', '초벌로 구운 뒤 잿물 유약을 입힌다. 땅에 닿는 굽 바닥은 닦아 낸다. 이때는 뿌연 가루로 덮여 있어 빛깔을 알 수 없다.'], ['굽기', '굽 밑에 모래를 받치고 1,300도 안팎으로 굽는다. 유약은 녹아 맑은 유리가 되고 흙은 물러져 한 번 더 처진다. 식으며 이 항아리만의 둥긂이 굳는다.']];
+export const STEPS = ['사발 두 개', '뒤집어 붙이기', '이음매 다듬기', '말리기', '유약', '굽기'];   // 제목과 설명은 locales의 step과 how
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 export function makeWork(scene, mat, crack) {
   const root = new THREE.Group(), shop = new THREE.Group(), kiln = new THREE.Group(), all = new THREE.Group(); root.add(shop, kiln, all); root.visible = false; scene.add(root); const Q = rows(.42), S = Q.S, N = 144, W = N + 1, mats = [];

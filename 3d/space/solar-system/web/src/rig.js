@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { say } from '../../../../shared/locale.js';
 // 카메라. 자리는 늘 '따라가는 천체'(focus)에서 잰 값이다. JS의 배정밀도로 다루므로 실제 비율(수십억 km)에서도 떨리지 않는다.
 //   focus: { pos: [x, y, z], r, min }   basis: 화면의 세 축을 태양계 좌표로 적은 것. 고리나 우주정거장처럼 위쪽이 다른 곳에서 바꾼다
 //   세 가지 상태: 궤도 조작(OrbitControls), 날아가는 중(trip), 자유 비행(free)
@@ -19,7 +20,7 @@ export class Rig {
     el.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; }); addEventListener('pointerup', () => { drag = null; }); addEventListener('pointercancel', () => { drag = null; });
     addEventListener('pointermove', e => { if (!drag) return; const k = camera.fov * Math.PI / 180 / innerHeight, dx = (e.clientX - drag[0]) * k, dy = (e.clientY - drag[1]) * k; drag = [e.clientX, e.clientY]; this.look?.(dx, dy); if (!this.free) return; const E = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); E.y += dx; E.x = clamp(E.x + dy, -1.5, 1.5); E.z = 0; camera.quaternion.setFromEuler(E); this.aim(); });
     el.addEventListener('wheel', e => { if (!this.free) return; e.preventDefault(); const f = new Vec(0, 0, -1).applyQuaternion(camera.quaternion), from = camera.position.clone(); camera.position.addScaledVector(f, this.clearance() * clamp(-e.deltaY, -300, 300) * .0009); this.keepOut(from); this.aim(); }, { passive: false });
-    this.tip = document.createElement('div'); this.tip.id = 'keys'; this.tip.textContent = 'W A S D 비행 · Q E 높이 · Shift 빠르게'; document.getElementById('clock').append(this.tip);
+    this.tip = document.createElement('div'); this.tip.id = 'keys'; say(this.tip, 'keys.fly'); document.getElementById('clock').append(this.tip);
   }
   world(v = this.camera.position) { const [x, y, z] = this.basis, f = this.focus.pos; return [0, 1, 2].map(k => f[k] + x[k] * v.x + y[k] * v.y + z[k] * v.z); }
   local(w) { return this.turn(sub(w, this.focus.pos)); }

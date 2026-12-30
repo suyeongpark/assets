@@ -1,0 +1,93 @@
+{
+  "page": {
+    "title": "Solar System",
+    "credit": "Maps Natural Earth · Elevation NOAA, NASA · Orbits NASA JPL",
+    "wait": "Laying out the Solar System"
+  },
+  "row": {
+    "천체": "Objects", "위성": "Moons", "왜행성": "Dwarf planets", "느리게": "Slower", "빠르게": "Faster", "시간을 느리게": "Slow time down",
+    "시간을 빠르게": "Speed time up", "한 해 가운데 날짜": "Day of the year", "날짜": "Date"
+  },
+  "month": {
+    "1": "Jan", "4": "Apr", "7": "Jul", "10": "Oct", "12": "Dec"
+  },
+  "clock": {
+    "korea": "Korea time (KST) {time}"
+  },
+  "keys": {
+    "fly": "W A S D fly · Q E height · Shift faster"
+  },
+  "rate": {
+    "실제 속도": "Real time", "1초에 10초": "1 s = 10 s", "1초에 1분": "1 s = 1 min", "1초에 10분": "1 s = 10 min", "1초에 1시간": "1 s = 1 h",
+    "1초에 6시간": "1 s = 6 h", "1초에 하루": "1 s = 1 day", "1초에 열흘": "1 s = 10 days", "1초에 한 달": "1 s = 1 month"
+  },
+  "view": {
+    "일식": "Solar eclipse", "고리 스치기": "Skim the rings", "크기 비교": "Size comparison", "우주정거장": "Space station", "핼리 혜성": "Halley's Comet",
+    "소행성대": "Asteroid belt"
+  },
+  "show": {
+    "보기 좋게": "Easy to see", "실제 비율": "True scale", "궤도선": "Orbits"
+  },
+  "body": {
+    "태양": "Sun", "수성": "Mercury", "금성": "Venus", "지구": "Earth", "화성": "Mars", "목성": "Jupiter", "토성": "Saturn", "천왕성": "Uranus", "해왕성": "Neptune",
+    "명왕성": "Pluto", "세레스": "Ceres", "베스타": "Vesta", "하우메아": "Haumea", "마케마케": "Makemake", "에리스": "Eris", "달": "Moon", "이오": "Io", "유로파": "Europa",
+    "가니메데": "Ganymede", "칼리스토": "Callisto", "미마스": "Mimas", "엔켈라두스": "Enceladus", "테티스": "Tethys", "디오네": "Dione", "레아": "Rhea", "타이탄": "Titan",
+    "이아페투스": "Iapetus", "미란다": "Miranda", "아리엘": "Ariel", "움브리엘": "Umbriel", "티타니아": "Titania", "오베론": "Oberon", "트리톤": "Triton", "카론": "Charon"
+  },
+  "info": {
+    "지름": "Diameter", "태양에서": "From the Sun", "에서": "From {name}", "하루": "Day", "한 해": "Year", "공전": "Orbit"
+  },
+  "far": {
+    "big": "{n} billion km", "mid": "{n} million km", "km": "{n} km"
+  },
+  "day": {
+    "태양": "About 25 days (rotation at the equator)", "수성": "176 days", "금성": "117 days", "지구": "24 hours", "화성": "24 h 40 min", "목성": "9 h 56 min",
+    "토성": "10 h 33 min", "천왕성": "17 h 14 min", "해왕성": "16 h 7 min", "명왕성": "6.4 days", "세레스": "9 h 4 min", "베스타": "5 h 21 min",
+    "하우메아": "3 h 55 min", "마케마케": "22 h 50 min", "에리스": "15.8 days", "달": "29.5 days", "이오": "1.77 days", "유로파": "3.55 days", "가니메데": "7.15 days",
+    "칼리스토": "16.7 days", "미마스": "22.6 hours", "엔켈라두스": "1.37 days", "테티스": "1.89 days", "디오네": "2.74 days", "레아": "4.52 days", "타이탄": "15.9 days",
+    "이아페투스": "79.3 days", "미란다": "1.41 days", "아리엘": "2.52 days", "움브리엘": "4.14 days", "티타니아": "8.71 days", "오베론": "13.5 days", "트리톤": "5.88 days",
+    "카론": "6.4 days"
+  },
+  "year": {
+    "수성": "88 days", "금성": "225 days", "지구": "365.26 days", "화성": "687 days", "목성": "11.9 years", "토성": "29.5 years", "천왕성": "84 years",
+    "해왕성": "165 years", "명왕성": "248 years", "세레스": "4.6 years", "베스타": "3.6 years", "하우메아": "283 years", "마케마케": "308 years", "에리스": "560 years",
+    "달": "27.3 days", "이오": "1.77 days", "유로파": "3.55 days", "가니메데": "7.15 days", "칼리스토": "16.7 days", "미마스": "22.6 hours", "엔켈라두스": "1.37 days",
+    "테티스": "1.89 days", "디오네": "2.74 days", "레아": "4.52 days", "타이탄": "15.9 days", "이아페투스": "79.3 days", "미란다": "1.41 days", "아리엘": "2.52 days",
+    "움브리엘": "4.14 days", "티타니아": "8.71 days", "오베론": "13.5 days", "트리톤": "5.88 days", "카론": "6.4 days"
+  },
+  "note": {
+    "태양": "109 times the diameter of Earth. It holds 99.8% of the mass of the Solar System.",
+    "수성": "From one sunrise to the next takes two Mercury years.",
+    "금성": "It spins the opposite way from the other planets, so the Sun rises in the west.",
+    "지구": "The clouds are made up. The shapes of the land follow real maps.",
+    "화성": "Olympus Mons rises about 22 km above its surroundings.", "목성": "The Great Red Spot is a storm big enough to hold Earth.",
+    "토성": "The rings are wide, but most of them are only tens of meters thick.",
+    "천왕성": "It spins lying on its side. Daylight at the poles lasts for 42 years.",
+    "해왕성": "In 1846, its position was worked out by calculation before it was found.",
+    "명왕성": "The bright heart-shaped area is a plain of nitrogen ice.",
+    "세레스": "The largest object in the asteroid belt. The bright spots are salt.",
+    "베스타": "There is a huge impact crater at its south pole.",
+    "하우메아": "It spins so fast that it is stretched like an egg. Its surface is a guess.",
+    "마케마케": "Only its color is known. The surface pattern is a guess.",
+    "에리스": "A dwarf planet about the size of Pluto. Its surface is a guess.",
+    "달": "It always shows the same side to Earth.", "이오": "Hundreds of active volcanoes keep covering the surface anew.",
+    "유로파": "An ocean is thought to lie under the ice.",
+    "가니메데": "The largest moon in the Solar System. It is bigger than Mercury.",
+    "칼리스토": "Its impact craters have survived for billions of years.",
+    "미마스": "The large crater Herschel is one third as wide as Mimas itself.",
+    "엔켈라두스": "Plumes of water shoot out of the cracks at its south pole.", "테티스": "It is made almost entirely of water ice.",
+    "디오네": "On its trailing side, ice cliffs show as white streaks.", "레아": "The second largest moon of Saturn.",
+    "타이탄": "Lakes of methane lie under its thick atmosphere.",
+    "이아페투스": "One side is as white as snow, the other as black as charcoal.",
+    "미란다": "Its surface looks like different pieces of land patched together.",
+    "아리엘": "Long valleys split its surface.", "움브리엘": "The darkest of the large moons of Uranus.", "티타니아": "The largest moon of Uranus.",
+    "오베론": "The most distant of the large moons of Uranus.", "트리톤": "The only large moon that orbits against its planet's spin.",
+    "카론": "It and Pluto always show each other the same side.",
+    "일식": "The total solar eclipse of September 2, 2035. The Moon's umbra crosses from China, past Pyongyang and Wonsan, to Japan. The date and the position of the shadow are calculated.",
+    "고리 스치기": "Fly over the rings of Saturn with Voyager 1 in November 1980. The path was made up to look good.",
+    "크기 비교": "The edge of the Sun, the eight planets and the Moon lined up at the same scale. The distances between them are not real.",
+    "우주정거장": "It circles Earth every 92 minutes, 420 km above the ground. It is about the size of a football field. This is not where it really is right now.",
+    "핼리 혜성": "Halley's Comet near the Sun in 1986. Its ion tail always points away from the Sun. It will be back in 2061.",
+    "소행성대": "Between Mars and Jupiter. The rocks are drawn large and close together so that you can see them. In reality, neighbors are on average hundreds of thousands of km apart."
+  }
+}

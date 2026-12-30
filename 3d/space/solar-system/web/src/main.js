@@ -8,7 +8,8 @@ import { buildSky, buildDots, buildBelts, buildComet } from './space.js';
 import { station, voyager, craft } from './probe.js';
 import { Rig, EYE, basisUp, dot, sub, len, unit, cross } from './rig.js';
 import { orbit, makeComposer, cleanPass, fitWindow, warm } from '../../../../shared/stage.js';
-import { $, q, btn, mark, markView, toggle, cutTo, ready } from '../../../../shared/ui.js';
+import { $, q, btn, mark, markView, toggle, cutTo, ready, showPlay } from '../../../../shared/ui.js';
+import { say, t as text } from '../../../../shared/locale.js';
 import { Style } from '../../../../shared/style.js';
 document.body.classList.add('compact');
 
@@ -71,12 +72,12 @@ const LOOK = { sun: { dist: 5.2, el: 8, rate: 4 }, mercury: { az: -48 }, venus: 
 // 볼거리가 있는 쪽(face, 경도와 위도)이 해를 받고 있으면 그쪽에서 본다
 const faceAz = (f, s, L) => { if (!L.face) return L.az ?? 34; const [lo, la] = L.face.map(v => v * RAD), w = [0, 1, 2].map(k => f.F[0][k] * Math.cos(la) * Math.cos(lo) + f.F[1][k] * Math.cos(la) * Math.sin(lo) + f.F[2][k] * Math.sin(la)); let best = -9, az = 34; for (let a = -55; a <= 55; a += 5) { const v = dot(spinAround(s, [0, 1, 0], a * RAD), w) - Math.abs(Math.abs(a) - 32) * .004; if (v > best) { best = v; az = a; } } return az; };
 const EVENTS = {
-  '일식': { d: '2035-09-02T00:35Z', rate: 2, focus: earth, note: '2035년 9월 2일의 개기일식. 달의 본그림자가 중국에서 평양, 원산 부근을 지나 일본으로 간다. 날짜와 그림자의 자리는 계산한 값이다.' },
-  '고리 스치기': { d: '1980-11-12T20:00Z', rate: 2, ride: true, note: '1980년 11월의 보이저 1호와 함께 토성 고리 위를 난다. 지나는 길은 보기 좋게 만든 것이다.' },
-  '크기 비교': { row: true, rate: 4, note: '태양의 가장자리와 여덟 행성, 달을 같은 축척으로 늘어놓았다. 사이의 거리는 실제와 다르다.' },
-  '우주정거장': { focus: port, rate: 1, note: '지상 420km에서 92분에 한 바퀴 돈다. 크기는 축구장만 하다. 지금 실제로 있는 자리는 아니다.' },
-  '핼리 혜성': { d: '1986-02-20T00:00Z', rate: 6, focus: halley, note: '1986년에 해 가까이 온 핼리 혜성. 이온 꼬리는 늘 태양 반대쪽을 향한다. 다음에는 2061년에 온다.' },
-  '소행성대': { focus: belt, rate: 6, note: '화성과 목성 사이. 바위는 알아보게 크고 촘촘하게 그렸다. 실제로는 이웃까지 평균 수십만 km나 떨어져 있다.' }
+  '일식': { d: '2035-09-02T00:35Z', rate: 2, focus: earth },
+  '고리 스치기': { d: '1980-11-12T20:00Z', rate: 2, ride: true },
+  '크기 비교': { row: true, rate: 4 },
+  '우주정거장': { focus: port, rate: 1 },
+  '핼리 혜성': { d: '1986-02-20T00:00Z', rate: 6, focus: halley },
+  '소행성대': { focus: belt, rate: 6 }
 };
 const spinAround = (v, up, a) => { const c = Math.cos(a), s = Math.sin(a), k = dot(v, up), x = cross(up, v); return v.map((t, i) => t * c + x[i] * s + up[i] * k * (1 - c)); };
 // 그 천체에서 본 카메라의 자리(화면 좌표)
@@ -107,36 +108,45 @@ function go(name, instant) {
 // 우주정거장은 한낮이 되기 조금 전의 자리에서 시작한다
 function sunny() { const sd = unit(earth.real.map(v => -v)); let best = -9, at = 0; for (let k = 0; k < 72; k++) { issAt += Math.PI / 36; flyStation(); const v = dot(port.up, sd); if (v > best) { best = v; at = issAt; } } issAt = at - .75; flyStation(); }
 const solve = () => { SOLID = BODIES.filter(b => !b.hide).map(b => ({ pos: b.pos, r: reachR(b) })); };
-function moonChips(f) { const g = $('#moons'), p = f.parent ?? f, list = p.moons?.length ? p.moons.filter(m => m.n !== 'moon') : [], extra = f === belt || ['pluto', 'charon', 'ceres', 'vesta', 'haumea', 'makemake', 'eris'].includes(f.n) ? ['charon', 'ceres', 'vesta', 'haumea', 'makemake', 'eris'].map(n => byName[n]) : list; if (f.n === 'ceres' || f.n === 'vesta' || extra.length) { g.replaceChildren(Object.assign(document.createElement('span'), { textContent: extra === list ? '위성' : '왜행성' })); extra.forEach(m => { btn('#moons', m.ko, () => go(m.ko)).dataset.v = m.ko; }); } g.classList.toggle('off', !extra.length); }
+function moonChips(f) { const g = $('#moons'), p = f.parent ?? f, list = p.moons?.length ? p.moons.filter(m => m.n !== 'moon') : [], extra = f === belt || ['pluto', 'charon', 'ceres', 'vesta', 'haumea', 'makemake', 'eris'].includes(f.n) ? ['charon', 'ceres', 'vesta', 'haumea', 'makemake', 'eris'].map(n => byName[n]) : list; if (f.n === 'ceres' || f.n === 'vesta' || extra.length) { const s = document.createElement('span'); say(s, extra === list ? 'row.위성' : 'row.왜행성'); g.replaceChildren(s); extra.forEach(m => { btn('#moons', 'body.' + m.ko, () => go(m.ko)).dataset.v = m.ko; }); } g.classList.toggle('off', !extra.length); }
 
-for (const n in NAMES) btn('#views', n, () => go(n)).dataset.v = n; for (const n in EVENTS) btn('#views', n, () => go(n)).dataset.v = n;
-const layB = [['보기 좋게', 0], ['실제 비율', 1]].map(([t, v]) => { const b = btn('#show', t, () => { if (row) go('전체'); layTo = v; markLay(); }); b.dataset.s = v; return b; }), markLay = () => layB.forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === layTo)); markLay();
-toggle('#show', '이름표', true, () => showTags = !showTags); toggle('#show', '궤도선', true, () => showOrbits = !showOrbits); const spin = toggle('#show', '자동 회전', true, () => auto = !auto), stopSpin = () => { auto = false; spin.setAttribute('aria-pressed', false); };
+for (const n in NAMES) btn('#views', (n === '전체' ? 'view.' : 'body.') + n, () => go(n)).dataset.v = n; for (const n in EVENTS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n;
+const layB = [['보기 좋게', 0], ['실제 비율', 1]].map(([t, v]) => { const b = btn('#show', 'show.' + t, () => { if (row) go('전체'); layTo = v; markLay(); }); b.dataset.s = v; return b; }), markLay = () => layB.forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === layTo)); markLay();
+toggle('#show', 'word.이름표', true, () => showTags = !showTags); toggle('#show', 'show.궤도선', true, () => showOrbits = !showOrbits); const spin = toggle('#show', 'ui.spin', true, () => auto = !auto), stopSpin = () => { auto = false; spin.setAttribute('aria-pressed', false); };
 
 // ── 날짜와 빠르기
-const range = $('#hour'), dateIn = $('#date'), play = $('#play'), K9 = 9 / 24, setPlay = v => { playing = v; play.textContent = v ? '정지' : '재생'; play.setAttribute('aria-pressed', v); }, yearOf = d => new Date(toMs(d + K9)).getUTCFullYear(), jan = y => toDay(Date.UTC(y, 0, 1)) - K9;
-function setRate(i) { rate = Math.max(0, Math.min(RATES.length - 1, i)); $('#rate').textContent = RATES[rate][1]; $('#slow').disabled = rate === 0; $('#quick').disabled = rate === RATES.length - 1; }
+const range = $('#hour'), dateIn = $('#date'), play = $('#play'), K9 = 9 / 24, setPlay = v => { playing = v; showPlay(v); }, yearOf = d => new Date(toMs(d + K9)).getUTCFullYear(), jan = y => toDay(Date.UTC(y, 0, 1)) - K9;
+function setRate(i) { rate = Math.max(0, Math.min(RATES.length - 1, i)); say($('#rate'), 'rate.' + RATES[rate][1]); $('#slow').disabled = rate === 0; $('#quick').disabled = rate === RATES.length - 1; }
 setPlay(playing); play.onclick = () => setPlay(!playing); $('#slow').onclick = () => setRate(rate - 1); $('#quick').onclick = () => setRate(rate + 1); const jump = d => { day = Math.min(DAY1, Math.max(DAY0, d)); back = null; infoAt = 0; };
 range.oninput = () => { jump(jan(yearOf(day)) + +range.value); setPlay(false); }; dateIn.onchange = () => { const t = Date.parse(dateIn.value + 'T12:00+09:00'); if (t) jump(toDay(t)); };
 addEventListener('keydown', e => { if (e.code === 'Space' && !/BUTTON|INPUT|SELECT/.test(e.target.tagName)) { e.preventDefault(); setPlay(!playing); } });
 const two = n => String(n).padStart(2, '0'); let clockKey = '';
-function clock() { const t = new Date(toMs(day + K9)), h = t.getUTCHours(), s = `${t.getUTCFullYear()}.${t.getUTCMonth() + 1}.${t.getUTCDate()}`, m = `한국 시각 ${two(h)}:${two(t.getUTCMinutes())}`; if (s + m === clockKey) return; clockKey = s + m; $('#clock b').textContent = s; $('#clock>span').textContent = m; range.value = day - jan(t.getUTCFullYear()); range.setAttribute('aria-valuetext', s); if (document.activeElement !== dateIn) dateIn.value = `${t.getUTCFullYear()}-${two(t.getUTCMonth() + 1)}-${two(t.getUTCDate())}`; }
+function clock() { const t = new Date(toMs(day + K9)), h = t.getUTCHours(), s = LOCALE.lang === 'ko' ? `${t.getUTCFullYear()}.${t.getUTCMonth() + 1}.${t.getUTCDate()}` : t.toLocaleDateString(LOCALE.lang, { dateStyle: 'medium', timeZone: 'UTC' }), m = `${two(h)}:${two(t.getUTCMinutes())}`; if (s + m === clockKey) return; clockKey = s + m; $('#clock b').textContent = s; say($('#clock>span'), 'clock.korea', { time: m }); range.value = day - jan(t.getUTCFullYear()); range.setAttribute('aria-valuetext', s); if (document.activeElement !== dateIn) dateIn.value = `${t.getUTCFullYear()}-${two(t.getUTCMonth() + 1)}-${two(t.getUTCDate())}`; }
 // 천체의 정보
-const num = v => v >= 1e8 ? `${(v / 1e8).toFixed(v < 1e9 ? 2 : 1)}억 km` : v >= 1e4 ? `${Math.round(v / 1e4).toLocaleString('ko')}만 km` : `${Math.round(v).toLocaleString('ko')} km`;
+// 거리. 한국어는 억과 만, 영어는 billion과 million으로 다시 센다. 어림하는 자리는 두 언어가 같다
+const digits = (v, d = 0) => v.toLocaleString(LOCALE.lang, { minimumFractionDigits: d, maximumFractionDigits: d });
+const num = v => {
+  const ko = LOCALE.lang === 'ko', big = ko ? 1e8 : 1e9, mid = ko ? 1e4 : 1e6;
+  if (v >= big) return text('far.big', { n: digits(v / big, ko && v >= 1e9 ? 1 : 2) });
+  if (v >= mid) return text('far.mid', { n: digits(v / mid, ko || v >= 1e8 ? 0 : 2) });
+  return text('far.km', { n: digits(v >= 1e4 ? Math.round(v / 1e4) * 1e4 : v) });
+};
 function card() {
-  const f = info, el = $('#card'), ev = EVENTS[view]; if (!f || f === whole && !rig.free) return el.replaceChildren(); const b = f.kind ? f : null, R = [], add = (k, v) => R.push([k, v]);
-  if (b && !ev) { add('지름', `${Math.round(b.r * 2).toLocaleString('ko')} km`); if (b.parent) add(b.parent.ko + '에서', num(len(b.rel))); else if (b.n !== 'sun') add('태양에서', `${num(len(b.real))} (${(len(b.real) / AU).toFixed(2)} AU)`); add('하루', b.day); if (b.year) add(b.parent ? '공전' : '한 해', b.year); } if (f === halley) add('태양에서', `${num(len(halley.real))} (${(len(halley.real) / AU).toFixed(2)} AU)`);
-  const h = document.createElement('h2'), d = document.createElement('dl'), p = document.createElement('p'); h.textContent = ev ? view : f.ko ?? ''; for (const [k, v] of R) { const a = document.createElement('dt'), c = document.createElement('dd'); a.textContent = k; c.textContent = v; d.append(a, c); } p.textContent = ev ? ev.note : b?.note ?? ''; el.replaceChildren(h, d, p);
+  const f = info, el = $('#card'), ev = EVENTS[view]; if (!f || f === whole && !rig.free) return el.replaceChildren(); const b = f.kind ? f : null, R = [], add = (k, v, vars) => R.push([text('info.' + k, vars), v]), id = b?.ko;
+  if (b && !ev) { add('지름', text('far.km', { n: digits(b.r * 2) })); if (b.parent) add('에서', num(len(b.rel)), { name: 'body.' + b.parent.ko }); else if (b.n !== 'sun') add('태양에서', `${num(len(b.real))} (${(len(b.real) / AU).toFixed(2)} AU)`); add('하루', text('day.' + id)); if (b.n !== 'sun') add(b.parent ? '공전' : '한 해', text('year.' + id)); } if (f === halley) add('태양에서', `${num(len(halley.real))} (${(len(halley.real) / AU).toFixed(2)} AU)`);
+  const h = document.createElement('h2'), d = document.createElement('dl'), p = document.createElement('p'); h.textContent = ev ? text('view.' + view) : id ? text('body.' + id) : ''; for (const [k, v] of R) { const a = document.createElement('dt'), c = document.createElement('dd'); a.textContent = k; c.textContent = v; d.append(a, c); } p.textContent = ev || id ? text('note.' + (ev ? view : id)) : ''; el.replaceChildren(h, d, p);
 }
 
 // ── 이름표
-const TAGS = [...BODIES, halley].map(b => { const e = document.createElement('button'); e.textContent = b.ko; e.tabIndex = -1; if (b.parent) e.className = 'sub'; e.onclick = () => go(b === halley ? '핼리 혜성' : b.ko); $('#tags').append(e); return { b, e, w: b.ko.length * 12 + 12, on: false }; }), rank = b => b === halley ? 30 : b.n === 'sun' ? 0 : b.kind && !b.parent && b.r > 2000 ? 1 : b.parent ? 20 + (b.r > 1000 ? 0 : 5) : 10; TAGS.sort((a, b) => rank(a.b) - rank(b.b));
+const tagW = b => LOCALE.lang === 'ko' ? b.ko.length * 12 + 12 : text(b.say).length * 7 + 14, TAGS = [...BODIES, halley].map(b => { const e = document.createElement('button'); say(e, b.say = (b === halley ? 'view.' : 'body.') + b.ko); e.tabIndex = -1; if (b.parent) e.className = 'sub'; e.onclick = () => go(b === halley ? '핼리 혜성' : b.ko); $('#tags').append(e); return { b, e, w: tagW(b), on: false }; }), rank = b => b === halley ? 30 : b.n === 'sun' ? 0 : b.kind && !b.parent && b.r > 2000 ? 1 : b.parent ? 20 + (b.r > 1000 ? 0 : 5) : 10; TAGS.sort((a, b) => rank(a.b) - rank(b.b));
 const tmp = new V3(), clockEl = $('#clock'), creditEl = $('#credit'); function tags() {
   const W = innerWidth, H = innerHeight, used = [], hud = clockEl.getBoundingClientRect(), cr = creditEl.getBoundingClientRect(); for (const t of TAGS) {
     const b = t.b; let on = showTags && !b.hide && !ride && !(b === info && b.rpx > 50 && !rig.free) && view !== '우주정거장', x = 0, y = 0; if (row && b.n === 'sun') on = false; if (on) { tmp.copy(b.v).applyQuaternion(qi); if (tmp.z >= 0) on = false; else { tmp.applyMatrix4(camera.projectionMatrix); x = (tmp.x * .5 + .5) * W; y = (.5 - tmp.y * .5) * H; const r = b.rpx ?? 0; if (r > H * .32 || x < -20 || x > W || y < 0 || y > H) on = false; if (b.parent && on) { const p = b.parent, d = b.v.distanceTo(p.v) / b.d / U.uPx.value / px.ratio; if (d < 26 || d < p.rpx * 1.05 && b.d > p.d) on = false; } if (on && b.d > 0) for (const o of near) if (o !== b && o.d < b.d) { const k = o.v.dot(b.v) / (o.d * b.d); if (k > 0 && Math.acos(Math.min(1, k)) < o.size / o.d) { on = false; break; } } if (b === halley && !comet.on) on = false; y += row ? Math.min(r, 150) + 8 : -10; x += row ? -t.w / 2 : Math.max(5, r * .74 + 5); if (!row) y -= r * .6; if (x < hud.right + 4 && y < hud.bottom + 4 || y < cr.bottom + 4 && x + t.w > cr.left - 4) on = false; if (on) { for (const u of used) if (Math.abs(u[1] - y) < 17 && x < u[0] + u[2] && u[0] < x + t.w) { on = false; break; } if (on) used.push([x, y, t.w]); } } }
     if (on) t.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; if (on !== t.on) { t.on = on; t.e.style.opacity = on ? 1 : 0; t.e.style.pointerEvents = on ? '' : 'none'; }
   }
 }
+
+addEventListener('lang', () => { for (const t of TAGS) t.w = tagW(t.b); clock(); card(); });
 
 // ── 그리기
 const qi = new THREE.Quaternion(), tv = new V3(), near = []; let cam = [0, 0, 0];
