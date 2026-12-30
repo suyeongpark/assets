@@ -96,7 +96,13 @@ def ground(x, y): x, y = np.asarray(x, float), np.asarray(y, float); return np.w
 # ── 이랑
 NAMES = {612608715: 2., 612608714: 2., 775984483: 2.}; MAIN = 257727324; SP = 1.95; SF = 2.7
 LONE = [(-193, 34, 4.5), (-131, 58, 3.2), (-140, 63, 0), (-222, 28, 2.2), (-228, 20, 2.), (-214, 33, 0), (-100, 78, 2.5), (-60, 20, 2.5), (-248, 62, 2.)]      # 밭 가운데의 나무 (x, y, 비워 두는 반지름)
-def join(ps, kind):                    # 끝이 마주 보는 두 줄은 부드럽게 이어 한 줄로 만든다
+def wayside(p):                        # 점마다 가장 가까운 길의 가장자리까지의 거리. 길 위는 음수
+    return np.min([np.hypot(p[:, None, 0]-q[None, :, 0], p[:, None, 1]-q[None, :, 1]).min(1)-w/2 for q, w, k, z in WAYS.values()], axis=0)
+def trim(p):                           # 길을 디딘 줄은 다른 줄의 끝과 같은 데(길가에서 .95m)까지 줄이고, 갈라지면 토막마다 한 줄로 삼는다
+    d = wayside(p)
+    if d.min() > .3: return [p]
+    return [s for s in np.split(p, np.nonzero(np.diff(d < .95))[0]+1) if wayside(s[:1])[0] >= .95 and len(s) > 6]
+def join(ps, kind):                    # 끝이 마주 보는 두 줄은 부드럽게 이어 한 줄로 만든다. 길 건너로는 잇지 않는다
     sp, st = (SP, .8) if kind == 0 else (SF, 1.6); R = sp*2.4; E = []; ps = list(ps)
     for i, p in enumerate(ps):
         for e in (0, 1): q = p if e else p[::-1]; m = min(4, len(q)-1); d = q[-1]-q[-1-m]; E.append((i, e, q[-1], d/np.linalg.norm(d)))
@@ -107,7 +113,7 @@ def join(ps, kind):                    # 끝이 마주 보는 두 줄은 부드�
                 for m in cell.get((int(a[0]//R)+u, int(a[1]//R)+v), ()):
                     if m <= n or E[m][0] == i: continue
                     w = E[m][2]-a; l = np.hypot(*w); c = w/max(l, 1e-6)
-                    if l < R and (l < .5 or c@d > .60 and -(c@E[m][3]) > .60) and d@E[m][3] < -.55: pair.append((l*(2-c@d), n, m))
+                    if l < R and (l < .5 or c@d > .60 and -(c@E[m][3]) > .60) and d@E[m][3] < -.55 and wayside(a+w*np.linspace(0, 1, 13)[:, None]).min() > .9: pair.append((l*(2-c@d), n, m))
     link = {}
     for _, n, m in sorted(pair):
         if n not in link and m not in link: link[n] = m; link[m] = n
@@ -124,7 +130,7 @@ def join(ps, kind):                    # 끝이 마주 보는 두 줄은 부드�
             elif i*2+1 not in link: out.append(walk(i, 0))
             elif ends == 2: out.append(walk(i, 1))
     for _ in range(2): out = [np.vstack([p[:1], (p[:-2]+2*p[1:-1]+p[2:])/4, p[-1:]]) if len(p) > 3 else p for p in out]
-    return [(kind, p) for p in out]
+    return [(kind, s) for p in out for s in trim(p)]
 def rows():
     RR, s = 1200, .5; n = int(2*RR/s); ids = D['tea_id']; ok = np.zeros((n, n), bool); far = np.zeros((n, n), bool); near_poly = []
     for i, p in zip(ids, TEA):

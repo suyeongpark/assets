@@ -151,3 +151,4 @@
 |---|---|---|
 | 1 | 새 릴리스 v1.5 | 새 모델 21개와 바뀐 모델 4개의 파일 75개를 [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.5)에 올리고, 페이지가 내려받을 릴리스 번호를 맞춤 |
 | 2 | 페이지 html을 git 밖에서 짓기 | 공개할 때 GitHub가 [`site/pages.mjs`](../site/pages.mjs)로 소스에서 짓고, 바뀌지 않은 페이지는 지난번 것을 씀. html을 고칠 때마다 저장소가 커지던 것이 멈춤 |
+| 3 | 새 릴리스 v1.6 | [보성 녹차밭](../3d/nature/boseong-tea/)의 모델 파일 3개를 고쳐 [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.6)에 올림. 길을 막은 차 이랑 31줄을 끊고, 안팎이 뒤집혀 있던 나무 부재를 바로잡고, 지붕과 시렁에 뚫려 있던 간판을 앞으로 옮김 |

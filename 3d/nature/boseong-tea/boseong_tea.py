@@ -59,7 +59,7 @@ g = Geo('Bench')
 for z, y0, y1 in ((.44, -.22, -.09), (.44, -.06, .07), (.44, .10, .23)): g.box('Wood', -.85, .85, y0, y1, z, z+.04, WL)
 for z in (.62, .78): g.box('Wood', -.85, .85, .24, .28, z, z+.11, WL)
 for x in (-.7, .7): g.box('Paint', x-.03, x+.03, -.2, .27, 0, .44, (.06, .06, .06)); g.box('Paint', x-.03, x+.03, .27, .31, 0, .9, (.06, .06, .06))
-for x, y, a in ((-99, -104, .2), (-88, -119, pi+.1), (-107, 10.5, pi+.1), (-42, 57.6, 2.6), (-178, 121.6, .25), (60, -109.5, 0), (10, -110, 0), (118, -152, 0)): put('Bench', x, y, None if not (-117 < x < -106) else SPOT['DeckCenter'][2], a)
+for x, y, a in ((-99, -104, .2), (-88, -119, pi+.1), (-107, 10.5, pi+.1), (-42, 57.6, 2.6), (-178, 121.6, .25), (60, -109.5, 0), (10, -110, 0), (118, -152, 0)): put('Bench', x, y, SPOT['DeckCenter'][2] if -117 < x < -106 else SPOT['DeckTea'][2] if x < -170 else None, a)
 g = Geo('PathLamp'); g.lathe('Paint', [(.07, -.2), (.07, .02), (.045, .05), (.045, .82), (.075, .85)], 8, (.10, .09, .08)); g.lathe('Lamp', [(.062, .85), (.062, 1.0)], 8, (1, .86, .62)); g.lathe('Paint', [(.10, 1.0), (.09, 1.04), (.01, 1.08)], 8, (.10, .09, .08)); LAMPS = []
 def lamp(i, x, y, a): put('PathLamp', x, y); LAMPS.append([round(x, 1), round(y, 1), round(gz(x, y)+.95, 2)])
 along('cedar', 6, 999, 13, 1.75, lamp); along('stair', 4, 999, 11, -1.85, lamp); along('mid', 4, 105, 14, -1.7, lamp); along('east', 6, 999, 15, 1.7, lamp); along('plaza', 6, 999, 14, -3.0, lamp)
@@ -81,12 +81,14 @@ CAF = (-58.7, -98.6, atan2(5, 21.6)); g = Geo('TeaHouse'); gable(g, 21.5, 7.6, 3
 for x in np.linspace(-9.4, 9.4, 9): g.box('Wood', x-.11, x+.11, -3.95, -3.70, .3, 3.5, WD)
 for i, x in enumerate(np.linspace(-8.2, 8.2, 8)): window(g, x, -3.82, .35 if i in (3, 4) else 1.0, 1.9, 2.5 if i in (3, 4) else 1.75, 2)
 for x in (-10.76, 10.76): g.box('Wood', x-.04, x+.04, -3.7, 3.7, 1.9, 2.05, WD)
-g.box('Paint', -4.5, 4.5, -4.86, -4.78, 3.02, 3.50, (.10, .055, .03)); r = np.random.default_rng(6)
+r = np.random.default_rng(6)
 for i in range(136): u = -10.2+i*.15; g.box('Wood', u-.07, u+.07, -10.2, -3.9, .26, .32, A(WL)*r.uniform(.82, 1.08))
 g.box('Wood', -10.3, 10.2, -10.2, -3.9, .10, .26, WD); [g.box('Wood', u, u+1.4, -10.75, -10.2, -.1, .15, WL) for u in (-1.4, 0)]
 for x, y in ((-10, -10), (-4, -10), (4, -10), (10, -10)): g.rod('Wood', (x, y, .3), (x, y, 2.9), .075, 8, WD)
 for y in (-10,): g.bar('Wood', (-10.3, y, 2.95), (10.3, y, 2.95), .12, .18, WD)
-for u in np.arange(-10, 10.1, .8): g.bar('Wood', (u, -10.35, 3.08), (u, -4.2, 3.22), .07, .10, WL)
+# 시렁의 살은 처마 끝에 댄 받침목에서 끝나고, 간판은 앞 보의 마당 쪽에 건다. 둘 다 지붕과 겹치지 않는다
+for u in np.arange(-10, 10.1, .8): g.bar('Wood', (u, -10.35, 3.08), (u, -4.82, 3.206), .07, .10, WL)
+g.box('Wood', -10.3, 10.3, -4.94, -4.84, 2.97, 3.15, WD); g.box('Paint', -2.75, 2.75, -10.17, -10.09, 2.49, 2.99, (.10, .055, .03)); [g.box('Wood', u-.04, u+.04, -10.09, -10.05, 2.52, 2.96, WD) for u in (-2.2, 0, 2.2)]
 put('TeaHouse', CAF[0], CAF[1], L._flat['cafe'], CAF[2]); FL = L._flat['cafe']+.32
 def cafe(n, x, y, r=0., z=None): c, s = cos(CAF[2]), sin(CAF[2]); X, Y = CAF[0]+x*c-y*s, CAF[1]+x*s+y*c; put(n, X, Y, FL if z is None else z, CAF[2]+r); SPOT[n] = [round(X, 3), round(Y, 3), round(FL if z is None else z, 3), round(CAF[2]+r, 4)]
 # 탁자와 다기, 가마솥, 멍석
@@ -108,7 +110,7 @@ g = Geo('Tray'); g.lathe('Paint', [(.30, 0), (.36, .02), (.42, .085), (.405, .08
 g = Geo('CafeSet'); g.lathe('Paint', [(.22, 0), (.20, .03), (.03, .05), (.03, .70)], 10, (.10, .10, .10)); g.lathe('Wood', [(.42, .70), (.42, .735)], 20, WL)
 for a in (.4, 2.5, 4.6): x, y = .78*cos(a), .78*sin(a); None; g.loft('Wood', [[(x+.17*cos(t), y+.17*sin(t), z) for t in np.arange(10)/10*2*pi] for z in (.42, .455)], cap=(True, True), c=WL); [g.rod('Paint', (x+.12*cos(b), y+.12*sin(b), 0), (x+.09*cos(b), y+.09*sin(b), .42), .012, 4, (.1, .1, .1)) for b in (0, 2.1, 4.2)]
 for x, y in ((6.4, -6.0), (8.8, -8.4), (5.6, -9.0)): cafe('CafeSet', x, y, x)
-g = Geo('Store'); gable(g, 20, 10.5, 3.7, 2.6, (.66, .62, .55), (.30, .31, .33), .9); [window(g, x, -5.27, 1.0, 2.4, 1.8, 3) for x in (-7.8, -4.2, 4.2, 7.8)]; window(g, 0, -5.27, .32, 3.0, 2.6, 4); g.box('Paint', -4, 4, -6.0, -5.9, 3.1, 3.7, (.05, .20, .09)); put('Store', 134.6, -195, None, pi-.06)
+g = Geo('Store'); gable(g, 20, 10.5, 3.7, 2.6, (.66, .62, .55), (.30, .31, .33), .9); [window(g, x, -5.27, 1.0, 2.4, 1.8, 3) for x in (-7.8, -4.2, 4.2, 7.8)]; window(g, 0, -5.27, .32, 3.0, 2.6, 4); g.box('Paint', -4, 4, -6.27, -6.17, 3.1, 3.7, (.05, .20, .09)); put('Store', 134.6, -195, None, pi-.06)
 g = Geo('Booth'); gable(g, 4.6, 3.4, 2.7, 1.1, (.55, .40, .26), (.33, .17, .10), .55); window(g, 0, -1.72, 1.05, 2.2, 1.0, 2); put('Booth', 141, -124.5, None, .15)
 g = Geo('LogCabin'); g.box('Paint', -4.2, 4.2, -3.2, 3.2, -1, .3, (.40, .38, .35))
 for i in range(9): z = .42+i*.29; [g.rod('Wood', (-4.3, s*2.9, z), (4.3, s*2.9, z), .155, 8, A((.58, .38, .22))*(.9+.03*(i % 4))) for s in (-1, 1)]; [g.rod('Wood', (s*4., -3.2, z+.145), (s*4., 3.2, z+.145), .155, 8, A((.55, .36, .21))*(.9+.03*(i % 3))) for s in (-1, 1)]
@@ -118,7 +120,7 @@ g = Geo('Pavilion'); oc = lambda r_, z: [(r_*cos(a), r_*sin(a), z) for a in (np.
 for p in oc(2.5, 0): g.rod('Wood', (p[0], p[1], .15), (p[0], p[1], 3.0), .12, 10, (.46, .20, .12))
 P = oc(2.5, 0)
 for a, b in zip(P[:7], P[1:8]): g.bar('Wood', (*a[:2], 1.05), (*b[:2], 1.05), .07, .07, (.42, .2, .12)); g.bar('Wood', (*a[:2], 2.85), (*b[:2], 2.85), .14, .22, (.30, .14, .09)); [g.rod('Wood', (*lerp(A(a), A(b), t)[:2], .55), (*lerp(A(a), A(b), t)[:2], 1.05), .025, 4, (.42, .2, .12)) for t in np.linspace(.12, .88, 6)]
-g.bar('Wood', (*P[7][:2], 2.85), (*P[0][:2], 2.85), .14, .22, (.30, .14, .09)); g.loft('Roof', [oc(2.4, 2.95), oc(3.9, 2.98), oc(3.92, 3.10), oc(2.6, 3.62), oc(1.3, 4.45), oc(.22, 5.35)], c=(.34, .35, .37)); [g.bar('Roof', a, b, .13, .13, (.28, .29, .31)) for u, v in ((3.92, 2.6), (2.6, 1.3), (1.3, .22)) for a, b in zip(oc(u, {3.92: 3.14, 2.6: 3.66, 1.3: 4.49}[u]), oc(v, {2.6: 3.66, 1.3: 4.49, .22: 5.39}[v]))]; g.lathe('Roof', [(.26, 5.3), (.30, 5.5), (.18, 5.75), (.02, 6.0)], 8, (.3, .31, .33)); put('Pavilion', -216, -103, None, 0)
+g.bar('Wood', (*P[7][:2], 2.85), (*P[0][:2], 2.85), .14, .22, (.30, .14, .09)); g.loft('Roof', [oc(2.4, 2.95), oc(3.9, 2.98), oc(3.92, 3.10), oc(2.6, 3.62), oc(1.3, 4.45), oc(.22, 5.35)], cap=(True, False), c=(.34, .35, .37)); [g.bar('Roof', a, b, .13, .13, (.28, .29, .31)) for u, v in ((3.92, 2.6), (2.6, 1.3), (1.3, .22)) for a, b in zip(oc(u, {3.92: 3.14, 2.6: 3.66, 1.3: 4.49}[u]), oc(v, {2.6: 3.66, 1.3: 4.49, .22: 5.39}[v]))]; g.lathe('Roof', [(.26, 5.3), (.30, 5.5), (.18, 5.75), (.02, 6.0)], 8, (.3, .31, .33)); put('Pavilion', -216, -103, None, 0)
 def block(n, i, h, wall, band, flr=3.6, roof=(.42, .43, .44)):       # 지도의 바깥선을 세운 건물
     p = L.lines('bld')[i][:-1]; a = np.sum(p[:, 0]*np.roll(p[:, 1], -1)-p[:, 1]*np.roll(p[:, 0], -1)); p = p if a > 0 else p[::-1]; c = p.mean(0); q = p-c; z = min(gz(*v) for v in p); H = max(gz(*v) for v in p)-z+h; g = Geo(n); g.ext('Paint', q, -1.5, H, wall, (False, False)); g.ext('Paint', q*1.0, H, H+.01, roof); g.ext('Paint', q*1.025, H-.5, H+.35, A(wall)*.86, (False, False)); g.ext('Paint', q*.985, H-.5, H+.35, A(wall)*.7, (False, False)); g.p['Paint']['f'][-len(q):] = [f[::-1] for f in g.p['Paint']['f'][-len(q):]]; g.add('Paint', [v for a_, b_ in zip(q*.985, q*1.025) for v in ((*a_, H+.35), (*b_, H+.35))], [[2*k, 2*k+1, (2*k+3) % (2*len(q)), (2*k+2) % (2*len(q))] for k in range(len(q))], None, A(wall)*.9)
     for u, v in zip(q, np.roll(q, -1, 0)):
@@ -313,7 +315,7 @@ for x, y, s, a, k in TREES:
     for q in (['0', '1'] if n in ('Cedar', 'Broad', 'Pine') else ['0'])+['M']+(['F', 'X'] if n in ('Cedar', 'Broad', 'Pine') else []):   # 모양마다 하나는 꼭 들어가게 한다
         if n+q not in seen and d < 40: seen.add(n+q); lod = q; break
     z = gz(x, y)-.15; me = leafy(n+lod, int(r.integers(3))) if n in ('Broad', 'Cherry', 'Lone', 'Bush') else ME[n+lod]; o = place(n+lod, me, x, y, z, a, s, WOODS); (near_t if e < 330 and d < 60 or lod in '01X' else far_t).append(o)
-for n in ('Shoot', 'Tuft0', 'Tuft1', 'Flower'): p = NR[len(NR)//2][len(NR[len(NR)//2])//2]; place(n, ME[n], *p, gz(*p)+.80, 0, 1, SITE)
+for n in ('Shoot', 'Tuft0', 'Tuft1', 'Flower'): q = np.concatenate(NR); p = q[np.argmin(np.hypot(*(q-(-155.28, -104.10)).T))]; place(n, ME[n], *p, gz(*p)+.80, 0, 1, SITE)
 def shrink(path):
     """꼭짓점 색을 실수 넷에서 바이트 넷으로 바꾸고, 그림이 없는 재질의 UV를 빼 .glb를 줄인다(glTF 기본 규격 안)"""
     f = open(path, 'rb').read(); n = struct.unpack('<I', f[12:16])[0]; j = json.loads(f[20:20+n]); D = f[28+n:]; V, Ac = j['bufferViews'], j['accessors']; new = {}; pr = [p for m in j['meshes'] for p in m['primitives']]; plain = ('Paint', 'Lamp', 'Cloth', 'Crown', 'Gloss', 'Metal', 'TeaLeaf', 'Glass')

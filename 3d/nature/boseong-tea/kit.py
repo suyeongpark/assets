@@ -106,10 +106,11 @@ class Geo:
         if cap[1]: F.append([(n-1)*k+j for j in range(k)]); U is not None and U.append([(0, 0)]*k)
         return s.add(m, R.reshape(-1, 3), F, U, c if cr is None else np.repeat(np.asarray(cr, float), k, 0))
     def lathe(s, m, prof, seg=16, c=(1, 1, 1), cr=None): return s.loft(m, [[(r*cos(a), r*sin(a), z) for a in np.arange(seg)/seg*2*pi] for r, z in prof], c=c, cap=(prof[0][0] > .004, prof[-1][0] > .004), cr=cr)
+    # rod와 bar의 단면은 p에서 q로 가는 쪽에서 볼 때 시계 반대로 돈다. 거꾸로면 면이 안쪽을 본다
     def rod(s, m, p, q, r, k=6, c=(1, 1, 1), cap=(True, True), r2=None, uv=None):
-        p, q = A(p, float), A(q, float); d = (q-p)/np.linalg.norm(q-p); u = np.cross(d, (0, 0, 1) if abs(d[2]) < .95 else (1, 0, 0)); u /= np.linalg.norm(u); w = np.cross(u, d); a = (np.arange(k)+.5)/k*2*pi; o = np.outer(np.cos(a), u)+np.outer(np.sin(a), w); return s.loft(m, [p+o*r, q+o*(r if r2 is None else r2)], cap=cap, c=c, uv=uv)
+        p, q = A(p, float), A(q, float); d = (q-p)/np.linalg.norm(q-p); u = np.cross(d, (0, 0, 1) if abs(d[2]) < .95 else (1, 0, 0)); u /= np.linalg.norm(u); w = np.cross(u, d); a = (np.arange(k)+.5)/k*2*pi; o = np.outer(np.cos(a), u)-np.outer(np.sin(a), w); return s.loft(m, [p+o*r, q+o*(r if r2 is None else r2)], cap=cap, c=c, uv=uv)
     def bar(s, m, p, q, w, h, c=(1, 1, 1), cap=(True, True)):
-        p, q = A(p, float), A(q, float); d = (q-p)/np.linalg.norm(q-p); u = np.cross(d, (0, 0, 1)); u = u/np.linalg.norm(u) if np.linalg.norm(u) > .01 else A((1., 0, 0)); t = np.cross(u, d); o = A([-u*w-t*h, u*w-t*h, u*w+t*h, -u*w+t*h])/2; return s.loft(m, [p+o, q+o], cap=cap, c=c)
+        p, q = A(p, float), A(q, float); d = (q-p)/np.linalg.norm(q-p); u = np.cross(d, (0, 0, 1)); u = u/np.linalg.norm(u) if np.linalg.norm(u) > .01 else A((1., 0, 0)); t = np.cross(u, d); o = A([-u*w+t*h, u*w+t*h, u*w-t*h, -u*w-t*h])/2; return s.loft(m, [p+o, q+o], cap=cap, c=c)
     def ext(s, m, P, z0, z1, c=(1, 1, 1), cap=(True, True)): P = np.asarray(P, float); return s.loft(m, [np.c_[P, np.full(len(P), z)] for z in (z0, z1)], cap=cap, c=c)
     def ball(s, m, ctr, r, seg=10, rings=6, c=(1, 1, 1), f=None):
         ctr, r = A(ctr, float), np.broadcast_to(np.asarray(r, float), 3); R = [[ctr+r*A([sin(t)*cos(a), sin(t)*sin(a), cos(t)])*(f(t, a) if f else 1) for a in np.arange(seg)/seg*2*pi] for t in np.linspace(pi*.985, pi*.015, rings+1)]; return s.loft(m, R, c=c, cap=(True, True))
