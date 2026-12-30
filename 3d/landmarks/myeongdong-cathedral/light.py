@@ -43,7 +43,7 @@ def bake(WEB, OBJ, lamps, rings):
             if r[j] > 14: break
             u = d[j]/max(r[j], .3); h = B.ray_cast(Vector(p), Vector(u), max(.01, r[j]-.55))
             if h[0] is None: direct[a, :, 3] += LP[j, 3]*np.maximum(0, AX@u)/max(r[j], .9)**2*1.6
-    bad = back > NR*.30
+    x, y = P[:, 0], abs(P[:, 1]); bad = (back > NR*.30) | (x < 9.9) & (y > 2.5) | (x < 41.4) & (y > 11.05)      # 벽 속과, 정면 벽과 측랑 벽의 바깥에 놓인 점은 버리고 안쪽의 점으로 채운다
     def fill(E):
         G = E.reshape(nx, ny, nz, 24).copy(); ok = (~bad).reshape(nx, ny, nz)
         for _ in range(5):

@@ -51,7 +51,7 @@ def aisle(s):
     for k in range(5): glass(Side('Glass', s, AO), dict(lan=[(f.A(bayx(k))+c, w, a, b, h) for c, w, a, b, h in AW['lan']], cir=[(f.A(bayx(k))+c, z, r) for c, z, r in AW['cir']]), -.40, 'Stained', cell('aisle', (k if s > 0 else 4-k)+(0 if s > 0 else 5)))
     # 여섯째 칸: 옆문과 장미창
     a0, a1 = f.R(X0+BAY*5, XT0-.6); c = (a0+a1)/2; c = f.A(X0+BAY*5+2.35); door = (c, 1.15, FL, 2.45, 1.05); pr = rolls(.52, .0, 2, .07, .17, .16)+[(0, -.33), (0, -.75)]
-    f.sheet('BrickRed', rect(a0, a1, 0, AEAVE), [apath(door[0], door[1], 0.02, *door[3:], .52), circ(c, 6.6, .95)]); orders(f, (c, 1.15, 0, 2.45, 1.05), pr, 'BrickGray'); label(f, door, .54); leaf2(f, door, -.42); ringed(f, c, 6.6, .75, 'BrickGray', -.45, .02, .20); wheel(f, c, 6.6, .76, -.32); rose = dict(lan=[], cir=[(c, 6.6, .74)]); glass(Side('Glass', s, AO), rose, -.40, 'Stained', cell('rose', 0))
+    f.sheet('BrickRed', rect(a0, a1, 0, AEAVE), [apath(door[0], door[1], 0.02, *door[3:], .52), circ(c, 6.6, .95)]); orders(f, (c, 1.15, 0, 2.45, 1.05), pr, 'BrickGray'); label(f, door, .54); leaf2(f, door, -.42); f.box('Granite', c-1.10, c+1.10, .5, FL, AI-AO, 0); ringed(f, c, 6.6, .75, 'BrickGray', -.45, .02, .20); wheel(f, c, 6.6, .76, -.32); rose = dict(lan=[], cir=[(c, 6.6, .74)]); glass(Side('Glass', s, AO), rose, -.40, 'Stained', cell('rose', 0))
     f.box('Granite', a0, a1, 0, .62, 0, .10); bevel(f, 'Granite', a0, a1, .62, .72, .10, 0); f.box('Granite', c-1.0, c+1.0, 0, .75, 0, .9); f.box('Granite', c-1.0, c+1.0, 0, .56, .9, 1.25); f.box('Granite', c-1.0, c+1.0, 0, .37, 1.25, 1.6); f.box('Granite', c-1.0, c+1.0, 0, .18, 1.6, 1.95); corbels(f, a0, a1, AEAVE-.08)
     for x in (X0+BAY*5+.95+.1, XT0-1.15): buttress(f, f.A(x), .62, [(3.2, .72), (9.3, .55)], cap=.35)
     buttress(f, f.A(X0+BAY*5), .95, [(3.3, 1.15), (9.35, .86)], cap=.42); f.box('Granite', a0, a1, FL-.9, .02, -.7, 0)
@@ -131,7 +131,8 @@ def front():
         buttress(f, -s*11.42, 1.05, [(3.6, 1.35), (8.0, 1.0), (10.3, .70)], cap=.45); g = Side(G, s, AO); buttress(g, g.A(x+.5), 1.05, [(3.6, 1.35), (8.0, 1.0), (10.3, .70)], cap=.45)
         P_('BrickGray').span(x-.02, x+1.02, *sorted((s*10.92, s*(AO+.02))), 9.4, 12.0); P_('Granite').span(x-.10, x+1.10, *sorted((s*10.84, s*(AO+.10))), 11.95, 12.12)
         for dx, dy in ((.24, 11.66), (.78, 11.16)): P_('BrickGray').box((x+dx, s*dy, 12.45), (.46, .46, .70)); pinnacle(P_, x+dx, s*dy, 12.78, .50, 1.15, cross=False); [P_('CopperDark').box((x+dx+a, s*dy+b, 13.80), (.10, .10, .14)) for a, b in ((.1, 0), (-.1, 0), (0, .1), (0, -.1))]; P_('CopperDark').ball((x+dx, s*dy, 14.0), .10, 6, 4)
-        # 옆문 앞의 계단
+        # 옆문 앞의 계단과 문턱. 문턱은 벽 두께만큼 깊어 문 밑에 틈이 없다
+        f.box('Granite', c-1.37, c+1.37, .5, FL, x-X0, 0)
         for i in range(4): f.box('Granite', c-1.35-.32*i, c+1.35+.32*i, 0, .75-.185*i, 0, 1.15+.36*i)
 def tower():
     cx, hw = 5.45, 3.45; F0 = {'w': Face(G, (cx-hw, 0), -pi/2), 's': Face(G, (cx, -hw), 0.), 'n': Face(G, (cx, hw), pi), 'e': Face(G, (cx+hw, 0), pi/2)}

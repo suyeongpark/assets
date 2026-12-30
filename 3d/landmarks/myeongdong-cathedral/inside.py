@@ -86,7 +86,7 @@ def plan_walls():
         P_('Plaster').span(55.72, 58.2, *sorted((s*4.96, s*5.74)), FL, 9.9); P_('Granite').span(55.9, 58.2, *sorted((s*5.0, s*5.79)), FL, FL+.45)
         f = Face(G, (58.0, s*8.1), -pi/2); c = -(s*8.65-s*8.1); f.sheet('Plaster', lun(5.9, SPR, AVH, FL), [circ(c, 8.25, 1.02, 28)]); mould(f, [circ(c, 8.25, r, 28) for r in (1.02, .98, .86, .84)], [0, .05, -.1, -.12], 'BrickIn', closed=True); O.wheel(f, c, 8.25, .85, -.18, 'BrickIn'); chapel(f, c, s)
         # 측랑의 앞벽과 옆문
-        f = Face(G, (X0, s*8.1), pi/2); c = s*8.55-s*8.1; c = (s*8.55-s*8.1); door = (c, 1.5, FL, 2.85, 1.2); f.sheet('Plaster', lun(5.9, SPR, AVH, FL), [apath(c, 1.5, FL+.01, 2.85, 1.2, .2)]); orders(f, door, [(.2, 0), (.2, .03), (.05, .03), (0, 0), (0, -.4)], 'BrickIn'); teeth(f, door, .18, 'BrickIn', .10, .2); O.leaf2(f, door, -.25, 'Pew'); P_('BrickIn').span(9.7, 10.36, *sorted((s*4.2, s*6.45)), FL, SPR+.1)
+        f = Face(G, (X0, s*8.1), pi/2); c = s*8.55-s*8.1; c = (s*8.55-s*8.1); door = (c, 1.5, FL, 2.85, 1.2); f.sheet('Plaster', lun(5.9, SPR, AVH, FL), [apath(c, 1.5, FL+.01, 2.85, 1.2, .2)]); orders(f, door, [(.2, 0), (.2, .03), (.05, .03), (0, 0), (0, -.4)], 'BrickIn'); teeth(f, door, .18, 'BrickIn', .10, .2); O.leaf2(f, door, -.08, 'Pew'); P_('BrickIn').span(9.7, 10.36, *sorted((s*4.2, s*6.45)), FL, SPR+.1)
         # 익랑
         f = Face(G, ((XT0+XT1)/2, s*GI), 0. if s > 0 else pi); W = XT1-XT0; T = O.TW; f.sheet('Plaster', lun(W, VSP, VH, FL), [apath(*T['arch'], .4)]); inwin(f, T, -.34, splay=.4, n=11); string(f, -W/2, W/2, 5.7, 'BrickIn', .2, .1); f.box('Granite', -W/2, W/2, FL, FL+.45, 0, .05); [confess(f, x) for x in (-3.0, 3.0)]
         for x, a in ((XT0, pi/2), (XT1, -pi/2)):

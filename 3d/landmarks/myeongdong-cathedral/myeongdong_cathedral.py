@@ -8,6 +8,7 @@ import bpy, numpy as np
 from mathutils import Vector
 import kit, glass
 from kit import mat, group, PARTS, ROOT, OBJ, FLOOR, WALL
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../shared')); import outward      # 뒤집힌 면 바로잡기
 t0 = time.time(); HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.environ.get('OUT', HERE); WEB = HERE+'/web/src'; os.makedirs(WEB, exist_ok=True); N = 'myeongdong_cathedral'
 bpy.ops.wm.read_factory_settings(use_empty=True); SC = bpy.context.scene; SC.unit_settings.system = 'METRIC'; kit.pictures(); kit.save('glass', np.asarray(glass.paint()).astype(float)/255, 86)
 warm = (1, .76, .46)
@@ -23,11 +24,11 @@ for m in ONLY: r = importlib.import_module(m).build(); r and EXTRA.update(r); pr
 [p.done() for p in PARTS.values()]; bpy.context.view_layer.update(); tri, seen = {}, {}
 for o in OBJ: k = o.name.split('.')[0]; n = seen.setdefault(o.data.name, 0) or sum(len(p.vertices)-2 for p in o.data.polygons); seen[o.data.name] = n; tri[k] = tri.get(k, 0)+n
 print('물체', len(OBJ), '삼각형', sum(tri.values()), '저장되는 삼각형', sum(seen.values()), sorted(tri.items(), key=lambda k: -k[1])[:22], round(time.time()-t0), '초', flush=True)
-if os.environ.get('PACK') != '0' and set(ONLY) >= set(MODS): import pack; pack.save(WEB, OBJ, EXTRA)
+if os.environ.get('PACK') != '0' and set(ONLY) >= set(MODS): import pack; outward.fix(); pack.save(WEB, OBJ, EXTRA)
 if os.environ.get('BAKE'): import light; light.bake(WEB, OBJ, EXTRA['lamps'], EXTRA['rings'])      # 안의 간접광. 안의 모양을 바꾸었을 때만 다시 셈한다
 if os.environ.get('EXPORT') != '0':      # 둘레의 단순한 건물(Around)은 용량이 커서 화면과 .blend에만 둔다
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in [*OBJ, *ROOT.values()] if 'Around' not in (o.name, o.parent and o.parent.name)]; bpy.context.view_layer.objects.active = root
-    bpy.ops.export_scene.gltf(filepath=f'{OUT}/{N}.glb', use_selection=True, export_apply=True, export_vertex_color='MATERIAL'); bpy.ops.wm.usd_export(filepath=f'{OUT}/{N}.usdz', selected_objects_only=True); print('내보냄', [(e, os.path.getsize(f'{OUT}/{N}.{e}')) for e in ('glb', 'usdz')], flush=True)
+    outward.fix(); bpy.ops.export_scene.gltf(filepath=f'{OUT}/{N}.glb', use_selection=True, export_apply=True, export_vertex_color='MATERIAL'); bpy.ops.wm.usd_export(filepath=f'{OUT}/{N}.usdz', selected_objects_only=True); print('내보냄', [(e, os.path.getsize(f'{OUT}/{N}.{e}')) for e in ('glb', 'usdz')], flush=True)
 # ── .blend에만 있는 하늘, 해, 땅, 카메라 (모델 파일에는 들어가지 않는다)
 C = bpy.data.collections.new('Surroundings'); SC.collection.children.link(C)
 w = bpy.data.worlds.new('Sky'); SC.world = w; w.use_nodes = True; nt = w.node_tree; bg = nt.nodes['Background']; tc = nt.nodes.new('ShaderNodeTexCoord'); sp = nt.nodes.new('ShaderNodeSeparateXYZ'); ramp = nt.nodes.new('ShaderNodeValToRGB'); nt.links.new(tc.outputs['Generated'], sp.inputs[0]); nt.links.new(sp.outputs[2], ramp.inputs[0]); nt.links.new(ramp.outputs[0], bg.inputs[0]); ramp.color_ramp.elements[0].color = (.62, .74, .86, 1); ramp.color_ramp.elements[1].color = (.10, .25, .55, 1); ramp.color_ramp.elements[1].position = .7; bg.inputs[1].default_value = .9
@@ -39,4 +40,4 @@ look = lambda p, t, lens: (setattr(cam, 'location', p), setattr(cam, 'rotation_e
 r = SC.render; r.engine = 'BLENDER_EEVEE_NEXT'; SC.eevee.taa_render_samples = 12; SC.view_settings.view_transform = 'AgX'; SC.view_settings.look = 'AgX - Medium High Contrast'; r.resolution_x, r.resolution_y = [int(v) for v in os.environ.get('SIZE', '1200,800').split(',')]; look(*V0)
 for i, s in enumerate(os.environ.get('SHOT', '').split(';')):
     if s: v = [float(x) for x in s.split(',')]; look(v[:3], v[3:6], v[6]); r.filepath = f'{OUT}/shot{i}.png'; bpy.ops.render.render(write_still=True)
-if os.environ.get('EXPORT') != '0': look(*V0); bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{N}.blend', compress=True); print('blend', os.path.getsize(f'{OUT}/{N}.blend'))
+if os.environ.get('EXPORT') != '0': look(*V0); bpy.context.preferences.filepaths.save_version = 0; outward.fix(); bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{N}.blend', compress=True); print('blend', os.path.getsize(f'{OUT}/{N}.blend'))
