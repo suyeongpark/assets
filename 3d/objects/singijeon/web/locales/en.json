@@ -1,0 +1,89 @@
+{
+  "page": { "title": "Singijeon and Hwacha", "wait": "Gathering the fuses" },
+  "row": { "쏠 것": "Arrows", "뜯어볼 것": "Look inside" },
+  "shoot": { "button": "Fire", "progress": "Progress of the firing", "slow": "Slow", "hour": "Time of day" },
+  "view": {
+    "화차": "Hwacha", "신기전기": "Launcher", "바퀴": "Wheels", "뒤에서": "From behind", "따라가기": "Follow",
+    "과녁": "Targets", "네 신기전": "Four types", "뜯어보기": "Take apart"
+  },
+  "what": { "화차": "100 Medium Singijeon", "산화신기전": "1 Fire-scattering Singijeon" },
+  "whatTip": { "화차": "Fired from the hwacha", "산화신기전": "Fired from a trestle" },
+  "kind": { "so": "Small", "mid": "Medium", "dae": "Large", "san": "Fire-scattering" },
+  "kindTitle": {
+    "so": "Small Singijeon (so-singijeon)", "mid": "Medium Singijeon (jung-singijeon)",
+    "dae": "Large Singijeon (dae-singijeon)", "san": "Fire-scattering Singijeon (sanhwa-singijeon)"
+  },
+  "kindText": {
+    "so": "The smallest singijeon. It has only an iron tip, with no explosive tube at the front.",
+    "mid": "The singijeon that was loaded into the hwacha. A small explosive tube sits inside the front end of the powder tube and goes off at the end of the flight.",
+    "dae": "A record says that 90 were made in the reign of King Sejong and used at Uiju Fortress. A separate explosive tube is attached in front of the powder tube.",
+    "san": "The name means a singijeon that scatters fire. Instead of an explosive tube, the upper part of the powder tube is left empty and packed with a bundle of jihwa (small fire tubes) and explosives. The number of pieces is estimated."
+  },
+  "tell": {
+    "전체": "Singijeon and Hwacha", "화차": "King Munjong's Hwacha (1451)",
+    "신기전기": "Launcher (singijeon-gi, 神機箭機)", "바퀴": "Wheels and axle", "뒤에서": "When the fuse is lit",
+    "따라가기": "Following one arrow", "과녁": "Targets in an empty field",
+    "네 신기전": "The four types side by side", "san": "One Fire-scattering Singijeon"
+  },
+  "tellText": {
+    "전체": "In 1448 (the 30th year of King Sejong), the juhwa (走火), a rocket arrow in use since Goryeo, was improved and named singijeon (神機箭). In 1451 (the 1st year of King Munjong), the hwacha was made, a cart that holds 100 Medium Singijeon and fires them one after another. The Veritable Records say that King Munjong himself explained how it should be built.",
+    "화차": "The body stands on posts above the wheel axle. When the handle end is lowered, the front rises and the firing angle gets steeper. In ordinary times the launcher was to be taken off and the cart used to carry loads. Try changing the angle with the slider below.",
+    "신기전기": "One hundred square wooden tubes with holes through them are stacked in 7 tiers inside a box. The arrows are pushed in tail first. The fuses of each tier are gathered and lit together, so the tiers fire in order from the top.",
+    "바퀴": "The wheels are set closer together than the body is wide, so the cart can pass along narrow roads. Each has a hub, fourteen spokes and a rim joined from seven pieces. The number of spokes follows a drawing in the Byeonggi Doseol of 1474, and the iron tire and nails are estimated.",
+    "뒤에서": "The fuse burns down and lights the powder tube. The force of the gas shooting out behind makes the arrow fly by itself. Unlike a bow or a cannon, nothing pushes the arrow out, so the hwacha only sets the direction and angle.",
+    "따라가기": "It speeds up while the powder tube burns, and after that it falls like a thrown stone. The long shaft and the feathers keep the head pointing forward.",
+    "과녁": "Flags stand every 50 m from 100 m on. Sources give the range of the Medium Singijeon as anywhere from 150 m to 250 m. This page follows the results of firing a reconstruction (200–250 m).",
+    "네 신기전": "From the top: Small, Medium, Fire-scattering and Large Singijeon. The Large Singijeon is more than three times as long as a person is tall. The person beside it is 170 cm tall.",
+    "san": "It is too big to load on the hwacha, so here it is fired from a trestle. As it starts to come down, the jihwa packed in the front of the powder tube burst out and scatter fire. In a test in 2009 it flew 500–600 m."
+  },
+  "fact": {
+    "pull": "Hwacha", "load": "Medium Singijeon", "six": "Six tiers", "bottom": "Lowest tier",
+    "wheel": "Wheel diameter", "body": "Body", "most": "Steepest angle", "box": "One wooden tube",
+    "hole": "Hole diameter", "frame": "Whole launcher", "across": "Diameter", "spokes": "Spokes",
+    "so": "Small Singijeon", "mid": "Medium Singijeon", "san": "Fire-scattering Singijeon",
+    "dae": "Large Singijeon", "length": "{cheok} ({m} m)", "tube": "Powder tube", "bomb": "Explosive tube",
+    "far": "Range", "angle": "Firing angle", "deg": "{n}°", "land": "Lands at", "about": "about {m} m",
+    "between": "{a}–{b} m", "top": "Highest point", "m": "{m} m"
+  },
+  "factText": {
+    "pull": "Pulled by two people", "load": "100 in 7 tiers", "six": "15 each", "bottom": "10",
+    "wheel": "87 cm", "body": "2.3 m long, 74 cm wide", "most": "about 40°",
+    "box": "7 chon 5 pun long, 1 chon 8 pun wide", "hole": "1 chon 5 pun (4.6 cm)",
+    "frame": "3 cheok 7 chon 5 pun long (1.15 m)", "across": "87 cm", "spokes": "14", "so": "1.01 m",
+    "mid": "1.38 m", "san": "5.21 m", "dae": "5.21 m + explosive tube"
+  },
+  "cheok": { "so": "3 cheok 3 chon", "mid": "4 cheok 5 chon", "dae": "17 cheok", "san": "17 cheok" },
+  "tube": {
+    "so": "4 chon 7 pun (14.4 cm)", "mid": "6 chon 4 pun (19.6 cm)",
+    "dae": "2 cheok 2 chon 2 pun 5 ri (68.2 cm)", "san": "2 cheok 2 chon 2 pun 5 ri (68.2 cm)"
+  },
+  "bomb": {
+    "so": "None",
+    "mid": "Small explosive tube (inside the front end of the powder tube)",
+    "dae": "Large Singijeon explosive tube (22.4 cm)", "san": "Bundle of jihwa and explosives"
+  },
+  "far": { "so": "100–150 m", "mid": "150–250 m", "dae": "1 km or more (estimated)", "san": "500–600 m (test)" },
+  "data": {
+    "shot": "Arrows fired", "height": "Height", "heightMid": "Height of the middle arrow",
+    "inside": "Still in the launcher", "landed": "Stuck in the ground", "distance": "Distance flown",
+    "speed": "Speed", "flow": "Playback", "slow": "Five times slower"
+  },
+  "tag": {
+    "shaftName": "Shaft",
+    "shaftLong": "Shaft: long bamboo, a stabilizing stick for straight flight",
+    "shaft": "Shaft: bamboo, keeps the arrow straight", "head": "Iron tip",
+    "tubeCut": "Powder tube: many layers of rolled paper", "tube": "Powder tube: rolled paper",
+    "powder": "Gunpowder: burns and shoots gas backward to push the arrow",
+    "nozzle": "Nozzle: where the gas comes out", "fuse": "Rear fuse: carries the fire to the powder tube",
+    "bombCut": "Explosive tube: a paper tube that goes off at the end",
+    "bomb": "Explosive tube", "link": "Fuse from the powder tube to the explosive tube",
+    "smallBomb": "Small explosive tube: goes off at the end of the flight",
+    "linkMid": "Fuse that carries the fire forward when the powder is spent",
+    "jihwa": "Jihwa and explosives: burst out and scatter fire", "linkSan": "Fuse that lights the jihwa",
+    "bind": "Cord tying the powder tube to the shaft", "fin": "Fletching: three feathers",
+    "so": "Small Singijeon 1.01 m", "mid": "Medium Singijeon 1.38 m",
+    "san": "Fire-scattering Singijeon 5.21 m", "dae": "Large Singijeon 5.21 m",
+    "launcher": "Launcher: holds 100 Medium Singijeon", "handle": "Shafts: handles reaching back",
+    "post": "Post supporting the body", "prop": "Prop", "bar": "Crossbar: held by two people to pull"
+  }
+}

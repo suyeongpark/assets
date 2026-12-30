@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>나전국화넝쿨무늬상자</title>
+<title data-say="page.title"></title>
 <style>/* 공통 모양은 3d/shared/page.css */
 :root{--panel-w:1130px;--pad:104px;--panel:#12151ce0}
 #clock::before{content:"";position:absolute;inset:-40px -90px -34px -60px;z-index:-1;background:radial-gradient(closest-side,#0b0d12c4,#0b0d1290 55%,#0b0d1200)}
@@ -20,22 +20,22 @@ body:is([data-look=수묵화],[data-look=수채화],[data-look=청록산수],[da
 @media(max-width:640px){:root{--pad:72px}#clock{left:14px;top:12px}#clock b{font-size:24px}#clock span{font-size:12.5px;margin-top:5px;max-width:calc(100vw - 28px)}#pad{left:12px;bottom:calc(var(--ph,250px) + 34px)}#pad span{font-size:10.5px}
   #card{left:98px;right:10px;width:auto;top:auto;bottom:calc(var(--ph,250px) + 14px);max-height:25vh;padding:8px 12px 9px}#card h2{font-size:14px}#card p{font-size:12.5px;margin-top:6px}#card table{font-size:12.5px;margin-top:6px}
   #track .marks span{font-size:0}#track .marks span::before{content:attr(data-n);font-size:11px}.scroll{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;max-width:100%;-webkit-mask:linear-gradient(90deg,#000 88%,#0004)}.scroll::-webkit-scrollbar{display:none}#tags div{font-size:11px;padding:2px 6px}}
+/* 언어 단추는 세운 휴대폰에서 설명 카드 위에 띄운다. --card는 카드의 높이(main.js) */
+@media(max-width:640px){#lang{top:calc(-52px - var(--card,0px))}}
+/* 영어는 단추가 길어 눕힌 휴대폰에서 조작판이 높아진다. 줄마다 옆으로 밀게 한다 */
+@media(max-height:500px){:root:not([lang=ko]) #panel .row{flex-wrap:nowrap}:root:not([lang=ko]) #panel .group{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;min-width:0}:root:not([lang=ko]) #panel .group>*{flex:none}}
+@media(max-width:640px){#lang{left:86px}}
+@media(max-height:500px){:root:not([lang=ko]) #clock span{max-width:470px}:root:not([lang=ko]) #track{margin:0 12px}}
 </style></head><body class="compact">
 <div id="cut"></div><div id="tags"></div>
 <div id="clock" aria-live="off"><b></b><span></span></div>
-<div id="card"><h2><span id="ttl"></span><button id="fold" aria-expanded="true">접기</button></h2><p id="say"></p><div id="ray"><svg viewBox="0 0 284 168" aria-label="층마다 되비친 빛이 겹치는 그림"></svg><div id="sw"></div><label>판 두께<input id="thk" type="range" min="290" max="510" step="1" value="352" aria-label="진주층 판의 두께"><b></b></label></div><table id="tab"></table></div>
-<div id="pad" role="slider" tabindex="0" aria-label="빛의 방향" aria-valuetext=""><i></i><span>빛을 끌어 옮기기</span></div>
+<div id="card"><h2><span id="ttl"></span><button id="fold" aria-expanded="true" data-say="ui.fold"></button></h2><p id="say"></p><div id="ray"><svg viewBox="0 0 284 168" data-say-label="ray.figure"></svg><div id="sw"></div><label><span data-say="ray.thick"></span><input id="thk" type="range" min="290" max="510" step="1" value="352" data-say-label="ray.thickTip"><b></b></label></div><table id="tab"></table></div>
+<div id="pad" role="slider" tabindex="0" data-say-label="word.빛의 방향" aria-valuetext=""><i></i><span data-say="light.pad"></span></div>
 <div id="panel">
-  <div class="row"><button id="play" aria-pressed="false">재생</button><div id="track"><input id="hour" type="range" min="0" max="8" step="0.005" value="8" aria-label="만드는 과정"><div class="marks"></div></div></div>
-  <div class="row"><div class="group scroll" id="views"><span>시점</span></div></div>
-  <div class="row"><div class="group" id="lights"><span>조명</span></div><div class="group scroll" id="show"><span>보기</span></div></div>
+  <div class="row"><button id="play" aria-pressed="false" data-say="ui.play"></button><div id="track"><input id="hour" type="range" min="0" max="8" step="0.005" value="8" data-say-label="word.만드는 과정"><div class="marks"></div></div></div>
+  <div class="row"><div class="group scroll" id="views"><span data-say="ui.views"></span></div></div>
+  <div class="row"><div class="group" id="lights"><span data-say="word.조명"></span></div><div class="group scroll" id="show"><span data-say="word.보기"></span></div></div>
 </div>
-<div id="msg">자개를 오려 붙이는 중입니다</div>
-<script>
-const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
-addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
-addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason&&e.reason.message||e.reason).replace(/</g,'&lt;')));
-if(location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../najeonchilgi.html">najeonchilgi.html</a>을 열어주세요.');
-try{const c=document.createElement('canvas');if(!c.getContext('webgl2'))say('이 브라우저에서는 WebGL2를 쓸 수 없습니다.')}catch(e){}
-</script>
+<div id="msg" data-say="page.wait">이 파일은 개발용입니다. 저장소에서 node site/pages.mjs najeonchilgi 를 실행하면 najeonchilgi.html이 만들어집니다.</div>
+<script>LOCALE.guard()</script>
 <script type="module" src="/src/main.js"></script></body></html>

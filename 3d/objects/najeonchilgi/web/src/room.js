@@ -4,10 +4,10 @@ import { noiseTex } from '../../../../shared/noise.js';
 import { hook } from '../../../../shared/mold.js';
 // 상자가 놓인 자리와 네 가지 빛. 빛 하나(key)가 상자의 둘레를 돌고, 둘레의 방(반사와 간접광)도 그 방향에 맞춰 함께 돈다
 export const LIGHTS = {
-  전시실: { k: 0, col: [1, .955, .89], pow: 4.6, env: 1.08, az: -.62, el: .98, dist: 1.15, ang: .34, pen: .9, bg: [.020, .0185, .018], tip: '어두운 진열장의 조명 하나' },
-  '창가 햇빛': { k: 1, col: [1, .90, .75], pow: 5.4, env: 1.0, az: -1.12, el: .62, dist: 1.6, ang: .36, pen: .25, bg: [.105, .088, .066], tip: '창살로 비껴 드는 햇빛과 창호지의 밝은 빛' },
-  촛불: { k: 2, col: [1, .53, .20], pow: .175, env: 1.0, az: -.75, el: .40, dist: .36, ang: 1.0, pen: 1, bg: [.0075, .0042, .0022], tip: '곁에 놓은 촛불 하나. 불꽃이 흔들리면 자개도 일렁인다' },
-  '옆 빛': { k: 3, col: [.93, .96, 1], pow: 6.4, env: 1.25, az: -1.45, el: .16, dist: 1.3, ang: .30, pen: .6, bg: [.0085, .0095, .012], tip: '낮게 스치는 빛. 조각의 턱, 금속 선, 물결, 잔금이 드러난다' },
+  전시실: { k: 0, col: [1, .955, .89], pow: 4.6, env: 1.08, az: -.62, el: .98, dist: 1.15, ang: .34, pen: .9, bg: [.020, .0185, .018] },
+  '창가 햇빛': { k: 1, col: [1, .90, .75], pow: 5.4, env: 1.0, az: -1.12, el: .62, dist: 1.6, ang: .36, pen: .25, bg: [.105, .088, .066] },
+  촛불: { k: 2, col: [1, .53, .20], pow: .175, env: 1.0, az: -.75, el: .40, dist: .36, ang: 1.0, pen: 1, bg: [.0075, .0042, .0022] },
+  '옆 빛': { k: 3, col: [.93, .96, 1], pow: 6.4, env: 1.25, az: -1.45, el: .16, dist: 1.3, ang: .30, pen: .6, bg: [.0085, .0095, .012] },
 };
 const ENV = `varying vec3 vD; uniform float uK; uniform vec3 uBg;
 float bx(vec2 p, vec2 c, vec2 h, float s){ vec2 q=abs(p-c)-h; return 1.-smoothstep(-s,s,max(q.x,q.y)); }

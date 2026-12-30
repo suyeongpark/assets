@@ -1,0 +1,112 @@
+{
+  "page": {
+    "title": "Sacred Bell of Great King Seongdeok",
+    "sub": "National Treasure · Unified Silla, 771 · 3.66 m high · 18.9 tonnes",
+    "credit": "Sources for the dimensions and sound are in the README",
+    "wait": "Hanging the bell"
+  },
+  "hit": { "button": "Strike the bell", "power": "Force", "powerTip": "Striking force", "volume": "Volume" },
+  "view": {
+    "용뉴와 음통": "Dragon loop", "공양자상": "Offering figures", "명문": "Inscription", "유곽": "Panels",
+    "당좌와 종구": "Striking point", "종 안쪽": "Inside", "뒤쪽": "Back", "종각": "Bell pavilion"
+  },
+  "light": { "아침": "Morning", "낮": "Day", "저녁": "Evening", "옆빛": "Side light" },
+  "tab": { "소리": "Sound", "유물": "Bell", "명문": "Inscription", "과정": "Making" },
+  "vib": {
+    "button": "Show vibration", "title": "Vibration", "silent": "Vibration without sound",
+    "text": "Drawn thousands of times larger and very slowly. Only the rhythm of the rise and fall is real. Blue lines are the nodes, which do not move, and orange dotted lines are the antinodes, which move the most."
+  },
+  "why": {
+    "title": "Why the sound rises and falls",
+    "text": "The bell looks round, but its decoration and thickness make it slightly uneven. So one shape of vibration splits into two with slightly different frequencies. Two sounds, vibrating 64.07 and 64.42 times a second, fall in and out of step every 2.9 seconds. This is the beat.",
+    "note": "The frequencies and positions of the vibrations follow published measurements. The relative volumes and the rate of fading were estimated by eye from figures in papers, and the sound of the wood striking is invented. It is not the same as the sound of the real bell."
+  },
+  "listen": {
+    "pick": "Choose what to hear", "place": "Where to strike", "side": "36° to the side",
+    "small": "On small speakers", "high": "Hear it four times higher",
+    "highText": "64 Hz can hardly be heard on phone or laptop speakers. Raising the pitch does not change the speed of the beat.",
+    "key": "<b style=\"color:{low}\">Blue</b> Shape of the lower vibration<br><b style=\"color:{high}\">Orange</b> Shape of the higher vibration<br><b>White dot</b> Where you listen. Drag to move<br><b>Ring</b> Brighter where the beat is clearer",
+    "atSide": "This spot is close to a node of the higher vibration (64.42 Hz). Striking here sounds only the lower vibration, and the 64 Hz beat almost disappears.",
+    "atLotus": "Hitting the striking point starts both vibrations together. The harder the strike, the more high sounds are mixed in."
+  },
+  "where": {
+    "clear": "Where you listen: {deg}° from the striking point. Here the 64 Hz beat is clear. The yellow line is the current moment, and the height is the volume, with the loudest point of each pair as 100.",
+    "medium": "Where you listen: {deg}° from the striking point. Here the 64 Hz beat is moderate. The yellow line is the current moment, and the height is the volume, with the loudest point of each pair as 100.",
+    "weak": "Where you listen: {deg}° from the striking point. Here the 64 Hz beat is weak. The yellow line is the current moment, and the height is the volume, with the loudest point of each pair as 100."
+  },
+  "solo": {
+    "전체": "All", "64Hz 짝": "64 Hz pair", "64.07Hz만": "64.07 Hz only", "64.42Hz만": "64.42 Hz only",
+    "168Hz 짝": "168 Hz pair", "168.52Hz만": "168.52 Hz only", "168.63Hz만": "168.63 Hz only"
+  },
+  "graph": {
+    "ring": "Bell from above", "ringTip": "The bell from above and where you listen",
+    "beat": "beat every {s} s", "none": "one vibration only, so no beat", "sec": " s"
+  },
+  "about": {
+    "전체": "Sacred Bell of Great King Seongdeok", "용뉴와 음통": "One dragon and a sound tube",
+    "공양자상": "Kneeling offering figures", "유곽": "Upper band and panels",
+    "당좌와 종구": "Striking point and scalloped rim", "종 안쪽": "Inside the bell",
+    "뒤쪽": "The myeong on the back", "종각": "Bell pavilion", "단면": "Wall thickness and interior",
+    "hook": "Hide the iron hanger", "end": "Finish"
+  },
+  "aboutText": {
+    "전체": "King Gyeongdeok of Silla began the bell to honor his father, King Seongdeok, and his son King Hyegong completed it in 771. It is 3.66 m high, 2.27 m across the mouth and 11–25 cm thick, and weighs 18.9 tonnes.",
+    "용뉴와 음통": "On Chinese and Japanese bells, two dragons usually form the loop. Here a single dragon bends its neck to make the loop and carries on its back a tube divided into sections like bamboo. The hole in the tube is 148 mm wide at the top and 82 mm at the bottom, and it goes right through to the inside of the bell.",
+    "공양자상": "Each figure kneels on a lotus stalk and holds up an incense burner with a handle. The robes and strings of beads sweep up behind, and flowers and vines rise from below like clouds. There are four figures, two on the front and two on the back, facing each other across the inscription.",
+    "유곽": "A band of peony vines runs around the shoulder, and below it are four square panels (yugwak). Each panel has nine lotus flowers. On other Silla bells the knobs stand out, but on this bell they are flat lotus flowers.",
+    "당좌와 종구": "A lotus is carved where the striking log hits, with vines around it. The rim curves in eight times like the outline of a water caltrop flower, and at each curve there is a large lotus on the lower band. This is hard to find on other Silla bells.",
+    "종 안쪽": "The wall is thick at the bottom and gets thinner toward the top. A hole on one side of the ceiling leads into the sound tube. In the floor below the bell is a hollow called the myeongdong (resonance pit).",
+    "뒤쪽": "The back has the myeong, a song in lines of four characters, and the titles and names of the people who made the bell. The seo (preface) on the front is said to be in regular script, and the myeong on the back is closer to semi-cursive script.",
+    "종각": "This pavilion is not a copy of any particular building. It was newly built as a simple wooden structure with eight pillars and a four-sided pyramid roof.",
+    "단면": "The wall is thick at the bottom and thinner toward the top. The model follows a measured cross-section in a 2017 paper. A hole in the ceiling leads into the sound tube, and there is a resonance pit in the floor."
+  },
+  "aboutNote": {
+    "전체": "The inscription says that 120,000 geun of copper were used. The weight was confirmed on a scale in 1997. One study measured the mouth as 2.23 m across.",
+    "용뉴와 음통": "There is no settled answer to what the sound tube does. A measurement shows that it lets high sounds (above 300 Hz) out well. Other views are that it filters the sound, that it is where gas escaped during casting, or that it was modeled on the legendary flute Manpasikjeok.",
+    "공양자상": "They are understood to be raising incense and praying for the king in the afterlife. The fine lines of the faces and robes are worn, so they were newly engraved here to fit the outlines that remain.",
+    "종 안쪽": "Calculations and experiments have confirmed that the pit makes the sound louder when the air inside the bell and the resonance of the floor match. The depth and size of the pit on this screen were chosen freely.",
+    "뒤쪽": "On this screen, both sides are engraved in the same typeface. It is not the original handwriting.",
+    "종각": "The bell moved from Bongdeoksa Temple to Yeongmyosa Temple, to a bell pavilion beside Bonghwangdae and to the old Gyeongju Museum, and in 1975 to the present Gyeongju National Museum.",
+    "단면": "Calculations and experiments have confirmed that the pit makes the sound louder. What the sound tube does is not settled. A measurement shows that it lets high sounds out well, and other views are that it filters the sound or that it is where gas escaped. How solid the dragon loop is and the size of the pit are estimated."
+  },
+  "legend": {
+    "title": "The story of the child",
+    "text": "The story that a child was put into the molten metal to make the bell is a legend without evidence. It is not in the Samguk Yusa and first appears in missionary records from the late 19th century. An analysis published in 2004 found that the bronze is 86.1% copper, 12.8% tin and 0.22% lead. Some articles say that no trace of a human was found, but phosphorus, a component of bone, was not among the elements this analysis measured."
+  },
+  "read": {
+    "seo": "The seo (preface) on the front", "myeong": "The myeong (song) and names on the back",
+    "some": "A few passages explained", "full": "Transcription", "alt": "Other reading: {s}",
+    "none": "illegible",
+    "altText": "Characters with a dotted underline are read differently by different scholars, or are worn and uncertain. Press one to see the other reading. They are engraved faintly on the bell.",
+    "note": "The explanations were written for this page. The number of characters and the position of the lines follow a published transcription, and the shapes of the characters are not the original handwriting."
+  },
+  "phrase": {
+    "1": "The ultimate Way embraces even what lies beyond all things that have form, so though we look for it with our eyes, we cannot see its root.",
+    "2": "The great sound is always resounding between heaven and earth, but though we listen for it with our ears, we cannot hear its echo.",
+    "3": "And so words of parable are opened to show the deep truth, and a sacred bell is hung to awaken us to the complete sound of the Buddha.",
+    "4": "With reverence, 120,000 geun of copper was offered to cast one bell, one gil in height.",
+    "5": "Its form is like a mountain standing and its sound is like the voice of a dragon, reaching up to the top of the heavens and seeping down into the endless depths of the earth.",
+    "6": "The bell was cast on the 14th day of the 12th month of the 6th year of Dali (771), the sinhae year."
+  },
+  "step": {
+    "1": "Building the core", "2": "Shaping the bell in wax", "3": "Adding the decoration",
+    "4": "Covering with the outer mold", "5": "Melting out the wax", "6": "Pouring the bronze",
+    "7": "Breaking the mold and finishing",
+    "note": "This is our best guess, simplified from surviving traces and studies of old bells. The mold was probably buried in a pit for casting, but here it stands above ground and is cut in half so you can see inside. It is not certain how many pieces the outer mold was made in or where the metal was poured in."
+  },
+  "stepText": {
+    "1": "A core that will become the inside of the bell is built up from clay and brick, and its surface is smoothed.",
+    "2": "Beeswax is laid over the core to the thickness of the bell. The bronze will later take the place of this wax.",
+    "3": "The bands, lotus flowers, offering figures, characters and dragon loop are made of wax and attached. Repeated patterns were probably pressed from a mold.",
+    "4": "Fine liquid clay is brushed on many times and coarse clay is added to make a thick outer mold, which is then dried.",
+    "5": "When a fire is lit, the wax melts and runs out, leaving a gap in the shape of the bell.",
+    "6": "Copper and tin are melted and poured into the gap. Nearly 19 tonnes of molten metal had to be poured without stopping, so there were probably several furnaces.",
+    "7": "After cooling, the outer mold and the core are broken away to free the bell, and the rough places are smoothed."
+  },
+  "tag": {
+    "pipe": "Sound tube", "dragon": "Dragon loop", "top": "Upper band", "panel": "Panel (yugwak)",
+    "figure": "Offering figure", "text": "Inscription", "strike": "Striking point", "bottom": "Lower band",
+    "rim": "Rim", "bore": "Hole of the sound tube", "thin": "Thin top: about 11 cm",
+    "thick": "Thick bottom: about 19 cm", "pit": "Resonance pit"
+  }
+}

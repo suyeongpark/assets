@@ -14,7 +14,8 @@ import { VIEWS, director } from './shots.js';
 import { Life } from './life.js';
 import { Rooms } from './rooms.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, cleanPass, loadGlb, warm } from '../../../../shared/stage.js';
-import { $, q, btn, mark, markView, toggle, cutTo, ready } from '../../../../shared/ui.js';
+import { $, q, btn, mark, markView, toggle, showPlay, cutTo, ready } from '../../../../shared/ui.js';
+import { say, t } from '../../../../shared/locale.js';
 import { follow } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
@@ -45,14 +46,14 @@ function go(n, instant) {
   if (instant || W.follow || W.room || was.still || was.follow || was.room) return instant ? set() : cutTo(set); const [a, b] = ends(W, n); if (camera.position.distanceTo(a) > 900) return cutTo(set); fly = flight(camera, ctl.target, a, b);
 }
 const ends = (W, n) => { const a = W.room ? place(W.room, W.p) : v3(W.p), b = W.room ? place(W.room, W.t) : v3(W.t); if (tall && n === '전체') a.sub(b).multiplyScalar(1.5).add(b); return [a, b]; };
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
-const spin = toggle('#opts', '자동 회전', true, () => auto = !auto), slice = toggle('#opts', '단면', cutOn, () => { cutOn = !cutOn; if (cutOn && VIEWS[view].still) go('발사대'); return cutOn; });
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n;
+const spin = toggle('#opts', 'ui.spin', true, () => auto = !auto), slice = toggle('#opts', 'view.단면', cutOn, () => { cutOn = !cutOn; if (cutOn && VIEWS[view].still) go('발사대'); return cutOn; });
 // 회차와 단계
-const KEYS = M.segs.filter(s => s.key).map(s => s.key); for (const k of KEYS) btn('#steps', k, () => { p = M.step(k); setPlay(true); }).dataset.s = k;
+const KEYS = M.segs.filter(s => s.key).map(s => s.key); for (const k of KEYS) btn('#steps', 'key.' + k, () => { p = M.step(k); setPlay(true); }).dataset.s = k;
 function pick(n) { const k = M.segs.indexOf(M.seg(p)), s = M.seg(p), u = (p - s.p0) / (s.p1 - s.p0); run = n; M = RUNS[n]; const e = M.segs[k]; p = e.p0 + u * (e.p1 - e.p0); shift = 0; mark('#runs button', b => b.dataset.r === n); marks(); land.season(M.season); }
-for (const n in RUNS) { const b = btn('#runs', n + { '3차': ' 저녁', '4차': ' 새벽', '5차': ' 한낮' }[n], () => pick(n), '', RUNS[n].date); b.dataset.r = n; }
-const marks = () => { $('#track .marks').innerHTML = M.segs.filter(s => s.key).map(s => `<span style="left:${(s.p0 / M.long * 100).toFixed(2)}%">${s.key.replace('목표 ', '')}</span>`).join(''); };
-const setPlay = v => { playing = v; $('#play').textContent = v ? '정지' : '재생'; $('#play').setAttribute('aria-pressed', v); }; $('#play').onclick = () => { if (!playing && p >= M.long - .01) p = 0; setPlay(!playing); }; $('#prog').oninput = e => { p = e.target.value / 1000 * M.long; }; $('#hour').oninput = e => { shift = e.target.value - M.hour(T); };
+for (const n in RUNS) { const b = btn('#runs', 'run.' + n, () => pick(n), '', 'date.' + n); b.dataset.r = n; }
+const marks = () => $('#track .marks').replaceChildren(...M.segs.filter(s => s.key).map(s => { const e = document.createElement('span'); e.style.left = `${(s.p0 / M.long * 100).toFixed(2)}%`; say(e, 'mark.' + s.key); return e; }));
+const setPlay = v => { playing = v; showPlay(v); }; $('#play').onclick = () => { if (!playing && p >= M.long - .01) p = 0; setPlay(!playing); }; $('#prog').oninput = e => { p = e.target.value / 1000 * M.long; }; $('#hour').oninput = e => { shift = e.target.value - M.hour(T); };
 addEventListener('keydown', e => { if (e.code === 'Space' && !/BUTTON|INPUT|SELECT/.test(e.target.tagName)) { e.preventDefault(); $('#play').onclick(); } });
 renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false); renderer.domElement.addEventListener('pointermove', e => { if (drag && VIEWS[view].still) { yaw = clamp(yaw - e.movementX * .003, -1.2, 1.2); pitch = clamp(pitch - e.movementY * .0025, -.6, .6); } });
 
@@ -104,11 +105,12 @@ function light(dt) {
   if (cutOn) { tmp.setFromMatrixPosition(rocket.g.matrixWorld); const d = camera.position.clone().sub(aim); d.addScaledVector(axisNow(), -d.dot(axisNow())).normalize(); cutPlane.setFromNormalAndCoplanarPoint(d.negate(), tmp); } else cutPlane.constant = 1e9; rocket.cut = cutOn; rocket.level();
 }
 const shC0 = V(0, 18, 0), axN = V(), axisNow = () => axN.set(0, 1, 0).transformDirection(rocket.g.matrixWorld);
-const pad2 = n => String(n).padStart(2, '0'), sign = T => { const s = Math.abs(Math.trunc(T)); return `T${T < 0 ? '-' : '+'}${s >= 86400 ? Math.floor(s / 86400) + '일 ' : ''}${pad2(Math.floor(s / 3600) % 24)}:${pad2(Math.floor(s / 60) % 60)}:${pad2(s % 60)}`; };
+const pad2 = n => String(n).padStart(2, '0'), sign = T => { const s = Math.abs(Math.trunc(T)); const d = Math.floor(s / 86400), sign = T < 0 ? '-' : '+', time = `${pad2(Math.floor(s / 3600) % 24)}:${pad2(Math.floor(s / 60) % 60)}:${pad2(s % 60)}`; return d ? t('data.일', { sign, d, time }) : `T${sign}${time}`; };
 let uiT = 0; function show() {
-  const s = M.seg(p), sec = Math.floor(((hour % 24 + 24) % 24) * 3600 + 1e-3), r = (s.b - s.a) / (s.p1 - s.p0); $('#clock b').textContent = `${pad2(Math.floor(sec / 3600))}:${pad2(Math.floor(sec / 60) % 60)}:${pad2(sec % 60)}`; $('#clock span').textContent = s.name; const L = [['발사 시각', sign(T)]]; if (T > 0) L.push(['고도', f.alt < 10000 ? Math.round(f.alt).toLocaleString() + ' m' : (f.alt / 1000).toFixed(1) + ' km'], ['빠르기', f.v < 1000 ? Math.round(f.v) + ' m/s' : (f.v / 1000).toFixed(2) + ' km/s']); L.push(['흐름', r < 1.4 ? '실제 빠르기' : `${r < 20 ? r.toFixed(0) : Math.round(r / 10) * 10}배 빠르게`]); $('#data').innerHTML = L.map(([a, b]) => `<i>${a}</i><em>${b}</em>`).join('');
+  const s = M.seg(p), sec = Math.floor(((hour % 24 + 24) % 24) * 3600 + 1e-3), r = (s.b - s.a) / (s.p1 - s.p0); $('#clock b').textContent = `${pad2(Math.floor(sec / 3600))}:${pad2(Math.floor(sec / 60) % 60)}:${pad2(sec % 60)}`; say($('#clock span'), 'seg.' + s.name, { sat: 'sat.' + run }); const L = [['발사 시각', sign(T)]]; if (T > 0) L.push(['고도', f.alt < 10000 ? Math.round(f.alt).toLocaleString(LOCALE.lang) + ' m' : (f.alt / 1000).toFixed(1) + ' km'], ['빠르기', f.v < 1000 ? Math.round(f.v) + ' m/s' : (f.v / 1000).toFixed(2) + ' km/s']); L.push(['흐름', r < 1.4 ? t('data.실제 빠르기') : t('data.배', { n: r < 20 ? r.toFixed(0) : Math.round(r / 10) * 10 })]); $('#data').innerHTML = L.map(([a, b]) => `<i>${t('data.' + a)}</i><em>${b}</em>`).join('');
   const e = $('#prog'); if (document.activeElement !== e || playing) e.value = p / M.long * 1000; e.style.setProperty('--at', p / M.long * 100 + '%'); $('#hour').value = ((hour % 24) + 24) % 24; let k = null; for (const x of M.segs) if (x.key && p >= x.p0 - 1.3) k = x.key; if (T < -0 && k === '이륙') k = '점화'; mark('#steps button', b => b.dataset.s === k);
 }
+addEventListener('lang', show);
 function step(dt) {
   if (playing) { p = Math.min(M.long, p + dt); if (p >= M.long) setPlay(false); } T = M.T(p); hour = M.hour(T) + shift; f = M.fly(T); shot = VIEWS[view].still && !VIEWS[view].board ? director(M, T, p, S_) : null;
   pad.update(M, T); rocket.pose(M, T, M.burn(T)); locate(); if (shot) shot = director(M, T, p, S_); U.uFrost.value = M.frost(T);

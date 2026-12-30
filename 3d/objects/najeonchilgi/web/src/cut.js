@@ -32,6 +32,6 @@ export function makeCut(K, own) {
   const o = new THREE.Mesh(cutB.done(), face); o.castShadow = o.receiveShadow = true; g.add(o); g.scale.setScalar(MAG);
   // 이름표가 가리킬 자리
   const at = (uu, y, z = pz(v0)) => new THREE.Vector3(px(uu), y, z).multiplyScalar(.001 * MAG), mid = i => u0 + ZONES.slice(0, i).reduce((s, z) => s + z[1], 0) + ZONES[i][1] / 2;
-  g.userData = { layers: [['나무(침엽수) 약 8mm', at(mid(5), Y[1] * .45)], ['삼베 약 0.5mm', at(mid(5) + 2, (Y[1] + Y[2]) / 2)], ['골회 약 0.6mm', at(mid(5) + 3, (Y[2] + Y[3]) / 2)], ['자개 약 0.3mm', at(mid(5) + 3.0, (Y[3] + Y[4]) / 2 + .3)]], zones: ZONES.map((z, i) => [`${i + 1} ${z[0]}`, at(mid(i), Y[z[2]], pz(v0) - DEPTH * .62)]), w: tot * MAG * .001, h: Y[5] * MAG * .001 };
+  g.userData = { layers: [['layer.wood', at(mid(5), Y[1] * .45)], ['layer.cloth', at(mid(5) + 2, (Y[1] + Y[2]) / 2)], ['layer.ground', at(mid(5) + 3, (Y[2] + Y[3]) / 2)], ['layer.shell', at(mid(5) + 3.0, (Y[3] + Y[4]) / 2 + .3)]], zones: ZONES.map((z, i) => ['zone.' + z[0], at(mid(i), Y[z[2]], pz(v0) - DEPTH * .62)]), w: tot * MAG * .001, h: Y[5] * MAG * .001 };
   return g;
 }

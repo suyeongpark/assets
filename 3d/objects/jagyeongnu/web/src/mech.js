@@ -110,8 +110,8 @@ export function state(T, q) {
   if (e && l < 0) for (const s of P.S) if (s.i === cur - 1) o.big[s.id] = BACK[s.i + 1].at(h - .08);
   o.night = t >= P.N.n0 * HOUR && t < P.end; return o;
 }
-// 시각의 이름. 자시는 밤 11시에 시작한다. 한 시를 초와 정으로 나누고, 하루는 100각이다
+// 시각의 이름. 자시는 밤 11시에 시작한다. 한 시를 초와 정으로 나누고, 하루는 100각이다. 옛 시의 이름(si)과 locales에 있는 이름(half, ke, gyeong, jeom)을 돌려준다. 밤이 아니면 gyeong이 없다
 export function names(t, P) {
-  const h = (t / HOUR + 1) % 24, i = floor(h / 2), half = h / 2 - i, jeong = half >= .5, k = min(4, floor((half % .5) * 200 / 24)); let ge = ''; if (t >= P.N.n0 * HOUR && t < P.end) { const j = min(24, floor((t / HOUR - P.N.n0) / (P.N.n1 - P.N.n0) * 25)); ge = `${GYEONG[floor(j / 5)]} ${['초점', '2점', '3점', '4점', '5점'][j % 5]}`; }
-  return { si: SI[i], han: HAN[i], sub: `${SI[i]}${jeong ? '정' : '초'} ${['초각', '1각', '2각', '3각', '4각'][k]}`, ge };
+  const h = (t / HOUR + 1) % 24, i = floor(h / 2), half = h / 2 - i, jeong = half >= .5, k = min(4, floor((half % .5) * 200 / 24)); let gyeong, jeom; if (t >= P.N.n0 * HOUR && t < P.end) { const j = min(24, floor((t / HOUR - P.N.n0) / (P.N.n1 - P.N.n0) * 25)); gyeong = 'gyeong.' + GYEONG[floor(j / 5)]; jeom = 'jeom.' + (j % 5 + 1); }
+  return { si: SI[i], han: HAN[i], half: jeong ? 'half.정' : 'half.초', ke: 'ke.' + k, gyeong, jeom };
 }

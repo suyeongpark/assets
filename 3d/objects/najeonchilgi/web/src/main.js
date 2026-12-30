@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { $, q, btn, mark, markView, toggle, timeBar, cutTo, ready } from '../../../../shared/ui.js';
+import { $, q, btn, mark, markView, toggle, timeBar, cutTo, ready, foldCard } from '../../../../shared/ui.js';
 import { Style } from '../../../../shared/style.js';
+import { say, t as txt } from '../../../../shared/locale.js';
 import { makeRenderer, orbit, makeComposer, warm, cleanPass, fitWindow, flight, glide } from '../../../../shared/stage.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 import { loadInlay, bakeMap, najeon, U, irid, LEAF, STAMEN, HEART, PETAL } from './inlay.js';
@@ -8,7 +9,7 @@ import { W, D, H, LID, BODY, GAP, LIP, TRAY, buildBody, buildLid, buildTray } fr
 import { makeRoom, LIGHTS } from './room.js';
 import { makePiece, THICK, ZOOM } from './piece.js';
 import { makeCut } from './cut.js';
-import { STEPS, TELL, PIECE, NAMES, MARKS } from './tell.js';
+import { STEPS, NAMES, MARKS } from './tell.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, wide = () => innerWidth > 640 && innerWidth > innerHeight * .9, UP = V3(0, 1, 0), RD = Math.PI / 180;
 const renderer = makeRenderer(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .004, 30), ctl = orbit(camera, renderer, { minDistance: .03, maxDistance: 2, rotateSpeed: .6 }), T = ctl.target;
@@ -37,7 +38,7 @@ for (const [, f, u, v, w, h] of MARKS) { const i = FACE[f], r = w < 15, n = r ? 
 // ── 상태
 let step = clamp(+(q.get('t') ?? 8), 0, 8), playing = false, open = q.has('open') ? 1 : 0, openTo = open, marks = q.has('marks'), big = q.has('big'), sweep = q.has('sweep'), dirty = true, view = '', fly = null, auto = q.get('spin') !== '0', az0 = 0, phase0 = 0, held = false, time = 0, picked = { kind: PETAL, T: 352 };
 const setStep = s => { step = s; dirty = true; };
-function applyStep() { const c = k => clamp(step - k, 0, 1); own.uLay.value.set(c(0), c(1), c(2), c(3)); own.uFin.value.set(c(4), c(5), c(6), c(7)); for (const m of [body, lid, tray]) m.material = step > 7.9999 ? matNow : mat; const i = Math.min(8, Math.ceil(step - 1e-6)); $('#hour').value = step; $('#clock b').textContent = view === '한 조각' ? '자개 한 조각' : view === '단면' ? '단면' : STEPS[i][0]; $('#clock span').textContent = view === '한 조각' || view === '단면' ? '' : STEPS[i][2]; document.querySelectorAll('.marks span').forEach((m, k) => m.classList.toggle('on', k === i)); }
+function applyStep() { const c = k => clamp(step - k, 0, 1); own.uLay.value.set(c(0), c(1), c(2), c(3)); own.uFin.value.set(c(4), c(5), c(6), c(7)); for (const m of [body, lid, tray]) m.material = step > 7.9999 ? matNow : mat; const i = Math.min(8, Math.ceil(step - 1e-6)); $('#hour').value = step; say($('#clock b'), view === '한 조각' ? 'piece.name' : view === '단면' ? 'view.단면' : 'step.' + i); say($('#clock span'), view === '한 조각' || view === '단면' ? '' : 'stepText.' + i); document.querySelectorAll('.marks span').forEach((m, k) => m.classList.toggle('on', k === i)); }
 
 // ── 시점. at(): [카메라, 바라보는 곳]. near, far: 다가가고 물러날 거리, sway: 좌우로 천천히 흔드는 각도
 const far = (p, t, k) => [t.clone().add(p.sub(t).multiplyScalar(k)), t], flowerAt = (f, u, v, d, k = .55) => { const [x, y] = nearest(FACE[f], f === 'top' && v < 24 ? HEART : STAMEN, u, v), c = onFace(FACE[f], x, y), n = OUT[FACE[f]]; return [c.clone().addScaledVector(n, d).add(V3(k * d * .55, n.y ? 0 : k * d * .45, n.y ? d * k * 1.1 : 0)), c]; };
@@ -65,15 +66,15 @@ function land() { camera.position.copy(fly.p1); T.copy(fly.t1); fly = null; phas
 const setAuto = v => { auto = v; spinB?.setAttribute('aria-pressed', v); if (v) { phase0 = time; az0 = 0; held = false; } }, reach = () => room.reach(openTo && boxG.visible ? (wide() ? .37 : .44) : .30);
 
 // ── 조작
-$('.marks').append(...STEPS.map((s, i) => { const e = document.createElement('span'); e.textContent = s[1]; e.dataset.n = i; e.onclick = () => { setPlay(false); target = i; }; return e; })); let target = null;
-for (const n in VIEWS) btn('#views', n, () => { if (n === '한 조각' && view !== n) picked = { kind: PETAL, T: U.uPT.value }; go(n); }).dataset.v = n;
-const setLight = (n, keep) => { room.set(n, keep); mark('#lights button', b => b.dataset.l === n); padPut(); }; for (const n in LIGHTS) btn('#lights', n, () => setLight(n), '', LIGHTS[n].tip).dataset.l = n;
-const openB = toggle('#show', '뚜껑 열기', !!openTo, () => { openTo = openTo ? 0 : 1; go(openTo ? '열어 보기' : '전체'); reach(); return !!openTo; }), syncOpen = () => openB.setAttribute('aria-pressed', !!openTo);
-const sweepB = toggle('#show', '빛 돌리기', sweep, () => (sweep = !sweep)); toggle('#show', '장석 자리', marks, () => { marks = !marks; if (marks && (!boxG.visible || openTo)) { openTo = 0; go('전체'); } read(); return marks; }); toggle('#show', '원래 크기', big, () => { big = !big; if (big) go('전체'); read(); return big; }); const spinB = toggle('#show', '자동 회전', auto, () => { setAuto(!auto); return auto; });
-$('#fold').onclick = () => { const c = $('#card').classList.toggle('fold'); $('#fold').textContent = c ? '펴기' : '접기'; $('#fold').setAttribute('aria-expanded', !c); }; if (innerWidth <= 640) $('#fold').click();
+$('.marks').append(...Array.from({ length: STEPS }, (_, i) => { const e = document.createElement('span'); say(e, 'stepShort.' + i); e.dataset.n = i; e.onclick = () => { setPlay(false); target = i; }; return e; })); let target = null;
+for (const n in VIEWS) btn('#views', 'view.' + n, () => { if (n === '한 조각' && view !== n) picked = { kind: PETAL, T: U.uPT.value }; go(n); }).dataset.v = n;
+const setLight = (n, keep) => { room.set(n, keep); mark('#lights button', b => b.dataset.l === n); padPut(); }; for (const n in LIGHTS) btn('#lights', 'light.' + n, () => setLight(n), '', 'lightTip.' + n).dataset.l = n;
+const openB = toggle('#show', 'show.open', !!openTo, () => { openTo = openTo ? 0 : 1; go(openTo ? '열어 보기' : '전체'); reach(); return !!openTo; }), syncOpen = () => openB.setAttribute('aria-pressed', !!openTo);
+const sweepB = toggle('#show', 'show.sweep', sweep, () => (sweep = !sweep)); toggle('#show', 'show.marks', marks, () => { marks = !marks; if (marks && (!boxG.visible || openTo)) { openTo = 0; go('전체'); } read(); return marks; }); toggle('#show', 'show.big', big, () => { big = !big; if (big) go('전체'); read(); return big; }); const spinB = toggle('#show', 'ui.spin', auto, () => { setAuto(!auto); return auto; });
+foldCard(innerWidth <= 640); new ResizeObserver(() => $('#panel').style.setProperty('--card', $('#card').offsetHeight + 'px')).observe($('#card'));      // 휴대폰의 언어 단추가 카드에 가리지 않게
 const setPlay = timeBar({ playing: false, onPlay: v => { if (v) { target = null; if (step > 7.99) step = 0; if (!boxG.visible) go('전체'); } playing = v; dirty = true; }, onHour: h => { target = null; setStep(clamp(h, 0, 8)); } }); $('#thk').oninput = e => { U.uPT.value = +e.target.value; picked = { ...picked, T: +e.target.value }; };
 // 빛: 원 안의 점이 빛이 오는 쪽이다. 가운데로 갈수록 높다. 화면에서 오른쪽 단추로 끌어도 옮겨진다
-const pad = $('#pad'), dot = $('#pad i'), LIM = [.08, 1.45]; function padPut() { const r = (1 - (room.st.el - LIM[0]) / (LIM[1] - LIM[0])) * 46 + 2; dot.style.left = 50 + Math.sin(room.st.az) * r + '%'; dot.style.top = 50 + Math.cos(room.st.az) * r + '%'; pad.setAttribute('aria-valuetext', `높이 ${Math.round(room.st.el / RD)}도, 방향 ${Math.round(room.st.az / RD)}도`); }
+const pad = $('#pad'), dot = $('#pad i'), LIM = [.08, 1.45]; function padPut() { const r = (1 - (room.st.el - LIM[0]) / (LIM[1] - LIM[0])) * 46 + 2; dot.style.left = 50 + Math.sin(room.st.az) * r + '%'; dot.style.top = 50 + Math.cos(room.st.az) * r + '%'; say(pad, 'light.at', { e: Math.round(room.st.el / RD), a: Math.round(room.st.az / RD) }, 'aria-valuetext'); }
 const setDir = (az, el) => { room.st.az = az; room.st.el = clamp(el, ...LIM); room.aim(); padPut(); }, stopSweep = () => { if (sweep) { sweep = false; sweepB.setAttribute('aria-pressed', false); } }, fromPad = e => { const b = pad.getBoundingClientRect(), x = (e.clientX - b.left) / b.width - .5, y = (e.clientY - b.top) / b.height - .5, r = Math.min(.48, Math.hypot(x, y)); stopSweep(); setDir(Math.atan2(x, y), LIM[0] + (1 - Math.max(0, r - .02) / .46) * (LIM[1] - LIM[0])); };
 pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); fromPad(e); }); pad.addEventListener('pointermove', e => { if (e.buttons) fromPad(e); }); pad.addEventListener('keydown', e => { const k = { ArrowLeft: [-.1, 0], ArrowRight: [.1, 0], ArrowUp: [0, .07], ArrowDown: [0, -.07] }[e.code]; if (k) { e.preventDefault(); e.stopPropagation(); stopSweep(); setDir(room.st.az + k[0], room.st.el + k[1]); } });
 const cv = renderer.domElement; let down = null; cv.addEventListener('contextmenu', e => e.preventDefault()); cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, b: e.button, az: room.st.az, el: room.st.el, far: 0 }; }); addEventListener('pointermove', e => { if (!down) return; down.far = Math.max(down.far, Math.hypot(e.clientX - down.x, e.clientY - down.y)); if (down.b === 2) { stopSweep(); setDir(down.az + (e.clientX - down.x) * .006, down.el - (e.clientY - down.y) * .005); } });
@@ -82,12 +83,13 @@ const rayc = new THREE.Raycaster(), hitPiece = e => { if (!boxG.visible || step 
 addEventListener('pointerup', e => { const d = down; down = null; if (!d || d.b || d.far > 5 || e.target !== cv) return; const p = hitPiece(e); if (p) { picked = p; U.uPT.value = p.T; go('한 조각'); } }); ctl.addEventListener('start', () => { held = true; });
 
 // ── 설명 상자
-const text = (s, t) => { const e = $(s); if (e.textContent !== t) e.textContent = t; }, rows = a => { $('#tab').innerHTML = a.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join(''); }, num = n => n.toLocaleString('ko-KR');
+const rows = a => { $('#tab').innerHTML = a.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join(''); }, num = n => n.toLocaleString(LOCALE.lang);
 function read() {
-  const piece = view === '한 조각', c = $('#card'); c.classList.toggle('piece', piece); text('#ttl', piece ? '왜 빛깔이 바뀌나' : view === '단면' ? '층의 차례' : '나전국화넝쿨무늬상자'); let s = piece ? PIECE : TELL[view] || TELL.전체;
-  if (marks && !piece && view !== '단면') s = '지금은 장석이 하나도 없다. 노란 표시는 X선 사진에 못과 메운 구멍이 나타난 자리로, 옛 경첩, 자물쇠, 들쇠가 있던 곳으로 짐작한다. 앞뒤가 엇갈린 것으로 보아 뚜껑과 몸체의 방향이 바뀌었을 수 있다.'; else if (big && !piece && view !== '단면') s = '선으로 그린 상자는 영국박물관의 나전 경함(47.5 x 25 x 25.5cm)이다. 이 상자는 본디 그만한 경함이었는데 널을 잘라 작은 상자로 고친 것으로 짐작한다.';
-  text('#say', s); if (piece) ray(); else if (view === '단면') rows([['나무', '침엽수, 약 8mm'], ['천', '삼베로 봄, 약 0.5mm'], ['골회', '약 0.6mm'], ['자개와 칠', '약 0.3mm']]); else rows([['크기', '33.0 x 18.5 x 19.4cm'], ['시대', '고려 후기(13세기로 추정)'], ['국화', `약 770송이 · 모형 ${num(K.info.국화)}`], ['연주문', `약 1,670개 · 모형 ${num(K.info.연주)}`], ['자개', `약 45,000조각 · 모형 ${num(K.info.자개)}`], ['금속 선', '황동, 굵기 0.3mm'], ['소장', '국립고궁박물관(보물)']]);
+  const piece = view === '한 조각', c = $('#card'); c.classList.toggle('piece', piece); say($('#ttl'), piece ? 'piece.title' : view === '단면' ? 'cut.title' : 'page.title'); let s = piece ? 'piece.text' : 'tell.' + (VIEWS[view] ? view : '전체');
+  if (marks && !piece && view !== '단면') s = 'show.marksText'; else if (big && !piece && view !== '단면') s = 'show.bigText';
+  say($('#say'), s); if (piece) ray(); else if (view === '단면') rows(['wood', 'cloth', 'ground', 'shell'].map(k => [txt('cut.' + k), txt('cut.' + k + 'Size')])); else rows([['size'], ['date'], ['flower', K.info.국화], ['bead', K.info.연주], ['shell', K.info.자개], ['wire'], ['owner']].map(([k, n]) => [txt('box.' + k), txt('boxIs.' + k, n && { n: num(n) })]));
 }
+addEventListener('lang', () => { lastRay = ''; read(); });
 // 지금 보는 각도에서 세지는 파장. 판(1.63)과 막(1.43, 30nm)을 오가는 거리의 차이가 파장의 정수배일 때 세진다
 const nrm = V3(0, 0, 0); let lastRay = '';
 function ray() {
@@ -96,15 +98,15 @@ function ray() {
   for (let i = 0; i * h + y0 < 168; i++) { g += `<rect x="0" y="${(y0 + i * h).toFixed(1)}" width="284" height="${(h - 3).toFixed(1)}" fill="#d9d2c4" opacity="${(.17 - i * .025).toFixed(3)}"/>`; for (let k = -1; k < 6; k++) g += `<rect x="${k * 64 + (i % 2) * 32}" y="${(y0 + i * h).toFixed(1)}" width="1.5" height="${(h - 3).toFixed(1)}" fill="#0b0d12"/>`; }
   for (let i = 0; i < 3; i++) { const yb = y0 + i * h, xs = x0 + 2 * dx * i; if (yb > 166) break; if (i) { for (let j = 0; j < i; j++) g += R(x0 + dx * j, y0 + h * j, x0 + dx * (j + 1), y0 + h * (j + 1), 1.4, .75, '#fff') + R(x0 + dx * (2 * i - j - 1), y0 + h * (j + 1), x0 + dx * (2 * i - j), y0 + h * j, 1.6, .8, col); } g += R(xs, y0, xs + up * tn, y0 - up, 2.2, .95 - i * .15, col); }
   g += R(x0 - up * tn, y0 - up, x0, y0, 1.8, 1, '#fff') + `<path d="M${x0} ${y0}V8" stroke="#ffffff60" stroke-dasharray="3 3"/><text x="${x0 + 4}" y="15" fill="#fff" font-size="10.5" opacity=".8">${Math.round(th / RD)}°</text><text x="6" y="${(y0 + h * .5 + 3).toFixed(0)}" fill="#fff" font-size="10.5" opacity=".85">${Math.round(t)}nm</text>`; $('#ray svg').innerHTML = g; $('#sw').style.background = col; $('#thk').value = t; $('#thk').style.background = `linear-gradient(90deg,${Array.from({ length: 23 }, (_, i) => css((290 + i * 10) * c1)).join()})`; $('#ray label b').textContent = Math.round(t) + 'nm';
-  rows([...(picked.i ? [['누른 조각', NAMES[picked.kind] + (picked.kind === PETAL ? '' : '(모양은 꽃잎으로 대신)')]] : []), ['보는 각도', Math.round(th / RD) + '도'], ['층 사이의 길 차이', num(Math.round(opd)) + 'nm'], ['세지는 파장', L.map(a => `${Math.round(a[1])}nm(1/${a[0]})`).join(', ') || '눈에 안 보임']]);
+  rows([...(picked.i ? [[txt('piece.picked'), picked.kind === PETAL ? txt('nacre.petal') : txt('piece.instead', { name: 'nacre.' + NAMES[picked.kind] })]] : []), [txt('piece.angle'), Math.round(th / RD) + '°'], [txt('piece.path'), num(Math.round(opd)) + 'nm'], [txt('piece.wave'), L.map(a => `${Math.round(a[1])}nm(1/${a[0]})`).join(', ') || txt('piece.unseen')]]);
 }
 
 // ── 이름표
 const box = $('#tags'); let shown = ''; const cam = V3(0, 0, 0);
 function drawTags() {
-  let L = []; if (!fly && cutG.visible) { const u = cutG.userData; L = [...u.zones.map(([t, p]) => [t, p, [0, -58]]), ...u.layers.map(([t, p], i) => [t, p, wide() ? [112, 34 - i * 36] : [0, 64 - i * 30]])]; if (!wide()) L = L.slice(6); } else if (!fly && marks && boxG.visible && open < .02) L = MARKS.filter(m => m[0] !== '두정 구멍' || 1).map(m => { const i = FACE[m[1]]; return [m[0], onFace(i, m[2], m[3], .001), [m[2] < K.faces[i].w / 2 ? -70 : 70, -70 - (m[4] < 15 ? m[2] * .25 : 0)], OUT[i]]; });
-  if (big && boxG.visible && !fly && !marks) L = [['영국박물관 나전 경함의 크기', V3(.2375, .215, .125), [40, -46]]];
-  const sig = L.map(l => l[0]).join(); if (sig !== shown) { box.replaceChildren(...L.flatMap(l => { const i = document.createElement('i'), e = document.createElement('div'); e.textContent = l[0]; return [i, e]; })); shown = sig; }
+  let L = []; if (!fly && cutG.visible) { const u = cutG.userData; L = [...u.zones.map(([t, p]) => [t, p, [0, -58]]), ...u.layers.map(([t, p], i) => [t, p, wide() ? [112, 34 - i * 36] : [0, 64 - i * 30]])]; if (!wide()) L = L.slice(6); } else if (!fly && marks && boxG.visible && open < .02) L = MARKS.map(m => { const i = FACE[m[1]]; return ['mark.' + m[0], onFace(i, m[2], m[3], .001), [m[2] < K.faces[i].w / 2 ? -70 : 70, -70 - (m[4] < 15 ? m[2] * .25 : 0)], OUT[i]]; });
+  if (big && boxG.visible && !fly && !marks) L = [['mark.big', V3(.2375, .215, .125), [40, -46]]];
+  const sig = L.map(l => l[0]).join(); if (sig !== shown) { box.replaceChildren(...L.flatMap(l => { const i = document.createElement('i'), e = document.createElement('div'); say(e, l[0]); return [i, e]; })); shown = sig; }
   L.forEach(([, p, [dx, dy], n], k) => { const ok = !n || cam.copy(camera.position).sub(p).normalize().dot(n) > .12; pv.copy(p).project(camera); const i = box.children[k * 2], e = box.children[k * 2 + 1], x = (pv.x + 1) / 2 * innerWidth, y = (1 - pv.y) / 2 * innerHeight, w = e.offsetWidth, X = clamp(x + dx, w / 2 + 6, innerWidth - w / 2 - (wide() && y + dy < $('#card').offsetHeight + 44 ? 346 : 6)), Y = clamp(y + dy, 46, innerHeight - $('#panel').offsetHeight - 40), vis = ok && pv.z < 1 && x > 0 && x < innerWidth && y > 0 && y < innerHeight - $('#panel').offsetHeight - 20; i.style.display = e.style.display = vis ? '' : 'none'; e.style.transform = `translate(${X - w / 2}px,${Y - 12}px)`; i.style.width = Math.hypot(X - x, Y - y) + 'px'; i.style.transform = `translate(${x}px,${y}px) rotate(${Math.atan2(Y - y, X - x)}rad)`; });
 }
 

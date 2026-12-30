@@ -1,0 +1,97 @@
+{
+  "page": {
+    "title": "Lacquered Box with Inlaid Mother-of-pearl Chrysanthemum and Scroll Design",
+    "wait": "Cutting and gluing the mother-of-pearl"
+  },
+  "view": {
+    "앞면": "Front", "뚜껑 무늬": "Lid", "국화 한 송이": "A chrysanthemum", "모란 띠": "Peony band", "모서리": "Corner",
+    "열어 보기": "Open", "한 조각": "One piece"
+  },
+  "light": {
+    "전시실": "Gallery", "창가 햇빛": "Window light", "촛불": "Candlelight", "옆 빛": "Side light",
+    "pad": "Move the light", "at": "Height {e}°, direction {a}°"
+  },
+  "lightTip": {
+    "전시실": "A single light in a dark display case",
+    "창가 햇빛": "Slanting sunlight through the window lattice and the bright glow of the paper",
+    "촛불": "One candle beside the box. When the flame flickers, the mother-of-pearl shimmers too",
+    "옆 빛": "Light grazing from low down. It brings out the edges of the pieces, the metal wire, the ripples and the fine cracks"
+  },
+  "show": {
+    "open": "Open the lid", "sweep": "Turn the light", "marks": "Lost fittings", "big": "Original size",
+    "marksText": "No metal fittings remain today. The yellow marks show where X-ray images revealed nails and filled holes. They are probably where the hinges, lock and handles used to be. Front and back do not match, so the lid and the body may have been turned around.",
+    "bigText": "The box drawn in lines is the mother-of-pearl sutra box in the British Museum (47.5 x 25 x 25.5 cm). This box was probably a sutra box of that size at first, and its boards were later cut down to make a smaller one."
+  },
+  "step": {
+    "0": "Bare wood", "1": "Covering with hemp", "2": "Bone-ash ground",
+    "3": "Cutting and gluing the shell", "4": "Laying the metal wire", "5": "Covering with lacquer",
+    "6": "Grinding back", "7": "Polishing", "8": "800 years later, today"
+  },
+  "stepShort": {
+    "0": "Wood", "1": "Cloth", "2": "Ground", "3": "Shell", "4": "Wire", "5": "Cover", "6": "Grind",
+    "7": "Polish", "8": "Today"
+  },
+  "stepText": {
+    "0": "Softwood boards are joined to make a box. X-ray images showed no nails.",
+    "1": "The wood is wrapped in cloth, which keeps it from cracking and warping.",
+    "2": "Lacquer mixed with bone powder is spread on to fill the weave of the cloth and level the surface.",
+    "3": "Abalone shell is ground thin, cut into petals and leaves, and glued on piece by piece. There are about 45,000 pieces in all.",
+    "4": "Brass wire 0.3 mm thick is bent to form the scrolling stems, and wire twisted from two strands makes the borders.",
+    "5": "Many coats of lacquer cover the whole pattern. Only the places with shell show through, slightly raised.",
+    "6": "The high spots are ground down first, and the covered shell and wire appear again. The surface is still dull.",
+    "7": "Rubbing with fine powder brings out the deep shine of the lacquer. This is how the box looked when it had just been made.",
+    "8": "The lacquer has faded to brown and shrunk, so the edges of the shell stand out. There are missing pieces, fine cracks and worn corners."
+  },
+  "tell": {
+    "전체": "This Goryeo box with mother-of-pearl inlay came back from Japan in 2023. It has a lid, a body and an inner tray. Thinly ground abalone shell and brass wire cover the outside completely. Drag the light in the circle at the lower left.",
+    "앞면": "Chrysanthemums bloom above and below in turn along a single stem. Each new stem branches off from the one that curls around the flower before it. On the side of the lid, two stems run in opposite directions.",
+    "뚜껑 무늬": "Chrysanthemum scrolls fill the center, and around them a scroll with 30 peonies runs clockwise. Between them are borders of beads, like a string of pearls (yeonjumun), and twisted metal wire.",
+    "국화 한 송이": "The flower is 7.5 mm across and has nine petals. Fine lines are cut into every petal with the tip of a knife (the mojo technique). The stem is 0.3 mm brass wire, with one leaf on each side.",
+    "모란 띠": "Lobed petals wrap around a tight bud. Three wires come together at the end of the stem to support the flower. Look for the raised edges and the places covered by lacquer.",
+    "모서리": "A row of round shell beads, 3 mm across, runs along every corner. Beside it, two brass wires, each twisted from two strands, lie side by side and form a feather pattern like the fletching of an arrow. Where hands have touched it for a long time, the lacquer is worn and the brown underneath shows.",
+    "열어 보기": "The inside is plain black lacquer with no pattern. A shallow tray rests on the ledge of the body. The box seems to have been made by cutting down a larger sutra box that once held scrolls.",
+    "단면": "A section of the wall is enlarged 5 times, and the thin layers are made another 8 times thicker (that is why the round metal wire looks stretched). One step is added at a time from left to right. The bone-ash ground is lacquer mixed with bone powder. The thicknesses are estimated."
+  },
+  "piece": {
+    "name": "One piece of shell", "title": "Why the color changes",
+    "text": "Mother-of-pearl is made of transparent plates of aragonite, 0.3–0.5 µm thick, stacked like bricks in hundreds of layers. When the light reflected from each layer overlaps, only the wavelengths that fit the thickness and the angle become stronger. The color is overlapping light, not paint. The more you look from the side, the more it shifts to shorter wavelengths, from red to green to blue.",
+    "picked": "Your piece", "instead": "{name} (shown as a petal)", "angle": "Viewing angle",
+    "path": "Path difference", "wave": "Stronger waves", "unseen": "Not visible"
+  },
+  "ray": {
+    "figure": "Diagram of light reflected from each layer and overlapping",
+    "thick": "Plate", "thickTip": "Thickness of the mother-of-pearl plates"
+  },
+  "nacre": {
+    "leaf": "Leaf", "petal": "Chrysanthemum petal", "stamen": "Chrysanthemum center",
+    "bead": "Bead border", "peony": "Peony petal", "bud": "Peony bud"
+  },
+  "cut": {
+    "title": "Order of the layers", "wood": "Wood", "woodSize": "softwood, about 8 mm", "cloth": "Cloth",
+    "clothSize": "probably hemp, about 0.5 mm", "ground": "Bone-ash ground", "groundSize": "about 0.6 mm",
+    "shell": "Shell and lacquer", "shellSize": "about 0.3 mm"
+  },
+  "layer": {
+    "wood": "Wood (softwood), about 8 mm", "cloth": "Hemp, about 0.5 mm",
+    "ground": "Bone-ash ground, about 0.6 mm", "shell": "Shell, about 0.3 mm"
+  },
+  "zone": {
+    "나무": "1 Wood", "삼베": "2 Hemp", "골회": "3 Ground", "자개와 금속 선": "4 Shell and wire", "덮은 칠": "5 Lacquer",
+    "갈아 낸 뒤": "6 After grinding"
+  },
+  "box": {
+    "size": "Size", "date": "Date", "flower": "Flowers", "bead": "Beads", "shell": "Shell",
+    "wire": "Metal wire", "owner": "Owner"
+  },
+  "boxIs": {
+    "size": "33.0 x 18.5 x 19.4 cm", "date": "Late Goryeo (probably 13th century)",
+    "flower": "about 770 · model {n}", "bead": "about 1,670 · model {n}",
+    "shell": "about 45,000 pieces · model {n}", "wire": "brass, 0.3 mm thick",
+    "owner": "National Palace Museum of Korea (Treasure)"
+  },
+  "mark": {
+    "hinge": "Where a hinge was", "lock": "Where the lock plate was", "stay": "Fixing for a ring or stay",
+    "handle": "Hole for a handle", "nail": "Hole for a round-headed nail",
+    "big": "Size of the sutra box in the British Museum"
+  }
+}

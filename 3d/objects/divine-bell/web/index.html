@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>성덕대왕신종</title>
+<title data-say="page.title"></title>
 <style>
 :root{--panel-w:1120px}#credit{color:#fff;text-shadow:0 0 3px #000c,0 1px 8px #000b;text-align:right}
 #clock b{font-size:34px;font-weight:500;letter-spacing:-.03em;text-shadow:0 0 4px #0009,0 2px 14px #000b}#clock span{max-width:320px;line-height:1.5;text-shadow:0 0 4px #000b,0 1px 8px #000b}
@@ -15,23 +15,25 @@ label.s{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
 #vib{position:fixed;left:20px;top:124px;font-size:13px;line-height:1.6;opacity:0;transition:opacity .4s;pointer-events:none;background:#12151cc4;border:1px solid var(--line);border-radius:12px;padding:9px 13px;max-width:262px;word-break:keep-all}#vib.on{opacity:1}#vib b{display:block;font-size:15px;font-weight:600}
 .tag{position:fixed;left:0;top:0;pointer-events:none;font-size:12.5px;white-space:nowrap;text-shadow:0 0 4px #000,0 0 3px #000,0 1px 8px #000;opacity:0;transition:opacity .3s}.tag i{position:absolute;width:6px;height:6px;border-radius:50%;background:#ffd27a;box-shadow:0 0 0 2px #0008;left:-3px;top:-3px}.tag span{position:absolute;left:26px;top:-24px;border-bottom:1px solid #ffd27a90;padding:0 2px 2px}.tag.l span{left:auto;right:26px}.tag:before{content:"";position:absolute;width:27px;height:1px;background:#ffd27a90;transform-origin:0 0;transform:rotate(-12deg)}.tag.l:before{transform:rotate(192deg)}
 @media(max-width:640px){#clock b{font-size:22px}#clock span{margin-top:3px;font-size:12px;max-width:210px}#card{left:8px;right:8px;width:auto;top:auto;bottom:calc(var(--ph,190px) + 14px);max-height:36vh;padding:8px 12px 12px}#card.fold{right:auto;padding:7px 8px}#card h3{font-size:16px;margin-top:9px}#card p{font-size:13px;margin-top:5px}input[type=range]{width:74px}.tag{font-size:11px}#credit{max-width:120px}#vib{left:10px;top:78px;font-size:11.5px;max-width:176px;padding:6px 9px}.compact .group{flex-wrap:nowrap!important}.compact .row{overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap!important;justify-content:flex-start!important}.compact .row::-webkit-scrollbar{display:none}.compact .row button{flex:none}label.s{flex:none}.compact .row .group{flex:none!important}.compact .row input{flex:none}.compact .row:has(#styles){overflow:visible}.compact #views{flex:1!important;min-width:0;overflow-x:auto;scrollbar-width:none}}
+/* 언어 단추는 세운 휴대폰에서 설명 카드 위에 띄운다. --card는 카드의 높이(main.js) */
+@media(max-width:640px){#lang{top:calc(-52px - var(--card,0px))}}
+/* 영어는 단추가 길어 눕힌 휴대폰에서 조작판이 높아진다. 줄마다 옆으로 밀게 한다 */
+@media(max-height:500px){:root:not([lang=ko]) #panel .row{flex-wrap:nowrap}:root:not([lang=ko]) #panel .group{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;min-width:0}:root:not([lang=ko]) #panel .group>*{flex:none}}
+/* 영어 제목은 길어 글자를 줄인다 */
+:root:not([lang=ko]) #clock b{font-size:28px}:root:not([lang=ko]) #clock span{max-width:430px}@media(max-height:500px){:root:not([lang=ko]) #clock b{font-size:21px}}@media(max-width:640px){:root:not([lang=ko]) #clock b{display:block;font-size:18px;max-width:225px}:root:not([lang=ko]) #clock span{max-width:210px}:root:not([lang=ko]) #credit{max-width:126px}}
+@media(max-width:640px){:root:not([lang=ko]) #vib{top:112px}}@media(min-width:641px) and (min-height:501px){:root:not([lang=ko]) #clock span{max-width:290px}:root:not([lang=ko]) #vib{top:142px}}
 </style></head><body>
-<div id="credit">치수와 소리의 근거는 README에</div>
+<div id="credit" data-say-html="page.credit"></div>
 <div id="cut"></div>
-<div id="clock"><b>성덕대왕신종</b><span>국보 · 통일신라 771년 · 높이 3.66m · 18.9톤</span></div>
-<div id="vib"><b>떨림</b>수천 배 크게, 아주 느리게 그렸다. 오르내리는 박자만 실제와 같다. 파란 선은 움직이지 않는 마디, 주황 점선은 가장 크게 떨리는 배.</div>
+<div id="clock"><b data-say="page.title"></b><span data-say="page.sub"></span></div>
+<div id="vib"><b data-say="vib.title"></b><span data-say="vib.text"></span></div>
 <div id="tags"></div>
 <div id="card"></div>
 <div id="panel">
-  <div class="row"><div class="group" id="views"><span>시점</span></div></div>
-  <div class="row"><div class="group"><button id="hit">종 치기</button><label class="s">세기 <input id="power" type="range" min="10" max="100" aria-label="치는 세기"></label><label class="s">음량 <input id="vol" type="range" min="0" max="100" aria-label="음량"></label></div><div class="group" id="lights"><span>빛</span></div><div class="group" id="see"><span>보기</span></div></div>
+  <div class="row"><div class="group" id="views"><span data-say="ui.views"></span></div></div>
+  <div class="row"><div class="group"><button id="hit" data-say="hit.button"></button><label class="s"><span data-say="hit.power"></span><input id="power" type="range" min="10" max="100" data-say-label="hit.powerTip"></label><label class="s"><span data-say="hit.volume"></span><input id="vol" type="range" min="0" max="100" data-say-label="hit.volume"></label></div><div class="group" id="lights"><span data-say="word.빛"></span></div><div class="group" id="see"><span data-say="word.보기"></span></div></div>
 </div>
-<div id="msg">종을 다는 중입니다</div>
-<script>
-const say=t=>{const m=document.getElementById('msg');m.classList.remove('done');m.innerHTML=t};
-addEventListener('error',e=>e.message&&say('화면을 만들다가 오류가 났습니다.<br>'+String(e.message).replace(/</g,'&lt;')));
-addEventListener('unhandledrejection',e=>say('화면을 만들다가 오류가 났습니다.<br>'+String(e.reason).replace(/</g,'&lt;')));
-if(location.protocol==='file:'&&/\/web\/index\.html$/.test(location.pathname))say('이 파일은 개발용입니다.<br><a href="../divine_bell.html">divine_bell.html</a>을 열어주세요.');
-</script>
+<div id="msg" data-say="page.wait">이 파일은 개발용입니다. 저장소에서 node site/pages.mjs divine-bell 를 실행하면 divine_bell.html이 만들어집니다.</div>
+<script>LOCALE.guard()</script>
 <script type="module" src="/src/main.js"></script>
 </body></html>
