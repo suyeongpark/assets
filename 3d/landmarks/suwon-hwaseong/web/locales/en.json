@@ -1,0 +1,83 @@
+{
+  "page": {
+    "title": "Around Suwon Hwaseong Fortress",
+    "credit": "Fortress, buildings and roads © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors (ODbL) · Terrain Copernicus DEM",
+    "wait": "Building the fortress wall"
+  },
+  "row": {
+    "성곽 조명": "Fortress lights",
+    "플라잉수원": "Flying Suwon"
+  },
+  "pattern": {
+    "미디어아트": "Media art"
+  },
+  "view": {
+    "팔달문": "Paldalmun Gate",
+    "장안문": "Janganmun Gate",
+    "방화수류정과 용연": "Banghwasuryujeong and pond",
+    "화홍문": "Hwahongmun Watergate",
+    "서장대": "Seojangdae",
+    "성벽 따라 걷기": "Walk along the wall",
+    "성벽 따라 비행": "Fly along the wall"
+  },
+  "map": {
+    "팔달문": "Paldalmun",
+    "장안문": "Janganmun",
+    "창룡문": "Changnyongmun",
+    "화서문": "Hwaseomun",
+    "서장대": "Seojangdae",
+    "방화수류정": "Banghwasuryujeong",
+    "name": "Map of the fortress. Press a dot to go there"
+  },
+  "place": {
+    "남치": "Southern Bastion",
+    "남포루": "Southern Artillery Bastion",
+    "동남각루": "Southeastern Guard Pavilion",
+    "동북공심돈": "Northeastern Watchtower",
+    "동북노대": "Northeastern Archery Bastion",
+    "동북포루": "Northeastern Guard Pavilion",
+    "동삼치": "Eastern Bastion III",
+    "동암문": "Eastern Secret Gate",
+    "동이치": "Eastern Bastion II",
+    "동이포루": "Eastern Guard Pavilion II",
+    "동일치": "Eastern Bastion I",
+    "동일포루": "Eastern Guard Pavilion I",
+    "동포루": "Eastern Artillery Bastion",
+    "북동적대": "Northeastern Gate Guard Bastion",
+    "북동치": "Northeastern Bastion",
+    "북동포루": "Northeastern Artillery Bastion",
+    "북서적대": "Northwestern Gate Guard Bastion",
+    "북서포루": "Northwestern Artillery Bastion",
+    "북암문": "Northern Secret Gate",
+    "북포루(鋪)": "Northern Guard Pavilion",
+    "서남각루(화양루)": "Southwestern Guard Pavilion (Hwayangnu)",
+    "서남암문": "Southwestern Secret Gate",
+    "서노대": "Western Archery Bastion",
+    "서북각루": "Northwestern Guard Pavilion",
+    "서북공심돈": "Northwestern Watchtower",
+    "서삼치": "Western Bastion III",
+    "서암문": "Western Secret Gate",
+    "서이치": "Western Bastion II",
+    "서일치": "Western Bastion I",
+    "서포루": "Western Artillery Bastion",
+    "서포루(鋪)": "Western Guard Pavilion",
+    "남수문": "Namsumun Watergate",
+    "방화수류정": "Banghwasuryujeong Pavilion",
+    "봉돈": "Beacon Tower",
+    "서장대": "Western Command Post (Seojangdae)",
+    "신풍루": "Sinpungnu Gate",
+    "여민각": "Yeomingak Bell Pavilion",
+    "연무대": "Eastern Command Post (Yeonmudae)",
+    "용연": "Yongyeon Pond",
+    "장안문": "Janganmun Gate",
+    "창룡문": "Changnyongmun Gate",
+    "팔달문": "Paldalmun Gate",
+    "화서문": "Hwaseomun Gate",
+    "화성행궁": "Hwaseong Haenggung Palace",
+    "화홍문": "Hwahongmun Watergate"
+  },
+  "lift": {
+    "ride": "Ride the balloon",
+    "hold": "Hold"
+  }
+}

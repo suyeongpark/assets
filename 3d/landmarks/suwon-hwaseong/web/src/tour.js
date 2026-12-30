@@ -1,5 +1,6 @@
 import { SEC, FACS, height } from './data.js';
 import { $ } from '../../../../shared/ui.js';
+import { say } from '../../../../shared/locale.js';
 // 성곽 한 바퀴: 팔달문 서쪽에서 시작해 시계 방향으로 서장대, 화서문, 장안문, 화홍문, 창룡문, 봉돈을 지나 팔달문으로 돌아온다
 //   walk: 성벽 윗길 안쪽을 걷는 눈높이   fly: 벽 바깥 위를 나는 드론   둘은 같은 번호가 같은 자리다
 const F = n => FACS.find(f => f.n === n).p, smooth = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, bump = (s, a, b, m) => smooth(a - m, a, s) * (1 - smooth(b, b + m, s));
@@ -29,7 +30,7 @@ const LABEL = { 팔달문: [0, 100], 장안문: [0, -50], 창룡문: [-60, 100],
 export function buildMap(onPick) {
   const m = $('#map'); el('rect', { x: -700, y: -640, width: 1880, height: 1880, fill: 'transparent' }, m); SEC.forEach(P => el('polyline', { points: P.filter((_, i) => i % 3 === 0 || i === P.length - 1).map(p => `${p.x.toFixed(0)},${(-p.y).toFixed(0)}`).join(' '), fill: 'none', stroke: '#e8c48a', 'stroke-width': 17, 'stroke-linejoin': 'round' }, m));
   const me = el('path', { d: 'M0,-58 L36,40 L0,20 L-36,40 Z', fill: '#ff6a3c', stroke: '#12151c', 'stroke-width': 8 }, m);
-  for (const f of PLACES) { const c = el('circle', { cx: f.p[0], cy: -f.p[1], r: 27, fill: f.k > 0 ? '#ffe2b0' : '#b3a184', stroke: '#12151c', 'stroke-width': 8 }, m); el('title', {}, c).textContent = f.n; c.onclick = () => onPick(f); }
-  for (const n in LABEL) { const p = F(n); el('text', { x: p[0] + LABEL[n][0], y: -p[1] + LABEL[n][1], 'text-anchor': 'middle' }, m).textContent = n; }
-  let was = ''; const NAMED = FACS.filter(f => f.n !== '옹성'); return (x, y, a, far) => { const cx = Math.max(-660, Math.min(1140, x)), cy = Math.max(-600, Math.min(1200, -y)); me.setAttribute('transform', `translate(${cx.toFixed(0)} ${cy.toFixed(0)}) rotate(${(a * 57.3).toFixed(0)})`); let b = null, d = 95; for (const f of far ? [] : NAMED) { const e = Math.hypot(f.p[0] - x, f.p[1] - y) - Math.max(...f.h); if (e < d) { d = e; b = f; } } const t = b ? b.n : ''; if (t !== was) $('#place').textContent = was = t; };
+  for (const f of PLACES) { const c = el('circle', { cx: f.p[0], cy: -f.p[1], r: 27, fill: f.k > 0 ? '#ffe2b0' : '#b3a184', stroke: '#12151c', 'stroke-width': 8 }, m); say(el('title', {}, c), 'place.' + f.n); c.onclick = () => onPick(f); }
+  for (const n in LABEL) { const p = F(n); say(el('text', { x: p[0] + LABEL[n][0], y: -p[1] + LABEL[n][1], 'text-anchor': 'middle' }, m), 'map.' + n); }
+  let was = ''; const NAMED = FACS.filter(f => f.n !== '옹성'); return (x, y, a, far) => { const cx = Math.max(-660, Math.min(1140, x)), cy = Math.max(-600, Math.min(1200, -y)); me.setAttribute('transform', `translate(${cx.toFixed(0)} ${cy.toFixed(0)}) rotate(${(a * 57.3).toFixed(0)})`); let b = null, d = 95; for (const f of far ? [] : NAMED) { const e = Math.hypot(f.p[0] - x, f.p[1] - y) - Math.max(...f.h); if (e < d) { d = e; b = f; } } const t = b ? b.n : ''; if (t !== was) say($('#place'), (was = t) && 'place.' + t); };
 }

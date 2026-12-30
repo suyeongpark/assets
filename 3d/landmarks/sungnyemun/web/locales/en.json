@@ -1,0 +1,25 @@
+{
+  "page": {
+    "title": "A Day at Sungnyemun Gate",
+    "credit": "Buildings and roads © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors · Terrain <a href=\"https://doi.org/10.5270/ESA-c5d3d65\">Copernicus DEM</a> © DLR, Airbus",
+    "wait": "Building the gate"
+  },
+  "view": {
+    "앞뜰": "Front yard",
+    "처마 아래": "Under the eaves",
+    "현판": "Name board",
+    "용 그림": "Dragon mural",
+    "파수꾼": "Gate guards",
+    "차도": "Roadside",
+    "남산 쪽": "Namsan side",
+    "시장 입구": "Market entrance",
+    "문루 안": "Inside the pavilion",
+    "남산 창": "Namsan window"
+  },
+  "opt": {
+    "swap": "Changing of the guard",
+    "swapTip": "The relief guards come out through the arch and take over",
+    "door": "Shutters",
+    "doorTip": "Open or close the wooden shutters on the upper floor"
+  }
+}

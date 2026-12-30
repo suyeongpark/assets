@@ -15,6 +15,7 @@ import { std } from './look.js';
 import { makeRenderer, orbit, makeComposer, fitWindow, skyLight, flight, glide, polarAbove, cleanPass, loadGlb, warm } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, cutTo, ready, timeBar, showTime } from '../../../../shared/ui.js';
 import { Style } from '../../../../shared/style.js';
+import { say, t } from '../../../../shared/locale.js';
 import { follow } from '../../../../shared/shader.js';
 import { moveKeys } from '../../../../shared/move-keys.js';
 
@@ -42,19 +43,19 @@ function go(n, instant) {
   const was = VIEWS[view], W = VIEWS[n]; view = n; keys.stop(); markView(n); if (W.pan && !want.pan) { want.pan = true; bPan.setAttribute('aria-pressed', true); } if (n === '위층' && ship.lv !== 3) level(3); const set = () => { const [a, b] = ends(n); camera.position.copy(a); ctl.target.copy(b); fly = null; };
   if (W.inside && want.cut) setCut(0); if (instant) return set(); if (W.inside || was.inside) return cutTo(set); const [a, b] = ends(n); frame(W, F0); fly = Object.assign(flight(camera, ctl.target, a, b), { n });
 }
-for (const n in VIEWS) { const b = btn('#views', n, () => go(n)); b.dataset.v = n; if (n === '위층') b.title = '3층설에서 포를 쏘는 윗갑판'; }
+for (const n in VIEWS) { const b = btn('#views', 'view.' + n, () => go(n)); b.dataset.v = n; if (n === '위층') say(b, 'ship.gundeck', undefined, 'title'); }
 // 배와 층설
 // 덮개를 열면 안이 내려다보이게 카메라를 올린다
 function rise_() { const o = camera.position.clone().sub(ctl.target), r = clamp(o.length(), 24, 60), a = Math.atan2(o.x, o.z), e = Math.max(.72, Math.asin(o.y / o.length())); fly = flight(camera, ctl.target, V(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(r * (tall ? 1.4 : 1)).add(V(ship.pos.x, 1.6, ship.pos.z)), V(ship.pos.x, 1.6, ship.pos.z)); }
-const NOTE = { A: '<b>전라좌수영 귀선</b> 용머리 아래 귀신 얼굴, 덮개에 그린 거북 무늬. 포 구멍 좌우 열, 노 좌우 여덟', B: '<b>통제영 귀선</b> 내민 거북 머리와 龜 자 깃발. 포 구멍 좌우 스물둘, 문 열둘, 노 좌우 열', 2: '<b>2층설</b> 갑판 한 층에서 노를 젓고 포도 쏜다. 이 모델이 따른 설', 3: '<b>3층설</b> 노 젓는 갑판 위에 포 쏘는 갑판을 한 층 더 둔다. 어느 쪽이 맞는지 아직 정해지지 않았다' };
-const note = () => { $('#note').innerHTML = `<p>${NOTE[ship.kind]}</p><p>${NOTE[ship.lv]}</p>`; mark('#kinds button', b => b.dataset.k === ship.kind); mark('#levels button', b => +b.dataset.k === ship.lv); shH = -99; };
+const write = () => { $('#note').innerHTML = `<p>${t('note.' + ship.kind)}</p><p>${t('note.' + ship.lv)}</p>`; }; addEventListener('lang', write);
+const note = () => { write(); mark('#kinds button', b => b.dataset.k === ship.kind); mark('#levels button', b => +b.dataset.k === ship.lv); shH = -99; };
 const kind = k => { ship.kind = k; ship.layout(); note(); }, level = n => { ship.lv = n; ship.layout(); note(); if (n === 2 && view === '위층') go('배 안'); };
-for (const [k, n] of [['A', '전라좌수영'], ['B', '통제영']]) btn('#kinds', n, () => kind(k)).dataset.k = k; for (const [k, n] of [[2, '2층설'], [3, '3층설']]) btn('#levels', n, () => level(k)).dataset.k = k;
+for (const [k, n] of [['A', '전라좌수영'], ['B', '통제영']]) btn('#kinds', 'ship.' + n, () => kind(k)).dataset.k = k; for (const [k, n] of [[2, '2층설'], [3, '3층설']]) btn('#levels', 'ship.' + n, () => level(k)).dataset.k = k;
 const flip = (k, f) => () => { want[k] = want[k] ? 0 : 1; f?.(want[k]); return !!want[k]; };
-const bOpen = toggle('#opts', '덮개 열기', !!want.open, flip('open', v => { if (v && !VIEWS[view].inside && !keys.free) rise_(); })); const cuts = [[1, '세로 단면'], [2, '가로 단면']].map(([m, n]) => { const b = toggle('#opts', n, false, () => { setCut(want.cut === m ? 0 : m); return want.cut === m; }); b.dataset.m = m; return b; }), bPan = toggle('#opts', '판옥선 견주기', want.pan, () => { want.pan = !want.pan; if (!want.pan && view === '판옥선') go('전체'); return want.pan; }), spin = toggle('#opts', '자동 회전', true, () => auto = !auto);
-toggle('#moves', '노 젓기', !!want.row, flip('row')); const bSail = toggle('#moves', '돛 올리기', !!want.sail, flip('sail', v => { if (v && want.mast) { want.mast = 0; bMast.setAttribute('aria-pressed', false); } })), bMast = toggle('#moves', '돛대 눕히기', !!want.mast, flip('mast', v => { if (v && want.sail) { want.sail = 0; bSail.setAttribute('aria-pressed', false); } })); toggle('#moves', '닻 내리기', false, flip('anchor')); toggle('#moves', '용머리 연기', want.smoke, () => want.smoke = !want.smoke);
-for (const [v, n] of [[-1, '왼쪽'], [0, '저절로'], [1, '오른쪽']]) btn('#turns', n, () => { want.turn = v; mark('#turns button', b => +b.dataset.k === v); }).dataset.k = v; mark('#turns button', b => +b.dataset.k === 0);
-for (const [v, n] of [[1, '오른쪽 포'], [-1, '왼쪽 포'], [0, '용머리 포']]) btn('#fires', n, () => { fire.volley(v); if (VIEWS[view].inside || keys.free) return; });
+const bOpen = toggle('#opts', 'ship.open', !!want.open, flip('open', v => { if (v && !VIEWS[view].inside && !keys.free) rise_(); })); const cuts = [[1, '세로 단면'], [2, '가로 단면']].map(([m, n]) => { const b = toggle('#opts', 'ship.' + n, false, () => { setCut(want.cut === m ? 0 : m); return want.cut === m; }); b.dataset.m = m; return b; }), bPan = toggle('#opts', 'ship.compare', want.pan, () => { want.pan = !want.pan; if (!want.pan && view === '판옥선') go('전체'); return want.pan; }), spin = toggle('#opts', 'ui.spin', true, () => auto = !auto);
+toggle('#moves', 'ship.row', !!want.row, flip('row')); const bSail = toggle('#moves', 'ship.sail', !!want.sail, flip('sail', v => { if (v && want.mast) { want.mast = 0; bMast.setAttribute('aria-pressed', false); } })), bMast = toggle('#moves', 'ship.mast', !!want.mast, flip('mast', v => { if (v && want.sail) { want.sail = 0; bSail.setAttribute('aria-pressed', false); } })); toggle('#moves', 'ship.anchor', false, flip('anchor')); toggle('#moves', 'ship.smoke', want.smoke, () => want.smoke = !want.smoke);
+for (const [v, n] of [[-1, 'word.왼쪽'], [0, 'ship.auto'], [1, 'word.오른쪽']]) btn('#turns', n, () => { want.turn = v; mark('#turns button', b => +b.dataset.k === v); }).dataset.k = v; mark('#turns button', b => +b.dataset.k === 0);
+for (const [v, n] of [[1, '오른쪽 포'], [-1, '왼쪽 포'], [0, '용머리 포']]) btn('#fires', 'ship.' + n, () => { fire.volley(v); if (VIEWS[view].inside || keys.free) return; });
 function setCut(m) { want.cut = m; if (m) { L.copy(camera.position).applyMatrix4(U.uInv.value); side = m === 1 ? (L.z >= 0 ? 1 : -1) : (L.x >= 0 ? 1 : -1); if (VIEWS[view].inside) go('전체'); } ship.setCut(m > 0); const at = m === 1 ? side * .32 : side > 0 ? 2.2 : -2.0; U.uCut.value.set(m, at, side); sea.setPit(m, at, side); hide = m ? (x, z) => (m === 1 ? z - at : x - at) * side > -.12 : null; cuts.forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m)); shH = -99; }
 let hide = null;
 const setPlay = timeBar({ playing, onPlay: v => playing = v, onHour: h => { hour = h; } });
@@ -90,7 +91,7 @@ function light(dt) {
 // 배는 표적을 오른쪽에 두고 큰 원을 그린다. 멀어지면 되돌아온다
 function steer() { if (want.turn) return want.turn; const d = Math.hypot(ship.pos.x, ship.pos.z), out = Math.atan2(-ship.pos.z, ship.pos.x), R0 = 105; const e = clamp((d - R0) / 45, -1.2, 1.2), course = out - Math.PI / 2 - e; let a = Math.atan2(Math.sin(ship.yaw - course), Math.cos(ship.yaw - course)); return clamp(a * 2.2 + .22, -1, 1); }
 function flock() { gulls.list.forEach((a, i) => { a.home[0] = ship.pos.x - 7 + (i % 3) * 5; a.home[2] = ship.pos.z + (i % 4) * 5 - 8; a.home[1] = 8.5 + (i % 5) * 1.3; }); }
-const W_ = () => VIEWS[view]; let uiT = 0; const show = () => showTime(((hour % 24) + 24) % 24, phase(hour), 1);
+const W_ = () => VIEWS[view]; let uiT = 0; const show = () => showTime(((hour % 24) + 24) % 24, 'phase.' + phase(hour), 1);
 function step(dt) {
   T += dt; U.uT.value = T; if (playing) hour = (hour + dt / 75) % 24;
   target.position.y = waveAt(target.position.x, target.position.z) * .9 - .02; target.rotation.set(Math.sin(T * .9) * .03, TY, Math.sin(T * 1.1 + 1) * .035); target.updateMatrixWorld();

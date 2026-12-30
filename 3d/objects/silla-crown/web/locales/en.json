@@ -1,0 +1,82 @@
+{
+  "page": {
+    "title": "Gold Crown of Silla",
+    "sub": "From Cheonmachong Tomb, Gyeongju · National Treasure · late 5th to early 6th century",
+    "wait": "Hammering the gold sheet and twisting the gold wire"
+  },
+  "view": {
+    "세움장식": "Uprights", "점무늬": "Dots", "달개": "Spangles", "곱은옥": "Jade", "관테": "Headband", "사슴뿔": "Antlers",
+    "드리개": "Pendants", "뒤에서": "From behind", "출토": "As excavated"
+  },
+  "shake": {
+    "walkTip": "Move as if someone were walking with the crown on (Space)",
+    "stop": "Stop", "tap": "Tap", "tapTip": "You can also click the crown itself",
+    "grab": "Grab and shake",
+    "grabTip": "When on, dragging shakes the crown instead of turning the view"
+  },
+  "wind": { "label": "Wind strength", "none": "None", "calm": "Calm", "breeze": "Breeze", "strong": "Strong" },
+  "light": {
+    "전시실": "Gallery", "옆빛": "Side light", "횃불": "Torch", "햇빛": "Sunlight", "drag": "Move the light",
+    "dragTip": "When on, dragging moves the light instead of the view",
+    "at": "Direction {a}°, height {e}°"
+  },
+  "lightText": {
+    "전시실": "A dark gallery. One narrow light shines from above, and the soft light around it makes long reflections in the gold.",
+    "옆빛": "Light grazing from the side. Shadows bring out the punched dots, the bosses and the hammer marks. Metal artifacts are lit this way when they are examined, too.",
+    "횃불": "Night before electric light. As the flame flickers, its reflection moves differently in each spangle.",
+    "햇빛": "Midday sun. The blue sky is reflected all around, and as each spangle moves, the sun appears in it and is gone again."
+  },
+  "tell": {
+    "전체": "Gold Crown from Cheonmachong Tomb", "세움장식": "Tree-shaped uprights", "점무늬": "Punched dots",
+    "달개": "Spangles and gold wire", "곱은옥": "Comma-shaped jade (gogok)",
+    "관테": "Waves and circles on the headband", "사슴뿔": "Antler-shaped uprights", "드리개": "Gold pendants",
+    "뒤에서": "The back and the inside of the headband", "출토": "As it was found in the tomb"
+  },
+  "tellText": {
+    "전체": "This gold crown was found in 1973 in Tomb No. 155 in Hwangnam-dong, Gyeongju, known as Cheonmachong. The tomb is thought to date from the late 5th to the early 6th century. The crown is 32.5 cm high and weighs 1,262.6 g. It is the largest of the six gold crowns of Silla that survive. It carries 382 round spangles and 58 comma-shaped jades, and each one trembles at the slightest movement.",
+    "세움장식": "The three uprights at the front and sides have four tiers of branches. The crowns from the North Mound of Hwangnamdaechong Tomb, Geumgwanchong Tomb and Seobongchong Tomb have three. Every branch ends in a flower bud. The shape is often compared to the character 出 (chul), and many scholars see it as a tree that reaches up to the sky.",
+    "점무늬": "Each dot was hammered from the back with a round-tipped punch, so it is raised on the front and hollow on the back. Two rows run along the edges of the uprights. The dots and the raised bosses are decoration, but they also stiffen the thin sheet so that it does not bend.",
+    "달개": "A gold wire twisted from two strands passes through a hole in the sheet, and its ends are spread and folded flat at the back. In front it ends in a loop that holds a spangle cut from thin gold sheet. Every wire has its own length and direction, so each spangle swings to its own beat.",
+    "곱은옥": "There are 58 in all: 13 on each tree-shaped upright, 5 on each antler and 9 on the headband. They are jadeite, and no two have the same color. Green spreads through a white ground, stained with brown. Move the light to the side or the back, and it shines through the thin tails.",
+    "관테": "Two dotted lines run along the top and bottom edges, with a wavy dotted line and small circles between them. The uprights are fixed on the inside with gold rivets.",
+    "사슴뿔": "On the two uprights at the back, branches grow left and right in turn from a curving stem. Many scholars see them as deer antlers, while others see trees with alternating branches.",
+    "드리개": "One long and one short strand hang from a thick ring. Heart-shaped spangles are attached along a chain of knots wound with gold wire, and each strand ends in a three-winged leaf shaped like a pen nib. The pendants were found apart from the headband, so it is not certain how they were attached.",
+    "뒤에서": "From behind, the punched dots are hollow, and you can see the spread and folded ends of the wires that hold the spangles. The headband is only bent into a circle. Its two ends at the back are not joined with rivets or wire.",
+    "출토": "The crown was found with the tips of the uprights drawn together, pressed flat like a cone-shaped hat. Scholars disagree about why. This view is simplified: it shows only how the uprights came together on the crown as it lay."
+  },
+  "debate": { "cover": "It covered the face", "worn": "It was worn on the head", "alive": "Was it worn in life?" },
+  "debateText": {
+    "cover": "The crowns were found near the chin or shoulders, not the forehead, and all of them were drawn together at the top like a cone. Some have holes that were made in the wrong place and left as they were. On this view the crown was made for the burial and wrapped around the face (Lee Han-sang and others).",
+    "worn": "The crowns were simply flattened by stones and earth when the stone-mounded wooden chamber tombs collapsed. Gilt-bronze crowns from other kinds of tomb are intact. Earrings are always found below the headband. On this view the crown did not cover the face (Shim Hyeon-cheol and others, 2026).",
+    "alive": "Some say that an alloy of 83.5% gold is hard enough to wear. Others say the crown is so shaky and fragile that it was used only in ceremonies. The question is not settled."
+  },
+  "make": {
+    "title": "{n}. {name}", "button": "{n} {name}", "1": "Cut the sheet", "2": "Punch the dots",
+    "3": "Bosses and holes", "4": "Hang spangles and jade", "5": "Fix to the headband", "6": "Finish"
+  },
+  "makeText": {
+    "1": "Gold is hammered into a thin sheet and cut along the outline. Less was cut away here than on the other crowns, so the design uses the gold sparingly.",
+    "2": "Dots are hammered one by one from the back with a round-tipped punch, so that they stand out on the front. In this model, one upright has more than 2,000 dots.",
+    "3": "The places for the spangles are pushed up into round bosses, and holes are made for the wire.",
+    "4": "Gold wire is folded and twisted to make a loop, and a spangle is hung on it. The two ends go through the hole and are spread and folded at the back. The jades are tied on with gold wire threaded through their holes.",
+    "5": "The base of each upright is placed inside the headband and fixed with three gold rivets.",
+    "6": "The other uprights and spangles are added, and the headband is bent into a circle. The order and the tools are our best guess, based on the marks that remain and on common metalworking methods."
+  },
+  "cmp": {
+    "button": "Compare", "title": "Compared with other gold crowns of Silla",
+    "figure": "Outlines of the uprights on five gold crowns of Silla",
+    "size": "{t} tiers · height {h} cm", "metal": "⌀{d} cm · {g} g · {au}% gold",
+    "metalOnly": "{g} g · {au}% gold",
+    "note": "The outlines of the uprights are simplified and drawn to the same scale. The branches grew from three tiers to four, and earlier tombs tend to have a higher share of gold. The crown from Geumnyeongchong has no jade, and the one from Seobongchong has an ornament with birds on the inside. We could not confirm the diameter of the crown from Hwangnamdaechong, so it is drawn at a similar size. The crown from Gyo-dong has a different form and is left out."
+  },
+  "tomb": {
+    "황남대총 북분": "Hwangnamdaechong (N)", "금관총": "Geumgwanchong", "서봉총": "Seobongchong",
+    "금령총": "Geumnyeongchong", "천마총": "Cheonmachong"
+  },
+  "tag": {
+    "tree": "3 tree-shaped uprights", "antler": "2 antler-shaped uprights", "bud": "Flower bud",
+    "spangle": "382 spangles (round gold discs)", "jade": "58 comma-shaped jades", "band": "Headband",
+    "wave": "Wavy dotted line and circles", "long": "Long pendant", "leaf": "Three-winged leaf",
+    "short": "Short pendant", "nail": "Gold rivet"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "page": { "title": "Geobukseon, the Turtle Ship", "wait": "Boarding the ship" },
+  "row": { "배": "Ship", "층": "Decks", "움직임": "Motion", "돌기": "Turn", "쏘기": "Fire" },
+  "view": {
+    "뱃머리": "Bow", "덮개 위": "On the roof", "배 안": "Inside", "위층": "Gun deck", "선실": "Cabins",
+    "물 위": "Above water", "하늘": "From above", "따라가기": "Follow", "판옥선": "Panokseon"
+  },
+  "ship": {
+    "전라좌수영": "Jeolla Jwasuyeong", "통제영": "Tongjeyeong", "2층설": "Two", "3층설": "Three",
+    "세로 단면": "Cut lengthwise", "가로 단면": "Cut across", "오른쪽 포": "Right guns", "왼쪽 포": "Left guns",
+    "용머리 포": "Dragon gun",
+    "gundeck": "Upper deck for the guns in the three-deck theory",
+    "open": "Open the roof", "compare": "Compare Panokseon", "row": "Row", "sail": "Raise sails",
+    "mast": "Lower masts", "anchor": "Drop anchor", "smoke": "Dragon smoke", "auto": "Auto"
+  },
+  "note": {
+    "A": "<b>Turtle ship of Jeolla Jwasuyeong</b> (Jeolla Left Naval Command). A demon face below the dragon head, and a turtle-shell pattern painted on the roof. 10 gunports and 8 oars on each side.",
+    "B": "<b>Turtle ship of Tongjeyeong</b> (headquarters of the navy). A turtle head that juts out, and a flag with the character 龜 (turtle). 22 gunports on each side, 12 doors, and 10 oars on each side.",
+    "2": "<b>Two-deck theory</b> The crew row and fire the guns on the same deck. This model follows it.",
+    "3": "<b>Three-deck theory</b> A separate gun deck sits above the rowing deck. Which theory is right is still not settled."
+  }
+}

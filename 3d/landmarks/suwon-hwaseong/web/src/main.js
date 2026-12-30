@@ -34,7 +34,7 @@ function go(n, instant) {
   const X = VIEWS[n]; start(); view = n; markView(n); if (!X.tour) return to(X, instant);
   const f = () => { V = X; fly = null; tour = X.tour; ctl.enabled = false; u = q.has('s') && instant ? nearest(...FACS.find(f => f.n === q.get('s')).p) : X.tour === 'walk' ? nearest(-304, -787) : nearest(-150, 238); move(0); }; instant ? f() : cutTo(f);
 }
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n; const spin = toggle('#views', '자동 회전', true, () => auto = !auto), noAuto = () => { auto = false; spin.setAttribute('aria-pressed', false); };
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n; const spin = toggle('#views', 'ui.spin', true, () => auto = !auto), noAuto = () => { auto = false; spin.setAttribute('aria-pressed', false); };
 // 지도에서 고른 시설로: 앞을 가리는 것이 가장 적은 쪽에서 본다
 const roofAt = (x, y) => roofs[Math.max(0, Math.min(1023, Math.floor((y - Y0) / 2.5))) * 1024 + Math.max(0, Math.min(1023, Math.floor((x - X0) / 2.5)))];
 const map = buildMap(f => {
@@ -44,8 +44,8 @@ const map = buildMap(f => {
 });
 // 밤 조명 연출과 플라잉수원
 const SHOW = { 은은하게: [0, 0], 물결: [1, 0], 미디어아트: [0, 1] }, want = new THREE.Vector2(); let show = SHOW[q.get('show')] ? q.get('show') : '은은하게', hold = false;
-const press = () => { mark('#shows button', b => b.textContent === show); want.set(...SHOW[show]); }; for (const n in SHOW) btn('#shows', n, () => { show = n; press(); if (S.lamp < .5) hour = 20; }); press(); U.uShow.value.copy(want);
-btn('#lift', '열기구 타기', () => { start(); markView(''); view = '열기구'; cutTo(() => { V = {}; fly = null; tour = 'balloon'; ctl.enabled = false; if (life.balloon.h < 60) life.balloon.t = .17; }); }); toggle('#lift', '멈추기', false, () => hold = !hold);
+const press = () => { mark('#shows button', b => b.dataset.s === show); want.set(...SHOW[show]); }; for (const n in SHOW) btn('#shows', 'pattern.' + n, () => { show = n; press(); if (S.lamp < .5) hour = 20; }).dataset.s = n; press(); U.uShow.value.copy(want);
+btn('#lift', 'lift.ride', () => { start(); markView(''); view = '열기구'; cutTo(() => { V = {}; fly = null; tour = 'balloon'; ctl.enabled = false; if (life.balloon.h < 60) life.balloon.t = .17; }); }); toggle('#lift', 'lift.hold', false, () => hold = !hold);
 let hour = q.has('t') ? +q.get('t') : 9.6, playing; timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 // 날씨. 무지개를 볼 때는 가까운 곳을 바라보게 해서 고개만 돌린다
 const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, mirror: () => mirror, day: { get: () => hour, set: h => { hour = h; }, elevation },
@@ -90,7 +90,7 @@ function apply(dt) {
   const D = hero.on ? 46 : tour ? (tour === 'walk' ? 110 : tour === 'fly' ? 260 : 700) : Math.min(1500, Math.max(60, camera.position.distanceTo(ctl.target) * .95)); w1.copy(ctl.target); if (tour === 'fly') w1.lerp(camera.position, -1); if (keys.free && !hero.on) w1.y = height(w1.x, -w1.z);
   if (Math.abs(D - shR) > shR * .2 || shC.distanceTo(w1) > shR * .22 || Math.abs(hour - shH) > (shR > 400 ? .14 : .06)) { if (Math.abs(D - shR) > shR * .2) shR = D; shC.copy(w1); shH = hour; const c = sun.shadow.camera; c.left = c.bottom = -shR; c.right = c.top = shR; c.near = 100; c.far = 4600; c.updateProjectionMatrix(); sun.shadow.bias = -.0002 - shR * 4e-7; sun.shadow.normalBias = shR * .0009; sun.target.position.copy(shC); sun.position.copy(S.sun).multiplyScalar(2200).add(shC); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; }
   sun.intensity = S.power * (.98 + .12 * S.day); moon.intensity = .30 * n * weather.through; renderer.toneMappingExposure = .95 + n * (.16 + .35 * smooth(120, 500, camera.position.y)); bloom.strength = .04 + .22 * S.lamp; envLight(hour, (.92 + .10 * S.day) * weather.air);
-  U.uShow.value.lerp(want, 1 - Math.exp(-dt * 2.5)); camera.getWorldDirection(w2); map(camera.position.x, -camera.position.z, Math.atan2(w2.x, -w2.z), camera.position.y > 330); showTime(hour, phase(hour));
+  U.uShow.value.lerp(want, 1 - Math.exp(-dt * 2.5)); camera.getWorldDirection(w2); map(camera.position.x, -camera.position.z, Math.atan2(w2.x, -w2.z), camera.position.y > 330); showTime(hour, 'phase.' + phase(hour));
 }
 if (import.meta.env.VITE_TEST) window.__scene = { hero, weather, ban, floorAt, shapes, style, keys, walkAt, wallAt, FACS, THREE, renderer, scene, camera, comp, ctl, sun, U, px, parts, life, solids, height, tick, get batch() { return batch; } }; if (import.meta.env.VITE_TEST) window.__hs = { THREE, parts, scene, camera, ctl, life, walkAt, flyAt, renderer, px, at: v => { u = v; ctl.target.copy(camera.position); }, get u() { return u; }, get tour() { return tour; } };
 size(); let last = 0;

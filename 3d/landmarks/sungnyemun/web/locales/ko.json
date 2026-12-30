@@ -1,0 +1,25 @@
+{
+  "page": {
+    "title": "숭례문의 하루",
+    "credit": "건물·길 © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> 기여자 · 지형 <a href=\"https://doi.org/10.5270/ESA-c5d3d65\">Copernicus DEM</a> © DLR, Airbus",
+    "wait": "숭례문을 짓는 중입니다"
+  },
+  "view": {
+    "앞뜰": "앞뜰",
+    "처마 아래": "처마 아래",
+    "현판": "현판",
+    "용 그림": "용 그림",
+    "파수꾼": "파수꾼",
+    "차도": "차도",
+    "남산 쪽": "남산 쪽",
+    "시장 입구": "시장 입구",
+    "문루 안": "문루 안",
+    "남산 창": "남산 창"
+  },
+  "opt": {
+    "swap": "파수 교대",
+    "swapTip": "교대조가 홍예를 지나 나와 자리를 바꿉니다",
+    "door": "판문",
+    "doorTip": "문루 위층의 널문을 여닫습니다"
+  }
+}

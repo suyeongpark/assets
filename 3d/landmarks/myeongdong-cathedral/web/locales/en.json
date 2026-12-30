@@ -1,0 +1,35 @@
+{
+  "page": {
+    "title": "A Day at Myeongdong Cathedral",
+    "credit": "Map © <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a> contributors (ODbL) · Elevation Copernicus DEM © DLR, Airbus<br>Stained glass, statues, paintings and door reliefs newly designed for copyright reasons",
+    "wait": "Building the cathedral"
+  },
+  "view": {
+    "앞마당": "Front yard",
+    "들머리 계단": "Entrance steps",
+    "성당 안": "Inside",
+    "색유리 빛": "Stained glass light",
+    "제단": "Altar",
+    "파이프오르간": "Pipe organ",
+    "종탑": "Bell tower"
+  },
+  "stage": {
+    "1": "The ground is leveled and stones are laid<small>Work began in 1892</small>",
+    "2": "Walls and columns rise in brick<small>About twenty kinds of red and gray brick</small>",
+    "3": "Curved ribs are set up<small>Ribs branch from the columns and meet in the middle</small>",
+    "4": "Vaults fill the space between the ribs<small>The weight of the ceiling gathers on the columns</small>",
+    "5": "The roof goes on and the bell tower goes up<small>About 46.7 m to the top of the spire</small>",
+    "6": "Stained glass and doors are fitted",
+    "7": "The altar and pews are moved in<small>Consecrated on May 29, 1898</small>",
+    "cut": "The cathedral cut in half lengthwise<small>Bell tower left, altar right. Hatching marks cut brick</small>"
+  },
+  "show": {
+    "bells": "Ring the bells",
+    "bellsTip": "Three bells swing and ring",
+    "rise": "How it was built",
+    "cut": "Cutaway",
+    "xmas": "Christmas night",
+    "fast": "Fast day",
+    "fastTip": "A day passes in a minute and a half"
+  }
+}

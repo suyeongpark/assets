@@ -42,11 +42,11 @@ function place(p, t, instant = true) {
   const [, , a, b, lim, mid] = VIEWS[view]; fly = flight(camera, ctl.target, V3(...p), V3(...t), instant); if (instant) { camera.position.set(...p); ctl.target.set(...t); } ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; ctl.minDistance = .5; ctl.maxDistance = 4000;
   fly.end = () => { base = mid ?? Math.atan2(p[0] - t[0], p[2] - t[2]); ctl.minDistance = a; ctl.maxDistance = b; if (lim) { ctl.minAzimuthAngle = base - lim; ctl.maxAzimuthAngle = base + lim; } }; markView(view);
 }
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
-let auto = true; const spin = toggle('#views', '자동 회전', true, () => auto = !auto);
-const swap = btn('#opts', '파수 교대', () => { go('파수꾼'); guards.start(); swap.setAttribute('aria-pressed', true); }, '', '교대조가 홍예를 지나 나와 자리를 바꿉니다'); swap.setAttribute('aria-pressed', false);
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n;
+let auto = true; const spin = toggle('#views', 'ui.spin', true, () => auto = !auto);
+const swap = btn('#opts', 'opt.swap', () => { go('파수꾼'); guards.start(); swap.setAttribute('aria-pressed', true); }, '', 'opt.swapTip'); swap.setAttribute('aria-pressed', false);
 // 위층 판문. 안쪽 시점에 들어가면 저절로 열리고 나오면 닫힌다. 단추를 누르면 그대로 둔다
-let leaf = 0, leafTo = 0, leafWas = -1, byView = true; const setDoor = v => { leafTo = +v; doorBtn.setAttribute('aria-pressed', v); }, doorBtn = btn('#opts', '판문', () => { byView = false; setDoor(!leafTo); }, '', '문루 위층의 널문을 여닫습니다'); doorBtn.setAttribute('aria-pressed', false);
+let leaf = 0, leafTo = 0, leafWas = -1, byView = true; const setDoor = v => { leafTo = +v; doorBtn.setAttribute('aria-pressed', v); }, doorBtn = btn('#opts', 'opt.door', () => { byView = false; setDoor(!leafTo); }, '', 'opt.doorTip'); doorBtn.setAttribute('aria-pressed', false);
 // 날씨. 무지개는 문의 뒤쪽 하늘에 걸리는 저녁에만 보여 준다(아침의 고도를 낮게 알려 저녁으로 옮기게 한다). 볼 때는 석축과 건물에 닿지 않게 가까운 곳을 바라보며 고개만 돌린다. 전에 쓰던 주소 snow=1은 눈으로 연다
 const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, start: q.get('wx') ?? (q.get('snow') === '1' ? 'snow' : undefined), trees: () => [forest], lamps: () => lights.heads.map(h => [h.x, h.y - .1, h.z, h.s]), day: { get: () => hour, set: h => { hour = h; }, elevation: h => { const e = elevation(h); return h < 12 ? -9 : e; } },
   look: () => { if (hero.on || fly || INSIDE[view]) return false; auto = false; spin.setAttribute('aria-pressed', false); ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; ctl.minDistance = .1; ctl.target.sub(camera.position).setLength(3).add(camera.position); return true; } });
@@ -68,7 +68,7 @@ function apply(dt) {
   const dist = camera.position.distanceTo(ctl.target), Rr = Math.min(300, Math.max(34, dist * .92)); if (Math.abs(Rr - shadowR) > shadowR * .18 || shadowC.distanceTo(ctl.target) > Rr * .15) { shadowR = Rr; shadowC.copy(ctl.target); const c = sun.shadow.camera; c.left = c.bottom = -Rr; c.right = c.top = Rr; c.near = 20; c.far = 1500; c.updateProjectionMatrix(); sun.shadow.bias = -.00015 - Rr * 1.2e-6; renderer.shadowMap.needsUpdate = true; }
   sun.target.position.copy(shadowC); sun.intensity = S.power * .98; if (Math.abs(hour - shadowH) > .03) { renderer.shadowMap.needsUpdate = true; shadowH = hour; } if (renderer.shadowMap.needsUpdate) sun.position.copy(S.sun).multiplyScalar(700).add(shadowC);
   moon.intensity = .30 * n * weather.through; U.uIn.value += ((inUpper(camera.position) ? 1 : inLower(camera.position) ? .45 : 0) - U.uIn.value) * (1 - Math.exp(-dt * 3)); renderer.toneMappingExposure = (.92 + n * .20) * (1 + U.uIn.value * (1.5 - n * .8) * (Math.abs(camera.position.x) > 9.6 ? .35 : 1)); bloom.strength = .05 + .17 * S.lamp; envLight(hour, .92 * weather.air);
-  want.set(...COL[color ?? (hour > 12 && hour < 19 ? '노을빛' : hour < 5 && hour > .5 ? '달빛' : '금빛')]); tw.lerp(want, 1 - Math.exp(-dt * 2)); showTime(hour, phase(hour));
+  want.set(...COL[color ?? (hour > 12 && hour < 19 ? '노을빛' : hour < 5 && hour > .5 ? '달빛' : '금빛')]); tw.lerp(want, 1 - Math.exp(-dt * 2)); showTime(hour, 'phase.' + phase(hour));
 }
 size(); let last = 0, drag = false; renderer.domElement.addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
 // 카메라가 들어가지 못하는 곳: 석축(홍예는 지나갈 수 있다), 문루, 지붕, 성벽과 비탈, 건물

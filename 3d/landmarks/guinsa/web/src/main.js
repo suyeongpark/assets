@@ -8,6 +8,7 @@ import { Under } from './under.js';
 import { router } from './route.js';
 import { makeRenderer, orbit, makeComposer, cleanPass, fitWindow, skyLight, flight, warm, skipDark, polarAbove } from '../../../../shared/stage.js';
 import { $, q, btn, mark, markView, toggle, timeBar, showTime, cutTo, ready } from '../../../../shared/ui.js';
+import { say } from '../../../../shared/locale.js';
 import { follow } from '../../../../shared/shader.js';
 import { Style } from '../../../../shared/style.js';
 import { smooth } from '../../../../shared/noise.js';
@@ -42,21 +43,21 @@ let near = -1, route; let view = '전체', hour = q.has('t') ? +q.get('t') : 9.6
 const fovOf = () => { if (hero?.on) return hero.fov; const f = ride ? 56 : keys?.free ? 52 : VIEWS[view][4]; return tall() ? Math.min(74, f * 1.32) : f; }; let keys;
 let ph = 800; const pxUp = () => { U.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / ph; };
 const { px, size } = fitWindow({ renderer, comp, camera, fov: () => fovOf(), after: (w, h, k) => { starPx.value = k; ph = h * k; pxUp(); }, draw: () => draw() });
-const say = t => { const e = $('#view-name'); e.textContent = t; e.style.opacity = 1; clearTimeout(msg); msg = setTimeout(() => { e.style.opacity = 0; }, 2600); };
+const caption = key => { const e = $('#view-name'); say(e, key); e.style.opacity = 1; clearTimeout(msg); msg = setTimeout(() => { e.style.opacity = 0; }, 2600); };
 const stopRide = () => { if (ride) { ride = null; markRide(); } };
 function go(n, instant) {
   const [p, t, [a, b], , , rm] = VIEWS[n]; hero?.leave(); stopRide(); view = n; keys?.stop(); const p1 = P(...p), t1 = P(...t); if (tall() && rm === undefined) for (const k of [1.22, 1.12, 1]) { p1.copy(P(...p)).sub(t1).multiplyScalar(k).add(t1); if (k === 1 || !BACK.includes(n) && !blocked(p1)) break; } ctl.minDistance = .5; ctl.maxDistance = 4000;
   const far = p1.distanceTo(camera.position), now = roomAt(camera.position), jump = instant || rm !== undefined || now >= 0 || far > 420; base = Math.atan2(p1.x - t1.x, p1.z - t1.z); dir = 1; const land_ = () => { camera.position.copy(p1); ctl.target.copy(t1); fly = null; ctl.minDistance = a; ctl.maxDistance = b; ctl.update(); snap(); };
   const way = jump ? null : (route ??= router(wood.list, w => solid(w.x, -w.z, w.y)))(camera.position.clone(), p1); if (instant) land_(); else if (!way) cutTo(land_); else fly = { ...flight(camera, ctl.target, p1, t1), a, b, ...way }; markView(n);
 }
-for (const n in VIEWS) btn('#views', n, () => go(n)).dataset.v = n;
-const spin = toggle('#tour', '자동 회전', true, () => ctl.autoRotate = !ctl.autoRotate);
+for (const n in VIEWS) btn('#views', 'view.' + n, () => go(n)).dataset.v = n;
+const spin = toggle('#tour', 'ui.spin', true, () => ctl.autoRotate = !ctl.autoRotate);
 // ── 길: 어귀에서 대조사전까지 걸어 오르기, 골짜기 위를 날기
 const curve = (L, up, st = 3) => { const c = new THREE.CatmullRomCurve3(L.map(p => P(p[0], p[1], p[2] + up)), false, 'centripetal'), n = Math.round(c.getLength() / st); return { len: c.getLength(), pts: c.getSpacedPoints(n) }; };
 const sampleOf = ({ len, pts }, s, v) => { const x = Math.min(.99999, Math.max(0, s / len)) * (pts.length - 1), i = Math.floor(x); return v.lerpVectors(pts[i], pts[i + 1], x - i); };
 const walkway = curve(WALK, 0, 1.5), air = curve([[150, 700, 6], [122, 600, -4], [104, 500, 2], [110, 420, 14], [150, 366, 22], [196, 300, 36], [176, 214, 54], [128, 140, 66], [92, 76, 84], [66, 16, 92], [44, -50, 100], [16, -120, 124], [-30, -190, 146], [-62, -218, 156], [-76, -262, 162], [-116, -278, 167], [-142, -240, 171], [-108, -196, 163], [-62, -196, 142]], 0, 3), airLook = curve([[110, 540, -46], [90, 470, -46], [110, 400, -30], [160, 340, -10], [186, 280, 6], [160, 200, 22], [110, 130, 36], [70, 60, 56], [40, 0, 62], [20, -60, 70], [-20, -120, 96], [-60, -180, 116], [-104, -230, 122], [-107, -231, 122], [-107, -231, 124], [-107, -231, 125], [-107, -231, 124], [-60, -150, 100], [40, 0, 60]], 0, 3);
 const RIDES = { '걸어 오르기': [walkway, 4.6], '골짜기 날기': [air, 17] }, markRide = () => mark('#tour button[data-r]', b => ride?.n === b.dataset.r);
-for (const n in RIDES) btn('#tour', n, () => { if (ride?.n === n) { stopRide(); go(view); return; } hero.leave(); keys.stop(); fly = null; cutTo(() => { ride = { n, s: 0, y: null, hold: 0 }; ctl.minDistance = .1; ctl.maxDistance = 9999; markRide(); mark('#views button[data-v]', () => false); drive(0); snap(); }); }).dataset.r = n;
+for (const n in RIDES) btn('#tour', 'ride.' + n, () => { if (ride?.n === n) { stopRide(); go(view); return; } hero.leave(); keys.stop(); fly = null; cutTo(() => { ride = { n, s: 0, y: null, hold: 0 }; ctl.minDistance = .1; ctl.maxDistance = 9999; markRide(); mark('#views button[data-v]', () => false); drive(0); snap(); }); }).dataset.r = n;
 const a3 = new THREE.Vector3(), b3 = new THREE.Vector3();
 function drive(dt) {
   const [c, sp] = RIDES[ride.n], end = c.len - (ride.n === '걸어 오르기' ? .5 : 1); ride.s += sp * dt * Math.min(1, .25 + ride.s / 14) * Math.min(1, Math.max(.12, (end - ride.s) / 12)); if (ride.s >= end) { ride.s = end; ride.hold += dt; if (ride.hold > 6) { const n = ride.n; ride = null; markRide(); cutTo(() => go(n === '걸어 오르기' ? '대조사전 안' : '대조사전', true)); return; } }
@@ -68,9 +69,9 @@ function drive(dt) {
 // ── 계절과 때
 const SNOW = { 봄: 0, 여름: 0, 가을: 0, 겨울: 1 }, SI = ['봄', '여름', '가을', '겨울'];
 function setSeason(s) { season = s; mark('#season button', b => b.dataset.s === s); wood.setSeason(s); weather.leaf = s; weather.leafed.delete(wood); U.uSea.value.set(...SI.map(n => +(n === s))); U.uSnow.value = SNOW[s]; wood.snow = SNOW[s] * .42; flowers.visible = s !== '겨울'; shadowAt = null; envLight.reset(); }
-for (const s of SI) btn('#season', s, () => { if (s !== '겨울') weather.leave('snow'); cutTo(() => setSeason(s)); }).dataset.s = s;
+for (const s of SI) btn('#season', 'season.' + s, () => { if (s !== '겨울') weather.leave('snow'); cutTo(() => setSeason(s)); }).dataset.s = s;
 const setTo = h => { setPlay(false); cutTo(() => { hour = h; shadowAt = null; envLight.reset(); }); };
-const pressFest = () => fb.setAttribute('aria-pressed', fest); btn('#colors', '새벽안개', () => setTo(hourAt(season, 5, 1))); btn('#colors', '저녁 예불', () => setTo(hourAt(season, -3.2, -1))); btn('#colors', '밤', () => setTo(21.5)); const fb = btn('#colors', '연등', () => { fest = !fest; pressFest(); shadowAt = null; if (fest && S.lamp < .5) setTo(20.6); });
+const pressFest = () => fb.setAttribute('aria-pressed', fest); btn('#colors', 'when.mist', () => setTo(hourAt(season, 5, 1))); btn('#colors', 'when.service', () => setTo(hourAt(season, -3.2, -1))); btn('#colors', 'when.night', () => setTo(21.5)); const fb = btn('#colors', 'when.lotus', () => { fest = !fest; pressFest(); shadowAt = null; if (fest && S.lamp < .5) setTo(20.6); });
 const setPlay = timeBar({ playing: q.get('play') !== '0', onPlay: v => { playing = v; }, onHour: h => { hour = h; } });
 // 날씨. 눈을 고르면 겨울이 되고, 겨울의 눈은 날씨의 눈으로 바뀐다. 무지개를 볼 때는 가까운 곳을 바라보게 해서 고개만 돌린다
 const weather = makeWeather({ scene, camera, renderer, comp, ctl, sky: envLight, trees: () => [wood], leaf: season, base: () => soil(ctl.target.x, -ctl.target.z), season: { get: () => season, set: s => cutTo(() => setSeason(s)) }, day: { get: () => hour, set: h => { hour = h; }, elevation: h => elevation(h, season) },
@@ -110,7 +111,7 @@ function apply(dt) {
   const want = (am ? smooth(-12, -2, e) * smooth(17, 4, e) : smooth(-16, -4, e) * smooth(4, -2, e) * .13) * (season === '겨울' ? .55 : 1) * (1 - .7 * wx.fog); mist = dt ? mix(mist, want, 1 - Math.exp(-dt * 3)) : want; U.uMist.value = mist;
   sun.intensity = S.power * .92; moon.intensity = 1.15 * dim * weather.through; U.uFest.value = fest ? 1 : 0; lotus.visible = fest && inside < 0; glows.visible = S.lamp > .01 && inside < 0; U.uDayIn.value.copy(S.hor).lerp(S.zen, .4).multiplyScalar(1.1).addScaledVector(S.col, S.power * .09);
   bright = dt ? mix(bright, inside >= 0 ? 1 : 0, 1 - Math.exp(-dt * 5)) : inside >= 0 ? 1 : 0; renderer.toneMappingExposure = mix(1.0 + .75 * dim + .4 * dim * (1 - n), .92, bright); bloom.strength = mix(.05 + .26 * S.lamp, .14, bright); envLight(hour, mix(.95, 1.5, dim) * weather.air, .3);
-  showTime(hour, phase(hour));
+  showTime(hour, 'phase.' + phase(hour));
 }
 let last = 0, reach = 1; const keep = new THREE.Vector3(), v = new THREE.Vector3();
 function draw() { if (S.power <= .02) { renderer.shadowMap.needsUpdate = false; shadowAt = null; } comp.render(); }      // 해가 진 뒤에는 나무가 움직여도 그림자 지도를 굽지 않고, 해가 뜨면 꼭 다시 굽는다
@@ -130,4 +131,4 @@ if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); camera.positi
 if (q.has('r')) { const [n, s] = q.get('r').split(','); ride = { n: Object.keys(RIDES)[+n], s: +s || 0, y: null, hold: 0 }; markRide(); drive(0); snap(); }
 apply(0); shade(); wood.update(0, camera); folk.update(.001, camera, inside, near, hour); under.update(camera, inside); const { rest } = await warm(renderer, scene, camera, comp, { draw }); draw(); renderer.getContext().finish();
 if (import.meta.env.VITE_TEST) window.__scene = { hero, weather, px, WALK, floorAt, soil, go, keys, style, shapes: forms, get inside() { return inside; }, THREE, renderer, comp, scene, camera, wood, folk, pieces, chunks, U, sun, lotus, flowers, land, ctl };
-ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); say('구인사, 계곡을 따라'); requestAnimationFrame(frame);
+ready(); rest.then(() => hero.prepare()); if (hero.want) hero.start(hero.want === '2'); caption('page.title'); requestAnimationFrame(frame);

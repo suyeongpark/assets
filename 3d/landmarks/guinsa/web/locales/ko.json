@@ -1,0 +1,36 @@
+{
+  "page": {
+    "title": "구인사, 계곡을 따라",
+    "credit": "지도 &copy; <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap contributors</a> · 표고 Copernicus GLO-30 &copy; DLR e.V., Airbus Defence and Space GmbH, EU/ESA 제공",
+    "wait": "계곡에 전각을 짓는 중입니다"
+  },
+  "row": {
+    "길": "길",
+    "때": "때"
+  },
+  "view": {
+    "어귀": "어귀",
+    "일주문": "일주문",
+    "사천왕문": "사천왕문",
+    "계곡물": "계곡물",
+    "오르막길": "오르막길",
+    "대법당": "대법당",
+    "설법보전": "설법보전",
+    "설법보전 안": "설법보전 안",
+    "장독대 마당": "장독대 마당",
+    "지붕 숲": "지붕 숲",
+    "대조사전": "대조사전",
+    "대조사전 안": "대조사전 안",
+    "내려다보기": "내려다보기"
+  },
+  "when": {
+    "mist": "새벽안개",
+    "service": "저녁 예불",
+    "night": "밤",
+    "lotus": "연등"
+  },
+  "ride": {
+    "걸어 오르기": "걸어 오르기",
+    "골짜기 날기": "골짜기 날기"
+  }
+}

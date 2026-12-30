@@ -1,0 +1,36 @@
+{
+  "page": {
+    "title": "Guinsa Temple, Up the Valley",
+    "credit": "Map &copy; <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap contributors</a> · Elevation Copernicus GLO-30 &copy; DLR e.V., Airbus Defence and Space GmbH, provided by EU/ESA",
+    "wait": "Building the halls in the valley"
+  },
+  "row": {
+    "길": "Paths",
+    "때": "Moments"
+  },
+  "view": {
+    "어귀": "Valley entrance",
+    "일주문": "Iljumun Gate",
+    "사천왕문": "Sacheonwangmun Gate",
+    "계곡물": "Stream",
+    "오르막길": "Uphill path",
+    "대법당": "Main Dharma Hall",
+    "설법보전": "Seolbeopbojeon",
+    "설법보전 안": "Inside Seolbeopbojeon",
+    "장독대 마당": "Sauce jar terrace",
+    "지붕 숲": "Sea of roofs",
+    "대조사전": "Daejosajeon",
+    "대조사전 안": "Inside Daejosajeon",
+    "내려다보기": "Look down"
+  },
+  "when": {
+    "mist": "Morning mist",
+    "service": "Evening service",
+    "night": "Night",
+    "lotus": "Lotus lanterns"
+  },
+  "ride": {
+    "걸어 오르기": "Walk up",
+    "골짜기 날기": "Fly up the valley"
+  }
+}
