@@ -9,7 +9,7 @@
     "language": "Language",
     "get": "Download {name} as an HTML file that opens offline, {size}MB",
     "groups": "Groups",
-    "report": "If you find a mistake in a model, please email <a href=\"mailto:me@suyeongpark.net\">me@suyeongpark.net</a>.",
+    "report": "If you have a question or find an error, please email <a href=\"mailto:me@suyeongpark.net\">me@suyeongpark.net</a>.",
     "size": "The number next to each title is the download size. The 3D view is drawn on your own device, so it runs most smoothly on a recent computer.",
     "count": "Visits are counted with <a href=\"https://www.goatcounter.com\">GoatCounter</a>. It uses no cookies and keeps only statistics such as pages viewed, features used, where visitors came from, browser and screen size, and country.",
     "source": "The models and source code are on <a href=\"{repo}\">GitHub</a>. You may use the models under <a href=\"{repo}/blob/main/LICENSE-MODELS\">CC BY 4.0</a> and the code under <a href=\"{repo}/blob/main/LICENSE\">MIT</a>. The sources of the map and terrain data are listed in the <a href=\"{repo}/blob/main/THIRD-PARTY-NOTICES.md\">notices</a>.",
