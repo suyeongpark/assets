@@ -155,6 +155,6 @@
 | 3 | 새 릴리스 v1.6 | [보성 녹차밭](../3d/nature/boseong-tea/)의 모델 파일 3개를 고쳐 [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.6)에 올림. 길을 막은 차 이랑 31줄을 끊고, 안팎이 뒤집혀 있던 나무 부재를 바로잡고, 지붕과 시렁에 뚫려 있던 간판을 앞으로 옮김. [서울역](../3d/landmarks/seoul-station/)과 [명동성당](../3d/landmarks/myeongdong-cathedral/)의 뒤집힌 면도 고쳐 6개를 더함 |
 | 4 | 뒤집힌 면 찾기 | 42쪽의 모든 물체를 계산으로 검사하는 도구([`tools/faces/`](../tools/faces/), [쓰는 법](guides/flipped-faces.md))를 만듦. 공용 자동차의 바퀴와 연석, 소화전, 한강의 배와 공원, 보성의 차 이랑 끝, 숭례문의 시장 수레 바퀴와 둘레 건물의 난간벽, 서울역, 명동성당을 고침. 인천대교에서는 아래를 보고 있어 안 보이던 배의 물살이 나타남 |
 | 5 | 새 릴리스 v1.7 | [청계천](../3d/landmarks/cheonggyecheon/), [순천만 습지](../3d/nature/suncheonman/), [인천국제공항](../3d/landmarks/incheon-airport/), [거북선](../3d/objects/geobukseon/)의 뒤집힌 면을 고친 파일 12개를 [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.7)에 올리고, 네 페이지가 새 파일을 쓰게 함 |
-| 6 | 메일 안내 | 문의 사항이나 오류 발견시 메일로 알려 달라는 안내를 두 README와 갤러리의 첫 화면에 넣음 |
+| 6 | 메일 안내 | 문의 사항이나 오류 발견 시 메일로 알려 달라는 안내를 두 README와 갤러리의 첫 화면에 넣음 |
 | 7 | 뒤집힌 면 자동으로 바로잡기 | 모든 모델 스크립트가 파일을 쓰기 직전에 안팎이 뒤집힌 닫힌 조각을 찾아 돌려놓음([`outward.py`](../3d/shared/outward.py), [설명](implementations/model-script.md#뒤집힌-면-바로잡기)). 한쪽이 열린 판과 페이지 코드가 그리는 물체는 앞의 도구로 찾음. |
 | 8 | 새 릴리스 v1.8 | 자동으로 바로잡은 모델 11개(롯데월드타워, 불국사, 해인사 장경판전, 광화문 광장, 숭례문, 나로우주센터, 울산바위, 백제금동대향로, 성덕대왕신종, 태양계, 청룡)와 문턱을 넣은 명동성당의 파일 36개를 [Releases](https://github.com/suyeongpark/assets/releases/tag/v1.8)에 올림 |
