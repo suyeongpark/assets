@@ -68,6 +68,7 @@ def fix(skip=()):
     done = {}
     for me in bpy.data.meshes:
         if me.name in skip or me.library or not me.users: continue
+        me.validate(clean_customdata=False)      # 겹친 면이 있으면 열린 조각으로 보인다. glb로 내보낼 때도 지우는 것이라 먼저 지운다
         a = {k: np.empty(n*w, t) for k, n, w, t in (('co', len(me.vertices), 3, 'f4'), ('vertex_index', len(me.loops), 1, 'i4'), ('loop_start', len(me.polygons), 1, 'i4'), ('loop_total', len(me.polygons), 1, 'i4'))}
         for c, k in ((me.vertices, 'co'), (me.loops, 'vertex_index'), (me.polygons, 'loop_start'), (me.polygons, 'loop_total')): c.foreach_get(k, a[k])
         V, lv, st, num = a['co'].reshape(-1, 3).astype(float), a['vertex_index'], a['loop_start'], a['loop_total']; F, n, cave = inverted(V, lv, st, num)
